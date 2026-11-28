@@ -38,7 +38,11 @@ namespace YaOpt.Patches.Early
 			// A fresh list per def, like vanilla: callers that mutate the cached list must not affect
 			// the index or other defs. Vanilla's own scan is skipped for every def, including the ones
 			// no recipe names.
-			__instance.allRecipesCached = DefLookupIndex.BuildRecipes(__instance);
+			var recipes = DefLookupIndex.BuildRecipes(__instance);
+			if (recipes == null)
+				return true;
+
+			__instance.allRecipesCached = recipes;
 			return true;
 		}
 	}

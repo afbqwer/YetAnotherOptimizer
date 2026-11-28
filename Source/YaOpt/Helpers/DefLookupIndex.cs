@@ -65,6 +65,9 @@ namespace YaOpt.Helpers
 
 		private static int _liveRebuilds;
 
+		/// <summary>AllRecipes reads answered from the index since the last build, for the log line.</summary>
+		private static int _served;
+
 		private static int _thingCount;
 		private static int _recipeCount;
 		private static int _projectCount;
@@ -125,6 +128,12 @@ namespace YaOpt.Helpers
 				if (TryAppendNewDefs())
 					return true;
 
+				// A foreign patch composed the answers, so they cannot be extended. They are still
+				// correct for the defs that existed when the index was built, and BuildRecipes sends
+				// the ones created later to vanilla, so growth is not a reason to drop anything.
+				if ((_recipesComposed || _usersComposed) && NoRemoval())
+					return true;
+
 				if (!_stale)
 				{
 					_stale = true;
@@ -133,6 +142,12 @@ namespace YaOpt.Helpers
 
 				return false;
 			}
+		}
+
+		private static bool NoRemoval()
+		{
+			return _recipeCount <= DefDatabase<RecipeDef>.DefCount &&
+				   _thingCount <= DefDatabase<ThingDef>.DefCount;
 		}
 
 		/// <summary>
@@ -164,12 +179,22 @@ namespace YaOpt.Helpers
 		/// Composes <see cref="ThingDef.AllRecipes" /> for a def: its own recipes first, then the ones
 		/// whose <c>recipeUsers</c> name it, both in vanilla order.
 		/// </summary>
+		/// <returns>Null when the index does not cover this def, so vanilla has to answer.</returns>
 		internal static List<RecipeDef> BuildRecipes(ThingDef def)
 		{
-			// A foreign patch owns the answer, so the index holds its complete output for the defs it
-			// returned and nothing can be appended to it.
+			_served++;
+
+			// A foreign patch owns the answer, so the index holds its complete output and nothing can
+			// be composed around it.
 			if (_recipesComposed)
-				return ByDef.TryGetValue(def, out var patched) ? new List<RecipeDef>(patched) : new List<RecipeDef>();
+			{
+				if (ByDef.TryGetValue(def, out var patched))
+					return new List<RecipeDef>(patched);
+
+				// A def the patch returned nothing for had no recipes when the index was built. A def
+				// created later can have some, and only the patched getter knows: let it run.
+				return def.index < _thingCount ? new List<RecipeDef>() : null;
+			}
 
 			var own = def.recipes;
 			var match = ByDef.TryGetValue(def, out var list) ? list : null;
@@ -194,7 +219,12 @@ namespace YaOpt.Helpers
 		{
 			// A foreign patch owns the answer; the index holds its complete output.
 			if (_usersComposed)
-				return UsersByRecipe != null && UsersByRecipe.TryGetValue(recipe, out var patched) ? patched : null;
+			{
+				if (UsersByRecipe != null && UsersByRecipe.TryGetValue(recipe, out var patched))
+					return patched;
+
+				return recipe.index < _recipeCount ? Array.Empty<ThingDef>() : null;
+			}
 
 			if (_userLists == null || !_userLists.TryGetValue(recipe, out var scanned))
 				return null;
@@ -475,10 +505,15 @@ namespace YaOpt.Helpers
 				var stopwatch = Stopwatch.StartNew();
 				var recipeIndex = BuildRecipeIndexes(thingDefs, recipes);
 
-				var recipesPatched = PatchConflictGuard.HasForeignPatch(AccessTools.PropertyGetter(
-					typeof(ThingDef), nameof(ThingDef.AllRecipes)));
-				var usersPatched = PatchConflictGuard.HasForeignPatch(AccessTools.PropertyGetter(
-					typeof(RecipeDef), nameof(RecipeDef.AllRecipeUsers)));
+				// Names the mod whose patch owns the getter, so a composed index can be traced back to
+				// it. A boolean prefix at high priority is not a conflict for the option, but it does
+				// run before this prefix and can skip it entirely.
+				var recipesConflict = PatchConflictGuard.FindForeignConflict(AccessTools.PropertyGetter(
+					typeof(ThingDef), nameof(ThingDef.AllRecipes)), includeAll: true);
+				var usersConflict = PatchConflictGuard.FindForeignConflict(AccessTools.PropertyGetter(
+					typeof(RecipeDef), nameof(RecipeDef.AllRecipeUsers)), includeAll: true);
+				var recipesPatched = recipesConflict != null;
+				var usersPatched = usersConflict != null;
 
 				ByDef = recipesPatched ? ComposeRecipeResults(thingDefs, recipeIndex.ByDef) : recipeIndex.ByDef;
 				if (usersPatched)
@@ -520,7 +555,16 @@ namespace YaOpt.Helpers
 							 $"(triggered by {source})." +
 							 (addedSinceLastBuild == 0
 								 ? string.Empty
-								 : $" {addedSinceLastBuild} recipe/thing defs were created after the previous build."));
+								 : $" {addedSinceLastBuild} recipe/thing defs were created after the previous build.") +
+							 (recipesConflict == null
+								 ? string.Empty
+								 : $" AllRecipes is also patched by {recipesConflict}.") +
+							 (usersConflict == null
+								 ? string.Empty
+								 : $" AllRecipeUsers is also patched by {usersConflict}.") +
+							 $" Served {_served} AllRecipes reads since the previous build.");
+
+				_served = 0;
 			}
 			catch (Exception exception)
 			{
