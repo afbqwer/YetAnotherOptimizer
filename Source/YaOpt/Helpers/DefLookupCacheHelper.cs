@@ -49,13 +49,15 @@ namespace YaOpt.Helpers
 		}
 
 		/// <summary>
-		/// Whether an optimization may be installed at all.
+		/// Whether an optimization may be installed from the mod constructor.
 		/// </summary>
 		/// <remarks>
-		/// Adds the duplicate-provider check, which cannot change once the mod list is known, so it
-		/// belongs to patch installation and not to the getters. Runtime callers do not need it: a
-		/// present duplicate provider hard-bans the options in <see cref="CheckConflicts" />, and the
-		/// indexes are invalidated, which every getter already treats as "fall back to vanilla".
+		/// The bans that cover a duplicate def-index provider are added by
+		/// <see cref="CheckConflicts" />, which runs from <c>PostIniter</c>, and its own bans come from
+		/// <c>CompatibilityDef</c> defs that are only loaded there. A patch installed straight from the
+		/// mod constructor therefore sees an empty ban set, and the mod lookup is its only signal.
+		/// Nothing installed later needs this: by then <see cref="CanUse" /> already answers false
+		/// through the ban, and this method hashes a string.
 		/// </remarks>
 		internal static bool CanInstall(OptimizationOption option)
 		{
@@ -74,10 +76,10 @@ namespace YaOpt.Helpers
 				_conflictsChecked = true;
 			}
 
-			if (CanInstall(YaOptGlobal.Settings.OptDefLookupCache))
+			if (CanUse(YaOptGlobal.Settings.OptDefLookupCache))
 				DefLookupIndex.Build(source);
 
-			if (CanInstall(YaOptGlobal.Settings.OptBiomeAnimalIndex))
+			if (CanUse(YaOptGlobal.Settings.OptBiomeAnimalIndex))
 				BiomeAnimalIndex.Build();
 		}
 

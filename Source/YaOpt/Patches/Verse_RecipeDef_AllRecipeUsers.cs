@@ -59,7 +59,7 @@ namespace YaOpt.Patches
 			ClearCache();
 			_hasForeignPatch = PatchConflictGuard.HasForeignPatch(
 				AccessTools.PropertyGetter(typeof(RecipeDef), nameof(RecipeDef.AllRecipeUsers)));
-			return DefLookupCacheHelper.CanInstall(YaOptGlobal.Settings.OptRecipeUsersCache);
+			return DefLookupCacheHelper.CanUse(YaOptGlobal.Settings.OptRecipeUsersCache);
 		}
 
 		internal static void ClearCache()
