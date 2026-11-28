@@ -22,6 +22,19 @@ namespace YaOpt.Helpers
 		/// </summary>
 		internal const string DuplicateProviderModId = "assssssqwww.allrecipescache";
 
+		/// <summary>
+		/// Set once the conflict pass ran, cleared by <see cref="InvalidateAll" />.
+		/// </summary>
+		/// <remarks>
+		/// <see cref="BuildAll" /> is called from the Loading Progress constructor loop, i.e. once
+		/// per <c>MoveNext</c> of its iterator and therefore twice per
+		/// <c>[StaticConstructorOnStartup]</c> type. The conflict pass reflects over every guard
+		/// target, so it must not be reachable from that loop more than once.
+		/// </remarks>
+		private static bool _conflictsChecked;
+
+		private static bool _rebuildQueued;
+
 		internal static bool CanUse(OptimizationOption option)
 		{
 			return option != null && option.Enabled && !YaOptGlobal.HasMod(DuplicateProviderModId);
@@ -33,7 +46,11 @@ namespace YaOpt.Helpers
 		/// </summary>
 		internal static void BuildAll(string source)
 		{
-			CheckConflicts();
+			if (!_conflictsChecked)
+			{
+				CheckConflicts();
+				_conflictsChecked = true;
+			}
 
 			if (CanUse(YaOptGlobal.Settings.OptDefLookupCache))
 				DefLookupIndex.Build(source);
@@ -46,12 +63,26 @@ namespace YaOpt.Helpers
 		{
 			DefLookupIndex.Invalidate();
 			BiomeAnimalIndex.Invalidate();
+			_conflictsChecked = false;
+
+			// A queued rebuild that never ran (its events were cleared) must not swallow the next
+			// request: the indexes are invalid and the getters are already falling back to vanilla.
+			_rebuildQueued = false;
 		}
 
+		/// <summary>
+		/// Queues one rebuild of the indexes. The constructor loop and the CallAll postfix both
+		/// report the end of the pass, so a second request while one is pending is dropped.
+		/// </summary>
 		internal static void QueueRebuild(string source)
 		{
+			if (_rebuildQueued)
+				return;
+
+			_rebuildQueued = true;
 			LongEventHandler.QueueLongEvent(() =>
 			{
+				_rebuildQueued = false;
 				if (!PlayDataLoader.Loaded)
 					return;
 
@@ -106,9 +137,8 @@ namespace YaOpt.Helpers
 			// The GiddyUp patch only seeds and saves around the original pass, so it stays compatible
 			// with other patches on ProcessPawnKinds. The Exosuit prefix replaces the original
 			// implementation, so a foreign patch there would be skipped.
-			var exosuitWorker = AccessTools.Method(AccessTools.TypeByName("Exosuit.XmlBackCompat"), "ApplyWorker");
 			var exosuitReasons = new List<string>();
-			Collect(exosuitReasons, exosuitWorker);
+			Collect(exosuitReasons, ExosuitWorker());
 			if (exosuitReasons.Count > 0)
 				changed |= DefaultOff(nameof(YaOptSettings.OptExosuitXmlFast), exosuitReasons);
 
@@ -124,6 +154,16 @@ namespace YaOpt.Helpers
 				Verse_RecipeDef_AllRecipeUsers.ClearCache();
 
 			return changed;
+		}
+
+		/// <summary>
+		/// Resolves the Exosuit worker method. The name lookup is the most expensive one the
+		/// conflict pass does, so it goes through <see cref="TypeLookup" />.
+		/// </summary>
+		private static MethodBase ExosuitWorker()
+		{
+			var type = TypeLookup.Get("Exosuit.XmlBackCompat");
+			return type == null ? null : AccessTools.Method(type, "ApplyWorker");
 		}
 
 		/// <summary>

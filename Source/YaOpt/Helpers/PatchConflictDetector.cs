@@ -85,8 +85,8 @@ namespace YaOpt.Helpers
 			if (!YaOptGlobal.HasMod(HarModId))
 				return;
 
-			var cachedData = AccessTools.TypeByName("AlienRace.CachedData");
-			var har = AccessTools.TypeByName("AlienRace.HarmonyPatches");
+			var cachedData = TypeLookup.Get("AlienRace.CachedData");
+			var har = TypeLookup.Get("AlienRace.HarmonyPatches");
 			CheckReplacement(nameof(YaOptSettings.OptPawnGearHarFastPath),
 				cachedData == null
 					? null
@@ -113,7 +113,7 @@ namespace YaOpt.Helpers
 			if (!YaOptGlobal.HasMod(HarModId))
 				return;
 
-			var har = AccessTools.TypeByName("AlienRace.HarmonyPatches");
+			var har = TypeLookup.Get("AlienRace.HarmonyPatches");
 			CheckReplacement(nameof(YaOptSettings.OptPawnTraitsHarFastPath),
 				har == null
 					? null
@@ -366,7 +366,7 @@ namespace YaOpt.Helpers
 		/// </summary>
 		private static void CheckPostInheritanceMerge()
 		{
-			var queueType = AccessTools.TypeByName("PostInheritanceOperation.PatchQueue");
+			var queueType = TypeLookup.Get("PostInheritanceOperation.PatchQueue");
 			if (queueType == null)
 				return;
 

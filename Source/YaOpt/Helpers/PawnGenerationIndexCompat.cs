@@ -64,7 +64,7 @@ namespace YaOpt.Helpers
 			_rosalineMother = null;
 			_rosalineFather = null;
 
-			var type = AccessTools.TypeByName(RosalineUtilitiesType);
+			var type = TypeLookup.Get(RosalineUtilitiesType);
 			if (type == null)
 				return;
 

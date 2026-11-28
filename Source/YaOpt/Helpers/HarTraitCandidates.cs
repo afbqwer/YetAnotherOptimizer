@@ -58,8 +58,8 @@ namespace YaOpt.Helpers
 
 			try
 			{
-				var patchesType = AccessTools.TypeByName("AlienRace.HarmonyPatches");
-				var restrictionsType = AccessTools.TypeByName("AlienRace.RaceRestrictionSettings");
+				var patchesType = TypeLookup.Get("AlienRace.HarmonyPatches");
+				var restrictionsType = TypeLookup.Get("AlienRace.RaceRestrictionSettings");
 				if (patchesType == null || restrictionsType == null)
 					return false;
 

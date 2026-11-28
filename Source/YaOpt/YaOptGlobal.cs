@@ -66,8 +66,6 @@ namespace YaOpt
 
 		private static readonly Dictionary<string, bool> _modLookup = new Dictionary<string, bool>();
 
-		private static readonly Dictionary<string, bool> _typeLookup = new Dictionary<string, bool>();
-
 		[ThreadStatic]
 		private static bool _isInMainThread;
 
@@ -82,12 +80,7 @@ namespace YaOpt
 		/// </remarks>
 		public static bool HasType(string typeFullName)
 		{
-			if (!_typeLookup.TryGetValue(typeFullName, out var result))
-			{
-				result = AccessTools.TypeByName(typeFullName) != null;
-				_typeLookup[typeFullName] = result;
-			}
-			return result;
+			return TypeLookup.Get(typeFullName) != null;
 		}
 
 		/// <summary>

@@ -142,8 +142,8 @@ namespace YaOpt.Helpers
 		/// </summary>
 		private static bool CheckHar(MethodBase apparelMethod, MethodBase weaponMethod)
 		{
-			var harPatches = AccessTools.TypeByName(HarPatchesType);
-			var harRestrictions = AccessTools.TypeByName(HarRestrictionsType);
+			var harPatches = TypeLookup.Get(HarPatchesType);
+			var harRestrictions = TypeLookup.Get(HarRestrictionsType);
 			if (harPatches == null && harRestrictions == null)
 			{
 				PawnGearPools.Configure(null, null);
