@@ -3,6 +3,7 @@ using Mono.Cecil.Cil;
 using Prepatcher;
 using RimWorld;
 using System;
+using System.Linq;
 using System.Reflection;
 using Verse;
 using YaOpt.Helpers;
@@ -20,6 +21,30 @@ namespace YaOpt.Prepatch
 	/// </remarks>
 	internal static class PrepatcherFreePatches
 	{
+		[FreePatch]
+		private static void PatchModGetSettings(ModuleDefinition module)
+		{
+			var type = module.GetType("Verse", "Mod") ??
+					   throw new MissingTypeException("Verse.Mod");
+			var method = type.Methods.FirstOrDefault(candidate =>
+				candidate.Name == "GetSettings" && candidate.HasGenericParameters &&
+				candidate.Parameters.Count == 0);
+			if (method == null)
+				throw new MissingMethodException(type.FullName, "GetSettings");
+
+			var helper = Import(module, typeof(RloCompatibility), nameof(RloCompatibility.PrepareSettings),
+				typeof(object));
+			var il = method.Body.GetILProcessor();
+			var returns = method.Body.Instructions
+				.Where(instruction => instruction.OpCode == OpCodes.Ret).ToArray();
+			foreach (var instruction in returns)
+			{
+				// RLO reads this setting in its constructor; disable it before the constructor sees it.
+				il.InsertBefore(instruction, il.Create(OpCodes.Call, helper));
+				il.InsertBefore(instruction, il.Create(OpCodes.Castclass, method.ReturnType));
+			}
+		}
+
 		[FreePatch]
 		private static void PatchListerBuildings(ModuleDefinition module)
 		{

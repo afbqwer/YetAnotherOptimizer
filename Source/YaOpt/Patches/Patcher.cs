@@ -56,6 +56,7 @@ namespace YaOpt.Patches
 		/// </summary>
 		public static void TryPatch(bool force, bool changeLongEventTitle, bool updateOptionSnapshot = true)
 		{
+			var rloCompatibilityChanged = RloCompatibility.Refresh();
 			var gppCompatibilityChanged = GppCompatibility.Refresh();
 			PrepatcherState.Refresh();
 			var gridCompatibilityChanged = GridOptimizationCompat.Refresh();
@@ -65,7 +66,7 @@ namespace YaOpt.Patches
 			PawnGenerationIndexCompat.Refresh();
 			PawnGearRebuildCompat.Refresh();
 			PatchConflictDetector.Refresh();
-			if (!force && !gppCompatibilityChanged && !gridCompatibilityChanged &&
+			if (!force && !rloCompatibilityChanged && !gppCompatibilityChanged && !gridCompatibilityChanged &&
 				!pathfindingCompatibilityChanged && !YaOptGlobal.AnyOptionChanged())
 				return;
 

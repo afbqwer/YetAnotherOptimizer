@@ -69,6 +69,7 @@ namespace YaOpt
 		/// </summary>
 		private void ApplySettings()
 		{
+			RloCompatibility.Refresh();
 			Settings.ValidateOptions();
 			PrepatcherState.Refresh();
 
