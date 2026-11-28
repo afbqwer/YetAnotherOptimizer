@@ -400,8 +400,11 @@ namespace YaOpt.Helpers
 
 				if (!byProject.TryGetValue(project, out var list))
 				{
-					// A project created after the database snapshot: keep it working instead of dropping
-					// its defs; the patch simply will not serve a cached group for it.
+					// A project outside the database snapshot, e.g. one created by another mod after
+					// the fact. Such a def is already unsupported by the base game (no
+					// ResolveReferences, no short hash); keeping its entries here only avoids
+					// dropping the defs that point at it, and the patch will not serve a group for
+					// it.
 					byProject[project] = list = new List<Def>();
 				}
 

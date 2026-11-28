@@ -74,6 +74,18 @@ namespace YaOpt.Helpers
 		/// Queues one rebuild of the indexes. The constructor loop and the CallAll postfix both
 		/// report the end of the pass, so a second request while one is pending is dropped.
 		/// </summary>
+		/// <remarks>
+		/// The rebuild covers constructors that change the membership of an existing def's
+		/// <c>recipes</c>, <c>recipeUsers</c> or research prerequisite lists. Vanilla reads those
+		/// through lazily cached getters, so without the rebuild our snapshot, taken before the
+		/// first constructor, could be the stale one.
+		/// <para>
+		/// It is not a safety net for defs created during the pass. The base game calls
+		/// <see cref="Def.ResolveReferences" /> and hands out short hashes before the constructors
+		/// run, and <c>DefDatabase.Add</c> does neither, so a def added there is already broken
+		/// without us.
+		/// </para>
+		/// </remarks>
 		internal static void QueueRebuild(string source)
 		{
 			if (_rebuildQueued)
