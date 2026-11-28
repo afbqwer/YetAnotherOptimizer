@@ -43,8 +43,16 @@ namespace YaOpt.Helpers
 		internal static bool PrerequisitesPatched;
 		internal static bool GroupsPatched;
 
+		/// <summary>
+		/// How often the index is rebuilt because the database changed after startup. A mod that keeps
+		/// creating defs at runtime would otherwise re-index on every addition.
+		/// </summary>
+		private const int MaxLiveRebuilds = 4;
+
 		private static bool _built;
 		private static bool _stale;
+
+		private static int _liveRebuilds;
 
 		private static int _thingCount;
 		private static int _recipeCount;
@@ -61,11 +69,13 @@ namespace YaOpt.Helpers
 		///     out before the constructors run), but such defs are usable in game, and a recipe
 		///     created that way is invisible to an index built earlier in the pass.
 		///     <para>
-		///     The first mismatch drops the index once, which also clears every list we published into
-		///     a vanilla cache field, so the getters answer from vanilla until the rebuild. Dropping
-		///     here rather than per access keeps the steady state at five count comparisons and makes
-		///     the stale window cost nothing: afterwards the index is null and the getters return
-		///     before reaching this check.
+		///     A mismatch rebuilds the index instead of just dropping it: dropping alone would leave
+		///     every getter on the vanilla path for the rest of the session, so one def created at
+		///     runtime would cost the whole cache. The rebuild is skipped for the loads that already
+		///     queue one at the end of the constructor pass (those run while
+		///     <see cref="Current.ProgramState" /> is not <see cref="ProgramState.Playing" />), and is
+		///     capped by <see cref="MaxLiveRebuilds" /> so a mod that keeps adding defs cannot cause an
+		///     endless re-index.
 		///     </para>
 		/// </remarks>
 		internal static bool IsCurrent
@@ -75,24 +85,69 @@ namespace YaOpt.Helpers
 				if (!_built)
 					return false;
 
-				if (_recipeCount == DefDatabase<RecipeDef>.DefCount &&
-					_thingCount == DefDatabase<ThingDef>.DefCount &&
-					_projectCount == DefDatabase<ResearchProjectDef>.DefCount &&
-					_terrainCount == DefDatabase<TerrainDef>.DefCount &&
-					_ritualCount == DefDatabase<PsychicRitualDef>.DefCount)
-				{
+				if (MatchesDatabase())
 					return true;
-				}
 
 				if (!_stale)
 				{
 					_stale = true;
-					YaOptMod.Debug("Def lookup index dropped: the def database changed after it was built.");
-					Invalidate();
+					RebuildForChangedDatabase();
 				}
 
 				return false;
 			}
+		}
+
+		private static bool MatchesDatabase()
+		{
+			return _recipeCount == DefDatabase<RecipeDef>.DefCount &&
+				   _thingCount == DefDatabase<ThingDef>.DefCount &&
+				   _projectCount == DefDatabase<ResearchProjectDef>.DefCount &&
+				   _terrainCount == DefDatabase<TerrainDef>.DefCount &&
+				   _ritualCount == DefDatabase<PsychicRitualDef>.DefCount;
+		}
+
+		/// <summary>
+		/// Re-indexes the database after defs appeared or disappeared.
+		/// </summary>
+		/// <remarks>
+		/// Callable from a getter: the drop clears <c>_built</c> before any def is read again, so
+		/// <see cref="Build" /> cannot re-enter itself through the patched getters it calls.
+		/// </remarks>
+		private static void RebuildForChangedDatabase()
+		{
+			// During a load the constructor-pass postfix queues this rebuild anyway and the database is
+			// expected to grow there, so only drop: everything a getter published so far may be
+			// missing the defs that appeared since.
+			if (Current.ProgramState != ProgramState.Playing)
+			{
+				Invalidate();
+				return;
+			}
+
+			if (_liveRebuilds >= MaxLiveRebuilds)
+			{
+				YaOptMod.Warning("The def database keeps changing after startup, so the def lookup cache " +
+								 "is off for the rest of this session.");
+				return;
+			}
+
+			_liveRebuilds++;
+
+			// Drops the published lists and clears _built, which is also what keeps Build from
+			// returning early on the stale snapshot.
+			Invalidate();
+			Build("def database changed after startup");
+		}
+
+		/// <summary>
+		/// Clears the state that is scoped to one load. Called when the play data is cleared, so a new
+		/// game gets a fresh rebuild budget.
+		/// </summary>
+		internal static void ResetSessionState()
+		{
+			_liveRebuilds = 0;
+			_stale = false;
 		}
 
 		internal static void Invalidate()

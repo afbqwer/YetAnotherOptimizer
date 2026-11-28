@@ -34,7 +34,11 @@ namespace YaOpt.Patches.Early
 
 			if (!index.TryGetValue(__instance, out var recipes))
 			{
-				// A def created after the index was built must keep vanilla behaviour.
+				// The index holds every def that owns a recipe or is listed in one, so a miss means
+				// this def has none. Publishing the empty list keeps vanilla's full-database scan
+				// (every RecipeDef, each with a list Contains) out of the picture; without it most
+				// defs would never be served from the index at all.
+				__instance.allRecipesCached = new List<RecipeDef>();
 				return true;
 			}
 

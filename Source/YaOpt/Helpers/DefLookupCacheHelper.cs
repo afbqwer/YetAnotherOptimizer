@@ -98,6 +98,7 @@ namespace YaOpt.Helpers
 		internal static void InvalidateAll()
 		{
 			DefLookupIndex.Invalidate();
+			DefLookupIndex.ResetSessionState();
 			BiomeAnimalIndex.Invalidate();
 			_conflictsChecked = false;
 			_buildDone = false;

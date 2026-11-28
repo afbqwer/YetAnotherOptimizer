@@ -30,7 +30,7 @@ namespace YaOpt.Patches.Early
 			}
 
 			var index = DefLookupIndex.PrerequisitesByDef;
-			if (index == null)
+			if (index == null || !DefLookupIndex.IsCurrent)
 				return true;
 
 			__result = index;

@@ -31,7 +31,10 @@ namespace YaOpt.Patches.Early
 			}
 
 			var index = DefLookupIndex.UnlockedGroupsByProject;
-			if (index == null || !index.TryGetValue(rd, out var groups))
+			if (index == null || !DefLookupIndex.IsCurrent)
+				return true;
+
+			if (!index.TryGetValue(rd, out var groups))
 			{
 				// Unknown project: vanilla recomputes it (and falls back consistently through the
 				// def-level patch if that project is not part of the index).
