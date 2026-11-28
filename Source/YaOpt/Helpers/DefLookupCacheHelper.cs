@@ -33,6 +33,8 @@ namespace YaOpt.Helpers
 		/// </remarks>
 		private static bool _conflictsChecked;
 
+		private static bool _buildDone;
+
 		private static bool _rebuildQueued;
 
 		/// <summary>
@@ -68,8 +70,16 @@ namespace YaOpt.Helpers
 		/// Builds every enabled index. Called once per load, before the first
 		/// <c>[StaticConstructorOnStartup]</c> constructor runs.
 		/// </summary>
+		/// <remarks>
+		/// The Loading Progress hook calls this from its iterator, i.e. twice per constructor, for the
+		/// whole pass. The flag keeps that steady state down to one read instead of two option lookups
+		/// per call; <see cref="InvalidateAll" /> clears it so a rebuild still happens.
+		/// </remarks>
 		internal static void BuildAll(string source)
 		{
+			if (_buildDone)
+				return;
+
 			if (!_conflictsChecked)
 			{
 				CheckConflicts();
@@ -81,6 +91,8 @@ namespace YaOpt.Helpers
 
 			if (CanUse(YaOptGlobal.Settings.OptBiomeAnimalIndex))
 				BiomeAnimalIndex.Build();
+
+			_buildDone = true;
 		}
 
 		internal static void InvalidateAll()
@@ -88,6 +100,7 @@ namespace YaOpt.Helpers
 			DefLookupIndex.Invalidate();
 			BiomeAnimalIndex.Invalidate();
 			_conflictsChecked = false;
+			_buildDone = false;
 
 			// A queued rebuild that never ran (its events were cleared) must not swallow the next
 			// request: the indexes are invalid and the getters are already falling back to vanilla.
