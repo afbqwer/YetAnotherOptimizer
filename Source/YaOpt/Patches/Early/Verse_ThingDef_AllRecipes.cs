@@ -26,17 +26,8 @@ namespace YaOpt.Patches.Early
 				return true;
 
 			var index = DefLookupIndex.ByDef;
-			if (index == null)
+			if (index == null || !DefLookupIndex.IsCurrent)
 				return true;
-
-			if (!DefLookupIndex.IsCurrent)
-			{
-				// A def was added or removed after the index was built, so a list we filled from it
-				// may be missing the newer entries. Drop it and let vanilla compute; the rebuild at
-				// the end of the constructor pass publishes a current index again.
-				__instance.allRecipesCached = null;
-				return true;
-			}
 
 			if (__instance.allRecipesCached != null)
 				return true;

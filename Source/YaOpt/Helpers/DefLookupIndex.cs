@@ -44,6 +44,7 @@ namespace YaOpt.Helpers
 		internal static bool GroupsPatched;
 
 		private static bool _built;
+		private static bool _stale;
 
 		private static int _thingCount;
 		private static int _recipeCount;
@@ -52,23 +53,47 @@ namespace YaOpt.Helpers
 		private static int _ritualCount;
 
 		/// <summary>
-		///     True while the def database still holds the defs the index was built from.
+		///     True while the published index still matches the def database.
 		/// </summary>
 		/// <remarks>
 		///     A mod may create defs from a static constructor and resolve their references by hand.
 		///     The base game does not support that (reference resolution and short hashes are handed
 		///     out before the constructors run), but such defs are usable in game, and a recipe
-		///     created that way is invisible to an index built earlier in the pass. When the counts
-		///     no longer match, the getters drop the list we published and let vanilla compute the
-		///     answer until the rebuild re-indexes the final database.
+		///     created that way is invisible to an index built earlier in the pass.
+		///     <para>
+		///     The first mismatch drops the index once, which also clears every list we published into
+		///     a vanilla cache field, so the getters answer from vanilla until the rebuild. Dropping
+		///     here rather than per access keeps the steady state at five count comparisons and makes
+		///     the stale window cost nothing: afterwards the index is null and the getters return
+		///     before reaching this check.
+		///     </para>
 		/// </remarks>
-		internal static bool IsCurrent =>
-			_built &&
-			_recipeCount == DefDatabase<RecipeDef>.DefCount &&
-			_thingCount == DefDatabase<ThingDef>.DefCount &&
-			_projectCount == DefDatabase<ResearchProjectDef>.DefCount &&
-			_terrainCount == DefDatabase<TerrainDef>.DefCount &&
-			_ritualCount == DefDatabase<PsychicRitualDef>.DefCount;
+		internal static bool IsCurrent
+		{
+			get
+			{
+				if (!_built)
+					return false;
+
+				if (_recipeCount == DefDatabase<RecipeDef>.DefCount &&
+					_thingCount == DefDatabase<ThingDef>.DefCount &&
+					_projectCount == DefDatabase<ResearchProjectDef>.DefCount &&
+					_terrainCount == DefDatabase<TerrainDef>.DefCount &&
+					_ritualCount == DefDatabase<PsychicRitualDef>.DefCount)
+				{
+					return true;
+				}
+
+				if (!_stale)
+				{
+					_stale = true;
+					YaOptMod.Debug("Def lookup index dropped: the def database changed after it was built.");
+					Invalidate();
+				}
+
+				return false;
+			}
+		}
 
 		internal static void Invalidate()
 		{
@@ -139,6 +164,7 @@ namespace YaOpt.Helpers
 					nameof(ResearchPrerequisitesUtility.UnlockedDefsGroupedByPrerequisites)));
 
 				_built = true;
+				_stale = false;
 				_thingCount = thingDefs.Count;
 				_recipeCount = recipes.Count;
 				_projectCount = DefDatabase<ResearchProjectDef>.DefCount;
