@@ -18,11 +18,8 @@
 	</modDependencies>
 	<loadAfter>
 		<li>brrainz.harmony</li>
-	</loadAfter>
-	<forceLoadBefore>
 		<li>ludeon.rimworld</li>
-		<li>wowgag.guiperformancepatch</li>
-	</forceLoadBefore>
+	</loadAfter>
 	<description>
 [b]Yet another Optimizer[/b]
 YetAnotherOptimizer (YaOpt) is a performance optimization mod for RimWorld. It uses Harmony patches and targeted caching to improve FPS and TPS, keeping large late-game colonies running smoothly. All optimizations can be toggled and adjusted individually by category in the in-game mod settings.
