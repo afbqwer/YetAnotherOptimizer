@@ -261,6 +261,14 @@ namespace YaOpt.Helpers
 		/// beyond the maximum distance. <c>StealAIUtility.GetValue</c> is the known priority getter on
 		/// the hot steal scan; arbitrary delegates passed by other callers cannot be enumerated here.
 		/// </summary>
+		/// <remarks>
+		/// <c>includeAll</c> stays false on purpose for the getter. A postfix or a later prefix that
+		/// only rescales the returned value cannot make an out-of-range Thing selectable, because the
+		/// distance bound rejects it before any value is compared; only a transpiler or a
+		/// short-circuiting prefix can change which Things are considered or add side effects. Do not
+		/// raise this to <c>true</c> to match the body-replacing checks elsewhere in this file - those
+		/// discard the whole method, this one only skips calls for Things that cannot be selected.
+		/// </remarks>
 		private static void CheckRegionProcessorPriorityDistFilter()
 		{
 			Check(nameof(YaOptSettings.OptRegionProcessorPriorityDistFilter), includeAll: false,

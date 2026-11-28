@@ -23,6 +23,13 @@ namespace YaOpt.Helpers
 	/// vanilla call chain, including any foreign patches on that method.
 	/// </para>
 	/// <para>
+	/// Both bounds compare with <c>&gt;=</c> while vanilla tests <c>&lt;</c> under <c>bge.un</c>, which
+	/// also branches when the comparison is unordered. A NaN bound therefore makes vanilla reject every
+	/// Thing while this guard prunes nothing, so the guard can under-prune but never over-prune. That
+	/// asymmetry is deliberate: it is the one place where this check is not literally the negation of
+	/// the vanilla test, and it always errs towards vanilla behavior.
+	/// </para>
+	/// <para>
 	/// Both option states are cached by <see cref="Configure"/> during the patch pass, so the hot path
 	/// only reads two booleans.
 	/// </para>
@@ -34,6 +41,15 @@ namespace YaOpt.Helpers
 
 		private static bool _filterPrioritized;
 
+		/// <summary>
+		/// Records the two option states for the hot path.
+		/// </summary>
+		/// <remarks>
+		/// Must be called from the patch's <c>Prepare</c>, which Harmony always runs before the
+		/// transpiler. Both fields are written unconditionally, so a value from an earlier patch pass
+		/// cannot survive a re-patch. Do not make either write conditional: a guard that is installed
+		/// with a stale <c>false</c> would silently fall back to vanilla without any log line.
+		/// </remarks>
 		internal static void Configure(bool filterUnprioritized, bool filterPrioritized)
 		{
 			_filterUnprioritized = filterUnprioritized;
@@ -63,6 +79,8 @@ namespace YaOpt.Helpers
 				return true;
 
 			// Mirrors the negation of `(num > bestPrio || num2 < closestDistSquared)` with num = 0f.
+			// Vanilla emits bgt.s for the first clause and bge.un.s for the second, so with num = 0
+			// the rejection is exactly `bestPrio >= 0 && !(num2 < closestDistSquared)`.
 			// Using bestPrio rather than closestThing keeps the guard exact even if a caller seeds
 			// the processor with a non-default bestPrio or closestThing.
 			if (processor.bestPrio >= 0f && distanceSquared >= processor.closestDistSquared)
