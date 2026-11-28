@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using HarmonyLib;
 using Verse;
 using YaOpt.Helpers;
@@ -11,9 +10,9 @@ namespace YaOpt.Patches.Early
 	/// every access allocates an iterator and scans the whole ThingDef database.
 	/// </summary>
 	/// <remarks>
-	/// The early prefix runs before the lazy cache in
-	/// <see cref="Patches.Verse_RecipeDef_AllRecipeUsers" />, so when this option is active the
-	/// index wins and that patch falls back to vanilla for recipes missing from the index.
+	/// The composition still reads <c>recipeUsers</c> live, so only the database scan is cached. The
+	/// early prefix runs before the lazy cache in <see cref="Patches.Verse_RecipeDef_AllRecipeUsers" />,
+	/// so when this option is active the index wins and that patch is skipped.
 	/// </remarks>
 	/// <seealso cref="YaOptSettings.OptDefLookupCache" />
 	[HarmonyPatch(typeof(RecipeDef), nameof(RecipeDef.AllRecipeUsers), MethodType.Getter)]
@@ -31,10 +30,11 @@ namespace YaOpt.Patches.Early
 			if (!DefLookupCacheHelper.CanUse(YaOptGlobal.Settings.OptDefLookupCache))
 				return true;
 
-			var index = DefLookupIndex.UsersByRecipe;
-			if (index == null || !DefLookupIndex.IsCurrent)
+			if (DefLookupIndex.UsersByRecipe == null || !DefLookupIndex.RecipeIndexCurrent)
 				return true;
-			if (!index.TryGetValue(__instance, out ReadOnlyCollection<ThingDef> users))
+
+			var users = DefLookupIndex.BuildRecipeUsers(__instance);
+			if (users == null)
 				return true;
 
 			__result = users;

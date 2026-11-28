@@ -26,7 +26,7 @@ namespace YaOpt.Patches.Early
 				return true;
 
 			var index = DefLookupIndex.DefsByProject;
-			if (index == null || !DefLookupIndex.IsCurrent)
+			if (index == null || !DefLookupIndex.ResearchIndexCurrent)
 				return true;
 
 			if (__instance.cachedUnlockedDefs != null)

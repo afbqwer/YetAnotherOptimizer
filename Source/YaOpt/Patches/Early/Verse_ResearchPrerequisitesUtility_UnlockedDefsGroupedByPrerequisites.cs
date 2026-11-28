@@ -31,7 +31,7 @@ namespace YaOpt.Patches.Early
 			}
 
 			var index = DefLookupIndex.UnlockedGroupsByProject;
-			if (index == null || !DefLookupIndex.IsCurrent)
+			if (index == null || !DefLookupIndex.ResearchIndexCurrent)
 				return true;
 
 			if (!index.TryGetValue(rd, out var groups))

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
@@ -21,10 +21,21 @@ namespace YaOpt.Helpers
 	/// </remarks>
 	internal static class DefLookupIndex
 	{
-		/// <summary>Def -> recipes, i.e. what ThingDef.AllRecipes computes.</summary>
+		/// <summary>
+		/// Def -> the recipes whose <c>recipeUsers</c> name it, i.e. the part of
+		/// <see cref="ThingDef.AllRecipes" /> that needs a scan of the recipe database.
+		/// </summary>
+		/// <remarks>
+		/// The def's own <c>recipes</c> are deliberately not cached: they live on the def, so reading
+		/// them costs nothing and stays correct when a mod appends a generated recipe to them.
+		/// </remarks>
 		internal static Dictionary<ThingDef, List<RecipeDef>> ByDef;
 
 		/// <summary>Recipe -> users, i.e. what RecipeDef.AllRecipeUsers computes.</summary>
+		/// <remarks>
+		/// The values wrap <see cref="_userLists" />, so appending there also grows what callers of
+		/// the getter received earlier.
+		/// </remarks>
 		internal static Dictionary<RecipeDef, ReadOnlyCollection<ThingDef>> UsersByRecipe;
 
 		/// <summary>Def -> projects unlocking it, i.e. what ComputeResearchPrerequisites computes.</summary>
@@ -60,32 +71,58 @@ namespace YaOpt.Helpers
 		private static int _terrainCount;
 		private static int _ritualCount;
 
+		/// <summary>Mutable lists behind <see cref="UsersByRecipe" />.</summary>
+		private static Dictionary<RecipeDef, List<ThingDef>> _userLists;
+
 		/// <summary>
-		///     True while the published index still matches the def database.
+		/// Set when a foreign patch answers <c>ThingDef.AllRecipes</c>. <see cref="ByDef" /> then holds
+		/// that patch's complete output, which cannot be extended by appending to it.
+		/// </summary>
+		private static bool _recipesComposed;
+
+		/// <summary>
+		/// Set when a foreign patch answers <c>RecipeDef.AllRecipeUsers</c>. <see cref="UsersByRecipe" />
+		/// then holds that patch's complete output and <see cref="_userLists" /> is not built.
+		/// </summary>
+		private static bool _usersComposed;
+
+		/// <summary>
+		/// Set when something the research index covers changed after it was built. The recipe half
+		/// stays usable until the next full build.
+		/// </summary>
+		private static bool _researchStale;
+
+		/// <summary>
+		///     Whether <see cref="ByDef" /> and <see cref="UsersByRecipe" /> still describe the database.
 		/// </summary>
 		/// <remarks>
-		///     A mod may create defs from a static constructor and resolve their references by hand.
-		///     The base game does not support that (reference resolution and short hashes are handed
-		///     out before the constructors run), but such defs are usable in game, and a recipe
-		///     created that way is invisible to an index built earlier in the pass.
+		///     A mod may create <see cref="RecipeDef" />s or <see cref="ThingDef" />s after the index was
+		///     built. That is what happens during the constructor pass, which is also where mods read
+		///     these lookups, so dropping the index there removes the cache for the whole pass - the one
+		///     place it is worth the most. Growth is appended instead: <see cref="DefDatabase{T}.Add" />
+		///     appends and assigns <see cref="Def.index" />, so the new entries are the tail of each list.
 		///     <para>
-		///     A mismatch rebuilds the index instead of just dropping it: dropping alone would leave
-		///     every getter on the vanilla path for the rest of the session, so one def created at
-		///     runtime would cost the whole cache. The rebuild is skipped for the loads that already
-		///     queue one at the end of the constructor pass (those run while
-		///     <see cref="Current.ProgramState" /> is not <see cref="ProgramState.Playing" />), and is
-		///     capped by <see cref="MaxLiveRebuilds" /> so a mod that keeps adding defs cannot cause an
-		///     endless re-index.
+		///     What a tail append cannot express - a removal, a reload, a foreign patch composing the
+		///     results itself - falls back to a rebuild.
 		///     </para>
 		/// </remarks>
-		internal static bool IsCurrent
+		internal static bool RecipeIndexCurrent
 		{
 			get
 			{
 				if (!_built)
 					return false;
 
-				if (MatchesDatabase())
+				if (RecipeCountsMatch())
+				{
+					// Only the research side moved, so the recipe lists are still exact.
+					if (!ResearchCountsMatch())
+						_researchStale = true;
+
+					return true;
+				}
+
+				if (TryAppendNewDefs())
 					return true;
 
 				if (!_stale)
@@ -98,17 +135,252 @@ namespace YaOpt.Helpers
 			}
 		}
 
-		private static bool MatchesDatabase()
+		/// <summary>
+		///     Whether the research half of the index still describes the database.
+		/// </summary>
+		/// <remarks>
+		///     Kept apart from <see cref="RecipeIndexCurrent" /> so a change the research index cannot
+		///     absorb, such as a new <see cref="TerrainDef" />, does not take the recipe cache down with it.
+		/// </remarks>
+		internal static bool ResearchIndexCurrent
+		{
+			get
+			{
+				if (_built && !_researchStale && RecipeCountsMatch() && ResearchCountsMatch())
+					return true;
+
+				// During a load the rebuild queued at the end of the constructor pass covers this.
+				if (Current.ProgramState == ProgramState.Playing && !_stale)
+				{
+					_stale = true;
+					RebuildForChangedDatabase();
+				}
+
+				return false;
+			}
+		}
+
+		/// <summary>
+		/// Composes <see cref="ThingDef.AllRecipes" /> for a def: its own recipes first, then the ones
+		/// whose <c>recipeUsers</c> name it, both in vanilla order.
+		/// </summary>
+		internal static List<RecipeDef> BuildRecipes(ThingDef def)
+		{
+			// A foreign patch owns the answer, so the index holds its complete output for the defs it
+			// returned and nothing can be appended to it.
+			if (_recipesComposed)
+				return ByDef.TryGetValue(def, out var patched) ? new List<RecipeDef>(patched) : new List<RecipeDef>();
+
+			var own = def.recipes;
+			var match = ByDef.TryGetValue(def, out var list) ? list : null;
+			var recipes = new List<RecipeDef>((own?.Count ?? 0) + (match?.Count ?? 0));
+
+			// Read from the def, not from a snapshot: a mod may have appended a generated recipe since
+			// the index was built.
+			if (own != null)
+				recipes.AddRange(own);
+			if (match != null)
+				recipes.AddRange(match);
+
+			return recipes;
+		}
+
+		/// <summary>
+		/// Composes <see cref="RecipeDef.AllRecipeUsers" />: the recipe's own <c>recipeUsers</c> first,
+		/// then the defs whose <c>recipes</c> name it, in vanilla order.
+		/// </summary>
+		/// <returns>Null when the index does not cover this recipe, so vanilla has to answer.</returns>
+		internal static IEnumerable<ThingDef> BuildRecipeUsers(RecipeDef recipe)
+		{
+			// A foreign patch owns the answer; the index holds its complete output.
+			if (_usersComposed)
+				return UsersByRecipe != null && UsersByRecipe.TryGetValue(recipe, out var patched) ? patched : null;
+
+			if (_userLists == null || !_userLists.TryGetValue(recipe, out var scanned))
+				return null;
+
+			var source = recipe.recipeUsers;
+			var users = new List<ThingDef>((source?.Count ?? 0) + scanned.Count);
+
+			// Read from the recipe, not from a snapshot: a mod may have added a user since the index
+			// was built. Duplicates are kept, as vanilla yields them.
+			if (source != null)
+				users.AddRange(source);
+			users.AddRange(scanned);
+
+			return users;
+		}
+
+		private static bool RecipeCountsMatch()
 		{
 			return _recipeCount == DefDatabase<RecipeDef>.DefCount &&
-				   _thingCount == DefDatabase<ThingDef>.DefCount &&
-				   _projectCount == DefDatabase<ResearchProjectDef>.DefCount &&
+				   _thingCount == DefDatabase<ThingDef>.DefCount;
+		}
+
+		private static bool ResearchCountsMatch()
+		{
+			return _projectCount == DefDatabase<ResearchProjectDef>.DefCount &&
 				   _terrainCount == DefDatabase<TerrainDef>.DefCount &&
 				   _ritualCount == DefDatabase<PsychicRitualDef>.DefCount;
 		}
 
 		/// <summary>
-		/// Re-indexes the database after defs appeared or disappeared.
+		/// Indexes the defs that appeared since the last build, in place.
+		/// </summary>
+		/// <remarks>
+		/// Appending keeps <see cref="Build" /> order intact, which is what the getters rely on:
+		/// <c>ThingDef.AllRecipes</c> lists the def's own recipes first and then the recipes whose
+		/// <c>recipeUsers</c> name it, both in database order, and <c>RecipeDef.AllRecipeUsers</c> lists
+		/// <c>recipeUsers</c> first and then the defs that name the recipe. New defs are last in the
+		/// database, so appending reproduces that order.
+		/// <para>
+		/// Only growth is handled. A link created between two defs that already existed - an existing
+		/// recipe added to an existing def's own list, or an existing def added to an existing
+		/// recipe's users - is not visible here: it changes no count and neither getter checks a
+		/// version. Vanilla has the same blind spot once its per-def cache is filled, so this is no
+		/// worse than no cache, but a rebuild is the only thing that picks such a link up.
+		/// </para>
+		/// </remarks>
+		/// <returns>False when the change cannot be appended and a rebuild is required.</returns>
+		private static bool TryAppendNewDefs()
+		{
+			// A foreign patch produced these lists, so they are its output, not a raw database view.
+			if (_recipesComposed || ByDef == null || UsersByRecipe == null || _userLists == null)
+				return false;
+
+			var thingDefs = DefDatabase<ThingDef>.AllDefsListForReading;
+			var recipes = DefDatabase<RecipeDef>.AllDefsListForReading;
+			var things = thingDefs.Count;
+			var recipeCount = recipes.Count;
+
+			// A removal renumbers every def, so only growth can be appended.
+			if (things < _thingCount || recipeCount < _recipeCount)
+				return false;
+
+			if (!ResearchCountsMatch())
+				_researchStale = true;
+
+			if (things == _thingCount && recipeCount == _recipeCount)
+				return true;
+
+			try
+			{
+				var seen = new HashSet<ThingDef>();
+
+				// 1) A new def that claims an existing recipe becomes one of its users. The def's own
+				//    list is not indexed at all - AllRecipes reads it live - so nothing else is needed.
+				for (var i = _thingCount; i < things; i++)
+				{
+					var def = thingDefs[i];
+					var own = def.recipes;
+					if (own != null && own.Count > 0)
+					{
+						for (var j = 0; j < own.Count; j++)
+						{
+							var recipe = own[j];
+
+							// A recipe that is not in the index either was created just now, and step 3
+							// covers it, or was never added to the database, where vanilla answers.
+							if (recipe != null && _userLists.TryGetValue(recipe, out var users) &&
+								!users.Contains(def))
+								users.Add(def);
+						}
+					}
+
+					if (def.researchPrerequisites != null || def.plant?.sowResearchPrerequisites != null)
+						_researchStale = true;
+				}
+
+				// 2) Existing recipes whose recipeUsers already named one of the new defs. Skipped
+				//    when no def is new: a recipe alone cannot add itself to an existing def's list.
+				if (things > _thingCount)
+				{
+					for (var i = 0; i < _recipeCount; i++)
+					{
+						var recipe = recipes[i];
+						var users = recipe.recipeUsers;
+						if (users == null || users.Count == 0)
+							continue;
+
+						for (var j = 0; j < users.Count; j++)
+						{
+							var def = users[j];
+							if (def == null || def.index < _thingCount || !seen.Add(def))
+								continue;
+
+							if (!ByDef.TryGetValue(def, out var list))
+								ByDef[def] = list = new List<RecipeDef>();
+							list.Add(recipe);
+						}
+
+						seen.Clear();
+					}
+				}
+
+				// 3) The new recipes: their user half is read live, so only the scanned half and the
+				//    per-def match lists are indexed.
+				for (var i = _recipeCount; i < recipeCount; i++)
+				{
+					var recipe = recipes[i];
+					var source = recipe.recipeUsers;
+					var users = new List<ThingDef>();
+					seen.Clear();
+
+					if (source != null)
+					{
+						for (var j = 0; j < source.Count; j++)
+						{
+							var def = source[j];
+							if (def == null || !seen.Add(def))
+								continue;
+
+							if (!ByDef.TryGetValue(def, out var list))
+								ByDef[def] = list = new List<RecipeDef>();
+							list.Add(recipe);
+
+							// A list already published for this def has to grow as well, or vanilla
+							// keeps returning it without the new recipe.
+							var published = def.allRecipesCached;
+							if (published != null && !published.Contains(recipe))
+								published.Add(recipe);
+						}
+					}
+
+					// Vanilla appends every def whose own recipes name this one, in database order and
+					// without deduplicating against recipeUsers, so a def can appear twice. A generated
+					// recipe is usually attached this way rather than through recipeUsers.
+					for (var k = 0; k < things; k++)
+					{
+						var def = thingDefs[k];
+						var own = def.recipes;
+						if (own == null || own.Count == 0 || !own.Contains(recipe))
+							continue;
+
+						users.Add(def);
+					}
+
+					_userLists[recipe] = users;
+					UsersByRecipe[recipe] = users.AsReadOnly();
+
+					if (recipe.researchPrerequisite != null || recipe.researchPrerequisites != null)
+						_researchStale = true;
+				}
+
+				_recipeCount = recipeCount;
+				_thingCount = things;
+				_stale = false;
+				return true;
+			}
+			catch (Exception exception)
+			{
+				Invalidate();
+				YaOptMod.Error($"Failed to append new defs to the lookup index:\n{exception}");
+				return false;
+			}
+		}
+
+		/// <summary>
+		/// Rebuilds the index after a change <see cref="TryAppendNewDefs" /> could not absorb.
 		/// </summary>
 		/// <remarks>
 		/// Callable from a getter: the drop clears <c>_built</c> before any def is read again, so
@@ -116,9 +388,8 @@ namespace YaOpt.Helpers
 		/// </remarks>
 		private static void RebuildForChangedDatabase()
 		{
-			// During a load the constructor-pass postfix queues this rebuild anyway and the database is
-			// expected to grow there, so only drop: everything a getter published so far may be
-			// missing the defs that appeared since.
+			// During a load the constructor-pass postfix queues a rebuild anyway, and there the drop
+			// alone is the safe answer: everything published so far may predate the change.
 			if (Current.ProgramState != ProgramState.Playing)
 			{
 				Invalidate();
@@ -148,6 +419,7 @@ namespace YaOpt.Helpers
 		{
 			_liveRebuilds = 0;
 			_stale = false;
+			_researchStale = false;
 		}
 
 		internal static void Invalidate()
@@ -155,6 +427,9 @@ namespace YaOpt.Helpers
 			_built = false;
 			ByDef = null;
 			UsersByRecipe = null;
+			_userLists = null;
+			_recipesComposed = false;
+			_usersComposed = false;
 			PrerequisitesByDef = null;
 			DefsByProject = null;
 			UnlockedGroupsByProject = null;
@@ -199,16 +474,29 @@ namespace YaOpt.Helpers
 			{
 				var stopwatch = Stopwatch.StartNew();
 				var recipeIndex = BuildRecipeIndexes(thingDefs, recipes);
-				ByDef = PatchConflictGuard.HasForeignPatch(AccessTools.PropertyGetter(
-						typeof(ThingDef), nameof(ThingDef.AllRecipes)))
-					? ComposeRecipeResults(thingDefs, recipeIndex.ByDef)
-					: recipeIndex.ByDef;
-				UsersByRecipe = PatchConflictGuard.HasForeignPatch(AccessTools.PropertyGetter(
-						typeof(RecipeDef), nameof(RecipeDef.AllRecipeUsers)))
-					? ComposeRecipeUserResults(recipes, recipeIndex.UsersByRecipe)
-					: Wrap(recipeIndex.UsersByRecipe);
 
-				var research = BuildResearchIndexes(thingDefs, recipes, UsersByRecipe);
+				var recipesPatched = PatchConflictGuard.HasForeignPatch(AccessTools.PropertyGetter(
+					typeof(ThingDef), nameof(ThingDef.AllRecipes)));
+				var usersPatched = PatchConflictGuard.HasForeignPatch(AccessTools.PropertyGetter(
+					typeof(RecipeDef), nameof(RecipeDef.AllRecipeUsers)));
+
+				ByDef = recipesPatched ? ComposeRecipeResults(thingDefs, recipeIndex.ByDef) : recipeIndex.ByDef;
+				if (usersPatched)
+				{
+					UsersByRecipe = ComposeRecipeUserResults(recipes, recipeIndex.UsersByRecipe);
+					_userLists = null;
+				}
+				else
+				{
+					// Kept so a def created later can be appended to the list a caller already holds.
+					_userLists = recipeIndex.UsersByRecipe;
+					UsersByRecipe = Wrap(_userLists);
+				}
+
+				_recipesComposed = recipesPatched;
+				_usersComposed = usersPatched;
+
+				var research = BuildResearchIndexes(thingDefs, recipes);
 				PrerequisitesByDef = research.PrerequisitesByDef;
 				DefsByProject = research.DefsByProject;
 				UnlockedGroupsByProject = research.Groups;
@@ -220,6 +508,7 @@ namespace YaOpt.Helpers
 
 				_built = true;
 				_stale = false;
+				_researchStale = false;
 				_thingCount = thingDefs.Count;
 				_recipeCount = recipes.Count;
 				_projectCount = DefDatabase<ResearchProjectDef>.DefCount;
@@ -269,33 +558,12 @@ namespace YaOpt.Helpers
 				}
 			}
 
-			// ThingDef.recipes comes first in vanilla and is not deduplicated against recipeUsers.
-			foreach (var def in thingDefs)
-			{
-				var own = def.recipes;
-				if (own == null || own.Count == 0)
-					continue;
-
-				if (!index.TryGetValue(def, out var list))
-					index[def] = list = new List<RecipeDef>();
-
-				list.InsertRange(0, own);
-			}
-
 			// RecipeDef.AllRecipeUsers has no cache in vanilla; it yields recipeUsers and then scans
-			// the whole ThingDef database on every access. Cache the composed result instead.
+			// the whole ThingDef database on every access. Cache the scanned half only: recipeUsers
+			// lives on the recipe and is read live by the getter.
 			var usersByRecipeLists = new Dictionary<RecipeDef, List<ThingDef>>(recipes.Count);
 			foreach (var recipe in recipes)
-			{
-				var list = new List<ThingDef>();
-				if (recipe.recipeUsers != null)
-				{
-					// Vanilla yields every entry, duplicates included.
-					list.AddRange(recipe.recipeUsers);
-				}
-
-				usersByRecipeLists[recipe] = list;
-			}
+				usersByRecipeLists[recipe] = new List<ThingDef>();
 
 			var usedRecipes = new HashSet<RecipeDef>();
 			foreach (var def in thingDefs)
@@ -350,8 +618,17 @@ namespace YaOpt.Helpers
 			var result = new Dictionary<ThingDef, List<RecipeDef>>(raw.Count);
 			foreach (var def in thingDefs)
 			{
-				var recipes = raw.TryGetValue(def, out var cached) ? cached : null;
-				def.allRecipesCached = recipes == null ? new List<RecipeDef>() : new List<RecipeDef>(recipes);
+				var own = def.recipes;
+				var match = raw.TryGetValue(def, out var cached) ? cached : null;
+				var seeded = new List<RecipeDef>((own?.Count ?? 0) + (match?.Count ?? 0));
+				if (own != null)
+					seeded.AddRange(own);
+				if (match != null)
+					seeded.AddRange(match);
+
+				// Seed the vanilla field with the raw answer, then run the fully patched getter once
+				// so the stored list is what vanilla would have returned.
+				def.allRecipesCached = seeded;
 				var patched = def.AllRecipes;
 				var copy = patched == null ? new List<RecipeDef>() : new List<RecipeDef>(patched);
 				def.allRecipesCached = copy;
@@ -384,8 +661,7 @@ namespace YaOpt.Helpers
 			Dictionary<Def, List<ResearchProjectDef>> PrerequisitesByDef,
 			Dictionary<ResearchProjectDef, List<Def>> DefsByProject,
 			Dictionary<ResearchProjectDef, List<Pair<UnlockedHeader, List<Def>>>> Groups) BuildResearchIndexes(
-				List<ThingDef> thingDefs, List<RecipeDef> recipes,
-				Dictionary<RecipeDef, ReadOnlyCollection<ThingDef>> usersByRecipe)
+				List<ThingDef> thingDefs, List<RecipeDef> recipes)
 		{
 			var projects = DefDatabase<ResearchProjectDef>.AllDefsListForReading;
 			var byProject = new Dictionary<ResearchProjectDef, List<Def>>(projects.Count);
@@ -435,7 +711,7 @@ namespace YaOpt.Helpers
 			// Vanilla only checks the list field for surgery recipes, not researchPrerequisite.
 			foreach (var recipe in recipes)
 			{
-				if (recipe.researchPrerequisites == null || !IsSurgery(recipe, usersByRecipe))
+				if (recipe.researchPrerequisites == null || !IsSurgery(recipe))
 					continue;
 
 				foreach (var project in recipe.researchPrerequisites)
@@ -543,18 +819,28 @@ namespace YaOpt.Helpers
 		}
 
 		/// <summary>
-		///     Same rule as RecipeDef.IsSurgery, but based on the already-built AllRecipeUsers lists so
-		///     building the research index never falls back to the vanilla full-database scan.
+		///     Same rule as <see cref="RecipeDef.IsSurgery" />, but answered from <c>recipeUsers</c> and the
+		///     scanned half, so building the research index never falls back to the vanilla
+		///     full-database scan.
 		/// </summary>
-		private static bool IsSurgery(RecipeDef recipe,
-			Dictionary<RecipeDef, ReadOnlyCollection<ThingDef>> usersByRecipe)
+		private static bool IsSurgery(RecipeDef recipe)
 		{
-			if (!usersByRecipe.TryGetValue(recipe, out var users))
+			var source = recipe.recipeUsers;
+			if (source != null)
+			{
+				for (var i = 0; i < source.Count; i++)
+				{
+					if (source[i] != null && source[i].category == ThingCategory.Pawn)
+						return true;
+				}
+			}
+
+			if (_userLists == null || !_userLists.TryGetValue(recipe, out var scanned))
 				return false;
 
-			for (var i = 0; i < users.Count; i++)
+			for (var i = 0; i < scanned.Count; i++)
 			{
-				if (users[i] != null && users[i].category == ThingCategory.Pawn)
+				if (scanned[i] != null && scanned[i].category == ThingCategory.Pawn)
 					return true;
 			}
 
