@@ -278,7 +278,7 @@ namespace YaOpt.Settings
 					sb.Append(" <color=#FF9020>[!]</color>");
 				label = sb.ToString();
 			}
-			var enabled = option._enabled;
+			var enabled = option.Enabled;
 			// Only a hard ban locks the checkbox; a detected patch only lowers the default.
 			var disabledByDef = option.IsLockedOff ||
 								(hasConflict && conflictKind == ConflictKind.Ban);
