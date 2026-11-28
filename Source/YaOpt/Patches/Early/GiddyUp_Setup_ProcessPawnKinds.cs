@@ -14,7 +14,7 @@ namespace YaOpt.Patches.Early
 	{
 		internal static bool Patch(Harmony harmony)
 		{
-			if (!DefLookupCacheHelper.CanUse(YaOptGlobal.Settings.OptGiddyUpOffsetCache))
+			if (!DefLookupCacheHelper.CanInstall(YaOptGlobal.Settings.OptGiddyUpOffsetCache))
 				return true;
 
 			return GiddyUpOffsetCache.Install(harmony);

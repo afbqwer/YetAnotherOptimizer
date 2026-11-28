@@ -14,7 +14,7 @@ namespace YaOpt.Patches.Early
 	{
 		internal static bool Patch(Harmony harmony)
 		{
-			if (!DefLookupCacheHelper.CanUse(YaOptGlobal.Settings.OptExosuitXmlFast))
+			if (!DefLookupCacheHelper.CanInstall(YaOptGlobal.Settings.OptExosuitXmlFast))
 				return true;
 
 			return ExosuitXmlBackCompatFast.Install(harmony);

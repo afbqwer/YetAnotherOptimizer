@@ -35,9 +35,31 @@ namespace YaOpt.Helpers
 
 		private static bool _rebuildQueued;
 
+		/// <summary>
+		/// Whether a patch may serve results for <paramref name="option" /> right now.
+		/// </summary>
+		/// <remarks>
+		/// Callers run on getters that are hit during normal gameplay, so this must stay free of
+		/// string lookups: the option state is the only input, and reading it is a handful of field
+		/// and flag checks.
+		/// </remarks>
 		internal static bool CanUse(OptimizationOption option)
 		{
-			return option != null && option.Enabled && !YaOptGlobal.HasMod(DuplicateProviderModId);
+			return option != null && option.Enabled;
+		}
+
+		/// <summary>
+		/// Whether an optimization may be installed at all.
+		/// </summary>
+		/// <remarks>
+		/// Adds the duplicate-provider check, which cannot change once the mod list is known, so it
+		/// belongs to patch installation and not to the getters. Runtime callers do not need it: a
+		/// present duplicate provider hard-bans the options in <see cref="CheckConflicts" />, and the
+		/// indexes are invalidated, which every getter already treats as "fall back to vanilla".
+		/// </remarks>
+		internal static bool CanInstall(OptimizationOption option)
+		{
+			return CanUse(option) && !YaOptGlobal.HasMod(DuplicateProviderModId);
 		}
 
 		/// <summary>
@@ -52,10 +74,10 @@ namespace YaOpt.Helpers
 				_conflictsChecked = true;
 			}
 
-			if (CanUse(YaOptGlobal.Settings.OptDefLookupCache))
+			if (CanInstall(YaOptGlobal.Settings.OptDefLookupCache))
 				DefLookupIndex.Build(source);
 
-			if (CanUse(YaOptGlobal.Settings.OptBiomeAnimalIndex))
+			if (CanInstall(YaOptGlobal.Settings.OptBiomeAnimalIndex))
 				BiomeAnimalIndex.Build();
 		}
 
