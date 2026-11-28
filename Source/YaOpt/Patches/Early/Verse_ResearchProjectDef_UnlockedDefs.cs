@@ -25,11 +25,23 @@ namespace YaOpt.Patches.Early
 			if (!DefLookupCacheHelper.CanUse(YaOptGlobal.Settings.OptDefLookupCache))
 				return true;
 
+			var index = DefLookupIndex.DefsByProject;
+			if (index == null)
+				return true;
+
+			if (!DefLookupIndex.IsCurrent)
+			{
+				// A def was added or removed after the index was built, so a list we filled from it
+				// may be missing the newer entries. Drop it and let vanilla compute; the rebuild at
+				// the end of the constructor pass publishes a current index again.
+				__instance.cachedUnlockedDefs = null;
+				return true;
+			}
+
 			if (__instance.cachedUnlockedDefs != null)
 				return true;
 
-			var index = DefLookupIndex.DefsByProject;
-			if (index == null || !index.TryGetValue(__instance, out var defs))
+			if (!index.TryGetValue(__instance, out var defs))
 			{
 				// Unknown project (not in the database when the index was built): vanilla behaviour.
 				return true;

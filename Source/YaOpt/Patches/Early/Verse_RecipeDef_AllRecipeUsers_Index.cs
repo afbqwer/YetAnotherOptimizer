@@ -32,7 +32,9 @@ namespace YaOpt.Patches.Early
 				return true;
 
 			var index = DefLookupIndex.UsersByRecipe;
-			if (index == null || !index.TryGetValue(__instance, out ReadOnlyCollection<ThingDef> users))
+			if (index == null || !DefLookupIndex.IsCurrent)
+				return true;
+			if (!index.TryGetValue(__instance, out ReadOnlyCollection<ThingDef> users))
 				return true;
 
 			__result = users;

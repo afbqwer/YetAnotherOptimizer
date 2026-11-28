@@ -45,6 +45,31 @@ namespace YaOpt.Helpers
 
 		private static bool _built;
 
+		private static int _thingCount;
+		private static int _recipeCount;
+		private static int _projectCount;
+		private static int _terrainCount;
+		private static int _ritualCount;
+
+		/// <summary>
+		///     True while the def database still holds the defs the index was built from.
+		/// </summary>
+		/// <remarks>
+		///     A mod may create defs from a static constructor and resolve their references by hand.
+		///     The base game does not support that (reference resolution and short hashes are handed
+		///     out before the constructors run), but such defs are usable in game, and a recipe
+		///     created that way is invisible to an index built earlier in the pass. When the counts
+		///     no longer match, the getters drop the list we published and let vanilla compute the
+		///     answer until the rebuild re-indexes the final database.
+		/// </remarks>
+		internal static bool IsCurrent =>
+			_built &&
+			_recipeCount == DefDatabase<RecipeDef>.DefCount &&
+			_thingCount == DefDatabase<ThingDef>.DefCount &&
+			_projectCount == DefDatabase<ResearchProjectDef>.DefCount &&
+			_terrainCount == DefDatabase<TerrainDef>.DefCount &&
+			_ritualCount == DefDatabase<PsychicRitualDef>.DefCount;
+
 		internal static void Invalidate()
 		{
 			_built = false;
@@ -80,6 +105,12 @@ namespace YaOpt.Helpers
 				return;
 			}
 
+			// A previous snapshot means this is a rebuild; the delta names the mods that created
+			// defs after the first index was published, which the getters answered from until now.
+			var addedSinceLastBuild = _recipeCount == 0
+				? 0
+				: recipes.Count - _recipeCount + thingDefs.Count - _thingCount;
+
 			// A rebuild starts from scratch: if it fails, the patches must fall back to vanilla
 			// instead of serving stale or partially filled indexes.
 			Invalidate();
@@ -108,9 +139,18 @@ namespace YaOpt.Helpers
 					nameof(ResearchPrerequisitesUtility.UnlockedDefsGroupedByPrerequisites)));
 
 				_built = true;
+				_thingCount = thingDefs.Count;
+				_recipeCount = recipes.Count;
+				_projectCount = DefDatabase<ResearchProjectDef>.DefCount;
+				_terrainCount = DefDatabase<TerrainDef>.DefCount;
+				_ritualCount = DefDatabase<PsychicRitualDef>.DefCount;
+
 				YaOptMod.Log($"Def lookup index: {ByDef.Count} recipe users, {recipeIndex.UsersByRecipe.Count} recipes " +
 							 $"and {DefsByProject.Count} research projects in {stopwatch.ElapsedMilliseconds} ms " +
-							 $"(triggered by {source}).");
+							 $"(triggered by {source})." +
+							 (addedSinceLastBuild == 0
+								 ? string.Empty
+								 : $" {addedSinceLastBuild} recipe/thing defs were created after the previous build."));
 			}
 			catch (Exception exception)
 			{
