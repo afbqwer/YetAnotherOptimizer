@@ -32,10 +32,21 @@ namespace YaOpt.Patches
 		/// </summary>
 		private static void PatchOnStartup()
 		{
+			var start = StartupTiming.Now();
 			WorldMapOptimizationHelper.CheckConflicts();
+			StartupTiming.Report("WorldMapOptimizationHelper.CheckConflicts (patching)", start);
+
+			start = StartupTiming.Now();
 			DefLookupCacheHelper.CheckConflicts();
+			StartupTiming.Report("DefLookupCacheHelper.CheckConflicts (patching)", start);
+
+			start = StartupTiming.Now();
 			TryPatch(true, false);
+			StartupTiming.Report("Patcher.TryPatch (startup total)", start);
+
+			start = StartupTiming.Now();
 			CompatibilityChecker.Check(false);
+			StartupTiming.Report("CompatibilityChecker.Check (patching)", start);
 		}
 
 		/// <summary>
@@ -44,10 +55,21 @@ namespace YaOpt.Patches
 		/// </summary>
 		public static void CheckAndRePatchOnLoadGame()
 		{
+			var start = StartupTiming.Now();
 			WorldMapOptimizationHelper.CheckConflicts();
+			StartupTiming.Report("WorldMapOptimizationHelper.CheckConflicts (load)", start);
+
+			start = StartupTiming.Now();
 			DefLookupCacheHelper.CheckConflicts();
+			StartupTiming.Report("DefLookupCacheHelper.CheckConflicts (load)", start);
+
+			start = StartupTiming.Now();
 			TryPatch(false, true);
+			StartupTiming.Report("Patcher.TryPatch (load total)", start);
+
+			start = StartupTiming.Now();
 			CompatibilityChecker.Check(true);
+			StartupTiming.Report("CompatibilityChecker.Check (load)", start);
 		}
 
 		/// <summary>
@@ -56,6 +78,7 @@ namespace YaOpt.Patches
 		/// </summary>
 		public static void TryPatch(bool force, bool changeLongEventTitle, bool updateOptionSnapshot = true)
 		{
+			var refreshStart = StartupTiming.Now();
 			var rloCompatibilityChanged = RloCompatibility.Refresh();
 			var gppCompatibilityChanged = GppCompatibility.Refresh();
 			PrepatcherState.Refresh();
@@ -66,6 +89,7 @@ namespace YaOpt.Patches
 			PawnGenerationIndexCompat.Refresh();
 			PawnGearRebuildCompat.Refresh();
 			PatchConflictDetector.Refresh();
+			StartupTiming.Report("Patcher.Refresh", refreshStart);
 			if (!force && !rloCompatibilityChanged && !gppCompatibilityChanged && !gridCompatibilityChanged &&
 				!pathfindingCompatibilityChanged && !YaOptGlobal.AnyOptionChanged())
 				return;
@@ -76,6 +100,7 @@ namespace YaOpt.Patches
 			}
 
 			var noError = true;
+			var patchStart = StartupTiming.Now();
 			try
 			{
 				YaOptMod.Debug("Preparing to run patcher");
@@ -113,6 +138,7 @@ namespace YaOpt.Patches
 				YaOptMod.Error(ex.ToString());
 				noError = false;
 			}
+			StartupTiming.Report("Harmony patch application", patchStart);
 			if (!noError)
 			{
 				YaOptMod.Panic("Error(s) happened while patching. The game may not run properly.");

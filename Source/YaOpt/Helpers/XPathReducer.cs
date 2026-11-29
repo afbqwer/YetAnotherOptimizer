@@ -58,6 +58,7 @@ namespace YaOpt.Helpers
 
 		public static void CreateCache(XmlDocument xml)
 		{
+			var start = StartupTiming.Now();
 			_xmlDefs = xml?["Defs"];
 			_available = false;
 			_xmlCache = null;
@@ -66,7 +67,10 @@ namespace YaOpt.Helpers
 			_tmpDefsNext = null;
 			_singletonEnumerator = null;
 			if (_xmlDefs == null)
+			{
+				StartupTiming.Report("XPathReducer.CreateCache", start);
 				return;
+			}
 
 			var nameSet = new HashSet<(string, string)>();
 			_xmlCache = new Dictionary<string, Dictionary<string, XmlElement>>();
@@ -97,10 +101,12 @@ namespace YaOpt.Helpers
 				}
 			}
 			_available = true;
+			StartupTiming.Report("XPathReducer.CreateCache", start);
 		}
 
 		public static void ClearCache()
 		{
+			var start = StartupTiming.Now();
 			_available = false;
 			_xmlCache = null;
 			_xmlDefs = null;
@@ -109,6 +115,7 @@ namespace YaOpt.Helpers
 			_tmpDefsNext = null;
 			_singletonEnumerator = null;
 			GC.Collect(0, GCCollectionMode.Optimized, false);
+			StartupTiming.Report("XPathReducer.ClearCache (incl. GC)", start);
 		}
 
 		[SuppressMessage("ReSharper", "PossibleNullReferenceException")]

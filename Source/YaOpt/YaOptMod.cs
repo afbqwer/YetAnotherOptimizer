@@ -52,16 +52,25 @@ namespace YaOpt
 			Log("Now loading...");
 			YaOptGlobal.IsMultiplayer = YaOptGlobal.HasMod("rwmt.Multiplayer");
 
-			// Load settings.
+			// Load settings. Timing is reported after the load because the debug flag lives in them.
+			var settingsStart = StartupTiming.Now();
 			Settings = GetSettings<YaOptSettings>();
+			StartupTiming.Report("Settings load", settingsStart);
 			YaOptGlobal.IsLibraryLoaded = true;
 
 			// Fix compatibility with Hyperdrive mod.
+			var hyperdriveStart = StartupTiming.Now();
 			CompatibilityChecker.CheckHyperdrive();
+			StartupTiming.Report("CompatibilityChecker.CheckHyperdrive", hyperdriveStart);
 
 			// Apply settings and early Harmony patches.
+			var settingsApplyStart = StartupTiming.Now();
 			ApplySettings();
+			StartupTiming.Report("ApplySettings", settingsApplyStart);
+
+			var earlyPatchStart = StartupTiming.Now();
 			ApplyEarlyPatches();
+			StartupTiming.Report("EarlyHarmony.TryPatchAll", earlyPatchStart);
 		}
 
 		/// <summary>
@@ -126,10 +135,20 @@ namespace YaOpt
 		/// </remarks>
 		public void ClearCaches()
 		{
+			var start = StartupTiming.Now();
 			UpdateCallbackHelper.ClearCache();
+			StartupTiming.Report("Game.ClearCaches: caches", start);
+
+			start = StartupTiming.Now();
 			Patcher.CheckAndRePatchOnLoadGame();
+			StartupTiming.Report("Game.ClearCaches: repeatcher", start);
+
 			if (PlayDataLoader.Loaded)
+			{
+				start = StartupTiming.Now();
 				DefLookupCacheHelper.BuildAll("game load");
+				StartupTiming.Report("Game.ClearCaches: def indexes", start);
+			}
 		}
 
 		/// <summary>

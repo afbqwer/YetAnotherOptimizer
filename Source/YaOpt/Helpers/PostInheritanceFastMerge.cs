@@ -73,7 +73,7 @@ namespace YaOpt.Helpers
 
 		private static bool InstallCore(Harmony harmony)
 		{
-			var queueType = AccessTools.TypeByName(PatchQueueTypeName);
+			var queueType = TypeLookup.Get(PatchQueueTypeName);
 			if (queueType == null)
 				return true;
 

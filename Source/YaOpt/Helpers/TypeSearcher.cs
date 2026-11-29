@@ -1,8 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
-using System.Linq;
-using System.Reflection;
 using Verse;
 
 namespace YaOpt.Helpers
@@ -21,51 +18,47 @@ namespace YaOpt.Helpers
 
 		public static void Process()
 		{
-			var watch = new Stopwatch();
-			watch.Start();
-			var types = searchingTypeAndCallbacks.Keys.ToArray();
-			var count = types.Length;
-			if (count == 0)
+			if (searchingTypeAndCallbacks.Count == 0)
 				return;
 
-			void ScanTypes(IEnumerable<Type> candidates)
-			{
-				foreach (var type in candidates)
-				{
-					if (type == null)
-						continue;
+			var start = StartupTiming.Now();
+			var types = new Type[searchingTypeAndCallbacks.Count];
+			searchingTypeAndCallbacks.Keys.CopyTo(types, 0);
+			var count = types.Length;
 
-					for (var i = 0; i < count; i++)
+			Type[] allTypes;
+			try
+			{
+				// Reuses the table behind OptFastTypeLookup so enabling that option does not force a
+				// second full type dump. Registration stays unconditional: the tracked options can be
+				// enabled at runtime, and this one-time scan must already have collected the guards.
+				allTypes = AllTypesCache.GetTypes();
+			}
+			catch (Exception ex)
+			{
+				YaOptMod.Warning($"Type scan failed; derived-class checks are incomplete:\n{ex}");
+				StartupTiming.Report("TypeSearcher.Process", start);
+				return;
+			}
+
+			for (var t = 0; t < allTypes.Length; t++)
+			{
+				var type = allTypes[t];
+				if (type == null)
+					continue;
+
+				for (var i = 0; i < count; i++)
+				{
+					var searchingType = types[i];
+					if (searchingType.IsAssignableFrom(type))
 					{
-						var searchingType = types[i];
-						if (searchingType.IsAssignableFrom(type))
-						{
-							YaOptMod.Debug($"Found a derived class of {searchingType.Name}: {type.FullName}");
-							searchingTypeAndCallbacks[searchingType].Invoke(type);
-						}
+						YaOptMod.Debug($"Found a derived class of {searchingType.Name}: {type.FullName}");
+						searchingTypeAndCallbacks[searchingType].Invoke(type);
 					}
 				}
 			}
 
-			foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
-			{
-				try
-				{
-					ScanTypes(assembly.GetTypes());
-				}
-				catch (ReflectionTypeLoadException ex)
-				{
-					YaOptMod.Warning($"Partial type load failure in assembly '{assembly.FullName}': " +
-						string.Join(Environment.NewLine, ex.LoaderExceptions.Select(error => error?.Message)));
-					ScanTypes(ex.Types);
-				}
-				catch (Exception ex)
-				{
-					YaOptMod.Error(ex.ToString());
-				}
-			}
-			watch.Stop();
-			YaOptMod.Debug($"Searching types time cost: {watch.Elapsed.TotalMilliseconds}ms");
+			StartupTiming.Report("TypeSearcher.Process", start);
 		}
 
 		public static void RegisterSearchingType(Type type, Action<Type> callback)

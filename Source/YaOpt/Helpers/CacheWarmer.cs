@@ -36,10 +36,10 @@ namespace YaOpt.Helpers
 			if (!YaOptGlobal.HasMod("dubwise.dubsbadhygiene"))
 				return;
 
-			var typeCompWaterFillable = AccessTools.TypeByName("DubsBadHygiene.CompWaterFillable");
-			var typeBuildingWashBucket = AccessTools.TypeByName("DubsBadHygiene.Building_washbucket");
+			var typeCompWaterFillable = TypeLookup.Get("DubsBadHygiene.CompWaterFillable");
+			var typeBuildingWashBucket = TypeLookup.Get("DubsBadHygiene.Building_washbucket");
 			var fieldCachedRefillableDefs = AccessTools.Field(
-				AccessTools.TypeByName("DubsBadHygiene.WorkGiver_RefillWater"),
+				TypeLookup.Get("DubsBadHygiene.WorkGiver_RefillWater"),
 				"cachedRefillableDefs"
 			);
 			var cachedRefillableDefs = new List<ThingDef>();

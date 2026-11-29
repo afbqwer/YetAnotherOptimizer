@@ -37,12 +37,12 @@ namespace YaOpt.Helpers
 		{
 			try
 			{
-				var setup = AccessTools.TypeByName("GiddyUp.Setup");
+				var setup = TypeLookup.Get("GiddyUp.Setup");
 				if (setup == null)
 					return true;
 
 				var process = AccessTools.Method(setup, "ProcessPawnKinds");
-				var settings = AccessTools.TypeByName("GiddyUp.ModSettings_GiddyUp");
+				var settings = TypeLookup.Get("GiddyUp.ModSettings_GiddyUp");
 				offsetCacheField = settings == null ? null : AccessTools.Field(settings, "offsetCache");
 				if (process == null || offsetCacheField == null)
 				{
