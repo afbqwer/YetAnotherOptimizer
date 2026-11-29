@@ -1,3 +1,4 @@
+using System;
 using System.Diagnostics;
 
 namespace YaOpt.Helpers
@@ -12,6 +13,10 @@ namespace YaOpt.Helpers
 	/// </remarks>
 	internal static class StartupTiming
 	{
+		private static readonly DateTime? ProcessStart = ReadProcessStart();
+		private static readonly long ModLoadStart = Stopwatch.GetTimestamp();
+		private static bool _mainMenuReported;
+
 		internal static long Now()
 		{
 			return Stopwatch.GetTimestamp();
@@ -22,8 +27,45 @@ namespace YaOpt.Helpers
 			if (!YaOptGlobal.IsDebug)
 				return;
 
-			var elapsed = (Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency;
-			YaOptMod.Debug($"[Startup] {name}: {elapsed:F1} ms");
+			YaOptMod.Debug($"[Startup] {name}: {ElapsedMs(start):F1} ms");
+		}
+
+		/// <summary>
+		/// Logs the total startup time once, when the main menu is first drawn.
+		/// </summary>
+		internal static void ReportMainMenu()
+		{
+			if (_mainMenuReported)
+				return;
+			_mainMenuReported = true;
+
+			if (!YaOptGlobal.IsDebug)
+				return;
+
+			YaOptMod.Debug("[Startup] ===== main menu reached =====");
+			if (ProcessStart.HasValue)
+				YaOptMod.Debug(
+					$"[Startup] total since process start: {(DateTime.Now - ProcessStart.Value).TotalMilliseconds:F0} ms");
+			YaOptMod.Debug($"[Startup] total since YaOpt mod load: {ElapsedMs(ModLoadStart):F0} ms");
+		}
+
+		private static double ElapsedMs(long start)
+		{
+			return (Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency;
+		}
+
+		private static DateTime? ReadProcessStart()
+		{
+			try
+			{
+				using var process = Process.GetCurrentProcess();
+				return process.StartTime;
+			}
+			catch (Exception)
+			{
+				// Process start time is unavailable on some locked-down environments.
+				return null;
+			}
 		}
 	}
 }

@@ -7,10 +7,12 @@ using System.Reflection.Emit;
 using UnityEngine;
 using Verse;
 using YaOpt.Helpers;
+using YaOpt.Patches.Early;
 
 namespace YaOpt.Patches.Compatibility.ReBuildDoorsAndCorners
 {
 	[HarmonyPatch]
+	[EarlyPatch]
 	internal static class ReBuildDoorsAndCorners_Graphic_AppearancesMulti_Init
 	{
 		private static MethodInfo _getAllInFolder;
@@ -25,9 +27,6 @@ namespace YaOpt.Patches.Compatibility.ReBuildDoorsAndCorners
 
 		static bool Prepare()
 		{
-			if (!YaOptGlobal.Settings.OptReBuildDoorsAndCornersGraphicInitCache.Enabled)
-				return false;
-
 			var type = TypeLookup.Get("ReBuildDoorsAndCorners.Graphic_AppearancesMulti");
 			var init = type == null ? null : AccessTools.Method(type, "Init", new[] { typeof(GraphicRequest) });
 			if (type == null || !typeof(Graphic).IsAssignableFrom(type) ||
