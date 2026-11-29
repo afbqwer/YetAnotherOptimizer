@@ -559,10 +559,8 @@ namespace YaOpt.Helpers
 
 		private static string GetExportDirectory()
 		{
-			string root = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
-			if (string.IsNullOrEmpty(root))
-				root = GenFilePaths.SaveDataFolderPath;
-			return Path.Combine(root, "YaOptProfiler");
+			// Same Logs folder as the crash report, next to Player.log.
+			return CrashLogEnhancer.LogFolder;
 		}
 
 		private static void WriteJsonString(TextWriter writer, string value)
