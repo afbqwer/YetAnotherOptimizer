@@ -22,11 +22,23 @@ namespace YaOpt.Helpers
 
 		private static void WarmPawnRenderNodeWorker()
 		{
+			// The warm only fills the vanilla GenWorker cache that OptPRNRWorker's transpiler relies
+			// on. With the option off, vanilla's lazy GenWorker.Get is used instead.
+			if (!YaOptGlobal.Settings.OptPRNRWorker.Enabled)
+				return;
+
 			var count = 0;
 			foreach (Type type in typeof(PawnRenderNodeWorker).AllSubclassesNonAbstract())
 			{
-				GenWorker<PawnRenderNodeWorker>.Get(type);
-				count++;
+				try
+				{
+					GenWorker<PawnRenderNodeWorker>.Get(type);
+					count++;
+				}
+				catch (Exception ex)
+				{
+					YaOptMod.Warning($"CacheWarmer: could not warm {type.FullName}: {ex.Message}");
+				}
 			}
 			YaOptMod.Debug($"CacheWarmer: Warm {count} PawnRenderNodeWorkers");
 		}

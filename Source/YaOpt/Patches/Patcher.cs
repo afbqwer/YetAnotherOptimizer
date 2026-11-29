@@ -42,6 +42,7 @@ namespace YaOpt.Patches
 
 			start = StartupTiming.Now();
 			TryPatch(true, false);
+			YaOptGlobal.MarkCompatibilitySettled();
 			StartupTiming.Report("Patcher.TryPatch (startup total)", start);
 
 			start = StartupTiming.Now();
@@ -55,16 +56,19 @@ namespace YaOpt.Patches
 		/// </summary>
 		public static void CheckAndRePatchOnLoadGame()
 		{
+			// Compatibility detection is settled after the startup pass; only a cleared play data
+			// window re-opens it.
 			var start = StartupTiming.Now();
-			WorldMapOptimizationHelper.CheckConflicts();
-			StartupTiming.Report("WorldMapOptimizationHelper.CheckConflicts (load)", start);
-
-			start = StartupTiming.Now();
-			DefLookupCacheHelper.CheckConflicts();
-			StartupTiming.Report("DefLookupCacheHelper.CheckConflicts (load)", start);
+			if (!YaOptGlobal.CompatibilitySettled)
+			{
+				WorldMapOptimizationHelper.CheckConflicts();
+				DefLookupCacheHelper.CheckConflicts();
+			}
+			StartupTiming.Report("Compatibility checks (load)", start);
 
 			start = StartupTiming.Now();
 			TryPatch(false, true);
+			YaOptGlobal.MarkCompatibilitySettled();
 			StartupTiming.Report("Patcher.TryPatch (load total)", start);
 
 			start = StartupTiming.Now();
@@ -78,20 +82,18 @@ namespace YaOpt.Patches
 		/// </summary>
 		public static void TryPatch(bool force, bool changeLongEventTitle, bool updateOptionSnapshot = true)
 		{
-			var refreshStart = StartupTiming.Now();
-			var rloCompatibilityChanged = RloCompatibility.Refresh();
-			var gppCompatibilityChanged = GppCompatibility.Refresh();
-			PrepatcherState.Refresh();
-			var gridCompatibilityChanged = GridOptimizationCompat.Refresh();
-			var pathfindingCompatibilityChanged = PathfindingOptimizationCompat.Refresh();
-			GenerationOptimizationCompat.Refresh();
-			QuestGenerationOptimizationCompat.Refresh();
-			PawnGenerationIndexCompat.Refresh();
-			PawnGearRebuildCompat.Refresh();
-			PatchConflictDetector.Refresh();
-			StartupTiming.Report("Patcher.Refresh", refreshStart);
-			if (!force && !rloCompatibilityChanged && !gppCompatibilityChanged && !gridCompatibilityChanged &&
-				!pathfindingCompatibilityChanged && !YaOptGlobal.AnyOptionChanged())
+			// Foreign patch detection is settled once after startup. Re-running the reflection on
+			// every save load only repeats the same answers; a settled load re-patches from the
+			// cached state only when an option changed.
+			var compatibilityChanged = false;
+			if (force || !YaOptGlobal.CompatibilitySettled)
+			{
+				var refreshStart = StartupTiming.Now();
+				compatibilityChanged = RefreshCompatibility();
+				StartupTiming.Report("Patcher.Refresh", refreshStart);
+			}
+
+			if (!force && !compatibilityChanged && !YaOptGlobal.AnyOptionChanged())
 				return;
 
 			if (changeLongEventTitle)
@@ -148,6 +150,26 @@ namespace YaOpt.Patches
 
 			if (updateOptionSnapshot)
 				YaOptGlobal.CreateOptionSnapshot();
+		}
+
+		/// <summary>
+		/// Runs the reflection-heavy compatibility detection. Returns true when an option was newly
+		/// banned or unbanned, i.e. when patches have to be reapplied even if the player changed
+		/// nothing.
+		/// </summary>
+		private static bool RefreshCompatibility()
+		{
+			var rloChanged = RloCompatibility.Refresh();
+			var gppChanged = GppCompatibility.Refresh();
+			PrepatcherState.Refresh();
+			var gridChanged = GridOptimizationCompat.Refresh();
+			var pathfindingChanged = PathfindingOptimizationCompat.Refresh();
+			GenerationOptimizationCompat.Refresh();
+			QuestGenerationOptimizationCompat.Refresh();
+			PawnGenerationIndexCompat.Refresh();
+			PawnGearRebuildCompat.Refresh();
+			PatchConflictDetector.Refresh();
+			return rloChanged || gppChanged || gridChanged || pathfindingChanged;
 		}
 	}
 }

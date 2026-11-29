@@ -22,6 +22,8 @@ namespace YaOpt.Helpers
 		/// </summary>
 		internal const string DuplicateProviderModId = "assssssqwww.allrecipescache";
 
+		private const string DuplicateProviderReason = "重复的 Def 查找缓存 Mod";
+
 		/// <summary>
 		/// Set once the conflict pass ran, cleared by <see cref="InvalidateAll" />.
 		/// </summary>
@@ -32,6 +34,8 @@ namespace YaOpt.Helpers
 		/// target, so it must not be reachable from that loop more than once.
 		/// </remarks>
 		private static bool _conflictsChecked;
+
+		private static bool _providerChecked;
 
 		private static bool _buildDone;
 
@@ -80,11 +84,9 @@ namespace YaOpt.Helpers
 			if (_buildDone)
 				return;
 
-			if (!_conflictsChecked)
-			{
-				CheckConflicts();
-				_conflictsChecked = true;
-			}
+			// Only the duplicate-provider bans are needed before the first build; the full foreign
+			// patch scan runs once, after the static-constructor pass.
+			ApplyDuplicateProviderBans();
 
 			if (CanUse(YaOptGlobal.Settings.OptDefLookupCache))
 				DefLookupIndex.Build(source);
@@ -101,7 +103,12 @@ namespace YaOpt.Helpers
 			DefLookupIndex.ResetSessionState();
 			BiomeAnimalIndex.Invalidate();
 			_conflictsChecked = false;
+			_providerChecked = false;
 			_buildDone = false;
+
+			// Clearing the play data may bring a different patch set, so compatibility detection
+			// has to run again on the next patching pass.
+			YaOptGlobal.InvalidateCompatibility();
 
 			// A queued rebuild that never ran (its events were cleared) must not swallow the next
 			// request: the indexes are invalid and the getters are already falling back to vanilla.
@@ -136,9 +143,39 @@ namespace YaOpt.Helpers
 				if (!PlayDataLoader.Loaded)
 					return;
 
-				InvalidateAll();
-				BuildAll(source);
+				RebuildAfterConstructors(source);
 			}, "YaOpt.Loading.Patching".Translate(), false, null, false);
+		}
+
+		/// <summary>
+		/// Runs after the static-constructor pass. The full conflict scan is repeated only when the
+		/// startup patching pass has not settled it yet; the expensive def index is rebuilt only when
+		/// its recorded input shape changed.
+		/// </summary>
+		private static void RebuildAfterConstructors(string source)
+		{
+			if (!YaOptGlobal.CompatibilitySettled)
+			{
+				CheckConflicts();
+				YaOptGlobal.MarkCompatibilitySettled();
+			}
+
+			// The biome index is cheap and has no shape guard, so refresh it unconditionally.
+			if (CanUse(YaOptGlobal.Settings.OptBiomeAnimalIndex))
+			{
+				BiomeAnimalIndex.Invalidate();
+				BiomeAnimalIndex.Build();
+			}
+
+			if (!DefLookupIndex.IsBuilt || !DefLookupIndex.ShapeMatches() ||
+				!DefLookupIndex.CompatStateMatches())
+			{
+				DefLookupIndex.Invalidate();
+				if (CanUse(YaOptGlobal.Settings.OptDefLookupCache))
+					DefLookupIndex.Build(source);
+			}
+
+			_buildDone = true;
 		}
 
 		/// <summary>
@@ -148,19 +185,16 @@ namespace YaOpt.Helpers
 		/// </summary>
 		internal static bool CheckConflicts()
 		{
-			var changed = false;
+			if (_conflictsChecked)
+				return false;
 
-			if (YaOptGlobal.HasMod(DuplicateProviderModId))
+			if (ApplyDuplicateProviderBans())
 			{
-				changed |= HardBan(nameof(YaOptSettings.OptDefLookupCache), "重复的 Def 查找缓存 Mod");
-				changed |= HardBan(nameof(YaOptSettings.OptBiomeAnimalIndex), "重复的 Def 查找缓存 Mod");
-				changed |= HardBan(nameof(YaOptSettings.OptRecipeUsersCache), "重复的 Def 查找缓存 Mod");
-				changed |= HardBan(nameof(YaOptSettings.OptGiddyUpOffsetCache), "重复的 Def 查找缓存 Mod");
-				changed |= HardBan(nameof(YaOptSettings.OptExosuitXmlFast), "重复的 Def 查找缓存 Mod");
-				InvalidateAll();
-				return changed;
+				_conflictsChecked = true;
+				return true;
 			}
 
+			var changed = false;
 			var reasons = new List<string>();
 			CollectCompatible(reasons, IsCompatibleDefLookupPatch,
 				AccessTools.PropertyGetter(typeof(ThingDef), nameof(ThingDef.AllRecipes)),
@@ -203,7 +237,35 @@ namespace YaOpt.Helpers
 			if (!YaOptGlobal.Settings.OptRecipeUsersCache.Enabled)
 				Verse_RecipeDef_AllRecipeUsers.ClearCache();
 
+			_conflictsChecked = true;
 			return changed;
+		}
+
+		/// <summary>
+		/// Applies the duplicate-provider bans without any patch reflection, so the first index build
+		/// can honor them cheaply. Returns true when bans were added.
+		/// </summary>
+		private static bool ApplyDuplicateProviderBans()
+		{
+			if (_providerChecked)
+				return false;
+
+			if (!YaOptGlobal.HasMod(DuplicateProviderModId))
+			{
+				_providerChecked = true;
+				return false;
+			}
+
+			HardBan(nameof(YaOptSettings.OptDefLookupCache), DuplicateProviderReason);
+			HardBan(nameof(YaOptSettings.OptBiomeAnimalIndex), DuplicateProviderReason);
+			HardBan(nameof(YaOptSettings.OptRecipeUsersCache), DuplicateProviderReason);
+			HardBan(nameof(YaOptSettings.OptGiddyUpOffsetCache), DuplicateProviderReason);
+			HardBan(nameof(YaOptSettings.OptExosuitXmlFast), DuplicateProviderReason);
+
+			// InvalidateAll clears this guard, so set it afterwards.
+			InvalidateAll();
+			_providerChecked = true;
+			return true;
 		}
 
 		/// <summary>

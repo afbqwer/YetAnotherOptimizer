@@ -74,6 +74,16 @@ namespace YaOpt.Helpers
 		private static int _terrainCount;
 		private static int _ritualCount;
 
+		/// <summary>Fingerprint of the def inputs the index was built from.</summary>
+		private static ulong _shape;
+
+		private static bool _hasShape;
+
+		/// <summary>Whether <c>ResearchProjectDef.UnlockedDefs</c> was patched when research was indexed.</summary>
+		private static bool _unlockedDefsPatched;
+
+		internal static bool IsBuilt => _built;
+
 		/// <summary>Mutable lists behind <see cref="UsersByRecipe" />.</summary>
 		private static Dictionary<RecipeDef, List<ThingDef>> _userLists;
 
@@ -455,6 +465,9 @@ namespace YaOpt.Helpers
 		internal static void Invalidate()
 		{
 			_built = false;
+			_shape = 0;
+			_hasShape = false;
+			_unlockedDefsPatched = false;
 			ByDef = null;
 			UsersByRecipe = null;
 			_userLists = null;
@@ -473,6 +486,101 @@ namespace YaOpt.Helpers
 				recipe.isSurgeryCached = null;
 			foreach (var project in DefDatabase<ResearchProjectDef>.AllDefsListForReading)
 				project.cachedUnlockedDefs = null;
+		}
+
+		/// <summary>
+		/// Whether the database still matches the inputs the index was built from.
+		/// </summary>
+		/// <remarks>
+		/// Covers exactly what <see cref="Build" /> reads. Only collection lengths and def indices are
+		/// mixed, so the pass is O(defs) rather than O(edges); an in-place swap that keeps every list
+		/// length and index identical is the one change it cannot see.
+		/// </remarks>
+		internal static bool ShapeMatches()
+		{
+			return _built && _hasShape && ComputeShape() == _shape;
+		}
+
+		/// <summary>
+		/// Whether the foreign-patch composition inputs still match the ones the index was built with.
+		/// </summary>
+		/// <remarks>
+		/// A compatible patch installed by a static constructor after the pre-constructor build does
+		/// not change any def, but it does change whether the getters are composed around it. The
+		/// shape alone cannot see that, so the rebuild decision has to check these too.
+		/// </remarks>
+		internal static bool CompatStateMatches()
+		{
+			if (!_built)
+				return false;
+
+			return PatchConflictGuard.HasForeignPatch(
+					   AccessTools.PropertyGetter(typeof(ThingDef), nameof(ThingDef.AllRecipes))) == _recipesComposed &&
+				   PatchConflictGuard.HasForeignPatch(
+					   AccessTools.PropertyGetter(typeof(RecipeDef), nameof(RecipeDef.AllRecipeUsers))) == _usersComposed &&
+				   PatchConflictGuard.HasForeignPatch(
+					   AccessTools.Method(typeof(ResearchPrerequisitesUtility),
+						   nameof(ResearchPrerequisitesUtility.ComputeResearchPrerequisites))) == PrerequisitesPatched &&
+				   PatchConflictGuard.HasForeignPatch(
+					   AccessTools.Method(typeof(ResearchPrerequisitesUtility),
+						   nameof(ResearchPrerequisitesUtility.UnlockedDefsGroupedByPrerequisites))) == GroupsPatched &&
+				   PatchConflictGuard.HasForeignPatch(
+					   AccessTools.PropertyGetter(typeof(ResearchProjectDef),
+						   nameof(ResearchProjectDef.UnlockedDefs))) == _unlockedDefsPatched;
+		}
+
+		private static ulong ComputeShape()
+		{
+			var hash = 14695981039346656037UL;
+			var things = DefDatabase<ThingDef>.AllDefsListForReading;
+			var recipes = DefDatabase<RecipeDef>.AllDefsListForReading;
+			var terrains = DefDatabase<TerrainDef>.AllDefsListForReading;
+			var rituals = DefDatabase<PsychicRitualDef>.AllDefsListForReading;
+
+			Mix(ref hash, things.Count);
+			Mix(ref hash, recipes.Count);
+			Mix(ref hash, terrains.Count);
+			Mix(ref hash, rituals.Count);
+			Mix(ref hash, DefDatabase<ResearchProjectDef>.DefCount);
+
+			for (var i = 0; i < things.Count; i++)
+			{
+				var thing = things[i];
+				Mix(ref hash, thing.index);
+				Mix(ref hash, thing.recipes?.Count ?? -1);
+				Mix(ref hash, thing.researchPrerequisites?.Count ?? -1);
+				Mix(ref hash, thing.plant?.sowResearchPrerequisites?.Count ?? -1);
+			}
+
+			for (var i = 0; i < recipes.Count; i++)
+			{
+				var recipe = recipes[i];
+				Mix(ref hash, recipe.index);
+				Mix(ref hash, recipe.recipeUsers?.Count ?? -1);
+				Mix(ref hash, recipe.researchPrerequisites?.Count ?? -1);
+				Mix(ref hash, recipe.researchPrerequisite?.index ?? -1);
+			}
+
+			for (var i = 0; i < terrains.Count; i++)
+			{
+				var terrain = terrains[i];
+				Mix(ref hash, terrain.index);
+				Mix(ref hash, terrain.researchPrerequisites?.Count ?? -1);
+			}
+
+			for (var i = 0; i < rituals.Count; i++)
+			{
+				var ritual = rituals[i];
+				Mix(ref hash, ritual.index);
+				Mix(ref hash, ritual.researchPrerequisite?.index ?? -1);
+			}
+
+			return hash;
+		}
+
+		private static void Mix(ref ulong hash, int value)
+		{
+			hash = (hash ^ (uint)value) * 1099511628211UL;
 		}
 
 		internal static void Build(string source)
@@ -549,6 +657,8 @@ namespace YaOpt.Helpers
 				_projectCount = DefDatabase<ResearchProjectDef>.DefCount;
 				_terrainCount = DefDatabase<TerrainDef>.DefCount;
 				_ritualCount = DefDatabase<PsychicRitualDef>.DefCount;
+				_shape = ComputeShape();
+				_hasShape = true;
 
 				YaOptMod.Log($"Def lookup index: {ByDef.Count} recipe users, {recipeIndex.UsersByRecipe.Count} recipes " +
 							 $"and {DefsByProject.Count} research projects in {stopwatch.ElapsedMilliseconds} ms " +
@@ -769,6 +879,7 @@ namespace YaOpt.Helpers
 			// compatible research postfixes are reflected in both directions of the index.
 			var unlockedDefsPatched = PatchConflictGuard.HasForeignPatch(AccessTools.PropertyGetter(
 				typeof(ResearchProjectDef), nameof(ResearchProjectDef.UnlockedDefs)));
+			_unlockedDefsPatched = unlockedDefsPatched;
 			var defsByProject = new Dictionary<ResearchProjectDef, List<Def>>(byProject.Count);
 			foreach (var pair in byProject)
 			{

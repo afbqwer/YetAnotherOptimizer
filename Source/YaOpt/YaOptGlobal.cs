@@ -150,5 +150,26 @@ namespace YaOpt
 			}
 			return false;
 		}
+
+		/// <summary>
+		/// Whether foreign-patch compatibility detection has run for the current patch set.
+		/// </summary>
+		/// <remarks>
+		/// Foreign patches are installed during mod and static-constructor loading and do not change
+		/// between save loads, so the reflection-heavy detection only runs once and
+		/// <c>CompatibilityDefines</c> keeps the result. Clearing the play data or hot-reloading
+		/// defs re-opens the window.
+		/// </remarks>
+		internal static bool CompatibilitySettled { get; private set; }
+
+		internal static void MarkCompatibilitySettled()
+		{
+			CompatibilitySettled = true;
+		}
+
+		internal static void InvalidateCompatibility()
+		{
+			CompatibilitySettled = false;
+		}
 	}
 }

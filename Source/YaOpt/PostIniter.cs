@@ -20,13 +20,8 @@ namespace YaOpt
 			CompatibilityDefines.Load();
 			StartupTiming.Report("CompatibilityDefines.Load", start);
 
-			start = StartupTiming.Now();
-			WorldMapOptimizationHelper.CheckConflicts();
-			StartupTiming.Report("WorldMapOptimizationHelper.CheckConflicts (startup)", start);
-
-			start = StartupTiming.Now();
-			DefLookupCacheHelper.CheckConflicts();
-			StartupTiming.Report("DefLookupCacheHelper.CheckConflicts (startup)", start);
+			// Conflict detection runs once in PatchOnStartup, after every static constructor has
+			// installed its patches. The early index build only applies the duplicate-provider bans.
 
 			TypeSearcher.Init(); // Must init before patcher. Some patchers depend it.
 			DebugHelper.Init();
