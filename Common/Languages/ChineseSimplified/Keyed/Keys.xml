@@ -352,6 +352,9 @@
 	<YaOpt.Setting.Option.ConnectivityUpdate.Desc>优化当地图连通性更新（如建墙、拆墙）时的性能。原版代码使用了一个巨大的去重池并在循环内反复清空，造成了显著的性能开销。此优化将其替换为更小的去重池并将清空操作正确外置，从而提升了性能。</YaOpt.Setting.Option.ConnectivityUpdate.Desc>
 	<YaOpt.Setting.Option.HARNeedCondition>外星种族需求更新优化</YaOpt.Setting.Option.HARNeedCondition>
 	<YaOpt.Setting.Option.HARNeedCondition.Desc>Humanoid Alien Races（外星种族框架）在每次写入小人需求值的时候都会新建一个包含两个元素的 HashSet&lt;Type&gt;，每帧累计可达数十 KB 的垃圾分配。HAR 只是读取该参数，因此此优化改为复用同一个静态集合。行为完全一致。</YaOpt.Setting.Option.HARNeedCondition.Desc>
+	<YaOpt.Setting.Option.ReBuildDoorsAndCornersGraphicInitCache>ReBuild 物品 Def 图形初始化缓存</YaOpt.Setting.Option.ReBuildDoorsAndCornersGraphicInitCache>
+	<YaOpt.Setting.Option.ReBuildDoorsAndCornersGraphicInitCache.Desc>在 ReBuild 初始化外观图形时缓存贴图目录枚举。其 Graphic_AppearancesMulti.Init 原本会在 ThingDef 初始化期间为每种材料外观重复向 ContentFinder 查询同一个目录。缓存只持续一次初始化调用，贴图顺序与选择结果保持不变。</YaOpt.Setting.Option.ReBuildDoorsAndCornersGraphicInitCache.Desc>
+	<YaOpt.Setting.Option.ReBuildDoorsAndCornersGraphicInitCache.Compatibility>仅在 ReBuild: Doors and Corners 已加载且 Init 方法匹配时生效。如果找不到预期的 ContentFinder 调用，则保留原始方法体。</YaOpt.Setting.Option.ReBuildDoorsAndCornersGraphicInitCache.Compatibility>
 	<YaOpt.Setting.Option.LocalDateCache>地图时间缓存</YaOpt.Setting.Option.LocalDateCache>
 	<YaOpt.Setting.Option.LocalDateCache.Desc>在同一个 tick 内复用每张地图的当日 tick、小时、日进度和季节。原版每次查询都要从行星网格重算地块中心来取得经度，而天空、天气和天象代码每 tick 会为同一张地图请求十几次。结果与原版完全一致，只是跳过重复计算。</YaOpt.Setting.Option.LocalDateCache.Desc>
 	<YaOpt.Setting.Option.RecipeUsersCache>配方使用者列表缓存</YaOpt.Setting.Option.RecipeUsersCache>

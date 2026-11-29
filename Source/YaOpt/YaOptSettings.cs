@@ -1886,6 +1886,20 @@ namespace YaOpt
 			SubCategory = "ModIntegration"
 		};
 
+		/// <summary>
+		/// Caches ReBuild: Doors and Corners' appearance-texture folder enumeration per graphic initialization.
+		/// </summary>
+		/// <seealso cref="Patches.Compatibility.ReBuildDoorsAndCorners.ReBuildDoorsAndCorners_Graphic_AppearancesMulti_Init"/>
+		public OptimizationOption OptReBuildDoorsAndCornersGraphicInitCache { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.ReBuildDoorsAndCornersGraphicInitCache",
+			Desc = "YaOpt.Setting.Option.ReBuildDoorsAndCornersGraphicInitCache.Desc",
+			NoteCompatibility = "YaOpt.Setting.Option.ReBuildDoorsAndCornersGraphicInitCache.Compatibility",
+			RequiredMod = "ReBuild.COTR.DoorsAndCorners",
+			Category = OptimizationCategory.Tps,
+			SubCategory = "ModIntegration"
+		};
+
 		/// <seealso cref="Patches.Verse_GenTicks_GetCameraUpdateRate"/>
 		public OptimizationOption OptCameraUpdateRate { get; } = new OptimizationOption
 		{
