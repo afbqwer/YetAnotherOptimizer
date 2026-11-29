@@ -2235,6 +2235,25 @@ namespace YaOpt
 		};
 
 		/// <summary>
+		/// Caches the Harmony type table used by <c>AccessTools.TypeByName</c> and
+		/// <c>AccessTools.TypeSearch</c>. With a large mod list, each name miss otherwise
+		/// materialises every type of every loaded assembly; optional-dependency probes make this
+		/// a repeated startup cost. The cache is built once and refreshed when assemblies load.
+		/// The patch is global: other mods' type lookups benefit too.
+		/// </summary>
+		/// <seealso cref="Patches.Early.HarmonyLib_AccessTools_AllTypes"/>
+		/// <seealso cref="Helpers.AllTypesCache"/>
+		public OptimizationOption OptFastTypeLookup { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.FastTypeLookup",
+			Desc = "YaOpt.Setting.Option.FastTypeLookup.Desc",
+			NoteCompatibility = "YaOpt.Setting.Option.FastTypeLookup.Compatibility",
+			SubCategory = "Startup",
+			Category = OptimizationCategory.Misc,
+			Default = false
+		};
+
+		/// <summary>
 		/// Optimizes XML patch operations by simplifying common XPath expressions.
 		/// If an XPath expression follows a simple pattern like <c>Defs/DefType[defName="DefName"]</c>,
 		/// this optimization replaces the complex XPath evaluation with a faster, direct node lookup.

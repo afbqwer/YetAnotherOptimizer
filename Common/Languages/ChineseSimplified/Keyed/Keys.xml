@@ -111,6 +111,9 @@
 	<YaOpt.Setting.Option.LazyTextureLoad.DdsOnly.Desc>只对DDS格式（以及ImageOpt的Zstd压缩DDS）纹理启用延迟加载，非DDS格式图片在载入时需要花费额外时间将其转换成能被游戏引擎渲染的格式，在运行中载入时会有明显的卡顿。</YaOpt.Setting.Option.LazyTextureLoad.DdsOnly.Desc>
 	<YaOpt.Setting.Option.LazyTextureLoad.Radical>更激进的延迟加载</YaOpt.Setting.Option.LazyTextureLoad.Radical>
 	<YaOpt.Setting.Option.LazyTextureLoad.Radical.Desc>基础优化仅会延迟加载角色和物品的纹理，由于游戏特性，建筑贴图始终会在游戏启动时载入，以便生成贴图集以及作为预览图标。开启此选项后，对于尺寸超过256的纹理，游戏启动载入时都会将其缩小至256，并在游戏中实际用到时才会加载完整纹理。由于需要在创建物体时进行加载检测，会略微增加创建物体的开销，表现就是少许增加载入游戏时和地图上刷新大量物体时的卡顿。建议仅在开启基础优化后显存占用依旧紧张时才启用此选项。此外此选项仅支持DDS（以及Zstd压缩DDS）贴图。</YaOpt.Setting.Option.LazyTextureLoad.Radical.Desc>
+	<YaOpt.Setting.Option.FastTypeLookup>缓存 Harmony 类型表</YaOpt.Setting.Option.FastTypeLookup>
+	<YaOpt.Setting.Option.FastTypeLookup.Desc>为 AccessTools.TypeByName 和 TypeSearch 背后的类型表建立缓存。未启用时，每次查找未命中都要从所有已加载程序集重新物化全部类型；可选依赖检测造成的反复未命中会给启动累计增加数秒耗时。缓存只构建一次，并在新程序集加载时刷新。此优化是全局的，其它 Mod 的类型查找同样受益。</YaOpt.Setting.Option.FastTypeLookup.Desc>
+	<YaOpt.Setting.Option.FastTypeLookup.Compatibility>会修改 Harmony 自身的类型表方法。若有其它 Mod 也修改了 AccessTools.AllTypes，请关闭此项。</YaOpt.Setting.Option.FastTypeLookup.Compatibility>
 	<YaOpt.Setting.Option.FastPatchOperation>简化XPath</YaOpt.Setting.Option.FastPatchOperation>
 	<YaOpt.Setting.Option.FastPatchOperation.Desc>对形如 Defs/类型[defName="..."] 的简单 XPath 直接按定义名查缓存，并加速 // 后代查询；缓存从补丁阶段保留到定义解析开始，延迟执行的补丁也能用上。</YaOpt.Setting.Option.FastPatchOperation.Desc>
 	<YaOpt.Setting.Option.FastDefPredicateXPath>加速带谓词函数的XPath</YaOpt.Setting.Option.FastDefPredicateXPath>
