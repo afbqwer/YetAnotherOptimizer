@@ -49,8 +49,10 @@ namespace YaOpt.Patches
 			{
 				if (CanReplace(codes[i], codes[i - 1]))
 				{
-					codes[i].opcode = OpCodes.Call;
-					codes[i].operand = replacement;
+					var call = new CodeInstruction(OpCodes.Call, replacement);
+					call.labels.AddRange(codes[i].labels);
+					call.blocks.AddRange(codes[i].blocks);
+					codes[i] = call;
 				}
 			}
 			return codes;

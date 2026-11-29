@@ -66,9 +66,15 @@ namespace YaOpt.Patches
 				YaOptMod.Warning($"Could not find a MapMeshDirty call in {method.FullName()}; leaving it unchanged.");
 			foreach (var i in replacements)
 			{
-				list[i - 6] = new CodeInstruction(OpCodes.Nop);
-				list[i].opcode = OpCodes.Call;
-				list[i].operand = replacement;
+				var nop = new CodeInstruction(OpCodes.Nop);
+				nop.labels.AddRange(list[i - 6].labels);
+				nop.blocks.AddRange(list[i - 6].blocks);
+				list[i - 6] = nop;
+
+				var call = new CodeInstruction(OpCodes.Call, replacement);
+				call.labels.AddRange(list[i].labels);
+				call.blocks.AddRange(list[i].blocks);
+				list[i] = call;
 			}
 			return list;
 		}

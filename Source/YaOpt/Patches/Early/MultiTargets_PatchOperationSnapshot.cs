@@ -45,16 +45,25 @@ namespace YaOpt.Patches.Early
 
 		static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
 		{
+			var list = new List<CodeInstruction>(instructions);
 			var replacement = AccessTools.Method(typeof(XPathReducer), nameof(XPathReducer.GetXmlNodes));
-			foreach (var instruction in instructions)
+			if (replacement == null)
+				return list;
+
+			var result = new List<CodeInstruction>(list.Count);
+			foreach (var instruction in list)
 			{
 				if (instruction.Calls("SelectNodes"))
 				{
-					instruction.opcode = OpCodes.Call;
-					instruction.operand = replacement;
+					var call = new CodeInstruction(OpCodes.Call, replacement);
+					call.labels.AddRange(instruction.labels);
+					call.blocks.AddRange(instruction.blocks);
+					result.Add(call);
+					continue;
 				}
-				yield return instruction;
+				result.Add(instruction);
 			}
+			return result;
 		}
 	}
 }

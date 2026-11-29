@@ -47,13 +47,24 @@ namespace YaOpt.Patches
 			if (matches == 0)
 				YaOptMod.Warning("Could not find a RecacheRequested call in PawnRenderTree.ParallelPreDraw; leaving it unchanged.");
 
+			var replacement = AccessTools.Method(typeof(ParallelPreDrawHelper), nameof(ParallelPreDrawHelper.FastRecacheRequested));
+			if (replacement == null)
+				return codes;
+
+			var result = new List<CodeInstruction>(codes.Count);
 			foreach (var instruction in codes)
 			{
 				if (instruction.opcode == OpCodes.Callvirt && Equals(instruction.operand, getRecacheRequested))
-					instruction.opcode = OpCodes.Call;
-					instruction.operand = AccessTools.Method(typeof(ParallelPreDrawHelper), nameof(ParallelPreDrawHelper.FastRecacheRequested));
+				{
+					var call = new CodeInstruction(OpCodes.Call, replacement);
+					call.labels.AddRange(instruction.labels);
+					call.blocks.AddRange(instruction.blocks);
+					result.Add(call);
+					continue;
+				}
+				result.Add(instruction);
 			}
-			return codes;
+			return result;
 		}
 
 		static void Postfix(PawnDrawParms parms, List<PawnGraphicDrawRequest> ___drawRequests)

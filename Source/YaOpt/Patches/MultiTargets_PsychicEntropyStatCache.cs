@@ -39,7 +39,7 @@ namespace YaOpt.Patches
 			if (getStatValue == null)
 				return list;
 
-			var intervals = new List<CodeInstruction>();
+			var intervals = new List<int>();
 			for (var i = 1; i < list.Count; i++)
 			{
 				if (list[i].opcode != OpCodes.Call || !Equals(list[i].operand, getStatValue))
@@ -48,7 +48,7 @@ namespace YaOpt.Patches
 				if (interval.opcode == OpCodes.Ldc_I4_M1 ||
 					(interval.opcode == OpCodes.Ldc_I4 && Equals(interval.operand, -1)))
 				{
-					intervals.Add(interval);
+					intervals.Add(i - 1);
 				}
 			}
 
@@ -57,8 +57,12 @@ namespace YaOpt.Patches
 				YaOptMod.Warning($"Expected one uncached psychic entropy lookup in {method} but found {intervals.Count}; leaving it unchanged.");
 				return list;
 			}
-			intervals[0].opcode = OpCodes.Ldc_I4;
-			intervals[0].operand = CacheInterval;
+
+			var index = intervals[0];
+			var cached = new CodeInstruction(OpCodes.Ldc_I4, CacheInterval);
+			cached.labels.AddRange(list[index].labels);
+			cached.blocks.AddRange(list[index].blocks);
+			list[index] = cached;
 			return list;
 		}
 	}

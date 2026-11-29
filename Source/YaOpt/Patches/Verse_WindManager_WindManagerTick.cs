@@ -29,9 +29,10 @@ namespace YaOpt.Patches
 				if (instruction.opcode == OpCodes.Call && instruction.operand is MethodInfo methodInfo &&
 					methodInfo.Name == "get_CurrentMap")
 				{
-					instruction.opcode = OpCodes.Ret;
-					instruction.operand = null;
-					yield return instruction;
+					var ret = new CodeInstruction(OpCodes.Ret);
+					ret.labels.AddRange(instruction.labels);
+					ret.blocks.AddRange(instruction.blocks);
+					yield return ret;
 					break;
 				}
 				yield return instruction;

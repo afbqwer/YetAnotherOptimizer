@@ -62,8 +62,10 @@ namespace YaOpt.Patches
 			if (targetIndex < 0)
 				return list;
 
-			list[targetIndex].opcode = OpCodes.Ldc_I4;
-			list[targetIndex].operand = CacheInterval;
+			var cached = new CodeInstruction(OpCodes.Ldc_I4, CacheInterval);
+			cached.labels.AddRange(list[targetIndex].labels);
+			cached.blocks.AddRange(list[targetIndex].blocks);
+			list[targetIndex] = cached;
 			return list;
 		}
 

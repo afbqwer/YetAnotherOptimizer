@@ -784,8 +784,11 @@ namespace YaOpt.Patches.Early
 					method.GetParameters().Length == 1 &&
 					method.GetParameters()[0].ParameterType == typeof(XmlDocument))
 				{
-					instruction.opcode = OpCodes.Call;
-					instruction.operand = replacement;
+					var call = new CodeInstruction(OpCodes.Call, replacement);
+					call.labels.AddRange(instruction.labels);
+					call.blocks.AddRange(instruction.blocks);
+					yield return call;
+					continue;
 				}
 				yield return instruction;
 			}
@@ -820,8 +823,11 @@ namespace YaOpt.Patches.Early
 					method.GetParameters().Length == 1 &&
 					method.GetParameters()[0].ParameterType == typeof(XmlDocument))
 				{
-					instruction.opcode = OpCodes.Call;
-					instruction.operand = replacement;
+					var call = new CodeInstruction(OpCodes.Call, replacement);
+					call.labels.AddRange(instruction.labels);
+					call.blocks.AddRange(instruction.blocks);
+					yield return call;
+					continue;
 				}
 				yield return instruction;
 			}

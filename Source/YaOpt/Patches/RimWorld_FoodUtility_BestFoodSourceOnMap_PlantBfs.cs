@@ -90,8 +90,7 @@ namespace YaOpt.Patches
 			allowPlant.blocks.AddRange(call.blocks);
 			call.labels.Clear();
 			call.blocks.Clear();
-			call.opcode = OpCodes.Call;
-			call.operand = replacement;
+			list[index] = new CodeInstruction(OpCodes.Call, replacement);
 
 			list.Insert(index, new CodeInstruction(OpCodes.Ldarg, ForceScanWholeMapArgIndex));
 			list.Insert(index, allowPlant);
