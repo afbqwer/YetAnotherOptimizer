@@ -784,7 +784,6 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.LearningStatCache.Desc",
 			Category = OptimizationCategory.Tps,
 			SubCategory = "StatsAndCaches",
-			Default = true,
 		};
 
 		/// <summary>
@@ -804,7 +803,6 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.ImmunityStatCache.Desc",
 			Category = OptimizationCategory.Tps,
 			SubCategory = "StatsAndCaches",
-			Default = true,
 		};
 
 		/// <summary>
@@ -822,7 +820,6 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.MentalBreakThresholdStatCache.Desc",
 			Category = OptimizationCategory.Fps,
 			SubCategory = "StatsAndCaches",
-			Default = true,
 		};
 
 		/// <summary>
@@ -843,7 +840,6 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.NutritionStatCache.Desc",
 			Category = OptimizationCategory.Tps,
 			SubCategory = "StatsAndCaches",
-			Default = true,
 		};
 
 		/// <summary>
@@ -864,7 +860,6 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.EnumHasFlagBitTest.Desc",
 			Category = OptimizationCategory.Tps,
 			SubCategory = "StatsAndCaches",
-			Default = true,
 		};
 
 		/// <summary>
@@ -888,7 +883,6 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.FoodPlantSearchBfs.Desc",
 			Category = OptimizationCategory.Tps,
 			SubCategory = "StatsAndCaches",
-			Default = true,
 		};
 
 		/// <summary>
@@ -914,7 +908,6 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.DrugPolicyCache.Desc",
 			Category = OptimizationCategory.Tps,
 			SubCategory = "StatsAndCaches",
-			Default = true,
 		};
 
 		/// <summary>
@@ -935,7 +928,6 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.DrugScheduleCache.Desc",
 			Category = OptimizationCategory.Tps,
 			SubCategory = "StatsAndCaches",
-			Default = true,
 		};
 
 		/// <summary>
@@ -955,7 +947,6 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.PrioritySorterSnapshot.Desc",
 			Category = OptimizationCategory.Tps,
 			SubCategory = "Gameplay",
-			Default = true,
 		};
 
 		/// <summary>
@@ -976,7 +967,6 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.MoodThoughtDedup.Desc",
 			Category = OptimizationCategory.Tps,
 			SubCategory = "Gameplay",
-			Default = true,
 		};
 
 		/// <summary>
@@ -1225,7 +1215,6 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.RoomThingsCache.Desc",
 			Category = OptimizationCategory.Tps,
 			SubCategory = "ThingsAndRooms",
-			Default = true,
 		};
 
 		/// <summary>
@@ -1248,7 +1237,6 @@ namespace YaOpt
 			NoteCompatibility = "YaOpt.Setting.Option.AlertThrottle.Compatibility",
 			Category = OptimizationCategory.Fps,
 			SubCategory = "Interface",
-			Default = true,
 		};
 
 		/// <summary>Limits every alert, including Critical alerts, to one recalculation every 60 frames.</summary>
@@ -1281,7 +1269,6 @@ namespace YaOpt
 			NoteCompatibility = "YaOpt.Setting.Option.RoomStatsThrottle.Compatibility",
 			Category = OptimizationCategory.Tps,
 			SubCategory = "ThingsAndRooms",
-			Default = true,
 		};
 
 		/// <summary>
@@ -1304,7 +1291,6 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.MoveSpeedStatCache.Desc",
 			Category = OptimizationCategory.Tps,
 			SubCategory = "StatsAndCaches",
-			Default = true,
 		};
 
 		/// <summary>
@@ -1317,7 +1303,6 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.PsychicEntropyCache.Desc",
 			Category = OptimizationCategory.Tps,
 			SubCategory = "StatsAndCaches",
-			Default = false,
 		};
 
 		/// <summary>
@@ -2104,7 +2089,6 @@ namespace YaOpt
 			Category = OptimizationCategory.Tps,
 			SubCategory = "MapAndWorld",
 			FuncShow = (_) => ModsConfig.OdysseyActive,
-			Default = true,
 		};
 
 		/// <summary>
@@ -2147,7 +2131,6 @@ namespace YaOpt
 			NoteCompatibility = "YaOpt.Setting.Option.RegionQueryFast.Compatibility",
 			Category = OptimizationCategory.Tps,
 			SubCategory = "MapAndWorld",
-			Default = true,
 		};
 
 		/// <summary>
@@ -2172,7 +2155,6 @@ namespace YaOpt
 			NoteCompatibility = "YaOpt.Setting.Option.RegionProcessorDistFilter.Compatibility",
 			Category = OptimizationCategory.Tps,
 			SubCategory = "ThingsAndRooms",
-			Default = true,
 		};
 
 		/// <summary>
@@ -2197,7 +2179,6 @@ namespace YaOpt
 			NoteCompatibility = "YaOpt.Setting.Option.RegionProcessorPriorityDistFilter.Compatibility",
 			Category = OptimizationCategory.Tps,
 			SubCategory = "ThingsAndRooms",
-			Default = true,
 		};
 
 		/// <seealso cref="Patches.RimWorld_ChildcareUtility_FindAutofeedBaby"/>
