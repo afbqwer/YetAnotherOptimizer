@@ -69,45 +69,62 @@ namespace YaOpt.Patches
 			const int LOCAL_CLOSURE = 0;
 			const int LOCAL_PAWN = 1;
 			const int LOCAL_RADIUS = 4;
+			var codes = new System.Collections.Generic.List<CodeInstruction>(instructions);
+			var start = -1;
+			var end = -1;
 			FieldInfo fieldHitReport = null;
-			var prepareSkip = false;
-			var skipping = false;
-			foreach (var instruction in instructions)
+			for (var i = 0; i < codes.Count; i++)
 			{
-				if (!prepareSkip && instruction.Calls("Max"))
+				var instruction = codes[i];
+				if (start < 0 && instruction.Calls("Max"))
 				{
-					prepareSkip = true;
-				}
-				if (prepareSkip && instruction.opcode == OpCodes.Ldloc_0)
-				{
-					prepareSkip = false;
-					skipping = true;
-				}
-				if (skipping && fieldHitReport == null && instruction.opcode == OpCodes.Ldflda)
-				{
-					fieldHitReport = instruction.operand as FieldInfo;
-				}
-				if (skipping && instruction.Calls("Distinct"))
-				{
-					skipping = false;
-
-					if (fieldHitReport == null)
-						throw new MissingFieldException("Cannot find HitReport field for " +
-														"FriendlyFireConeTargetScoreOffset");
-
-					yield return CodeInstruction.LoadLocal(LOCAL_PAWN);
-					yield return CodeInstruction.LoadLocal(LOCAL_CLOSURE);
-					yield return new CodeInstruction(OpCodes.Ldflda, fieldHitReport);
-					yield return CodeInstruction.LoadLocal(LOCAL_RADIUS);
-					yield return CodeInstruction.Call(
-						typeof(Verse_AI_AttackTargetFinder_FriendlyFireConeTargetScoreOffset),
-						nameof(GetCellsWhereBulletFlyThrough));
+					start = i;
 					continue;
 				}
-
-				if (!skipping)
-					yield return instruction;
+				if (start < 0)
+					continue;
+				if (instruction.opcode == OpCodes.Ldloc_0)
+					end = -2;
+				if (end == -2 && instruction.opcode == OpCodes.Ldflda)
+					fieldHitReport = instruction.operand as FieldInfo;
+				if (end == -2 && instruction.Calls("Distinct"))
+				{
+					end = i;
+					break;
+				}
 			}
+
+			if (start >= 0 && end < 0)
+			{
+				YaOptMod.Warning("FriendlyFireConeTargetScoreOffset could not find the end of the vanilla cell scan; leaving the method unchanged.");
+				return codes;
+			}
+			if (end < 0)
+				return codes;
+			if (fieldHitReport == null)
+				throw new MissingFieldException("Cannot find HitReport field for FriendlyFireConeTargetScoreOffset");
+			for (var i = start; i <= end; i++)
+			{
+				if (codes[i].labels.Count != 0 || codes[i].blocks.Count != 0)
+				{
+					YaOptMod.Warning("FriendlyFireConeTargetScoreOffset found branch or exception metadata inside the vanilla cell scan; leaving the method unchanged.");
+					return codes;
+				}
+			}
+
+			var result = new System.Collections.Generic.List<CodeInstruction>(codes.Count);
+			for (var i = 0; i < start; i++)
+				result.Add(codes[i]);
+			result.Add(CodeInstruction.LoadLocal(LOCAL_PAWN));
+			result.Add(CodeInstruction.LoadLocal(LOCAL_CLOSURE));
+			result.Add(new CodeInstruction(OpCodes.Ldflda, fieldHitReport));
+			result.Add(CodeInstruction.LoadLocal(LOCAL_RADIUS));
+			result.Add(CodeInstruction.Call(
+				typeof(Verse_AI_AttackTargetFinder_FriendlyFireConeTargetScoreOffset),
+				nameof(GetCellsWhereBulletFlyThrough)));
+			for (var i = end + 1; i < codes.Count; i++)
+				result.Add(codes[i]);
+			return result;
 		}
 	}
 }

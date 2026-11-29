@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Reflection;
 using System.Reflection.Emit;
 using HarmonyLib;
 using Verse;
@@ -31,23 +32,32 @@ namespace YaOpt.Patches
 			return YaOptGlobal.Settings.OptPathFindNowNoBarrier.Enabled;
 		}
 
-		static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+		static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase method)
 		{
+			var codes = new List<CodeInstruction>(instructions);
 			var target = AccessTools.Method(typeof(PathFinder), nameof(PathFinder.ForceCompleteScheduledJobs));
 			var replacement = AccessTools.Method(typeof(PathFindNowBarrier), nameof(PathFindNowBarrier.MaybeForceComplete));
-			foreach (var instruction in instructions)
+			if (target == null || replacement == null)
+				return codes;
+
+			var matches = 0;
+			foreach (var instruction in codes)
 			{
 				if (instruction.opcode == OpCodes.Call && Equals(instruction.operand, target))
-				{
-					var swapped = new CodeInstruction(OpCodes.Call, replacement);
-					swapped.labels.AddRange(instruction.labels);
-					swapped.blocks.AddRange(instruction.blocks);
-					yield return swapped;
-					continue;
-				}
-
-				yield return instruction;
+					matches++;
 			}
+			if (matches != 1)
+			{
+				YaOptMod.Warning($"Expected one ForceCompleteScheduledJobs call in {method} but found {matches}; leaving it unchanged.");
+				return codes;
+			}
+
+			foreach (var instruction in codes)
+			{
+				if (instruction.opcode == OpCodes.Call && Equals(instruction.operand, target))
+					instruction.operand = replacement;
+			}
+			return codes;
 		}
 	}
 }

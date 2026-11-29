@@ -31,7 +31,7 @@ namespace YaOpt.Patches
 			return YaOptGlobal.Settings?.OptPsychicEntropyCache.Enabled == true;
 		}
 
-		static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+		static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase method)
 		{
 			var list = new List<CodeInstruction>(instructions);
 			var getStatValue = AccessTools.Method(typeof(StatExtension), nameof(StatExtension.GetStatValue),
@@ -39,25 +39,27 @@ namespace YaOpt.Patches
 			if (getStatValue == null)
 				return list;
 
-			var replacements = 0;
+			var intervals = new List<CodeInstruction>();
 			for (var i = 1; i < list.Count; i++)
 			{
 				if (list[i].opcode != OpCodes.Call || !Equals(list[i].operand, getStatValue))
 					continue;
-
 				var interval = list[i - 1];
-				var isMinusOne = interval.opcode == OpCodes.Ldc_I4_M1
-					|| (interval.opcode == OpCodes.Ldc_I4 && Equals(interval.operand, -1));
-				if (!isMinusOne)
-					continue;
-
-				interval.opcode = OpCodes.Ldc_I4;
-				interval.operand = CacheInterval;
-				replacements++;
+				if (interval.opcode == OpCodes.Ldc_I4_M1 ||
+					(interval.opcode == OpCodes.Ldc_I4 && Equals(interval.operand, -1)))
+				{
+					intervals.Add(interval);
+				}
 			}
 
-			// A vanilla or modded IL change must leave the getter untouched rather than partially patched.
-			return replacements == 1 ? list : new List<CodeInstruction>(instructions);
+			if (intervals.Count != 1)
+			{
+				YaOptMod.Warning($"Expected one uncached psychic entropy lookup in {method} but found {intervals.Count}; leaving it unchanged.");
+				return list;
+			}
+			intervals[0].opcode = OpCodes.Ldc_I4;
+			intervals[0].operand = CacheInterval;
+			return list;
 		}
 	}
 }

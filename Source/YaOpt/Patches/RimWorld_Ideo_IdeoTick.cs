@@ -21,22 +21,47 @@ namespace YaOpt.Patches
 
 		static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
 		{
-			var local = generator.DeclareLocal(typeof(List<Precept>));
-			yield return CodeInstruction.LoadArgument(0);
-			yield return CodeInstruction.Call(
-				typeof(IdeoHelper),
-				nameof(IdeoHelper.GetPreceptsWithOverridenTick));
-			yield return CodeInstruction.StoreLocal(local.LocalIndex);
-			foreach (var instruction in instructions)
+			var codes = new List<CodeInstruction>(instructions);
+			var precepts = AccessTools.Field(typeof(Ideo), "precepts");
+			if (codes.Count == 0 || precepts == null)
+				return codes;
+
+			var fieldLoads = 0;
+			foreach (var instruction in codes)
 			{
-				if (instruction.LoadsField("precepts"))
+				if (instruction.opcode == OpCodes.Ldfld && Equals(instruction.operand, precepts))
+					fieldLoads++;
+			}
+			if (fieldLoads == 0)
+			{
+				YaOptMod.Warning("Could not find the precepts field in Ideo.IdeoTick; leaving it unchanged.");
+				return codes;
+			}
+
+			var local = generator.DeclareLocal(typeof(List<Precept>));
+			var initialization = CodeInstruction.LoadArgument(0);
+			initialization.labels.AddRange(codes[0].labels);
+			initialization.blocks.AddRange(codes[0].blocks);
+			codes[0].labels.Clear();
+			codes[0].blocks.Clear();
+
+			var result = new List<CodeInstruction>(codes.Count + 3)
+			{
+				initialization,
+				CodeInstruction.Call(typeof(IdeoHelper), nameof(IdeoHelper.GetPreceptsWithOverridenTick)),
+				new CodeInstruction(OpCodes.Stloc, local)
+			};
+			foreach (var instruction in codes)
+			{
+				if (instruction.opcode == OpCodes.Ldfld && Equals(instruction.operand, precepts))
 				{
-					yield return new CodeInstruction(OpCodes.Pop);
-					yield return CodeInstruction.LoadLocal(local.LocalIndex);
+					result.Add(new CodeInstruction(OpCodes.Pop));
+					result.Add(CodeInstruction.LoadLocal(local.LocalIndex));
 					continue;
 				}
-				yield return instruction;
+				result.Add(instruction);
 			}
+			return result;
 		}
 	}
 }

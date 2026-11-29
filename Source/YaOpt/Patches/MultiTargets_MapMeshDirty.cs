@@ -33,25 +33,42 @@ namespace YaOpt.Patches
 		static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase method)
 		{
 			var list = instructions.ToList();
+			var mapMeshDirty = AccessTools.Method(typeof(MapDrawer), nameof(MapDrawer.MapMeshDirty),
+				new[] { typeof(IntVec3), typeof(ulong), typeof(bool), typeof(bool) });
+			var mapDrawerField = AccessTools.Field(typeof(Map), "mapDrawer");
+			var replacement = AccessTools.Method(typeof(MapMeshUpdateThrottle),
+				nameof(MapMeshUpdateThrottle.MarkMapDirty));
+			if (mapMeshDirty == null || mapDrawerField == null || replacement == null)
+				return list;
+
+			var replacements = new System.Collections.Generic.List<int>();
 			for (var i = 0; i < list.Count; i++)
 			{
 				var instruction = list[i];
-				if (instruction.opcode == OpCodes.Callvirt && instruction.operand is MethodInfo methodInfo &&
-					methodInfo.Name == "MapMeshDirty")
+				if (instruction.opcode != OpCodes.Callvirt || !Equals(instruction.operand, mapMeshDirty))
+					continue;
+				if (i < 6)
 				{
-					var ldf = list[i - 6];
-					if (ldf.opcode != OpCodes.Ldfld || !(ldf.operand is FieldInfo fieldInfo) ||
-						fieldInfo.Name != "mapDrawer")
-					{
-						YaOptMod.Error($"Mismatched IL for method {method.FullName()}. Skipped.");
-						continue;
-					}
-					list[i - 6] = new CodeInstruction(OpCodes.Nop);
-					instruction.opcode = OpCodes.Call;
-					instruction.operand = AccessTools.Method(
-						typeof(MapMeshUpdateThrottle),
-						nameof(MapMeshUpdateThrottle.MarkMapDirty));
+					YaOptMod.Error($"Mismatched IL for method {method.FullName()}: MapMeshDirty call has no receiver shape. Skipped.");
+					return list;
 				}
+
+				var ldf = list[i - 6];
+				if (ldf.opcode != OpCodes.Ldfld || !Equals(ldf.operand, mapDrawerField))
+				{
+					YaOptMod.Error($"Mismatched IL for method {method.FullName()}: MapMeshDirty receiver is not Map.mapDrawer. Skipped.");
+					return list;
+				}
+				replacements.Add(i);
+			}
+
+			if (replacements.Count == 0)
+				YaOptMod.Warning($"Could not find a MapMeshDirty call in {method.FullName()}; leaving it unchanged.");
+			foreach (var i in replacements)
+			{
+				list[i - 6] = new CodeInstruction(OpCodes.Nop);
+				list[i].opcode = OpCodes.Call;
+				list[i].operand = replacement;
 			}
 			return list;
 		}

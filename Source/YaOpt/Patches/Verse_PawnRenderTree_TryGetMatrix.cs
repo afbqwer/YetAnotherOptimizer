@@ -28,25 +28,33 @@ namespace YaOpt.Patches
 
 		static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
 		{
-			var replacement = AccessTools.Method(
-				typeof(PawnMatrixHelper),
-				nameof(PawnMatrixHelper.ComputeMatrix));
-			if (replacement == null)
+			var codes = new List<CodeInstruction>(instructions);
+			var replacement = AccessTools.Method(typeof(PawnMatrixHelper), nameof(PawnMatrixHelper.ComputeMatrix));
+			var target = AccessTools.Method(typeof(PawnRenderTree), "ComputeMatrix");
+			if (replacement == null || target == null)
 			{
-				foreach (var instruction in instructions)
-					yield return instruction;
-				yield break;
+				YaOptMod.Warning("Could not resolve the ComputeMatrix replacement; leaving PawnRenderTree.TryGetMatrix unchanged.");
+				return codes;
 			}
 
-			foreach (var instruction in instructions)
+			var matches = 0;
+			foreach (var instruction in codes)
 			{
-				if (instruction.opcode == OpCodes.Call && instruction.operand is MethodInfo methodInfo &&
-					methodInfo.DeclaringType == typeof(PawnRenderTree) && methodInfo.Name == "ComputeMatrix")
-				{
-					instruction.operand = replacement;
-				}
-				yield return instruction;
+				if (instruction.opcode == OpCodes.Call && Equals(instruction.operand, target))
+					matches++;
 			}
+			if (matches != 1)
+			{
+				YaOptMod.Warning($"Expected one ComputeMatrix call in PawnRenderTree.TryGetMatrix but found {matches}; leaving it unchanged.");
+				return codes;
+			}
+
+			foreach (var instruction in codes)
+			{
+				if (instruction.opcode == OpCodes.Call && Equals(instruction.operand, target))
+					instruction.operand = replacement;
+			}
+			return codes;
 		}
 	}
 }

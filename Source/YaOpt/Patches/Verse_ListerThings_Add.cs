@@ -25,6 +25,15 @@ namespace YaOpt.Patches
 
 		static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
 		{
+			var codes = new List<CodeInstruction>(instructions);
+			if (!ListerThingsHelper.HasExpectedShape(codes, false))
+			{
+				YaOptMod.Warning("ListerThings.Add no longer has the expected list-index shape; leaving it unchanged.");
+				foreach (var instruction in codes)
+					yield return instruction;
+				yield break;
+			}
+
 			const int localThingRequestGroup = 4;
 			var count = 0;
 			var inited = false;
@@ -34,7 +43,7 @@ namespace YaOpt.Patches
 			var methodListAddThing = AccessTools.Method(typeof(List<Thing>), nameof(List<Thing>.Add));
 			var methodListAddHaul = AccessTools.Method(typeof(List<IHaulSource>), nameof(List<IHaulSource>.Add));
 
-			foreach (var instruction in instructions)
+			foreach (var instruction in codes)
 			{
 				if (!inited && instruction.Calls("TryGetValue"))
 				{

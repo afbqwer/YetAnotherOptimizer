@@ -28,9 +28,33 @@ namespace YaOpt.Patches
 
 		static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
 		{
-			foreach (var instruction in instructions)
+			var codes = new List<CodeInstruction>(instructions);
+			var addRange = AccessTools.Method(typeof(List<Thing>), nameof(List<Thing>.AddRange),
+				new[] { typeof(IEnumerable<Thing>) });
+			if (addRange == null)
 			{
-				if (instruction.Calls("AddRange"))
+				foreach (var instruction in codes)
+					yield return instruction;
+				yield break;
+			}
+
+			var matches = 0;
+			foreach (var instruction in codes)
+			{
+				if (instruction.opcode == OpCodes.Callvirt && Equals(instruction.operand, addRange))
+					matches++;
+			}
+			if (matches != 1)
+			{
+				YaOptMod.Warning($"Expected one List<Thing>.AddRange call in ThingOwnerUtility.GetAllThingsRecursively but found {matches}; leaving it unchanged.");
+				foreach (var instruction in codes)
+					yield return instruction;
+				yield break;
+			}
+
+			foreach (var instruction in codes)
+			{
+				if (instruction.opcode == OpCodes.Callvirt && Equals(instruction.operand, addRange))
 				{
 					yield return CodeInstruction.Call(
 						typeof(Verse_ThingOwnerUtility_GetAllThingsRecursively),

@@ -35,7 +35,8 @@ namespace YaOpt.Patches
 		static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
 		{
 			var codes = new List<CodeInstruction>(instructions);
-			if (!TryLocateGroupRemove(codes, out var groupRemoveIndex, out var localThingRequestGroup))
+			if (!ListerThingsHelper.HasExpectedShape(codes, true) ||
+				!TryLocateGroupRemove(codes, out var groupRemoveIndex, out var localThingRequestGroup))
 			{
 				// Falling back to vanilla is preferable to emitting invalid IL.
 				YaOptMod.Warning("Cannot resolve the ThingRequestGroup index of ListerThings.Remove, " +

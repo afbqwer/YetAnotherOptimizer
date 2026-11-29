@@ -40,8 +40,9 @@ namespace YaOpt.Patches
 			return YaOptGlobal.Settings.OptConstructDeliverResources.Enabled;
 		}
 
-		static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+		static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase method)
 		{
+			var codes = new List<CodeInstruction>(instructions);
 			var canTouchMethod = AccessTools.Method(
 				typeof(GenConstruct), nameof(GenConstruct.CanTouchTargetFromValidCell));
 			var firstBlockingMethod = AccessTools.Method(
@@ -54,21 +55,42 @@ namespace YaOpt.Patches
 				typeof(MultiTargets_ConstructDeliverResources),
 				nameof(FirstBlockingThing_Optimized));
 
-			foreach (var inst in instructions)
+			if (canTouchMethod == null || firstBlockingMethod == null ||
+				dummyCanTouchMethod == null || firstBlockingOptimizedMethod == null)
+				return codes;
+
+			var canTouchCount = 0;
+			var blockingCount = 0;
+			foreach (var instruction in codes)
 			{
-				if (inst.opcode == OpCodes.Call && inst.operand is MethodInfo method)
+				if (instruction.opcode != OpCodes.Call)
+					continue;
+				if (Equals(instruction.operand, canTouchMethod))
+					canTouchCount++;
+				else if (Equals(instruction.operand, firstBlockingMethod))
+					blockingCount++;
+			}
+			if (canTouchCount == 0 || blockingCount == 0)
+			{
+				YaOptMod.Warning($"Could not find the construction reachability calls in {method}; leaving it unchanged.");
+				return codes;
+			}
+
+			foreach (var inst in codes)
+			{
+				if (inst.opcode == OpCodes.Call && inst.operand is MethodInfo called)
 				{
-					if (method == canTouchMethod)
+					if (called == canTouchMethod)
 					{
 						inst.operand = dummyCanTouchMethod;
 					}
-					else if (method == firstBlockingMethod)
+					else if (called == firstBlockingMethod)
 					{
 						inst.operand = firstBlockingOptimizedMethod;
 					}
 				}
-				yield return inst;
 			}
+			return codes;
 		}
 
 		/// <summary>

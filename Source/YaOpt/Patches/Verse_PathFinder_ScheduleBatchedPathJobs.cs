@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Reflection;
 using System.Reflection.Emit;
 using Gilzoide.ManagedJobs;
 using HarmonyLib;
@@ -31,7 +32,7 @@ namespace YaOpt.Patches
 			return YaOptGlobal.Settings.OptPathDoorsJobFast.Enabled;
 		}
 
-		static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+		static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase method)
 		{
 			var list = new List<CodeInstruction>(instructions);
 			var getDoor = AccessTools.Method(typeof(PathFinder), nameof(PathFinder.GetDoorBlockedJob));
@@ -51,6 +52,7 @@ namespace YaOpt.Patches
 					list[i + 4].opcode != OpCodes.Call ||
 					!Equals(list[i + 4].operand, schedule))
 				{
+					YaOptMod.Warning($"The door-job schedule shape in {method} did not match; leaving it unchanged.");
 					return list;
 				}
 
@@ -70,6 +72,7 @@ namespace YaOpt.Patches
 				return result;
 			}
 
+			YaOptMod.Warning($"Could not find GetDoorBlockedJob in {method}; leaving it unchanged.");
 			return list;
 		}
 

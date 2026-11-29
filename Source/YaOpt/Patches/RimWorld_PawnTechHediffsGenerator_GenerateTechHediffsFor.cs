@@ -33,24 +33,34 @@ namespace YaOpt.Patches
 		}
 
 		static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions,
-			ILGenerator generator)
+			ILGenerator generator, MethodBase method)
 		{
 			var codes = new List<CodeInstruction>(instructions);
-			ReplaceMarketValueCalls(codes);
 
 			var callIndex = FindWeightedCall(codes);
 			if (callIndex < 0 || callIndex + 1 >= codes.Count)
+			{
+				YaOptMod.Warning($"Could not find the weighted tech-hediff pick in {method}; leaving it unchanged.");
 				return codes;
+			}
 
 			var storeIndex = callIndex + 1;
 			var store = codes[storeIndex];
 			var localIndex = store.LocalIndex();
 			if (!IsLocalStore(store.opcode) || localIndex < 0)
+			{
+				YaOptMod.Warning($"The weighted tech-hediff pick in {method} is not followed by a local store; leaving it unchanged.");
 				return codes;
+			}
 
 			var continueIndex = FindLoopContinue(codes, callIndex);
 			if (continueIndex < 0)
+			{
+				YaOptMod.Warning($"Could not find the tech-hediff loop continuation in {method}; leaving it unchanged.");
 				return codes;
+			}
+
+			ReplaceMarketValueCalls(codes);
 
 			var skip = generator.DefineLabel();
 			codes[continueIndex].labels.Add(skip);

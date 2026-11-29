@@ -25,22 +25,35 @@ namespace YaOpt.Patches
 			return things.Count == 0 ? null : things[0];
 		}
 
-		static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+		static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase method)
 		{
-			CodeInstruction previous = null;
-			foreach (var instruction in instructions)
-			{
-				if (CanReplace(instruction, previous))
-				{
-					instruction.opcode = OpCodes.Call;
-					instruction.operand = AccessTools.Method(
-						typeof(RimWorld_JobGiver_BoardOrLeaveGravship_TryGiveJob),
-						nameof(FirstOrNull));
-				}
+			var codes = new List<CodeInstruction>(instructions);
+			var replacement = AccessTools.Method(
+				typeof(RimWorld_JobGiver_BoardOrLeaveGravship_TryGiveJob), nameof(FirstOrNull));
+			if (replacement == null)
+				return codes;
 
-				previous = instruction;
-				yield return instruction;
+			var matches = 0;
+			for (var i = 1; i < codes.Count; i++)
+			{
+				if (CanReplace(codes[i], codes[i - 1]))
+					matches++;
 			}
+			if (matches == 0)
+			{
+				YaOptMod.Warning($"Could not find a gravship FirstOrDefault call in {method}; leaving it unchanged.");
+				return codes;
+			}
+
+			for (var i = 1; i < codes.Count; i++)
+			{
+				if (CanReplace(codes[i], codes[i - 1]))
+				{
+					codes[i].opcode = OpCodes.Call;
+					codes[i].operand = replacement;
+				}
+			}
+			return codes;
 		}
 
 		private static bool CanReplace(CodeInstruction instruction, CodeInstruction previous)

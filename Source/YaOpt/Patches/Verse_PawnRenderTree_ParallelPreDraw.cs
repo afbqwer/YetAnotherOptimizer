@@ -27,19 +27,33 @@ namespace YaOpt.Patches
 
 		static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
 		{
+			var codes = new List<CodeInstruction>(instructions);
 			var fastRecache = YaOptGlobal.Settings.OptFastRecacheRequested.Enabled;
-			foreach (var instruction in instructions)
+			var getRecacheRequested = AccessTools.PropertyGetter(typeof(PawnRenderNode), "RecacheRequested");
+			if (!fastRecache)
+				return codes;
+			if (getRecacheRequested == null)
 			{
-				if (fastRecache && instruction.opcode == OpCodes.Callvirt && instruction.operand is MethodInfo methodInfo &&
-					methodInfo.Name == "get_RecacheRequested")
-				{
-					yield return CodeInstruction.Call(
-						typeof(ParallelPreDrawHelper),
-						nameof(ParallelPreDrawHelper.FastRecacheRequested));
-					continue;
-				}
-				yield return instruction;
+				YaOptMod.Warning("Could not resolve PawnRenderNode.RecacheRequested; leaving ParallelPreDraw unchanged.");
+				return codes;
 			}
+
+			var matches = 0;
+			foreach (var instruction in codes)
+			{
+				if (instruction.opcode == OpCodes.Callvirt && Equals(instruction.operand, getRecacheRequested))
+					matches++;
+			}
+			if (matches == 0)
+				YaOptMod.Warning("Could not find a RecacheRequested call in PawnRenderTree.ParallelPreDraw; leaving it unchanged.");
+
+			foreach (var instruction in codes)
+			{
+				if (instruction.opcode == OpCodes.Callvirt && Equals(instruction.operand, getRecacheRequested))
+					instruction.opcode = OpCodes.Call;
+					instruction.operand = AccessTools.Method(typeof(ParallelPreDrawHelper), nameof(ParallelPreDrawHelper.FastRecacheRequested));
+			}
+			return codes;
 		}
 
 		static void Postfix(PawnDrawParms parms, List<PawnGraphicDrawRequest> ___drawRequests)

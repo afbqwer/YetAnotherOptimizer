@@ -151,7 +151,12 @@ namespace YaOpt.Patches
 			}
 
 			var nullLabel = generator.DefineLabel();
-			codes[nullIndex].labels.Add(nullLabel);
+			var nullLoad = codes[nullIndex];
+			var infoValue = new CodeInstruction(OpCodes.Ldc_I4_1);
+			infoValue.labels.AddRange(nullLoad.labels);
+			nullLoad.labels.Clear();
+			infoValue.labels.Add(nullLabel);
+			codes.Insert(nullIndex, infoValue);
 
 			var entryArgument = original.IsStatic
 				? new CodeInstruction(OpCodes.Ldarg_0)

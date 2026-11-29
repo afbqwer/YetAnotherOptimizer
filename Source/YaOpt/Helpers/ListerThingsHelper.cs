@@ -86,7 +86,8 @@ namespace YaOpt.Helpers
 				return;
 			}
 
-			if (Verse_ListerThings_Remove.TryLocateGroupRemove(codes))
+			if (HasExpectedShape(codes, true) &&
+				HasExpectedShape(GetAddInstructions(), false))
 			{
 				FastRemoveAvailable = true;
 				return;
@@ -94,10 +95,72 @@ namespace YaOpt.Helpers
 
 			var conflict = FindForeignSwap(codes);
 			FastRemoveConflict = conflict ?? string.Empty;
-			YaOptMod.Warning("Cannot locate the group removal of ListerThings.Remove" +
-							 (conflict != null ? $", the call has been replaced by {conflict}" : string.Empty) +
+			YaOptMod.Warning("ListerThings.Add/Remove no longer has the expected list-index shape" +
+							 (conflict != null ? $"; the removal call was replaced by {conflict}" : string.Empty) +
 							 ". The fast removal, the thing index and every patch built on it " +
 							 "have been skipped; ListerThings falls back to vanilla behaviour.");
+		}
+
+		private static List<CodeInstruction> GetAddInstructions()
+		{
+			var add = AccessTools.Method(typeof(ListerThings), nameof(ListerThings.Add));
+			if (add == null)
+				return null;
+			try
+			{
+				return PatchProcessor.GetCurrentInstructions(add);
+			}
+			catch (Exception ex)
+			{
+				YaOptMod.Warning("Cannot read the IL of ListerThings.Add, the fast list index has been skipped: " + ex);
+				return null;
+			}
+		}
+
+		internal static bool HasExpectedShape(List<CodeInstruction> codes, bool remove)
+		{
+			if (codes == null)
+				return false;
+
+			var tryGetValue = AccessTools.Method(typeof(Dictionary<ThingDef, List<Thing>>), "TryGetValue");
+			if (tryGetValue == null || CountCalls(codes, tryGetValue) != 1)
+				return false;
+
+			if (remove)
+			{
+				var removeSwap = AccessTools.Method(typeof(ListerThings), "RemoveSwap");
+				var removeHaul = AccessTools.Method(typeof(List<IHaulSource>), nameof(List<IHaulSource>.Remove),
+					new[] { typeof(IHaulSource) });
+				return removeSwap != null && removeHaul != null &&
+					CountCalls(codes, removeSwap) == 2 && CountCalls(codes, removeHaul) == 1;
+			}
+
+			var addThing = AccessTools.Method(typeof(List<Thing>), nameof(List<Thing>.Add));
+			var addHaul = AccessTools.Method(typeof(List<IHaulSource>), nameof(List<IHaulSource>.Add));
+			return addThing != null && addHaul != null &&
+				CountCalls(codes, addThing) == 2 && CountCalls(codes, addHaul) == 1;
+		}
+
+		private static int CountCalls(List<CodeInstruction> codes, MethodBase method)
+		{
+			var count = 0;
+			foreach (var code in codes)
+			{
+				if ((code.opcode == OpCodes.Call || code.opcode == OpCodes.Callvirt) && Equals(code.operand, method))
+					count++;
+			}
+			return count;
+		}
+
+		internal static bool RemoveSwap(List<Thing> list, Thing thing)
+		{
+			var index = list.IndexOf(thing);
+			if (index < 0)
+				return false;
+			var lastIndex = list.Count - 1;
+			list[index] = list[lastIndex];
+			list.RemoveAt(lastIndex);
+			return true;
 		}
 
 		/// <summary>
@@ -206,18 +269,14 @@ namespace YaOpt.Helpers
 
 			if (use != ListerThingsUse.Global)
 			{
-				// For the ListerThings of a Region, we use a reverse search.
-				// The existence time of things in the ListerThings of a Region is polarized.
-				// They either exist for a long time or will be removed soon.
-				// The latter are usually located at the end of the array.
-				list.ReverseRemove(thing);
+				RemoveSwap(list, thing);
 				return true;
 			}
 
 			if (_bannedThingRequestGroup.Get(indexType))
 			{
 				// If this ThingRequestGroup is banned, fall back to the vanilla path.
-				list.ReverseRemove(thing);
+				RemoveSwap(list, thing);
 				return true;
 			}
 			else if (indexType == INDEX_TYPE_DEF)
@@ -242,7 +301,7 @@ namespace YaOpt.Helpers
 				}
 				_bannedThingRequestGroup.Set(indexType, true);
 				PrintErrorForBadIndex(thing, index, indexType, list);
-				list.ReverseRemove(thing);
+				RemoveSwap(list, thing);
 				return true;
 			}
 			if (index == listCount - 1)
@@ -273,14 +332,14 @@ namespace YaOpt.Helpers
 
 			if (use != ListerThingsUse.Global)
 			{
-				index = list.LastIndexOf(haul);
+				index = list.IndexOf(haul);
 				if (index >= 0)
 					list.RemoveAt(index);
 				return true;
 			}
 			if (_banHaulSourceIndex)
 			{
-				list.ReverseRemove(haul);
+				list.Remove(haul);
 				return true;
 			}
 
@@ -292,7 +351,7 @@ namespace YaOpt.Helpers
 			{
 				PrintErrorForBadIndex(haul, index, list);
 				_banHaulSourceIndex = true;
-				list.ReverseRemove(haul);
+				list.Remove(haul);
 				return true;
 			}
 			if (index == listCount - 1)

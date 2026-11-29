@@ -81,7 +81,33 @@ Root
 - Patch classes are `internal static`. Name files `Namespace_Type_Method.cs`, or use `MultiTargets_` for multi-target patches.
 - Current Harmony IDs are `YetAnotherOptimizer` and `YetAnotherOptimizer.Early`.
 
-### 3.4 Accessing Vanilla Members
+### 3.4 Transpiler Error Handling
+
+Transpilers run while Harmony is rebuilding a method. A shape mismatch must disable only the affected optimization and preserve vanilla behavior; it must not leave a partially rewritten or invalid method body.
+
+- Materialize `instructions` once and reuse that list. Never re-enumerate the input after consuming it.
+- Match exact `MethodBase` and `FieldInfo` operands, including generic arguments, overloads and declaring types. Method or field names alone are not sufficient.
+- Validate every index before accessing `i - n` or `i + n`. Validate the complete expected instruction shape, required call count and replacement signature before changing anything.
+- Apply changes atomically: finish all matching and validation first, then mutate the list or build a result list. A failed match must return the original instructions, not a partially modified list.
+- Preserve `labels` and `blocks` when replacing, deleting, moving or inserting instructions. If a removed interval contains branch targets or exception-handling metadata, either transfer them correctly or leave the method unchanged.
+- Do not silently discard the remainder of a method. Missing start, end, continuation, local-store or loop anchors are all fallback conditions.
+- Keep the evaluation stack balanced. Check `Call` versus `Callvirt`, static versus instance calls, argument count/types, return values and branch-target stack depth.
+- When initialization is inserted before the original entry, move the original first instruction's labels and exception blocks to the first inserted instruction.
+- For paired or multi-target patches, preflight every required target and anchor before enabling dependent patches. `Prepare()` ordering is not guaranteed.
+- An enabled optimization that finds zero expected anchors must emit a `YaOptMod.Warning` identifying the target method and failed stage. Missing optional dependencies may skip silently when `Prepare()` deliberately disables the patch.
+
+Harmony return-value semantics are different and must not be confused:
+
+| Transpiler result | Effect |
+| --- | --- |
+| Original instruction sequence | Safe fallback; vanilla behavior is retained. |
+| `null` | Harmony ignores the result and continues with the incoming sequence. |
+| Empty sequence | Clears the method body; this is **not** a fallback. |
+| Exception | Aborts patch installation; `TryPatchAll` logs it and the patcher reports a patching failure. Previously installed targets are not automatically rolled back. |
+
+Prefer returning the saved original list for a recoverable mismatch. Use exceptions only for unexpected failures that should be visible as patch-installation errors. After changing a transpiler, build Release and validate the emitted IL against the current `Assembly-CSharp.dll`; in-game smoke tests are still required.
+
+### 3.5 Accessing Vanilla Members
 
 The project compiles against a publicized `Assembly-CSharp` (`Krafs.Publicizer`). At runtime the original assembly is loaded, so `AssemblyAttributes.cs` must continue emitting `IgnoresAccessChecksTo` for `Assembly-CSharp` and `0Harmony`. Removing those attributes or the publicizer strategies causes `MemberAccessException` on private-member access.
 
