@@ -39,14 +39,11 @@ namespace YaOpt.Helpers
 				return;
 			_mainMenuReported = true;
 
-			if (!YaOptGlobal.IsDebug)
-				return;
-
-			YaOptMod.Debug("[Startup] ===== main menu reached =====");
+			YaOptMod.Log("[Startup] ===== main menu reached =====");
 			if (ProcessStart.HasValue)
-				YaOptMod.Debug(
+				YaOptMod.Log(
 					$"[Startup] total since process start: {(DateTime.Now - ProcessStart.Value).TotalMilliseconds:F0} ms");
-			YaOptMod.Debug($"[Startup] total since YaOpt mod load: {ElapsedMs(ModLoadStart):F0} ms");
+			YaOptMod.Log($"[Startup] total since YaOpt mod load: {ElapsedMs(ModLoadStart):F0} ms");
 		}
 
 		private static double ElapsedMs(long start)
