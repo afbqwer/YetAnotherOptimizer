@@ -412,6 +412,12 @@
 	<YaOpt.Setting.Option.PathGridOutputUninit.Desc>Allocates a path-grid buffer without zero-filling it; the grid job writes every cell, so values are unchanged. Saves a whole-map clear (~0.5 MB on a 350x350 map) for each new grid key.</YaOpt.Setting.Option.PathGridOutputUninit.Desc>
 	<YaOpt.Setting.Option.PathDoorsJobFast>Fast Door Overlay Job</YaOpt.Setting.Option.PathDoorsJobFast>
 	<YaOpt.Setting.Option.PathDoorsJobFast.Desc>Schedules the door/pawn overlay as one by-value job instead of a managed wrapper plus a dispose job, on both the batched and synchronous paths. Costs and blocking are unchanged.</YaOpt.Setting.Option.PathDoorsJobFast.Desc>
+	<YaOpt.Profiler.ExportButton>Export flame</YaOpt.Profiler.ExportButton>
+	<YaOpt.Profiler.ExportButton.Desc>Exports the displayed profiler frames as a speedscope flamegraph. Pin or drag-select a range to export that window; otherwise the newest frames are exported.</YaOpt.Profiler.ExportButton.Desc>
+	<YaOpt.Profiler.ExportNoData>No completed profiler frames to export.</YaOpt.Profiler.ExportNoData>
+	<YaOpt.Profiler.ExportDone>Exported {0} profiler frame(s) to {1}</YaOpt.Profiler.ExportDone>
+	<YaOpt.Profiler.ExportDoneTruncated>Exported the newest {0} of {1} profiler frames (size limit) to {2}</YaOpt.Profiler.ExportDoneTruncated>
+	<YaOpt.Profiler.ExportFailed>Profiler export failed: {0}</YaOpt.Profiler.ExportFailed>
 	<YaOpt.Setting.Tab.Main>All</YaOpt.Setting.Tab.Main>
 	<YaOpt.Setting.Tab.Fps>FPS</YaOpt.Setting.Tab.Fps>
 	<YaOpt.Setting.Tab.Tps>TPS</YaOpt.Setting.Tab.Tps>

@@ -412,6 +412,12 @@
 	<YaOpt.Setting.Option.PathGridOutputUninit.Desc>配置尋路網格緩衝區時不做整圖清零；網格任務會寫滿每個格子，數值不變。每個新網格鍵省一次整圖清零（350x350 地圖約 0.5 MB）。</YaOpt.Setting.Option.PathGridOutputUninit.Desc>
 	<YaOpt.Setting.Option.PathDoorsJobFast>門覆蓋層快速排程</YaOpt.Setting.Option.PathDoorsJobFast>
 	<YaOpt.Setting.Option.PathDoorsJobFast.Desc>把門/pawn 覆蓋層作為單一值類型任務排程（非同步與同步路徑），取代受控包裝加一個釋放任務。代價與阻擋結果不變。</YaOpt.Setting.Option.PathDoorsJobFast.Desc>
+	<YaOpt.Profiler.ExportButton>匯出火焰圖</YaOpt.Profiler.ExportButton>
+	<YaOpt.Profiler.ExportButton.Desc>把目前顯示的 profiler 幀匯出為 speedscope 火焰圖。先固定或框選一段範圍可匯出該視窗，否則匯出最新幀。</YaOpt.Profiler.ExportButton.Desc>
+	<YaOpt.Profiler.ExportNoData>沒有可匯出的已完成 profiler 幀。</YaOpt.Profiler.ExportNoData>
+	<YaOpt.Profiler.ExportDone>已匯出 {0} 幀至 {1}</YaOpt.Profiler.ExportDone>
+	<YaOpt.Profiler.ExportDoneTruncated>已匯出最新 {0}/{1} 幀（受體積上限限制）至 {2}</YaOpt.Profiler.ExportDoneTruncated>
+	<YaOpt.Profiler.ExportFailed>火焰圖匯出失敗：{0}</YaOpt.Profiler.ExportFailed>
 	<YaOpt.Setting.Tab.Main>全部</YaOpt.Setting.Tab.Main>
 	<YaOpt.Setting.Tab.Fps>FPS</YaOpt.Setting.Tab.Fps>
 	<YaOpt.Setting.Tab.Tps>TPS</YaOpt.Setting.Tab.Tps>
