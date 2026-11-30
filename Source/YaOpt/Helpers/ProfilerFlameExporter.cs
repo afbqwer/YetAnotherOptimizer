@@ -22,9 +22,12 @@ namespace YaOpt.Helpers
 	/// </remarks>
 	internal static class ProfilerFlameExporter
 	{
-		private const int MaxFrames = 512;
+		// Safety valve against an accidental multi-GB export (the whole 10 000-frame ring with
+		// ~12 k zones per frame would be tens of millions of events). At ~12 k zones/frame this
+		// covers roughly a minute of gameplay, so a 30 s window fits comfortably.
+		private const int MaxFrames = 2000;
 
-		private const long MaxZones = 800000L;
+		private const long MaxZones = 10000000L;
 
 		private const string SchemaUrl = "https://www.speedscope.app/file-format-schema.json";
 
@@ -532,8 +535,8 @@ namespace YaOpt.Helpers
 
 					writer.Write("{\"type\":\"evented\",\"name\":");
 					WriteJsonString(writer, profile.Name);
-					writer.Write(",\"unit\":\"nanoseconds\",\"startValue\":0,\"endValue\":");
-					writer.Write(profile.EndAt);
+					writer.Write(",\"unit\":\"milliseconds\",\"startValue\":0,\"endValue\":");
+					writer.Write(FormatMilliseconds(profile.EndAt));
 					writer.Write(",\"events\":[");
 					for (int j = 0; j < profile.Events.Count; j++)
 					{
@@ -545,7 +548,7 @@ namespace YaOpt.Helpers
 						writer.Write("\",\"frame\":");
 						writer.Write(evt.Frame);
 						writer.Write(",\"at\":");
-						writer.Write(evt.At);
+						writer.Write(FormatMilliseconds(evt.At));
 						writer.Write('}');
 					}
 					writer.Write("]}");
@@ -561,6 +564,11 @@ namespace YaOpt.Helpers
 		{
 			// Same Logs folder as the crash report, next to Player.log.
 			return CrashLogEnhancer.LogFolder;
+		}
+
+		private static string FormatMilliseconds(long nanoseconds)
+		{
+			return (nanoseconds / 1000000.0).ToString("0.######", CultureInfo.InvariantCulture);
 		}
 
 		private static void WriteJsonString(TextWriter writer, string value)
