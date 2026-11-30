@@ -404,6 +404,92 @@ namespace YaOpt
 			set => _mapMeshUpdateInterval = math.clamp(value, 100, 1000);
 		}
 
+		/// <summary>
+		/// Skips the per-frame sort of the mesh submission list when it is already ordered.
+		/// </summary>
+		/// <remarks>
+		/// The renderer sorts every submitted command each frame with a delegate comparer, but
+		/// commands are enqueued in an order that is already ascending. The optimization keeps the
+		/// same result and drops the O(n log n) delegate calls in that common case.
+		/// </remarks>
+		/// <seealso cref="Patches.Waylith_MeshDrawSubmission_SnapshotSort"/>
+		public OptimizationOption OptMapSnapshotSortSkip { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.MapSnapshotSortSkip",
+			Desc = "YaOpt.Setting.Option.MapSnapshotSortSkip.Desc",
+			Category = OptimizationCategory.Fps,
+			SubCategory = "Graphics",
+			Default = true
+		};
+
+		/// <summary>
+		/// Caches the per-command mesh geometry and material binding lookups made while building the
+		/// map draw list.
+		/// </summary>
+		/// <remarks>
+		/// For every visible draw command, twice per frame, the renderer re-derives two lookups it
+		/// already resolved on the previous frame. In the steady state neither answer changes, so the
+		/// cache replays it after a few comparisons. Any mismatch, release or rebuild falls back to
+		/// the original lookup.
+		/// </remarks>
+		/// <seealso cref="Patches.Waylith_DrawItemFactory_Cache"/>
+		public OptimizationOption OptMapDrawItemCache { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.MapDrawItemCache",
+			Desc = "YaOpt.Setting.Option.MapDrawItemCache.Desc",
+			Category = OptimizationCategory.Fps,
+			SubCategory = "Graphics",
+			Default = true
+		};
+
+		/// <summary>
+		/// Sorts the transparent depth order with a stable radix sort instead of the generic array
+		/// sort.
+		/// </summary>
+		/// <remarks>
+		/// The depth keys are quantized to 1/4096 and clamped to a small negative range, so four
+		/// stable 8-bit passes replace O(n log n) comparisons. Ranks are assigned per distinct key
+		/// value, so they are identical either way; only the draw order inside one rank group can
+		/// differ, because the generic sort is not stable.
+		///
+		/// On by default. The <c>transparent</c> counter reports how many commands reach the sort:
+		/// a built-up map keeps that at ~1900 of ~2300 commands per frame (83%), where the
+		/// comparison sort's ~11 levels cost far more than four linear passes.
+		/// </remarks>
+		/// <seealso cref="Patches.Waylith_TransparentDepthOrder_RadixSort"/>
+		public OptimizationOption OptMapTransparentRadixSort { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.MapTransparentRadixSort",
+			Desc = "YaOpt.Setting.Option.MapTransparentRadixSort.Desc",
+			Category = OptimizationCategory.Fps,
+			SubCategory = "Graphics",
+			Default = true
+		};
+
+		/// <summary>
+		/// Resolves a whole draw command from one index-addressed table instead of two hashed
+		/// lookups.
+		/// </summary>
+		/// <remarks>
+		/// The per-command answers barely change between frames, but the two memo tables are
+		/// hashed, so every command lands somewhere unrelated to the previous one and pays a cold
+		/// access. Storing the same answer at the command's own index keeps the walk sequential,
+		/// which lets the hardware prefetcher work. A hit also skips both Harmony prefixes and the
+		/// per-command property chains.
+		///
+		/// Strictly additive: a miss runs the original method, and the existing memo tables keep
+		/// answering as before.
+		/// </remarks>
+		/// <seealso cref="Patches.Waylith_DrawItemFactory_FastPath"/>
+		public OptimizationOption OptMapDrawItemFastPath { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.MapDrawItemFastPath",
+			Desc = "YaOpt.Setting.Option.MapDrawItemFastPath.Desc",
+			Category = OptimizationCategory.Fps,
+			SubCategory = "Graphics",
+			Default = true
+		};
+
 		[Unsaved]
 		private int _mapMeshUpdateInterval = 300;
 

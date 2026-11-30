@@ -16,6 +16,11 @@ namespace YaOpt.Patches
 	/// four calls in place. All targets are resolved by name because RimWorldWaylith internals
 	/// are not compile-time references. A mismatch leaves the method body untouched and rolls
 	/// back the whole patch set.
+	///
+	/// TryMake deliberately carries no Harmony prefix, postfix or finalizer. Those run once per
+	/// draw command (thousands per frame), and their cost is charged to the very stage being
+	/// measured. The transpiler emits a single static call for the per-command counter instead;
+	/// the TryMake context itself is owned by the enclosing loop in CaptureFrame.
 	/// </remarks>
 	/// <seealso cref="YaOptSettings.OptMapRenderProfiling"/>
 	[ManualPatch]
@@ -46,9 +51,6 @@ namespace YaOpt.Patches
 			try
 			{
 				harmony.Patch(tryMake,
-					prefix: new HarmonyMethod(typeof(Waylith_DrawItemFactory_Profiling), nameof(TryMakePrefix)),
-					postfix: new HarmonyMethod(typeof(Waylith_DrawItemFactory_Profiling), nameof(TryMakePostfix)),
-					finalizer: new HarmonyMethod(typeof(Waylith_DrawItemFactory_Profiling), nameof(TryMakeFinalizer)),
 					transpiler: new HarmonyMethod(typeof(Waylith_DrawItemFactory_Profiling), nameof(TryMakeTranspiler)));
 				patched.Add(tryMake);
 				if (!_transpilerMatched)
@@ -103,12 +105,6 @@ namespace YaOpt.Patches
 			patched.Clear();
 		}
 
-		private static void TryMakePrefix() => MapRenderProfiler.EnterTryMake();
-
-		private static void TryMakePostfix() => MapRenderProfiler.LeaveTryMake();
-
-		private static void TryMakeFinalizer(Exception __exception) => MapRenderProfiler.LeaveTryMake();
-
 		private static void MeshGeometryCtorPostfix() => MapRenderProfiler.CountMeshGeometryNew();
 
 		private static void BindingCtorPostfix() => MapRenderProfiler.CountBindingNew();
@@ -124,6 +120,7 @@ namespace YaOpt.Patches
 		{
 			_transpilerMatched = false;
 			var codes = new List<CodeInstruction>(instructions);
+			var enter = Call(nameof(MapRenderProfiler.EnterTryMake));
 			var beginResolve = Call(nameof(MapRenderProfiler.BeginTryResolveMesh));
 			var endResolve = Call(nameof(MapRenderProfiler.EndTryResolveMesh));
 			var countResolve = Call(nameof(MapRenderProfiler.CountResolveFailureIfFalse));
@@ -136,7 +133,8 @@ namespace YaOpt.Patches
 			var beginRent = Call(nameof(MapRenderProfiler.BeginRentAndWrite));
 			var endRent = Call(nameof(MapRenderProfiler.EndRentAndWrite));
 			var countRent = Call(nameof(MapRenderProfiler.CountRent));
-			if (beginResolve.operand == null || endResolve.operand == null || countResolve.operand == null ||
+			if (enter.operand == null || beginResolve.operand == null || endResolve.operand == null ||
+				countResolve.operand == null ||
 				beginBinding.operand == null || endBinding.operand == null || countOverride.operand == null ||
 				beginOverrides.operand == null || endOverrides.operand == null || countProperties.operand == null ||
 				beginRent.operand == null || endRent.operand == null || countRent.operand == null)
@@ -206,9 +204,37 @@ namespace YaOpt.Patches
 			AddBefore(insertBefore, rentIndices[1], beginRent);
 			AddAfter(insertAfter, rentIndices[1], endRent, countRent);
 
-			var result = new List<CodeInstruction>(codes.Count + 20);
+			// Close the wall-clock interval on every exit. TryMake has four returns (two null,
+			// two FinalDrawItem.Rent); missing one would leave the timer open and charge the
+			// caller's time to the next command. A fresh instance per site keeps labels and
+			// blocks independent.
+			var endTryMakeMethod = AccessTools.Method(typeof(MapRenderProfiler),
+				nameof(MapRenderProfiler.EndTryMake));
+			if (endTryMakeMethod == null)
+				return codes;
+			var exitCount = 0;
 			for (var i = 0; i < codes.Count; i++)
 			{
+				if (codes[i].opcode != OpCodes.Ret)
+					continue;
+				// An exception-handler boundary cannot be crossed by a plain insert.
+				if (codes[i].blocks.Count > 0)
+					return codes;
+				AddBefore(insertBefore, i, new CodeInstruction(OpCodes.Call, endTryMakeMethod));
+				exitCount++;
+			}
+
+			var result = new List<CodeInstruction>(codes.Count + 21 + exitCount);
+			for (var i = 0; i < codes.Count; i++)
+			{
+				if (i == 0)
+				{
+					// Entry counter for the per-command rate; the enclosing loop in CaptureFrame
+					// has already marked this thread as inside TryMake.
+					TransferLabels(codes[0], enter);
+					result.Add(enter);
+				}
+
 				if (insertBefore.TryGetValue(i, out var before))
 				{
 					TransferLabels(codes[i], before[0]);

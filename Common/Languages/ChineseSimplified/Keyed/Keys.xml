@@ -129,6 +129,14 @@
 	<YaOpt.Setting.Option.MapMeshUpdateThrottle.Desc>限制地图网格（地形渲染）的更新频率。原版游戏中，雪或沙尘厚度的任何变化都会在渲染帧立即触发网格更新，在变化频繁时（如降雪或融化）会消耗大量资源。此优化设置了更新之间的最短现实时间间隔。当游戏暂停时会强制更新。</YaOpt.Setting.Option.MapMeshUpdateThrottle.Desc>
 	<YaOpt.Setting.Option.MapMeshUpdateThrottle.UpdateInterval>最短更新间隔: {0}毫秒</YaOpt.Setting.Option.MapMeshUpdateThrottle.UpdateInterval>
 	<YaOpt.Setting.Option.MapMeshUpdateThrottle.UpdateInterval.Desc>调整两次更新间最短的现实时间间隔，需要注意的是，由于游戏对地形采用增量更新，这个选项是有边际效应的，将间隔设为1000毫秒并不能将更新开销降低为100毫秒的十分之一，因为单次更新需要处理的地块也多了。推荐值为300或500，如果你不在乎视觉效果，调成1000也是可以的。</YaOpt.Setting.Option.MapMeshUpdateThrottle.UpdateInterval.Desc>
+	<YaOpt.Setting.Option.MapSnapshotSortSkip>地图提交排序跳过</YaOpt.Setting.Option.MapSnapshotSortSkip>
+	<YaOpt.Setting.Option.MapSnapshotSortSkip.Desc>提交顺序本身已基本递增，先检查一次，只有真正乱序时才排序。结果完全一致。</YaOpt.Setting.Option.MapSnapshotSortSkip.Desc>
+	<YaOpt.Setting.Option.MapDrawItemCache>地图绘制项缓存</YaOpt.Setting.Option.MapDrawItemCache>
+	<YaOpt.Setting.Option.MapDrawItemCache.Desc>缓存每帧解析出的网格几何与材质绑定，只在网格或材质变化时重新解析。结果完全一致。</YaOpt.Setting.Option.MapDrawItemCache.Desc>
+	<YaOpt.Setting.Option.MapTransparentRadixSort>透明绘制排序基数排序</YaOpt.Setting.Option.MapTransparentRadixSort>
+	<YaOpt.Setting.Option.MapTransparentRadixSort.Desc>用基数排序代替通用数组排序来按深度排序透明绘制，深度等级不变。</YaOpt.Setting.Option.MapTransparentRadixSort.Desc>
+	<YaOpt.Setting.Option.MapDrawItemFastPath>绘制项快速路径</YaOpt.Setting.Option.MapDrawItemFastPath>
+	<YaOpt.Setting.Option.MapDrawItemFastPath.Desc>按命令下标缓存整条绘制命令的解析结果，命中时直接跳过引擎的绘制项构建。带逐实例属性的绘制仍走原路径。</YaOpt.Setting.Option.MapDrawItemFastPath.Desc>
 	<YaOpt.Setting.Option.PRNRWorker>修复PawnRenderNodeProperties缓存</YaOpt.Setting.Option.PRNRWorker>
 	<YaOpt.Setting.Option.PRNRWorker.Desc>PawnRenderNodeProperties的Worker在初始化时很慢。虽然游戏为它准备了缓存，但由于设计疏忽，缓存永远不会被读取。此优化修复了该Bug，使其能正确使用缓存。</YaOpt.Setting.Option.PRNRWorker.Desc>
 	<YaOpt.Setting.Option.PRNRWorker.Compatibility>不兼容会动态修改PawnRenderNodeProperties.workerClass的Mod。</YaOpt.Setting.Option.PRNRWorker.Compatibility>

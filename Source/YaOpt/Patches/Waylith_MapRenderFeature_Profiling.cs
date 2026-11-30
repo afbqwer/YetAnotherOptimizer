@@ -49,6 +49,7 @@ namespace YaOpt.Patches
 			var patched = new List<MethodBase>(5);
 			try
 			{
+				MapRenderProfiler.Enable();
 				harmony.Patch(capture,
 					prefix: new HarmonyMethod(typeof(Waylith_MapRenderFeature_Profiling), nameof(CapturePrefix)),
 					postfix: new HarmonyMethod(typeof(Waylith_MapRenderFeature_Profiling), nameof(CapturePostfix)),
@@ -136,10 +137,14 @@ namespace YaOpt.Patches
 				MapRenderProfiler.BeginSnapshotCommands();
 		}
 
-		private static void DepthOrderPrefix()
+		private static void DepthOrderPrefix(MeshDrawCommand[] commands, int count)
 		{
-			if (MapRenderProfiler.ShouldInstrument)
-				MapRenderProfiler.BeginDepthOrder();
+			if (!MapRenderProfiler.ShouldInstrument)
+				return;
+			// Count before the scope opens: the scan is diagnostic bookkeeping and must not be
+			// charged to the stage it is describing.
+			MapRenderProfiler.CountDepthOrderCommands(commands, count);
+			MapRenderProfiler.BeginDepthOrder();
 		}
 
 		/// <summary>

@@ -129,6 +129,14 @@
 	<YaOpt.Setting.Option.MapMeshUpdateThrottle.Desc>限制地圖網格（地形渲染）的更新頻率。原版遊戲中，雪或沙塵厚度的任何變化都會在渲染幀立即觸發網格更新，在變化頻繁時（如降雪或融化）會消耗大量資源。此最佳化設定了更新之間的最短現實時間間隔。當遊戲暫停時會強制更新。</YaOpt.Setting.Option.MapMeshUpdateThrottle.Desc>
 	<YaOpt.Setting.Option.MapMeshUpdateThrottle.UpdateInterval>最短更新間隔: {0}毫秒</YaOpt.Setting.Option.MapMeshUpdateThrottle.UpdateInterval>
 	<YaOpt.Setting.Option.MapMeshUpdateThrottle.UpdateInterval.Desc>調整兩次更新間最短的現實時間間隔，需要注意的是，由於遊戲對地形採用增量更新，這個選項是有邊際效應的，將間隔設為1000毫秒並不能將更新開銷降低為100毫秒的十分之一，因為單次更新需要處理的地塊也多了。推薦值為300或500，如果你不在乎視覺效果，調成1000也是可以的。</YaOpt.Setting.Option.MapMeshUpdateThrottle.UpdateInterval.Desc>
+	<YaOpt.Setting.Option.MapSnapshotSortSkip>地圖提交排序跳過</YaOpt.Setting.Option.MapSnapshotSortSkip>
+	<YaOpt.Setting.Option.MapSnapshotSortSkip.Desc>提交順序本身已大致遞增，先檢查一次，只有真正亂序時才排序。結果完全一致。</YaOpt.Setting.Option.MapSnapshotSortSkip.Desc>
+	<YaOpt.Setting.Option.MapDrawItemCache>地圖繪製項快取</YaOpt.Setting.Option.MapDrawItemCache>
+	<YaOpt.Setting.Option.MapDrawItemCache.Desc>快取每幀解析出的網格幾何與材質綁定，只在網格或材質變化時重新解析。結果完全一致。</YaOpt.Setting.Option.MapDrawItemCache.Desc>
+	<YaOpt.Setting.Option.MapTransparentRadixSort>透明繪製排序基數排序</YaOpt.Setting.Option.MapTransparentRadixSort>
+	<YaOpt.Setting.Option.MapTransparentRadixSort.Desc>用基數排序代替通用陣列排序來按深度排序透明繪製，深度等級不變。</YaOpt.Setting.Option.MapTransparentRadixSort.Desc>
+	<YaOpt.Setting.Option.MapDrawItemFastPath>繪製項快速路徑</YaOpt.Setting.Option.MapDrawItemFastPath>
+	<YaOpt.Setting.Option.MapDrawItemFastPath.Desc>按命令下標快取整條繪製命令的解析結果，命中時直接跳過引擎的繪製項構建。帶逐實例屬性的繪製仍走原路徑。</YaOpt.Setting.Option.MapDrawItemFastPath.Desc>
 	<YaOpt.Setting.Option.PRNRWorker>修復PawnRenderNodeProperties快取</YaOpt.Setting.Option.PRNRWorker>
 	<YaOpt.Setting.Option.PRNRWorker.Desc>PawnRenderNodeProperties的Worker在初始化時很慢。雖然遊戲為它準備了快取，但由於設計疏忽，快取永遠不會被讀取。此最佳化修復了該Bug，使其能正確使用快取。</YaOpt.Setting.Option.PRNRWorker.Desc>
 	<YaOpt.Setting.Option.PRNRWorker.Compatibility>不兼容會動態修改PawnRenderNodeProperties.workerClass的Mod。</YaOpt.Setting.Option.PRNRWorker.Compatibility>
