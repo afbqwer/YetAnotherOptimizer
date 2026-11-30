@@ -231,7 +231,7 @@
 	<YaOpt.Setting.Option.FightTargetReuse>Fight Target Reuse</YaOpt.Setting.Option.FightTargetReuse>
 	<YaOpt.Setting.Option.FightTargetReuse.Desc>When the same attacker asks for a target again with the same arguments and the validator is unchanged, the target it picked last time is handed back as long as that target is still spawned, alive, hostile and in range. Vanilla rescans every candidate and redoes the line-of-sight pass on each call even when the previous choice is still valid. A new or better target is noticed up to one period late, so the result can differ from vanilla.</YaOpt.Setting.Option.FightTargetReuse.Desc>
 	<YaOpt.Setting.Option.FightTargetReuse.Compatibility>Mods that replace target selection may conflict.</YaOpt.Setting.Option.FightTargetReuse.Compatibility>
-	<YaOpt.Setting.Option.FightTargetReuse.Ticks>Reuse period: {0} ticks (counts at 1x speed, scaled by game speed)</YaOpt.Setting.Option.FightTargetReuse.Ticks>
+	<YaOpt.Setting.Option.FightTargetReuse.Ticks>Reuse period: {0} ticks</YaOpt.Setting.Option.FightTargetReuse.Ticks>
 	<YaOpt.Setting.Option.TempTerrainPrune>Temporary Terrain Pruning</YaOpt.Setting.Option.TempTerrainPrune>
 	<YaOpt.Setting.Option.TempTerrainPrune.Desc>Skips the water-freezing pass on cells whose terrain cannot freeze. Vanilla reads the cell temperature and room before checking canFreeze; for most land cells this check avoids that work, and freezable cells still run vanilla unchanged. This option is shown only while Temporary Terrain Merge is disabled.</YaOpt.Setting.Option.TempTerrainPrune.Desc>
 	<YaOpt.Setting.Option.TempTerrainMerge>Temporary Terrain Merge</YaOpt.Setting.Option.TempTerrainMerge>

@@ -231,7 +231,7 @@
 	<YaOpt.Setting.Option.FightTargetReuse>战斗目标复用</YaOpt.Setting.Option.FightTargetReuse>
 	<YaOpt.Setting.Option.FightTargetReuse.Desc>同一攻击者以相同参数再次索敌、且校验条件未改变时，只要上次选中的目标仍已生成、存活、处于敌对状态且在射程内，就直接复用它。原版每次调用都会重扫全部候选并重新计算视线，即使上次的选择仍然有效。出现新的或更好的目标时，最多会延迟一个间隔才切换，因此结果可能与原版不同。</YaOpt.Setting.Option.FightTargetReuse.Desc>
 	<YaOpt.Setting.Option.FightTargetReuse.Compatibility>替换索敌逻辑的Mod可能冲突。</YaOpt.Setting.Option.FightTargetReuse.Compatibility>
-	<YaOpt.Setting.Option.FightTargetReuse.Ticks>复用间隔：{0} 刻（以 1 倍速为准，随游戏速度按比例延长）</YaOpt.Setting.Option.FightTargetReuse.Ticks>
+	<YaOpt.Setting.Option.FightTargetReuse.Ticks>复用间隔：{0} 刻</YaOpt.Setting.Option.FightTargetReuse.Ticks>
 	<YaOpt.Setting.Option.TempTerrainPrune>临时地形剪枝</YaOpt.Setting.Option.TempTerrainPrune>
 	<YaOpt.Setting.Option.TempTerrainPrune.Desc>当地形不可结冰时，跳过该格的水面结冰处理。原版会先读取温度和房间，再检查地形是否可结冰；对大多数陆地格来说，此检查避免了这部分工作，可结冰的格子仍走原版逻辑。仅在关闭“临时地形合并”时显示。</YaOpt.Setting.Option.TempTerrainPrune.Desc>
 	<YaOpt.Setting.Option.TempTerrainMerge>临时地形合并</YaOpt.Setting.Option.TempTerrainMerge>
