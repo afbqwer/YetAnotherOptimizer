@@ -137,6 +137,7 @@ namespace YaOpt
 		{
 			var start = StartupTiming.Now();
 			UpdateCallbackHelper.ClearCache();
+			FightTargetReuse.Reset();
 			StartupTiming.Report("Game.ClearCaches: caches", start);
 
 			start = StartupTiming.Now();

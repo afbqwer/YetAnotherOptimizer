@@ -228,6 +228,10 @@
 	<YaOpt.Setting.Option.TurretTargetPrune>砲塔索敵剪枝</YaOpt.Setting.Option.TurretTargetPrune>
 	<YaOpt.Setting.Option.TurretTargetPrune.Desc>玩家陣營的砲塔在沒有敵對、狂暴或無派系候選目標時，跳過完整的索敵流程。有人操作的砲塔及其他陣營的砲塔仍交還原版處理。此提前退出只跳過空候選集的搜索，存在目標時不會增加額外掃描。</YaOpt.Setting.Option.TurretTargetPrune.Desc>
 	<YaOpt.Setting.Option.TurretTargetPrune.Compatibility>替換了炮塔索敵邏輯的Mod可能衝突。</YaOpt.Setting.Option.TurretTargetPrune.Compatibility>
+	<YaOpt.Setting.Option.FightTargetReuse>戰鬥目標復用</YaOpt.Setting.Option.FightTargetReuse>
+	<YaOpt.Setting.Option.FightTargetReuse.Desc>同一攻擊者以相同參數再次索敵、且校驗條件未改變時，只要上次選中的目標仍已生成、存活、處於敵對狀態且在射程內，就直接復用它。原版每次呼叫都會重掃全部候選並重新計算視線，即使上次的選擇仍然有效。出現新的或更好的目標時，最多會延遲一個間隔才切換，因此結果可能與原版不同。</YaOpt.Setting.Option.FightTargetReuse.Desc>
+	<YaOpt.Setting.Option.FightTargetReuse.Compatibility>替換索敵邏輯的Mod可能衝突。</YaOpt.Setting.Option.FightTargetReuse.Compatibility>
+	<YaOpt.Setting.Option.FightTargetReuse.Ticks>復用間隔：{0} 刻（以 1 倍速為準，隨遊戲速度按比例延長）</YaOpt.Setting.Option.FightTargetReuse.Ticks>
 	<YaOpt.Setting.Option.TempTerrainPrune>臨時地形剪枝</YaOpt.Setting.Option.TempTerrainPrune>
 	<YaOpt.Setting.Option.TempTerrainPrune.Desc>當地形不可結冰時，跳過該格的水面結冰處理。原版會先讀取溫度和房間，再檢查地形是否可結冰；對大多數陸地格來說，此檢查避免了這部分工作，可結冰的格子仍走原版邏輯。僅在關閉「臨時地形合併」時顯示。</YaOpt.Setting.Option.TempTerrainPrune.Desc>
 	<YaOpt.Setting.Option.TempTerrainMerge>臨時地形合併</YaOpt.Setting.Option.TempTerrainMerge>

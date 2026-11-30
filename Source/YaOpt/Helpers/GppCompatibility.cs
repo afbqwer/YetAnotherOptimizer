@@ -2,12 +2,13 @@ using System.Collections.Generic;
 using System.Reflection;
 using HarmonyLib;
 using Verse;
+using Verse.AI;
 using YaOpt.Defines;
 
 namespace YaOpt.Helpers
 {
 	/// <summary>
-	/// Locks YaOpt render optimizations while WOWGAG's Performance Patch has an overlapping patch attached.
+	/// Locks YaOpt optimizations while WOWGAG's Performance Patch has an overlapping patch attached.
 	/// </summary>
 	/// <remarks>
 	/// The state is read from Harmony patch info, so toggling a GPP feature on or off is reflected by
@@ -18,6 +19,7 @@ namespace YaOpt.Helpers
 		private const string GppHarmonyPrefix = "wowgag.guiperformancepatch";
 		private const string MaterialReason = "WOWGAG's Performance Patch (pawn material patches)";
 		private const string CorpseReason = "WOWGAG's Performance Patch (reuse corpse rendering)";
+		private const string FightTargetReason = "WOWGAG's Performance Patch (fight target reuse)";
 
 		private static int _lastUiRefreshFrame = -1;
 
@@ -30,14 +32,20 @@ namespace YaOpt.Helpers
 		private static readonly MethodInfo ParallelPreDraw = AccessTools.Method(typeof(PawnRenderTree),
 			nameof(PawnRenderTree.ParallelPreDraw));
 
+		private static readonly MethodInfo BestAttackTarget = AccessTools.Method(
+			typeof(AttackTargetFinder), nameof(AttackTargetFinder.BestAttackTarget));
+
 		internal static bool Refresh()
 		{
 			var materialConflict = HasGppMaterialPatch(GetMaterial) || HasGppMaterialPatch(PreDraw);
 			var corpseConflict = HasGppPatchType(ParallelPreDraw, "GUIPerformancePatch.GppRenderOpt");
+			var fightTargetConflict = HasGppPatchType(BestAttackTarget, "GUIPerformancePatch.GppFightTarget");
 
 			var changed = SetBan(nameof(YaOptSettings.OptParallelMaterialUpdate), materialConflict,
 				MaterialReason);
 			changed |= SetBan(nameof(YaOptSettings.OptReuseCorpseRender), corpseConflict, CorpseReason);
+			changed |= SetBan(nameof(YaOptSettings.OptFightTargetReuse), fightTargetConflict,
+				FightTargetReason);
 			return changed;
 		}
 

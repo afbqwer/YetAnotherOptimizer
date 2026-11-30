@@ -482,6 +482,21 @@ namespace YaOpt.Settings
 			}
 		}
 
+		public static void FightTargetReusePostDraw(SettingsPanel panel,
+			Listing_Standard listing, OptimizationOption option)
+		{
+			if (!option.Enabled)
+				return;
+
+			listing.Indent();
+			listing.Gap(1);
+			var result = (int)listing.SliderLabeled(
+				"YaOpt.Setting.Option.FightTargetReuse.Ticks".Translate(panel._settings.FightTargetReuseTicks),
+				panel._settings.FightTargetReuseTicks, 15, 600);
+			panel._settings.FightTargetReuseTicks = result / 5 * 5;
+			listing.Outdent();
+		}
+
 		public static void IdleThrottlePostDraw(SettingsPanel panel,
 			Listing_Standard listing, OptimizationOption option)
 		{

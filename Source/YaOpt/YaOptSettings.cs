@@ -2069,6 +2069,36 @@ namespace YaOpt
 		};
 
 		/// <summary>
+		/// Reuses the target an attacker picked last time while the request and the target are still
+		/// unchanged, so the candidate scan runs once per period instead of once per call.
+		/// </summary>
+		/// <seealso cref="Patches.Verse_AI_AttackTargetFinder_BestAttackTarget"/>
+		public OptimizationOption OptFightTargetReuse { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.FightTargetReuse",
+			Desc = "YaOpt.Setting.Option.FightTargetReuse.Desc",
+			NoteCompatibility = "YaOpt.Setting.Option.FightTargetReuse.Compatibility",
+			Category = OptimizationCategory.Tps,
+			SubCategory = "Combat",
+			FuncPostDraw = SettingsPanel.FightTargetReusePostDraw,
+			FuncExposeData = (settings) =>
+			{
+				var ticks = settings.FightTargetReuseTicks;
+				Scribe_Values.Look(ref ticks, "OptFightTargetReuse_Ticks", 60);
+				settings.FightTargetReuseTicks = ticks;
+			}
+		};
+
+		public int FightTargetReuseTicks
+		{
+			get => _fightTargetReuseTicks;
+			set => _fightTargetReuseTicks = math.clamp(value, 15, 600);
+		}
+
+		[Unsaved]
+		private int _fightTargetReuseTicks = 60;
+
+		/// <summary>
 		/// Merges the per-cell freeze and melt passes so one temperature read serves both and room
 		/// lookups only happen after a successful random roll.
 		/// </summary>
