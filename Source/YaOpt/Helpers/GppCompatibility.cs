@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Reflection;
 using HarmonyLib;
+using RimWorld;
 using Verse;
 using Verse.AI;
 using YaOpt.Defines;
@@ -20,6 +21,7 @@ namespace YaOpt.Helpers
 		private const string MaterialReason = "WOWGAG's Performance Patch (pawn material patches)";
 		private const string CorpseReason = "WOWGAG's Performance Patch (reuse corpse rendering)";
 		private const string FightTargetReason = "WOWGAG's Performance Patch (fight target reuse)";
+		private const string InvisibilityReason = "WOWGAG's Performance Patch (invisibility judgment reuse)";
 
 		private static int _lastUiRefreshFrame = -1;
 
@@ -35,17 +37,28 @@ namespace YaOpt.Helpers
 		private static readonly MethodInfo BestAttackTarget = AccessTools.Method(
 			typeof(AttackTargetFinder), nameof(AttackTargetFinder.BestAttackTarget));
 
+		private static readonly MethodInfo IsPsychologicallyInvisible = AccessTools.Method(
+			typeof(InvisibilityUtility), nameof(InvisibilityUtility.IsPsychologicallyInvisible),
+			new[] { typeof(Pawn) });
+
 		internal static bool Refresh()
 		{
 			var materialConflict = HasGppMaterialPatch(GetMaterial) || HasGppMaterialPatch(PreDraw);
 			var corpseConflict = HasGppPatchType(ParallelPreDraw, "GUIPerformancePatch.GppRenderOpt");
 			var fightTargetConflict = HasGppPatchType(BestAttackTarget, "GUIPerformancePatch.GppFightTarget");
+			// GPP's prefix writes __result and can skip the original. YaOpt's cache would write the
+			// same result from a second can-skip prefix; ban this option whenever GPP's counterpart
+			// is attached so only one cache answers the query.
+			var invisibilityConflict = HasGppPatchType(IsPsychologicallyInvisible,
+				"GUIPerformancePatch.GppInvisible");
 
 			var changed = SetBan(nameof(YaOptSettings.OptParallelMaterialUpdate), materialConflict,
 				MaterialReason);
 			changed |= SetBan(nameof(YaOptSettings.OptReuseCorpseRender), corpseConflict, CorpseReason);
 			changed |= SetBan(nameof(YaOptSettings.OptFightTargetReuse), fightTargetConflict,
 				FightTargetReason);
+			changed |= SetBan(nameof(YaOptSettings.OptInvisibilityCache), invisibilityConflict,
+				InvisibilityReason);
 			return changed;
 		}
 
