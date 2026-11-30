@@ -2077,7 +2077,6 @@ namespace YaOpt
 		{
 			Name = "YaOpt.Setting.Option.FightTargetReuse",
 			Desc = "YaOpt.Setting.Option.FightTargetReuse.Desc",
-			NoteCompatibility = "YaOpt.Setting.Option.FightTargetReuse.Compatibility",
 			Category = OptimizationCategory.Tps,
 			SubCategory = "Combat",
 			FuncPostDraw = SettingsPanel.FightTargetReusePostDraw,
