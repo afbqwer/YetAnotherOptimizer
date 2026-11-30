@@ -26,6 +26,25 @@ namespace YaOpt
 		};
 
 		/// <summary>
+		/// Adds frame-profiler scopes inside MapRenderFeature.CaptureFrame so the flush, upload,
+		/// snapshot, sort and draw-item stages can be measured separately.
+		/// </summary>
+		/// <remarks>
+		/// Hidden diagnostic switch: it patches engine rendering code and is meant to be enabled
+		/// only for a profiling run by editing <c>Mod_YetAnotherOptimizer_YaOptMod.xml</c>.
+		/// </remarks>
+		public OptimizationOption OptMapRenderProfiling { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.MapRenderProfiling",
+			Desc = "YaOpt.Setting.Option.MapRenderProfiling.Desc",
+			Category = OptimizationCategory.Main,
+			SubCategory = "Diagnostics",
+			Flags = OptimizationFlags.IgnoreEnableAll | OptimizationFlags.IgnoreDisableAll | OptimizationFlags.NoSnapshot,
+			FuncShow = (_) => false,
+			Default = false
+		};
+
+		/// <summary>
 		/// The native crash reporter, backed by YaOpt.NativeVEH.dll.
 		/// </summary>
 		/// <remarks>
