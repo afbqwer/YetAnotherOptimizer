@@ -298,7 +298,7 @@
 	<YaOpt.Setting.Option.LearningStatCache>学习系数属性缓存</YaOpt.Setting.Option.LearningStatCache>
 	<YaOpt.Setting.Option.LearningStatCache.Desc>将 GlobalLearningFactor 缓存120 tick，使每次 Learn 不再重复执行完整属性管线。基因、Hediff、特质、服装、装备或 Ideo 变化最多需要120 tick（约两秒）才会影响学习速度。</YaOpt.Setting.Option.LearningStatCache.Desc>
 	<YaOpt.Setting.Option.ImmunityStatCache>免疫获取速度属性缓存</YaOpt.Setting.Option.ImmunityStatCache>
-	<YaOpt.Setting.Option.ImmunityStatCache.Desc>将 ImmunityGainSpeed 缓存20 tick。每条免疫记录在每个健康间隔都会重新求值一次该属性，尽管它很少变化。食物、休息、床、休息状态或年龄变化最多需要20 tick（约三分之一秒）才会反映到免疫获取速度上。</YaOpt.Setting.Option.ImmunityStatCache.Desc>
+	<YaOpt.Setting.Option.ImmunityStatCache.Desc>将 ImmunityGainSpeed 缓存60 tick。每条免疫记录在每个健康间隔都会重新求值一次该属性，尽管它很少变化。食物、休息、床、休息状态或年龄变化最多需要60 tick（约一秒）才会反映到免疫获取速度上。</YaOpt.Setting.Option.ImmunityStatCache.Desc>
 	<YaOpt.Setting.Option.MentalBreakThresholdStatCache>精神崩溃阈值属性缓存</YaOpt.Setting.Option.MentalBreakThresholdStatCache>
 	<YaOpt.Setting.Option.MentalBreakThresholdStatCache.Desc>将原版 MentalBreakThreshold 的缓存从5 tick延长到120 tick。殖民者栏每帧都会读取该属性，尽管它极少变化。特质、基因或 Hediff 变化最多需要120 tick（约两秒）才会反映到精神崩溃阈值和殖民者栏情绪警告上。</YaOpt.Setting.Option.MentalBreakThresholdStatCache.Desc>
 	<YaOpt.Setting.Option.NutritionStatCache>食物营养值属性缓存</YaOpt.Setting.Option.NutritionStatCache>

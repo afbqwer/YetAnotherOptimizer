@@ -46,16 +46,12 @@ namespace YaOpt.Patches
 				return;
 			}
 
-			var patched = new List<MethodBase>(5);
+			var patched = new List<(MethodBase Target, MethodInfo Patch)>(16);
 			try
 			{
 				MapRenderProfiler.Enable();
-				harmony.Patch(capture,
-					prefix: new HarmonyMethod(typeof(Waylith_MapRenderFeature_Profiling), nameof(CapturePrefix)),
-					postfix: new HarmonyMethod(typeof(Waylith_MapRenderFeature_Profiling), nameof(CapturePostfix)),
-					finalizer: new HarmonyMethod(typeof(Waylith_MapRenderFeature_Profiling), nameof(CaptureFinalizer)),
-					transpiler: new HarmonyMethod(typeof(Waylith_MapRenderFeature_Profiling), nameof(CaptureTranspiler)));
-				patched.Add(capture);
+				Install(harmony, patched, capture,
+					nameof(CapturePrefix), nameof(CapturePostfix), nameof(CaptureFinalizer), nameof(CaptureTranspiler));
 				if (!_transpilerMatched)
 				{
 					YaOptMod.Warning("Map render profiling did not match CaptureFrame IL; instrumentation rolled back.");
@@ -63,10 +59,10 @@ namespace YaOpt.Patches
 					return;
 				}
 
-				PatchHelper(harmony, patched, flush, nameof(FlushPrefix), nameof(FlushPostfix), nameof(FlushFinalizer));
-				PatchHelper(harmony, patched, drain, nameof(DrainPrefix), nameof(DrainPostfix), nameof(DrainFinalizer));
-				PatchHelper(harmony, patched, snapshot, nameof(SnapshotPrefix), nameof(SnapshotPostfix), nameof(SnapshotFinalizer));
-				PatchHelper(harmony, patched, compute, nameof(DepthOrderPrefix), nameof(DepthOrderPostfix), nameof(DepthOrderFinalizer));
+				Install(harmony, patched, flush, nameof(FlushPrefix), nameof(FlushPostfix), nameof(FlushFinalizer));
+				Install(harmony, patched, drain, nameof(DrainPrefix), nameof(DrainPostfix), nameof(DrainFinalizer));
+				Install(harmony, patched, snapshot, nameof(SnapshotPrefix), nameof(SnapshotPostfix), nameof(SnapshotFinalizer));
+				Install(harmony, patched, compute, nameof(DepthOrderPrefix), nameof(DepthOrderPostfix), nameof(DepthOrderFinalizer));
 			}
 			catch (Exception ex)
 			{
@@ -78,27 +74,51 @@ namespace YaOpt.Patches
 			YaOptMod.Debug("Map render profiling scopes installed.");
 		}
 
-		private static void PatchHelper(Harmony harmony, List<MethodBase> patched, MethodBase target,
-			string prefixName, string postfixName, string finalizerName)
+		/// <summary>
+		/// Installs one patch group and records every installed method so a failed set-up can remove
+		/// only its own patches. CaptureFrame also carries the draw-item fast path's transpiler; an
+		/// Unpatch by type/id would tear that one down too.
+		/// </summary>
+		private static void Install(Harmony harmony, List<(MethodBase Target, MethodInfo Patch)> patched,
+			MethodBase target, string prefixName, string postfixName, string finalizerName,
+			string transpilerName = null)
 		{
+			var prefix = prefixName == null
+				? null
+				: new HarmonyMethod(typeof(Waylith_MapRenderFeature_Profiling), prefixName);
+			var postfix = postfixName == null
+				? null
+				: new HarmonyMethod(typeof(Waylith_MapRenderFeature_Profiling), postfixName);
+			var finalizer = finalizerName == null
+				? null
+				: new HarmonyMethod(typeof(Waylith_MapRenderFeature_Profiling), finalizerName);
+			var transpiler = transpilerName == null
+				? null
+				: new HarmonyMethod(typeof(Waylith_MapRenderFeature_Profiling), transpilerName);
+
 			harmony.Patch(target,
-				prefix: new HarmonyMethod(typeof(Waylith_MapRenderFeature_Profiling), prefixName),
-				postfix: new HarmonyMethod(typeof(Waylith_MapRenderFeature_Profiling), postfixName),
-				finalizer: new HarmonyMethod(typeof(Waylith_MapRenderFeature_Profiling), finalizerName));
-			patched.Add(target);
+				prefix: prefix, postfix: postfix, finalizer: finalizer, transpiler: transpiler);
+			if (prefix != null)
+				patched.Add((target, prefix.method));
+			if (postfix != null)
+				patched.Add((target, postfix.method));
+			if (finalizer != null)
+				patched.Add((target, finalizer.method));
+			if (transpiler != null)
+				patched.Add((target, transpiler.method));
 		}
 
-		private static void Rollback(Harmony harmony, List<MethodBase> patched)
+		private static void Rollback(Harmony harmony, List<(MethodBase Target, MethodInfo Patch)> patched)
 		{
 			for (var i = patched.Count - 1; i >= 0; i--)
 			{
 				try
 				{
-					harmony.Unpatch(patched[i], HarmonyPatchType.All, harmony.Id);
+					harmony.Unpatch(patched[i].Target, patched[i].Patch);
 				}
 				catch (Exception ex)
 				{
-					YaOptMod.Warning("Map render profiling rollback failed for " + patched[i] + ": " + ex.Message);
+					YaOptMod.Warning("Map render profiling rollback failed for " + patched[i].Patch + ": " + ex.Message);
 				}
 			}
 			patched.Clear();
@@ -198,9 +218,11 @@ namespace YaOpt.Patches
 				if (computeIndex < 0 && code.Calls("Compute") && code.operand is MethodInfo computeMethod &&
 					computeMethod.DeclaringType != null && computeMethod.DeclaringType.Name == "TransparentDepthOrder")
 					computeIndex = i;
-				else if (tryMakeIndex < 0 && code.Calls("TryMake") && code.operand is MethodInfo makeMethod &&
-						 makeMethod.DeclaringType != null && makeMethod.DeclaringType.Name == "DrawItemFactory")
-					tryMakeIndex = i;
+			else if (tryMakeIndex < 0 && code.Calls("TryMake") && code.operand is MethodInfo makeMethod &&
+					 makeMethod.DeclaringType != null &&
+					 (makeMethod.DeclaringType.Name == "DrawItemFactory" ||
+					  makeMethod.DeclaringType == typeof(Waylith_DrawItemFactory_FastPath)))
+				tryMakeIndex = i;
 				else if (unitYIndex < 0 && code.opcode == OpCodes.Call && code.operand is MethodInfo unitY &&
 						 unitY.Name == "get_UnitY" && unitY.DeclaringType == typeof(System.Numerics.Vector3))
 					unitYIndex = i;

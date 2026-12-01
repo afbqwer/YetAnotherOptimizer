@@ -31,15 +31,22 @@ namespace YaOpt.Patches
 	{
 		/// <summary>
 		/// Short enough that a mid-walk leg break (Moving capacity drop) shows up within a third of a
-		/// second, and the same window is used for immunity and learning, whose inputs (food, rest,
-		/// bed, age) change on a similar scale.
+		/// second. MoveSpeed is the only stat that uses this window.
 		/// </summary>
-		private const int DefaultInterval = 20;
+		private const int MoveSpeedInterval = 20;
 
 		/// <summary>
-		/// The colonist bar reads the mental-breaker thresholds every frame while the stat rarely
-		/// changes; two seconds of staleness is invisible in that UI.
+		/// ImmunityGainSpeed depends on food, rest, bed, resting and age; one second of staleness
+		/// keeps the health-interval scan cheap without noticeably delaying immunity gain.
 		/// </summary>
+		private const int ImmunityInterval = 60;
+
+		/// <summary>
+		/// GlobalLearningFactor only changes with genes, hediffs, traits, apparel, equipment or ideo
+		/// state. The colonist bar reads mental-break thresholds every frame while both stats change
+		/// rarely, so two seconds of staleness is invisible in that UI.
+		/// </summary>
+		private const int LearningInterval = 120;
 		private const int MentalBreakInterval = 120;
 
 		/// <summary>
@@ -94,19 +101,19 @@ namespace YaOpt.Patches
 				if (ModsConfig.AnomalyActive && pawn.kindDef == PawnKindDefOf.Revenant)
 					return;
 
-				cacheStaleAfterTicks = DefaultInterval;
+				cacheStaleAfterTicks = MoveSpeedInterval;
 				return;
 			}
 
 			if (___stat == StatDefOf.ImmunityGainSpeed)
 			{
 				if (settings.OptImmunityStatCache.Enabled)
-					cacheStaleAfterTicks = DefaultInterval;
+					cacheStaleAfterTicks = ImmunityInterval;
 				return;
 			}
 
 			if (___stat == StatDefOf.GlobalLearningFactor && settings.OptLearningStatCache.Enabled)
-				cacheStaleAfterTicks = DefaultInterval;
+				cacheStaleAfterTicks = LearningInterval;
 		}
 
 		private static bool IsSpawnedPawn(Thing thing)

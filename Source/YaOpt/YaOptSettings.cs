@@ -902,12 +902,12 @@ namespace YaOpt
 
 		/// <summary>
 		/// Caches <see cref="StatDefOf.ImmunityGainSpeed"/> through the vanilla temporary stat cache
-		/// for 20 ticks.
+		/// for 60 ticks.
 		/// </summary>
 		/// <remarks>
 		/// <see cref="ImmunityRecord.ImmunityChangePerTick"/> evaluates the full stat pipeline for
 		/// every immunity record on every health interval. Food, rest, bed, resting and age changes
-		/// may take up to 20 ticks to affect immunity gain. An XML patch marks the stat cacheable.
+		/// may take up to 60 ticks to affect immunity gain. An XML patch marks the stat cacheable.
 		/// </remarks>
 		/// <seealso cref="Patches.RimWorld_StatWorker_GetValue_IntervalCache"/>
 		/// <seealso cref="Patches.Xml.PatchOperationSettingGate"/>

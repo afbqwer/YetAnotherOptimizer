@@ -47,12 +47,13 @@ namespace YaOpt.Patches
 				return;
 			}
 
-			var patched = new List<MethodBase>(4);
+			var patched = new List<(MethodBase Target, MethodInfo Patch)>(8);
 			try
 			{
-				harmony.Patch(tryMake,
-					transpiler: new HarmonyMethod(typeof(Waylith_DrawItemFactory_Profiling), nameof(TryMakeTranspiler)));
-				patched.Add(tryMake);
+				var transpiler = new HarmonyMethod(typeof(Waylith_DrawItemFactory_Profiling),
+					nameof(TryMakeTranspiler));
+				harmony.Patch(tryMake, transpiler: transpiler);
+				patched.Add((tryMake, transpiler.method));
 				if (!_transpilerMatched)
 				{
 					YaOptMod.Warning("Map render profiling did not match TryMake IL; instrumentation rolled back.");
@@ -82,24 +83,25 @@ namespace YaOpt.Patches
 			return constructors.Length == 0 ? null : constructors[0];
 		}
 
-		private static void AddPostfix(Harmony harmony, List<MethodBase> patched, MethodBase target, string postfixName)
+		private static void AddPostfix(Harmony harmony, List<(MethodBase Target, MethodInfo Patch)> patched,
+			MethodBase target, string postfixName)
 		{
-			harmony.Patch(target,
-				postfix: new HarmonyMethod(typeof(Waylith_DrawItemFactory_Profiling), postfixName));
-			patched.Add(target);
+			var postfix = new HarmonyMethod(typeof(Waylith_DrawItemFactory_Profiling), postfixName);
+			harmony.Patch(target, postfix: postfix);
+			patched.Add((target, postfix.method));
 		}
 
-		private static void Rollback(Harmony harmony, List<MethodBase> patched)
+		private static void Rollback(Harmony harmony, List<(MethodBase Target, MethodInfo Patch)> patched)
 		{
 			for (var i = patched.Count - 1; i >= 0; i--)
 			{
 				try
 				{
-					harmony.Unpatch(patched[i], HarmonyPatchType.All, harmony.Id);
+					harmony.Unpatch(patched[i].Target, patched[i].Patch);
 				}
 				catch (Exception ex)
 				{
-					YaOptMod.Warning("Map render profiling rollback failed for " + patched[i] + ": " + ex.Message);
+					YaOptMod.Warning("Map render profiling rollback failed for " + patched[i].Patch + ": " + ex.Message);
 				}
 			}
 			patched.Clear();

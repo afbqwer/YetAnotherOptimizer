@@ -54,6 +54,8 @@ namespace YaOpt.Patches
 
 		private static MethodInfo _replacement;
 
+		private static MethodInfo _transpiler;
+
 		private static bool _matched;
 
 		static void Patch(Harmony harmony)
@@ -64,7 +66,8 @@ namespace YaOpt.Patches
 			var factoryType = AccessTools.TypeByName("Waylith.Rendering.DrawItemFactory");
 			_tryMake = factoryType == null ? null : AccessTools.Method(factoryType, "TryMake");
 			_replacement = AccessTools.Method(typeof(Waylith_DrawItemFactory_FastPath), nameof(TryMake));
-			if (_tryMake == null || _replacement == null || !ResolveRent())
+			_transpiler = AccessTools.Method(typeof(Waylith_DrawItemFactory_FastPath), nameof(CallSiteTranspiler));
+			if (_tryMake == null || _replacement == null || _transpiler == null || !ResolveRent())
 			{
 				YaOptMod.Warning("Draw item fast path could not resolve its targets; skipped.");
 				return;
@@ -95,19 +98,19 @@ namespace YaOpt.Patches
 			{
 				try
 				{
-					_matched = false;
-					harmony.Patch(target,
-						transpiler: new HarmonyMethod(typeof(Waylith_DrawItemFactory_FastPath),
-							nameof(CallSiteTranspiler)));
-					if (_matched)
-					{
-						installed++;
-						continue;
-					}
+				_matched = false;
+				harmony.Patch(target, transpiler: new HarmonyMethod(_transpiler));
+				if (_matched)
+				{
+					installed++;
+					continue;
+				}
 
-					// A transpiler that matched nothing would still leave the method wrapped and the
-					// call-site loop rebuilt for no benefit, so the failed patch is removed instead.
-					harmony.Unpatch(target, HarmonyPatchType.Transpiler, harmony.Id);
+				// A transpiler that matched nothing would still leave the method wrapped and the
+				// call-site loop rebuilt for no benefit, so the failed patch is removed instead.
+				// Remove only this patch: CaptureFrame also carries the profiler's transpiler, and
+				// an Unpatch by type/id would silently tear that one down as well.
+				harmony.Unpatch(target, _transpiler);
 				}
 				catch (Exception ex)
 				{

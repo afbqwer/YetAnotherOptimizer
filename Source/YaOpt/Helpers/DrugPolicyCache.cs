@@ -26,12 +26,6 @@ namespace YaOpt.Helpers
 	/// <seealso cref="YaOptSettings.OptDrugPolicyCache"/>
 	internal static class DrugPolicyIndexCache
 	{
-		/// <summary>
-		/// Below this entry count the vanilla linear scan is as cheap as the index, and keeping the
-		/// vanilla path also keeps its <see cref="ArgumentException"/> behaviour exactly.
-		/// </summary>
-		private const int IndexedPolicyMinEntries = 32;
-
 		private sealed class Entry
 		{
 			public int DefCount;
@@ -81,18 +75,14 @@ namespace YaOpt.Helpers
 		/// Resolves the def's position in the policy. Used by caches keyed on the policy entry position.
 		/// </summary>
 		/// <remarks>
-		/// Small policies keep the vanilla linear scan: the index costs a handful of comparisons plus two
-		/// list reads, which is the same order as walking a dozen entries, and going through the cache
-		/// also loses the vanilla <see cref="ArgumentException"/> path. Only policies large enough for the
-		/// scan to dominate (a hundred drug defs, typical of drug-heavy mod lists) take the index.
+		/// A microbenchmark of the two hot paths put the steady-state crossover at 4-8 entries, and
+		/// the vanilla drug list is already well past that, so every policy takes the index. A miss
+		/// still returns false and leaves the <see cref="ArgumentException"/> path to the vanilla scan.
 		/// </remarks>
 		internal static bool TryGetIndex(DrugPolicy policy, ThingDef drug, out int policyIndex)
 		{
 			policyIndex = -1;
 			if (policy == null || drug == null)
-				return false;
-
-			if (policy.Count < IndexedPolicyMinEntries)
 				return false;
 
 			var defCount = DefDatabase<ThingDef>.DefCount;
