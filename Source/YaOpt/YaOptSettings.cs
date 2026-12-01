@@ -495,6 +495,7 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.MapDrawItemFastPath.Desc",
 			Category = OptimizationCategory.Fps,
 			SubCategory = "Graphics",
+			RequiresRestart = true,
 			Default = true
 		};
 
