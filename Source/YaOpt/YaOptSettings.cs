@@ -477,8 +477,13 @@ namespace YaOpt
 		/// The per-command answers barely change between frames, but the two memo tables are
 		/// hashed, so every command lands somewhere unrelated to the previous one and pays a cold
 		/// access. Storing the same answer at the command's own index keeps the walk sequential,
-		/// which lets the hardware prefetcher work. A hit also skips both Harmony prefixes and the
+		/// which lets the hardware prefetcher work. A hit also skips both engine lookups and the
 		/// per-command property chains.
+		///
+		/// The decision runs at the call site: the command loop's <c>TryMake</c> call is rewritten to
+		/// a static replacement, so a hit costs no Harmony wrapper at all. Thousands of wrapped calls
+		/// per frame would otherwise be charged to the draw-item stage the map render profiler
+		/// reports on.
 		///
 		/// Strictly additive: a miss runs the original method, and the existing memo tables keep
 		/// answering as before.
