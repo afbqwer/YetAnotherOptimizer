@@ -2255,8 +2255,8 @@ namespace YaOpt
 		/// uninitialized updater, a disposed grid and out-of-bounds cells keep the vanilla path,
 		/// including its logging. No result is cached, so no invalidation is needed.
 		/// </remarks>
-		/// <seealso cref="Patches.Verse_RegionAndRoomQuery_RegionAt"/>
-		/// <seealso cref="Patches.Verse_RegionGrid_GetValidRegionAt"/>
+		/// <seealso cref="Prepatch.PrepatcherMethods.RegionAt"/>
+		/// <seealso cref="Prepatch.PrepatcherMethods.GetValidRegionAt"/>
 		/// <seealso cref="Helpers.RegionQueryFast"/>
 		public OptimizationOption OptRegionQueryFast { get; } = new OptimizationOption
 		{
@@ -2265,6 +2265,7 @@ namespace YaOpt
 			NoteCompatibility = "YaOpt.Setting.Option.RegionQueryFast.Compatibility",
 			Category = OptimizationCategory.Tps,
 			SubCategory = "MapAndWorld",
+			Default = true
 		};
 
 		/// <summary>

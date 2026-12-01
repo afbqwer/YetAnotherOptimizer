@@ -29,6 +29,13 @@ namespace YaOpt.Prepatch
 		/// <summary>Set when both HediffWithComps post-tick walks were replaced at load time.</summary>
 		internal static bool HediffCompTickPatched;
 
+		/// <summary>
+		/// Set when <c>RegionAndRoomQuery.RegionAt</c> and <c>RegionGrid.GetValidRegionAt</c> were
+		/// replaced at load time. One flag covers both because they are one option: the fast path in
+		/// <c>RegionAt</c> reads the grid directly and no longer calls <c>GetValidRegionAt</c>.
+		/// </summary>
+		internal static bool RegionQueryPatched;
+
 		internal static bool ListerBuildingsActive;
 		internal static bool ImmunityActive;
 		internal static bool RefuelCandidatesActive;
@@ -79,6 +86,13 @@ namespace YaOpt.Prepatch
 		/// </summary>
 		internal static bool HediffCompTickActive;
 
+		/// <summary>
+		/// True when both region lookup bodies were replaced and the option is enabled. The
+		/// replacement is permanent, so this only opens the fast path; otherwise it runs the vanilla
+		/// logic.
+		/// </summary>
+		internal static bool RegionQueryFastActive;
+
 		private static bool _warnedToilGuardInactive;
 
 		private static bool _warnedPreparedMaterialInactive;
@@ -121,6 +135,11 @@ namespace YaOpt.Prepatch
 			HediffCompTickPatched = true;
 		}
 
+		internal static void MarkRegionQueryPatched()
+		{
+			RegionQueryPatched = true;
+		}
+
 		internal static void Refresh()
 		{
 			var settings = YaOptMod.Instance?.Settings;
@@ -137,6 +156,7 @@ namespace YaOpt.Prepatch
 				CorpseRenderActive = false;
 				ThingCompTickActive = false;
 				HediffCompTickActive = false;
+				RegionQueryFastActive = false;
 				return;
 			}
 
@@ -154,6 +174,8 @@ namespace YaOpt.Prepatch
 				settings.OptRefuelSearchCache.Enabled;
 
 			SocialOpinionActive = SocialOpinionPatched && settings.OptSocialOpinionFastPath.Enabled;
+
+			RegionQueryFastActive = RegionQueryPatched && settings.OptRegionQueryFast.Enabled;
 
 			ToilGuardActive = settings.OptToilRecursionGuard.Enabled &&
 				HasInjectedAccessorField(nameof(PrepatcherFields.ToilGuard), typeof(JobDriver)) &&

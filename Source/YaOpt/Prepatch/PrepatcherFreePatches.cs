@@ -177,6 +177,31 @@ namespace YaOpt.Prepatch
 			PrepatcherState.MarkHediffCompTickPatched();
 		}
 
+		/// <summary>
+		/// Replaces both region lookup bodies with the direct grid read. A load-time replacement is
+		/// used instead of a Harmony prefix because the prefix wrapper alone costs more per call than
+		/// the rebuild bookkeeping it removes, while the replacement stays inlineable at call sites.
+		/// </summary>
+		[FreePatch]
+		private static void PatchRegionQuery(ModuleDefinition module)
+		{
+			var query = module.GetType("Verse", "RegionAndRoomQuery") ??
+						throw new MissingTypeException("Verse.RegionAndRoomQuery");
+			Replace(module, FindStaticMethod(query, nameof(RegionAndRoomQuery.RegionAt),
+					"Verse.IntVec3", "Verse.Map", "Verse.RegionType"),
+				Import(module, typeof(PrepatcherMethods), nameof(PrepatcherMethods.RegionAt),
+					typeof(IntVec3), typeof(Map), typeof(RegionType)));
+
+			var grid = module.GetType("Verse", "RegionGrid") ??
+					   throw new MissingTypeException("Verse.RegionGrid");
+			Replace(module, FindInstanceMethod(grid, nameof(RegionGrid.GetValidRegionAt),
+					"Verse.IntVec3"),
+				Import(module, typeof(PrepatcherMethods), nameof(PrepatcherMethods.GetValidRegionAt),
+					typeof(RegionGrid), typeof(IntVec3)));
+
+			PrepatcherState.MarkRegionQueryPatched();
+		}
+
 		private static MethodReference Import(ModuleDefinition module, Type type, string name,
 			params Type[] parameterTypes)
 		{
@@ -194,6 +219,30 @@ namespace YaOpt.Prepatch
 			foreach (var method in type.Methods)
 			{
 				if (method.IsStatic || method.Name != name ||
+					method.Parameters.Count != parameterTypes.Length)
+					continue;
+
+				var match = true;
+				for (var i = 0; i < parameterTypes.Length; i++)
+				{
+					if (method.Parameters[i].ParameterType.FullName != parameterTypes[i])
+					{
+						match = false;
+						break;
+					}
+				}
+				if (match)
+					return method;
+			}
+			throw new MissingMethodException(type.FullName, name);
+		}
+
+		private static MethodDefinition FindStaticMethod(TypeDefinition type, string name,
+			params string[] parameterTypes)
+		{
+			foreach (var method in type.Methods)
+			{
+				if (!method.IsStatic || method.Name != name ||
 					method.Parameters.Count != parameterTypes.Length)
 					continue;
 

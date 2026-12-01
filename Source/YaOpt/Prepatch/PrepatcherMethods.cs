@@ -195,5 +195,62 @@ namespace YaOpt.Prepatch
 			if (severityAdjustment != 0f)
 				hediff.Severity += severityAdjustment;
 		}
+
+		/// <summary>
+		/// Replacement body for <c>RegionAndRoomQuery.RegionAt</c>. The fast path reads the grid
+		/// directly when nothing is pending rebuild; every other state keeps the vanilla lookup and
+		/// the region-type mask.
+		/// </summary>
+		public static Region RegionAt(IntVec3 c, Map map, RegionType allowedRegionTypes)
+		{
+			if (!c.InBounds(map))
+				return null;
+
+			if (PrepatcherState.RegionQueryFastActive &&
+				RegionQueryFast.TryGetCleanRegion(map, c, out var region))
+			{
+				return region != null && (region.type & allowedRegionTypes) != 0 ? region : null;
+			}
+
+			var validRegion = map.regionGrid.GetValidRegionAt(c);
+			return validRegion != null && (validRegion.type & allowedRegionTypes) != 0
+				? validRegion
+				: null;
+		}
+
+		/// <summary>
+		/// Replacement body for <c>RegionGrid.GetValidRegionAt</c>. The disposed, out-of-bounds and
+		/// disabled-updater paths are the vanilla body, including its logging; the fast path only
+		/// replaces the rebuild bookkeeping when nothing is pending.
+		/// </summary>
+		public static Region GetValidRegionAt(RegionGrid grid, IntVec3 c)
+		{
+			if (grid.disposed)
+				return null;
+
+			var map = grid.map;
+			if (!c.InBounds(map))
+			{
+				Log.Error("Tried to get valid region out of bounds at " + c.ToString());
+				return null;
+			}
+
+			if (PrepatcherState.RegionQueryFastActive &&
+				RegionQueryFast.TryGetCleanRegion(map, c, out var region))
+			{
+				return region;
+			}
+
+			if (!map.regionAndRoomUpdater.Enabled && map.regionAndRoomUpdater.AnythingToRebuild)
+			{
+				Log.Warning("Trying to get valid region at " + c.ToString() +
+							" but RegionAndRoomUpdater is disabled. The result may be incorrect.");
+			}
+
+			map.regionAndRoomUpdater.TryRebuildDirtyRegionsAndRooms();
+
+			var result = grid.regionGrid[map.cellIndices.CellToIndex(c)];
+			return result != null && result.valid ? result : null;
+		}
 	}
 }

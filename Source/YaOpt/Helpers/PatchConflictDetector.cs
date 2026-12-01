@@ -233,13 +233,25 @@ namespace YaOpt.Helpers
 		}
 
 		/// <summary>
-		/// The region fast path skips vanilla's rebuild check, and <c>RegionAt</c> bypasses
-		/// <c>GetValidRegionAt</c> entirely, so any foreign patch on either method is bypassed.
+		/// The region fast path is a load-time body replacement: foreign prefixes and postfixes still
+		/// run around the replacement, but a transpiler written against the vanilla body no longer
+		/// matches it. <c>RegionAt</c> also stops calling <c>GetValidRegionAt</c> on the fast path, so
+		/// any foreign patch on that method can be bypassed.
 		/// </summary>
 		private static void CheckRegionQueryFast()
 		{
+			var reasons = new List<string>();
+			var regionAt = AccessTools.Method(typeof(RegionAndRoomQuery),
+				nameof(RegionAndRoomQuery.RegionAt));
+			if (regionAt == null)
+				reasons.Add("目标方法缺失：" + nameof(YaOptSettings.OptRegionQueryFast));
+			else
+				PatchConflictGuard.CollectForeignTranspilers(regionAt, reasons);
+
+			if (reasons.Count > 0)
+				CompatibilityDefines.PatchConflict(nameof(YaOptSettings.OptRegionQueryFast), reasons);
+
 			Check(nameof(YaOptSettings.OptRegionQueryFast), includeAll: true,
-				AccessTools.Method(typeof(RegionAndRoomQuery), nameof(RegionAndRoomQuery.RegionAt)),
 				AccessTools.Method(typeof(RegionGrid), nameof(RegionGrid.GetValidRegionAt)));
 		}
 
