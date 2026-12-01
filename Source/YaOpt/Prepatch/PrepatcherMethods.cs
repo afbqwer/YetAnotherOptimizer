@@ -95,5 +95,105 @@ namespace YaOpt.Prepatch
 
 			return RefuelWorkCandidates.GetCandidates(pawn.Map, scanner);
 		}
+
+		/// <summary>
+		/// Replacement body for <c>ThingWithComps.Tick</c>. The cache answers the whole method when it
+		/// can skip at least one comp; otherwise the vanilla loop runs unchanged.
+		/// </summary>
+		public static void ThingCompTick(ThingWithComps thing)
+		{
+			if (ThingCompTickCache.Tick(thing))
+				return;
+
+			var comps = thing.comps;
+			if (comps == null)
+				return;
+
+			var count = comps.Count;
+			for (var i = 0; i < count; i++)
+				comps[i].CompTick();
+		}
+
+		/// <summary>Replacement body for <c>ThingWithComps.TickInterval</c>.</summary>
+		public static void ThingCompTickInterval(ThingWithComps thing, int delta)
+		{
+			if (ThingCompTickCache.TickInterval(thing, delta))
+				return;
+
+			var comps = thing.comps;
+			if (comps == null)
+				return;
+
+			var count = comps.Count;
+			for (var i = 0; i < count; i++)
+				comps[i].CompTickInterval(delta);
+		}
+
+		/// <summary>Replacement body for <c>ThingWithComps.TickRare</c>.</summary>
+		public static void ThingCompTickRare(ThingWithComps thing)
+		{
+			if (ThingCompTickCache.TickRare(thing))
+				return;
+
+			var comps = thing.comps;
+			if (comps == null)
+				return;
+
+			var count = comps.Count;
+			for (var i = 0; i < count; i++)
+				comps[i].CompTickRare();
+		}
+
+		/// <summary>Replacement body for <c>ThingWithComps.TickLong</c>.</summary>
+		public static void ThingCompTickLong(ThingWithComps thing)
+		{
+			if (ThingCompTickCache.TickLong(thing))
+				return;
+
+			var comps = thing.comps;
+			if (comps == null)
+				return;
+
+			var count = comps.Count;
+			for (var i = 0; i < count; i++)
+				comps[i].CompTickLong();
+		}
+
+		/// <summary>
+		/// Replacement body for <c>HediffWithComps.PostTick</c>. The cache applies the accumulated
+		/// severity itself when it runs, so the fallback here is the exact vanilla body.
+		/// </summary>
+		public static void HediffPostTick(HediffWithComps hediff)
+		{
+			if (HediffCompTickCache.PostTick(hediff))
+				return;
+
+			var comps = hediff.comps;
+			if (comps == null)
+				return;
+
+			var severityAdjustment = 0f;
+			for (var i = 0; i < comps.Count; i++)
+				comps[i].CompPostTick(ref severityAdjustment);
+			if (severityAdjustment != 0f)
+				hediff.Severity += severityAdjustment;
+		}
+
+		/// <summary>Replacement body for <c>HediffWithComps.PostTickInterval</c>.</summary>
+		public static void HediffPostTickInterval(HediffWithComps hediff, int delta)
+		{
+			if (HediffCompTickCache.PostTickInterval(hediff, delta))
+				return;
+
+			var comps = hediff.comps;
+			if (comps == null)
+				return;
+
+			var severityAdjustment = 0f;
+			for (var i = 0; i < comps.Count; i++)
+				comps[i].CompPostTickInterval(ref severityAdjustment, delta);
+			if (severityAdjustment != 0f)
+				hediff.Severity += severityAdjustment;
+		}
 	}
 }

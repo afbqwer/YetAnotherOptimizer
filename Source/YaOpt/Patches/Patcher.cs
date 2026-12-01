@@ -164,6 +164,7 @@ namespace YaOpt.Patches
 			// The empty comp option is banned by overlapping owners, and the Prepatcher gate below reads
 			// that ban through the option, so it has to settle first.
 			var emptyCompChanged = EmptyCompTickCompatibility.Refresh();
+			var emptyHediffCompChanged = EmptyHediffCompTickCompatibility.Refresh();
 			PrepatcherState.Refresh();
 			var gridChanged = GridOptimizationCompat.Refresh();
 			var pathfindingChanged = PathfindingOptimizationCompat.Refresh();
@@ -172,7 +173,8 @@ namespace YaOpt.Patches
 			PawnGenerationIndexCompat.Refresh();
 			PawnGearRebuildCompat.Refresh();
 			PatchConflictDetector.Refresh();
-			return rloChanged || gppChanged || emptyCompChanged || gridChanged || pathfindingChanged;
+			return rloChanged || gppChanged || emptyCompChanged || emptyHediffCompChanged ||
+				gridChanged || pathfindingChanged;
 		}
 	}
 }

@@ -256,6 +256,9 @@
 	<YaOpt.Setting.Option.EmptyCompTick>跳過空元件 Tick</YaOpt.Setting.Option.EmptyCompTick>
 	<YaOpt.Setting.Option.EmptyCompTick.Desc>只呼叫確實實作了該 tick 階段的元件，不再對每個元件空轉一次。依物品快取，每次 tick 校驗一次。</YaOpt.Setting.Option.EmptyCompTick.Desc>
 	<YaOpt.Setting.Option.EmptyCompTick.Compatibility>當其他模組以會被繞過的方式修改物品或元件的 tick 方法，或開啟 GPP、Overclock 的平行小人物 tick 時，本選項自動停用。</YaOpt.Setting.Option.EmptyCompTick.Compatibility>
+	<YaOpt.Setting.Option.EmptyHediffCompTick>跳過空健康狀態元件 Tick</YaOpt.Setting.Option.EmptyHediffCompTick>
+	<YaOpt.Setting.Option.EmptyHediffCompTick.Desc>只呼叫確實實作了 CompPostTick 或 CompPostTickInterval 的健康狀態元件，不再對每個元件空轉一次。依健康狀態快取，每次 tick 校驗一次；累積的嚴重度修正與實作與原版完全一致。</YaOpt.Setting.Option.EmptyHediffCompTick.Desc>
+	<YaOpt.Setting.Option.EmptyHediffCompTick.Compatibility>當其他模組以會被繞過的方式修改健康狀態的 PostTick 方法或健康狀態元件的 tick 方法，或開啟 GPP、Overclock 的平行小人物 tick 時，本選項自動停用。</YaOpt.Setting.Option.EmptyHediffCompTick.Compatibility>
 	<YaOpt.Setting.Option.CameraUpdateRate>更新速率計算最佳化</YaOpt.Setting.Option.CameraUpdateRate>
 	<YaOpt.Setting.Option.CameraUpdateRate.Desc>遊戲會在每一幀計算物體在螢幕上的可見性，並調低螢幕外物體的更新速率，然而這個計算過於精細了，以至於它本身就有一定的開銷。此最佳化微調了可見性判斷，稍微放寬了判定標準，減少了更新速率計算的開銷，代價是在一些特定條件下可能有少量接近螢幕邊緣但不可見的物體也被誤判為可見，讓系統增加它們的更新速率導致執行開銷。但在大部分情況下，這個最佳化是值得的。</YaOpt.Setting.Option.CameraUpdateRate.Desc>
 	<YaOpt.Setting.Option.GetMapPawns>地圖角色檢索最佳化</YaOpt.Setting.Option.GetMapPawns>

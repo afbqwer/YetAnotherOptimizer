@@ -130,6 +130,53 @@ namespace YaOpt.Prepatch
 			PrepatcherState.MarkSocialOpinionPatched();
 		}
 
+		/// <summary>
+		/// Replaces the four <c>ThingWithComps</c> tick walks with bodies that delegate to the cached
+		/// per-phase comp masks. A load-time body replacement is used instead of a Harmony prefix because
+		/// the prefix wrapper alone costs more per call than the skipped empty comps save.
+		/// </summary>
+		[FreePatch]
+		private static void PatchThingCompTick(ModuleDefinition module)
+		{
+			var type = module.GetType("Verse", "ThingWithComps") ??
+					   throw new MissingTypeException("Verse.ThingWithComps");
+
+			Replace(module, FindInstanceMethod(type, "Tick"),
+				Import(module, typeof(PrepatcherMethods), nameof(PrepatcherMethods.ThingCompTick),
+					typeof(ThingWithComps)));
+			Replace(module, FindInstanceMethod(type, "TickInterval", "System.Int32"),
+				Import(module, typeof(PrepatcherMethods), nameof(PrepatcherMethods.ThingCompTickInterval),
+					typeof(ThingWithComps), typeof(int)));
+			Replace(module, FindInstanceMethod(type, nameof(ThingWithComps.TickRare)),
+				Import(module, typeof(PrepatcherMethods), nameof(PrepatcherMethods.ThingCompTickRare),
+					typeof(ThingWithComps)));
+			Replace(module, FindInstanceMethod(type, nameof(ThingWithComps.TickLong)),
+				Import(module, typeof(PrepatcherMethods), nameof(PrepatcherMethods.ThingCompTickLong),
+					typeof(ThingWithComps)));
+
+			PrepatcherState.MarkThingCompTickPatched();
+		}
+
+		/// <summary>
+		/// Replaces both <c>HediffWithComps</c> post-tick walks with bodies that delegate to the cached
+		/// per-phase comp masks, for the same reason as <see cref="PatchThingCompTick"/>.
+		/// </summary>
+		[FreePatch]
+		private static void PatchHediffCompTick(ModuleDefinition module)
+		{
+			var type = module.GetType("Verse", "HediffWithComps") ??
+					   throw new MissingTypeException("Verse.HediffWithComps");
+
+			Replace(module, FindInstanceMethod(type, "PostTick"),
+				Import(module, typeof(PrepatcherMethods), nameof(PrepatcherMethods.HediffPostTick),
+					typeof(HediffWithComps)));
+			Replace(module, FindInstanceMethod(type, "PostTickInterval", "System.Int32"),
+				Import(module, typeof(PrepatcherMethods), nameof(PrepatcherMethods.HediffPostTickInterval),
+					typeof(HediffWithComps), typeof(int)));
+
+			PrepatcherState.MarkHediffCompTickPatched();
+		}
+
 		private static MethodReference Import(ModuleDefinition module, Type type, string name,
 			params Type[] parameterTypes)
 		{

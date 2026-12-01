@@ -23,6 +23,12 @@ namespace YaOpt.Prepatch
 		internal static bool RefuelPatched;
 		internal static bool SocialOpinionPatched;
 
+		/// <summary>Set when the four ThingWithComps tick walks were replaced at load time.</summary>
+		internal static bool ThingCompTickPatched;
+
+		/// <summary>Set when both HediffWithComps post-tick walks were replaced at load time.</summary>
+		internal static bool HediffCompTickPatched;
+
 		internal static bool ListerBuildingsActive;
 		internal static bool ImmunityActive;
 		internal static bool RefuelCandidatesActive;
@@ -66,6 +72,13 @@ namespace YaOpt.Prepatch
 		/// </summary>
 		internal static bool ThingCompTickActive;
 
+		/// <summary>
+		/// True when the per-hediff plan stamp is injected and <c>List._version</c> access works. Every
+		/// hediff post-tick prefix checks this, because calling an uninjected <c>extern</c> accessor would
+		/// throw.
+		/// </summary>
+		internal static bool HediffCompTickActive;
+
 		private static bool _warnedToilGuardInactive;
 
 		private static bool _warnedPreparedMaterialInactive;
@@ -75,6 +88,8 @@ namespace YaOpt.Prepatch
 		private static bool _warnedShamblerInactive;
 
 		private static bool _warnedThingCompTickInactive;
+
+		private static bool _warnedHediffCompTickInactive;
 
 		internal static void MarkListerPatched()
 		{
@@ -96,6 +111,16 @@ namespace YaOpt.Prepatch
 			SocialOpinionPatched = true;
 		}
 
+		internal static void MarkThingCompTickPatched()
+		{
+			ThingCompTickPatched = true;
+		}
+
+		internal static void MarkHediffCompTickPatched()
+		{
+			HediffCompTickPatched = true;
+		}
+
 		internal static void Refresh()
 		{
 			var settings = YaOptMod.Instance?.Settings;
@@ -111,6 +136,7 @@ namespace YaOpt.Prepatch
 				PreparedMaterialActive = false;
 				CorpseRenderActive = false;
 				ThingCompTickActive = false;
+				HediffCompTickActive = false;
 				return;
 			}
 
@@ -178,14 +204,27 @@ namespace YaOpt.Prepatch
 			// The plan stamp is a struct injected into ThingWithComps, so a type match alone could also be
 			// satisfied by a comp list field; the accessor name is the exact signal, and Resolve proves the
 			// raw field paths behind it actually read and write.
-			ThingCompTickActive = settings.OptSkipEmptyCompTick.Enabled &&
+			ThingCompTickActive = ThingCompTickPatched && settings.OptSkipEmptyCompTick.Enabled &&
 				HasInjectedAccessorField(nameof(PrepatcherFields.CompTickCache), typeof(ThingWithComps)) &&
 				ThingCompTickCache.Resolve();
 			if (settings.OptSkipEmptyCompTick.Enabled && !ThingCompTickActive &&
 				!_warnedThingCompTickInactive)
 			{
 				_warnedThingCompTickInactive = true;
-				YaOptMod.Warning("Empty comp tick skipping is enabled but its per-thing stamp field or raw comp list access is unavailable; the optimization stays inactive.");
+				YaOptMod.Warning("Empty comp tick skipping is enabled but its load-time replacement, per-thing stamp field or raw comp list access is unavailable; the optimization stays inactive.");
+			}
+
+			// The same stamp pattern is used for hediffs: the accessor name is the exact signal, and
+			// Resolve proves the raw field paths behind it actually read and write.
+			HediffCompTickActive = HediffCompTickPatched &&
+				settings.OptSkipEmptyHediffCompTick.Enabled &&
+				HasInjectedAccessorField(nameof(PrepatcherFields.HediffCompTick), typeof(HediffWithComps)) &&
+				HediffCompTickCache.Resolve();
+			if (settings.OptSkipEmptyHediffCompTick.Enabled && !HediffCompTickActive &&
+				!_warnedHediffCompTickInactive)
+			{
+				_warnedHediffCompTickInactive = true;
+				YaOptMod.Warning("Empty hediff comp tick skipping is enabled but its load-time replacement, per-hediff stamp field or List version access is unavailable; the optimization stays inactive.");
 			}
 		}
 

@@ -2328,7 +2328,7 @@ namespace YaOpt
 		/// answers pay the entry validation; a thing whose comps all implement the phase keeps the vanilla
 		/// loop, and a list longer than 64 comps cannot be described by the mask.
 		/// </remarks>
-		/// <seealso cref="Patches.Verse_ThingWithComps_CompTick"/>
+		/// <seealso cref="Prepatch.PrepatcherMethods.ThingCompTick"/>
 		/// <seealso cref="Helpers.ThingCompTickCache"/>
 		public OptimizationOption OptSkipEmptyCompTick { get; } = new OptimizationOption
 		{
@@ -2337,7 +2337,32 @@ namespace YaOpt
 			NoteCompatibility = "YaOpt.Setting.Option.EmptyCompTick.Compatibility",
 			Category = OptimizationCategory.Tps,
 			SubCategory = "ThingsAndRooms",
-			Default = false
+			Default = true
+		};
+
+		/// <summary>
+		/// Skips the <see cref="Verse.HediffComp"/> entries in a hediff's post-tick chain that do not
+		/// implement the phase being run.
+		/// </summary>
+		/// <remarks>
+		/// A hediff's comp list is built from its def in <c>InitializeComps</c> and vanilla never changes it
+		/// afterwards, so which comps implement <c>CompPostTick</c> and <c>CompPostTickInterval</c> is fixed
+		/// for the object's lifetime. That set is cached as one 64-bit mask per phase, shared between all
+		/// instances of a def, and the live list is re-checked once per tick. The severity adjustment that
+		/// the vanilla loop accumulates across comps is preserved exactly. Only <see cref="Verse.HediffWithComps"/>
+		/// is covered; derived hediff types keep their own overrides, and a hediff whose comps all implement
+		/// the phase keeps the vanilla loop.
+		/// </remarks>
+		/// <seealso cref="Prepatch.PrepatcherMethods.HediffPostTick"/>
+		/// <seealso cref="Helpers.HediffCompTickCache"/>
+		public OptimizationOption OptSkipEmptyHediffCompTick { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.EmptyHediffCompTick",
+			Desc = "YaOpt.Setting.Option.EmptyHediffCompTick.Desc",
+			NoteCompatibility = "YaOpt.Setting.Option.EmptyHediffCompTick.Compatibility",
+			Category = OptimizationCategory.Tps,
+			SubCategory = "ThingsAndRooms",
+			Default = true
 		};
 
 		/// <seealso cref="Patches.RimWorld_ChildcareUtility_FindAutofeedBaby"/>
@@ -2741,6 +2766,7 @@ namespace YaOpt
 		{
 			GppCompatibility.RefreshFromSettingsWindow();
 			EmptyCompTickCompatibility.RefreshFromSettingsWindow();
+			EmptyHediffCompTickCompatibility.RefreshFromSettingsWindow();
 			_settingsPanel.Draw(inRect);
 		}
 	}

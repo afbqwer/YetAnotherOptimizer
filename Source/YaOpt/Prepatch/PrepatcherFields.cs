@@ -66,6 +66,14 @@ namespace YaOpt.Prepatch
 		[PrepatcherField]
 		public static extern ref ThingCompTickCache.Stamp CompTickCache(this ThingWithComps target);
 
+		/// <summary>
+		/// Hediff comp post-tick plan stamp. A zero value means "no plan yet", which is also the correct
+		/// answer for a hediff that has not ticked since it was created, so no initializer is needed. See
+		/// <see cref="YaOpt.Helpers.HediffCompTickCache"/> for why the list reference and version are enough.
+		/// </summary>
+		[PrepatcherField]
+		public static extern ref HediffCompTickCache.Stamp HediffCompTick(this HediffWithComps target);
+
 		public static ListerBuildingsCache.State CreateListerState()
 		{
 			return new ListerBuildingsCache.State();

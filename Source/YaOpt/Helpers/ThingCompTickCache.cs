@@ -32,7 +32,7 @@ namespace YaOpt.Helpers
 	/// rebuilt from the def, which means the stamps start empty while the per-def plans survive, because
 	/// <see cref="ThingDef"/> instances are not recreated by loading.
 	/// </remarks>
-	/// <seealso cref="Patches.Verse_ThingWithComps_CompTick"/>
+	/// <seealso cref="PrepatcherMethods.ThingCompTick"/>
 	/// <seealso cref="EmptyCompTickCompatibility"/>
 	public static class ThingCompTickCache
 	{
@@ -46,9 +46,9 @@ namespace YaOpt.Helpers
 		private const int MaxComps = 64;
 
 		/// <summary>
-		/// One skippable call is enough to use the walk. Both answers pay the entry validation, because the
-		/// prefix is attached either way, so declining only adds the vanilla walk on top of it. Measured on
-		/// .NET 10 with two empty comps: 1.03x with the skip, 0.87x while declining it.
+		/// One skippable call is enough to use the walk. Both answers pay the gate and stamp validation,
+		/// because the replacement body always checks the cache first, so declining only adds the vanilla
+		/// walk on top of it. Measured on .NET 10 with one active comp among three: about 0.85x of vanilla.
 		/// </summary>
 		private const int MinSkipped = 1;
 
@@ -110,14 +110,6 @@ namespace YaOpt.Helpers
 		private static bool _probed;
 
 		private static bool _probePassed;
-
-		private static bool _runtimeChecked;
-
-		/// <summary>Set when a conflict appeared after the patch was installed.</summary>
-		internal static bool Blocked;
-
-		/// <summary>Set when patching itself failed, which must not be retried every tick.</summary>
-		internal static bool BlockedByFailure;
 
 		internal static readonly MethodBase[] Targets =
 		{
@@ -213,34 +205,14 @@ namespace YaOpt.Helpers
 			return true;
 		}
 
-		/// <summary>Drops every plan, used before reinstalling the patches.</summary>
-		internal static void Reset()
-		{
-			DefPlans.Clear();
-			Blocked = false;
-			BlockedByFailure = false;
-			_runtimeChecked = false;
-		}
-
-		/// <summary>True when the walk may run, after one late-conflict recheck.</summary>
+		/// <summary>
+		/// True when the walk may run. The load-time body replacement is permanent, so the only runtime
+		/// answer is the gate that <see cref="PrepatcherState.Refresh"/> recomputes from settings and
+		/// compatibility results. Parallel pawn ticking is caught by <see cref="FindConflict"/> at startup.
+		/// </summary>
 		private static bool CanRun()
 		{
-			if (!YaOptGlobal.IsInMainThread || !PrepatcherState.ThingCompTickActive || Blocked ||
-				BlockedByFailure)
-				return false;
-
-			if (!_runtimeChecked)
-			{
-				_runtimeChecked = true;
-				var conflict = FindConflict();
-				if (conflict != null)
-				{
-					Blocked = true;
-					YaOptMod.Warning("Empty comp tick skipping stopped after patching: " + conflict);
-					return false;
-				}
-			}
-			return true;
+			return PrepatcherState.ThingCompTickActive;
 		}
 
 		/// <summary>
