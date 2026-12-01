@@ -165,6 +165,7 @@ namespace YaOpt.Patches
 			// that ban through the option, so it has to settle first.
 			var emptyCompChanged = EmptyCompTickCompatibility.Refresh();
 			var emptyHediffCompChanged = EmptyHediffCompTickCompatibility.Refresh();
+			var verbTickChanged = VerbTickSkipCompatibility.Refresh();
 			PrepatcherState.Refresh();
 			var gridChanged = GridOptimizationCompat.Refresh();
 			var pathfindingChanged = PathfindingOptimizationCompat.Refresh();
@@ -174,7 +175,7 @@ namespace YaOpt.Patches
 			PawnGearRebuildCompat.Refresh();
 			PatchConflictDetector.Refresh();
 			return rloChanged || gppChanged || emptyCompChanged || emptyHediffCompChanged ||
-				gridChanged || pathfindingChanged;
+				verbTickChanged || gridChanged || pathfindingChanged;
 		}
 	}
 }

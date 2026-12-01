@@ -161,6 +161,9 @@
 	<YaOpt.Setting.Option.Silhouette.Desc>优化剪影（屏幕拉远后的小图标）缓存的查找性能。</YaOpt.Setting.Option.Silhouette.Desc>
 	<YaOpt.Setting.Option.ToggleTabCheck>标签页检查去重</YaOpt.Setting.Option.ToggleTabCheck>
 	<YaOpt.Setting.Option.ToggleTabCheck.Desc>可隐藏的标签页（如机械体页面）每次都会被反复询问"这个页签现在该不该禁用"：同一次界面刷新里，绘制、可见性统计和快捷键检查会问四到五次，而一帧内又可能刷新多次。部分Mod的标签页没有缓存机制，每次都要扫一遍地图。此优化让同一帧内的后续询问直接复用第一次的结果，跨帧必定重新计算，所以画面不会滞后超过一帧。</YaOpt.Setting.Option.ToggleTabCheck.Desc>
+	<YaOpt.Setting.Option.FloatMenuThrottle>右键菜单刷新节流</YaOpt.Setting.Option.FloatMenuThrottle>
+	<YaOpt.Setting.Option.FloatMenuThrottle.Desc>右键菜单打开期间，游戏每 4 帧就完整重建一次选项列表，约每秒 15 次。每次重建都要把光标周围的单位扫两遍、让全部 53 个原版选项生成器逐个检查光标下的所有物体，并为每个条目创建选项对象、测量标签宽度。菜单跨多个点击目标时，每个目标都要把整套重建再跑一遍；Mod 每增加一个生成器，格内物体就又被过一遍。一个仓库格堆十几件物品、每件又带几项交互时，选项数轻易到 30-40 项，单次重建的开销会随菜单变大。此优化让间隔随选项数拉长：8 项以内为 15 帧，之后每多一项多一帧，上限 30 帧，在到达上限前把每秒开销基本压平。</YaOpt.Setting.Option.FloatMenuThrottle.Desc>
+	<YaOpt.Setting.Option.FloatMenuThrottle.Compatibility>刚失效的选项最多可能延迟约半秒才变灰。刷新从不增加或删除菜单项，只更新是否置灰；点击选项时会先用新生成的列表校验，过期的一次点击只会播放拒绝音效，不会下达错误的命令。若其他 Mod 改写了 FloatMenuMap.DoWindowContents 的 IL，本补丁将无法生效，此时日志中会出现 YaOpt 警告。</YaOpt.Setting.Option.FloatMenuThrottle.Compatibility>
 	<YaOpt.Setting.Option.ComputeMatrixBurst>ComputeMatrix SIMD 加速</YaOpt.Setting.Option.ComputeMatrixBurst>
 	<YaOpt.Setting.Option.ComputeMatrixBurst.Desc>物体渲染准备中，每个节点的矩阵由最多五次单独构建的 4x4 乘法计算，并对平移矩阵执行完整的矩阵求逆。原版仍标注 [BurstCompile]，但 1.7 的 Burst 运行时是空实现，实际按普通托管代码运行。此优化将整条变换链合并为一次仿射乘法，移除矩阵求逆，并让旋转路径使用 SIMD。</YaOpt.Setting.Option.ComputeMatrixBurst.Desc>
 	<YaOpt.Setting.Option.ThingGetComp>物体组件查询加速</YaOpt.Setting.Option.ThingGetComp>
@@ -260,6 +263,12 @@
 	<YaOpt.Setting.Option.EmptyHediffCompTick>跳过空健康状态组件 Tick</YaOpt.Setting.Option.EmptyHediffCompTick>
 	<YaOpt.Setting.Option.EmptyHediffCompTick.Desc>只调用确实实现了 CompPostTick 或 CompPostTickInterval 的健康状态组件，不再对每个组件空转发一次。按健康状态缓存，每次 tick 校验一次；累积的严重度修正与实现与原版完全一致。</YaOpt.Setting.Option.EmptyHediffCompTick.Desc>
 	<YaOpt.Setting.Option.EmptyHediffCompTick.Compatibility>当其他模组以会被绕过的方式修改健康状态的 PostTick 方法或健康状态组件的 tick 方法，或开启 GPP、Overclock 的并行小人 tick 时，本选项自动停用。</YaOpt.Setting.Option.EmptyHediffCompTick.Compatibility>
+	<YaOpt.Setting.Option.VerbTickSkip>跳过空闲 Verb Tick</YaOpt.Setting.Option.VerbTickSkip>
+	<YaOpt.Setting.Option.VerbTickSkip.Desc>对既不在连发、也没有维持特效的 Verb 不再调用 VerbTick —— 小人没在战斗时，武器和身体部位几乎都属于这种情况。而这两个字段正是 VerbTick 自己判断的内容，所以直接读它们等价。仍处于连发中的 Verb 照常调用，因此被「身体忙碌」打断的近战攻击会在后续 tick 正常继续。</YaOpt.Setting.Option.VerbTickSkip.Desc>
+	<YaOpt.Setting.Option.VerbTickSkip.Compatibility>当其他模组修改 Verb.VerbTick 时自动停用，因为跳过调用会连带跳过该补丁。</YaOpt.Setting.Option.VerbTickSkip.Compatibility>
+	<YaOpt.Setting.Option.FastTickReads>快速读取游戏刻</YaOpt.Setting.Option.FastTickReads>
+	<YaOpt.Setting.Option.FastTickReads.Desc>从缓存字段读取当前游戏刻，不再每次都穿过 Find.TickManager.TicksGame 的两层属性访问。覆盖 GenTicks.TicksGame，以及驱动大部分每刻调度的哈希间隔检查。原版每一处写入计数的地方都会同步该缓存，关闭选项时被改写的读取方法会退回原版路径。</YaOpt.Setting.Option.FastTickReads.Desc>
+	<YaOpt.Setting.Option.FastTickReads.Compatibility>需要重启。若加载期的改写无法安装，本选项会报告为未生效，游戏仍走原版路径。</YaOpt.Setting.Option.FastTickReads.Compatibility>
 	<YaOpt.Setting.Option.CameraUpdateRate>更新速率计算优化</YaOpt.Setting.Option.CameraUpdateRate>
 	<YaOpt.Setting.Option.CameraUpdateRate.Desc>游戏会在每一帧计算物体在屏幕上的可见性，并调低屏幕外物体的更新速率，然而这个计算过于精细了，以至于它本身就有一定的开销。此优化微调了可见性判断，稍微放宽了判定标准，减少了更新速率计算的开销，代价是在一些特定条件下可能有少量接近屏幕边缘但不可见的物体也被误判为可见，让系统增加它们的更新速率导致运行开销。但在大部分情况下，这个优化是值得的。</YaOpt.Setting.Option.CameraUpdateRate.Desc>
 	<YaOpt.Setting.Option.GetMapPawns>地图角色检索优化</YaOpt.Setting.Option.GetMapPawns>

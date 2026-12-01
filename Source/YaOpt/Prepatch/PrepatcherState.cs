@@ -70,6 +70,25 @@ namespace YaOpt.Prepatch
 		internal static bool DefWorkerValidationPatched;
 
 		/// <summary>
+		/// Set when the tick mirror was installed and the two hot readers were rewritten at load time. The
+		/// rewritten bodies check <see cref="TickCache.Active"/> instead of this flag, because they run in
+		/// Assembly-CSharp and can only read public members of this assembly.
+		/// </summary>
+		internal static bool TickReadsPatched;
+
+		/// <summary>Set when <c>VerbTracker.VerbsTick</c> was replaced at load time.</summary>
+		internal static bool VerbTickSkipPatched;
+
+		/// <summary>
+		/// True when the tick mirror is trusted and the rewritten readers use it. Kept in sync with
+		/// <see cref="TickCache.Active"/>, which is what the Assembly-CSharp bodies actually read.
+		/// </summary>
+		internal static bool TickReadsActive;
+
+		/// <summary>True when <c>VerbTracker.VerbsTick</c> takes the audit-plus-scan path.</summary>
+		internal static bool VerbTickSkipActive;
+
+		/// <summary>
 		/// True when the worker getters answer from the replacement bodies. Off means the replacements
 		/// run the vanilla path, which is what a missing patch has to do as well.
 		/// </summary>
@@ -124,6 +143,10 @@ namespace YaOpt.Prepatch
 
 		private static bool _warnedHediffCompTickInactive;
 
+		private static bool _warnedTickReadsInactive;
+
+		private static bool _warnedVerbTickSkipInactive;
+
 		internal static void MarkListerPatched()
 		{
 			ListerPatched = true;
@@ -169,6 +192,16 @@ namespace YaOpt.Prepatch
 			DefWorkerValidationPatched = true;
 		}
 
+		internal static void MarkTickReadsPatched()
+		{
+			TickReadsPatched = true;
+		}
+
+		internal static void MarkVerbTickSkipPatched()
+		{
+			VerbTickSkipPatched = true;
+		}
+
 		internal static void Refresh()
 		{
 			// Not a setting: the tolerance shim is either installed at load time or it is not.
@@ -189,6 +222,9 @@ namespace YaOpt.Prepatch
 				ThingCompTickActive = false;
 				HediffCompTickActive = false;
 				RegionQueryFastActive = false;
+				TickReadsActive = false;
+				TickCache.Active = false;
+				VerbTickSkipActive = false;
 				return;
 			}
 
@@ -208,6 +244,37 @@ namespace YaOpt.Prepatch
 			SocialOpinionActive = SocialOpinionPatched && settings.OptSocialOpinionFastPath.Enabled;
 
 			RegionQueryFastActive = RegionQueryPatched && settings.OptRegionQueryFast.Enabled;
+
+			// The bodies consumed by this option live in Assembly-CSharp, so the gate they read has to be
+			// reachable from there: TickCache.Active is public for exactly that reason and is the real switch.
+			TickReadsActive = TickReadsPatched && settings.OptFastTickReads.Enabled;
+			TickCache.Active = TickReadsActive;
+			if (TickReadsActive)
+			{
+				// The gate can open long after the counter moved — on a load, or when the player enables the
+				// option mid-game — so the mirror is calibrated here before any rewritten reader trusts it.
+				var manager = Current.Game?.tickManager;
+				TickCache.Ticks = manager != null ? manager.TicksGame : 0;
+			}
+			if (settings.OptFastTickReads.Enabled && !TickReadsActive && !_warnedTickReadsInactive)
+			{
+				_warnedTickReadsInactive = true;
+				YaOptMod.Warning("Fast tick reads are enabled but stayed inactive: their load-time body replacement could not be installed.");
+			}
+
+			// The audit lives in the injected plan field, so both the accessor and the raw field paths behind
+			// it have to work before the option can be reported as active.
+			VerbTickSkipActive = VerbTickSkipPatched && settings.OptVerbTickSkip.Enabled &&
+				HasInjectedAccessorField(nameof(PrepatcherFields.VerbPlan), typeof(VerbTracker)) &&
+				VerbTrackSkip.Resolve();
+			if (settings.OptVerbTickSkip.Enabled && !VerbTickSkipActive && !_warnedVerbTickSkipInactive)
+			{
+				_warnedVerbTickSkipInactive = true;
+				YaOptMod.Warning("Verb tick skipping is enabled but stayed inactive: " +
+					(VerbTickSkipPatched
+						? "the per-tracker field was not injected."
+						: "the VerbsTick body replacement could not be installed."));
+			}
 
 			ToilGuardActive = settings.OptToilRecursionGuard.Enabled &&
 				HasInjectedAccessorField(nameof(PrepatcherFields.ToilGuard), typeof(JobDriver)) &&

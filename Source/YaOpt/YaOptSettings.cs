@@ -639,6 +639,40 @@ namespace YaOpt
 		};
 
 		/// <summary>
+		/// Stretches the rebuild interval of <see cref="FloatMenuMap.DoWindowContents"/> with the number of
+		/// options the menu shows, 15 frames up to eight options and one more frame per option above that,
+		/// capped at 30.
+		/// </summary>
+		/// <remarks>
+		/// The rebuild is what the right-click menu pays for while it stays open: a fresh
+		/// <see cref="FloatMenuContext"/> (two <c>GenUI.ThingsUnderMouse</c> scans), every
+		/// <see cref="FloatMenuOptionProvider"/> run over every thing under the cursor, and an option
+		/// object plus its label measurement for every entry created. A menu that spans several click
+		/// targets repeats the whole rebuild once per target through <c>FloatMenuMap.StillValid</c>, and
+		/// every provider a mod adds scales the sweep again.
+		///
+		/// The flat part of that cost is the cursor scans; the growing part is the options themselves, so
+		/// a fixed interval would make a stockpile cell with a dozen stacks - each with a few
+		/// interactions - cost several times what a small menu costs per second. Scaling the interval with
+		/// the option count keeps that almost flat up to the cap.
+		///
+		/// Only the revalidation of options that are already on screen is delayed: a refresh never adds or
+		/// removes entries, it only updates whether they are greyed out. Choosing an option rebuilds the
+		/// list first (<c>PreOptionChosen</c>), so a stale entry stays clickable a moment longer but never
+		/// runs an order vanilla would have rejected.
+		/// </remarks>
+		/// <seealso cref="Helpers.FloatMenuThrottle"/>
+		/// <seealso cref="Patches.Verse_FloatMenuMap_DoWindowContents"/>
+		public OptimizationOption OptFloatMenuThrottle { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.FloatMenuThrottle",
+			Desc = "YaOpt.Setting.Option.FloatMenuThrottle.Desc",
+			NoteCompatibility = "YaOpt.Setting.Option.FloatMenuThrottle.Compatibility",
+			Category = OptimizationCategory.Fps,
+			SubCategory = "Interface"
+		};
+
+		/// <summary>
 		/// Replaces the per-ancestor matrix chain in render preparation with a fused affine multiply.
 		/// </summary>
 		/// <remarks>
@@ -2385,6 +2419,56 @@ namespace YaOpt
 			Default = true
 		};
 
+		/// <summary>
+		/// Skips the per-verb <c>VerbTick</c> call for verbs whose state and effecter list say they have
+		/// nothing to do.
+		/// </summary>
+		/// <remarks>
+		/// A verb only acts while it is bursting or maintaining an effecter, but <c>VerbTracker.VerbsTick</c>
+		/// dispatches on all of them every tick. A pawn that is not fighting therefore pays a virtual call per
+		/// tool verb per tick to run two comparisons. The tracker is audited once for whether any verb
+		/// declares its own <c>VerbTick</c>; when none does, the dispatch is replaced by a read of those two
+		/// fields. Active verbs still go through the real call, which is what keeps a melee verb that failed
+		/// mid-swing (<c>FullBodyBusy</c>) able to finish on a later tick.
+		/// </remarks>
+		/// <seealso cref="Prepatch.PrepatcherMethods.VerbsTick"/>
+		/// <seealso cref="Helpers.VerbTrackSkip"/>
+		public OptimizationOption OptVerbTickSkip { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.VerbTickSkip",
+			Desc = "YaOpt.Setting.Option.VerbTickSkip.Desc",
+			RequiresRestart = true,
+			NoteCompatibility = "YaOpt.Setting.Option.VerbTickSkip.Compatibility",
+			Category = OptimizationCategory.Tps,
+			SubCategory = "Combat",
+			Default = true
+		};
+
+		/// <summary>
+		/// Mirrors the game tick into a static field and rewrites <c>GenTicks.TicksGame</c> and
+		/// <c>Thing.HashOffsetTicks</c> to read it directly.
+		/// </summary>
+		/// <remarks>
+		/// <c>Find.TickManager.TicksGame</c> is three field reads behind two property getters, and
+		/// <c>GenTicks.TicksGame</c> pays for it twice because it null-checks the manager before reading it.
+		/// Both members are reached thousands of times per tick through <c>IsHashIntervalTick</c>, so the
+		/// counter is mirrored and the readers load one static field instead. The mirror is refreshed at
+		/// every vanilla write of the counter; the patch refuses to install unless all of those write sites
+		/// are present.
+		/// </remarks>
+		/// <seealso cref="Helpers.TickCache"/>
+		/// <seealso cref="Prepatch.PrepatcherFreePatches.PatchTickReads"/>
+		public OptimizationOption OptFastTickReads { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.FastTickReads",
+			Desc = "YaOpt.Setting.Option.FastTickReads.Desc",
+			RequiresRestart = true,
+			NoteCompatibility = "YaOpt.Setting.Option.FastTickReads.Compatibility",
+			Category = OptimizationCategory.Tps,
+			SubCategory = "StatsAndCaches",
+			Default = true
+		};
+
 		/// <seealso cref="Patches.RimWorld_ChildcareUtility_FindAutofeedBaby"/>
 		/// <seealso cref="Patches.RimWorld_ColonistBar_CheckRecacheEntries"/>
 		/// <seealso cref="Patches.RimWorld_PawnsFinder_AllAlive_FreeColonistsAndPrisoners"/>
@@ -2787,6 +2871,7 @@ namespace YaOpt
 			GppCompatibility.RefreshFromSettingsWindow();
 			EmptyCompTickCompatibility.RefreshFromSettingsWindow();
 			EmptyHediffCompTickCompatibility.RefreshFromSettingsWindow();
+			VerbTickSkipCompatibility.RefreshFromSettingsWindow();
 			_settingsPanel.Draw(inRect);
 		}
 	}

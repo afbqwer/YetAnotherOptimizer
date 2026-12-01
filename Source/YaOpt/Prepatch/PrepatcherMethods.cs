@@ -106,6 +106,25 @@ namespace YaOpt.Prepatch
 		/// Replacement body for <c>ThingWithComps.Tick</c>. The cache answers the whole method when it
 		/// can skip at least one comp; otherwise the vanilla loop runs unchanged.
 		/// </summary>
+		/// <summary>Replacement body for <c>VerbTracker.VerbsTick</c>.</summary>
+		/// <remarks>
+		/// The vanilla loop is the fallback, not a copy of it: it walks the same private list with the same
+		/// call, so anything the shortcut declines still behaves exactly as before.
+		/// </remarks>
+		public static void VerbsTick(VerbTracker tracker)
+		{
+			if (VerbTrackSkip.Tick(tracker))
+				return;
+
+			var verbs = VerbTrackSkip.Verbs(tracker);
+			if (verbs == null)
+				return;
+
+			for (var i = 0; i < verbs.Count; i++)
+				verbs[i].VerbTick();
+		}
+
+		/// <summary>Replacement body for <c>ThingWithComps.Tick</c>.</summary>
 		public static void ThingCompTick(ThingWithComps thing)
 		{
 			if (ThingCompTickCache.Tick(thing))

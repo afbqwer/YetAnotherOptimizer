@@ -161,6 +161,9 @@
 	<YaOpt.Setting.Option.Silhouette.Desc>最佳化剪影（螢幕拉遠後的小圖示）快取的查找效能。</YaOpt.Setting.Option.Silhouette.Desc>
 	<YaOpt.Setting.Option.ToggleTabCheck>標籤頁檢查去重</YaOpt.Setting.Option.ToggleTabCheck>
 	<YaOpt.Setting.Option.ToggleTabCheck.Desc>可隱藏的標籤頁（如機械體頁面）每次都會被反覆詢問「這個標籤頁現在該不該停用」：同一次介面重新整理裡，繪製、可見性統計和快捷鍵檢查會問四到五次，而一幀內又可能重新整理多次。部分Mod的標籤頁沒有快取機制，每次都要掃一遍地圖。此最佳化讓同一幀內的後續詢問直接重用第一次的結果，跨幀必定重新計算，所以畫面不會延遲超過一幀。</YaOpt.Setting.Option.ToggleTabCheck.Desc>
+	<YaOpt.Setting.Option.FloatMenuThrottle>右鍵選單刷新節流</YaOpt.Setting.Option.FloatMenuThrottle>
+	<YaOpt.Setting.Option.FloatMenuThrottle.Desc>右鍵選單開啟期間，遊戲每 4 幀就完整重建一次選項清單，約每秒 15 次。每次重建都要把游標周圍的單位掃兩遍、讓全部 53 個原版選項產生器逐個檢查游標下的所有物體，並為每個條目產生選項物件、測量標籤寬度。選單跨多個點擊目標時，每個目標都要把整套重建再跑一遍；Mod 每增加一個產生器，格內物體就又被過一遍。一個倉庫格堆十幾件物品、每件又帶幾項互動時，選項數輕易到 30-40 項，單次重建的開銷會隨選單變大。此最佳化讓間隔隨選項數拉長：8 項以內為 15 幀，之後每多一項多一幀，上限 30 幀，在到達上限前把每秒開銷大致壓平。</YaOpt.Setting.Option.FloatMenuThrottle.Desc>
+	<YaOpt.Setting.Option.FloatMenuThrottle.Compatibility>剛失效的選項最多可能延遲約半秒才變灰。刷新從不增加或刪除選單項，只更新是否置灰；點擊選項時會先用新產生的清單校驗，過期的一次點擊只會播放拒絕音效，不會下達錯誤的命令。若其他 Mod 改寫了 FloatMenuMap.DoWindowContents 的 IL，本補丁將無法生效，此時日誌中會出現 YaOpt 警告。</YaOpt.Setting.Option.FloatMenuThrottle.Compatibility>
 	<YaOpt.Setting.Option.ComputeMatrixBurst>ComputeMatrix SIMD 加速</YaOpt.Setting.Option.ComputeMatrixBurst>
 	<YaOpt.Setting.Option.ComputeMatrixBurst.Desc>物體渲染準備中，每個節點的矩陣由最多五次單獨建構的 4x4 乘法計算，並對平移矩陣執行完整的矩陣求逆。原版仍標註 [BurstCompile]，但 1.7 的 Burst 執行階段是空實作，實際以一般受控碼執行。此最佳化將整條變換鏈合併為一次仿射乘法，移除矩陣求逆，並讓旋轉路徑使用 SIMD。</YaOpt.Setting.Option.ComputeMatrixBurst.Desc>
 	<YaOpt.Setting.Option.ThingGetComp>物體組件查詢加速</YaOpt.Setting.Option.ThingGetComp>
@@ -260,6 +263,12 @@
 	<YaOpt.Setting.Option.EmptyHediffCompTick>跳過空健康狀態元件 Tick</YaOpt.Setting.Option.EmptyHediffCompTick>
 	<YaOpt.Setting.Option.EmptyHediffCompTick.Desc>只呼叫確實實作了 CompPostTick 或 CompPostTickInterval 的健康狀態元件，不再對每個元件空轉一次。依健康狀態快取，每次 tick 校驗一次；累積的嚴重度修正與實作與原版完全一致。</YaOpt.Setting.Option.EmptyHediffCompTick.Desc>
 	<YaOpt.Setting.Option.EmptyHediffCompTick.Compatibility>當其他模組以會被繞過的方式修改健康狀態的 PostTick 方法或健康狀態元件的 tick 方法，或開啟 GPP、Overclock 的平行小人物 tick 時，本選項自動停用。</YaOpt.Setting.Option.EmptyHediffCompTick.Compatibility>
+	<YaOpt.Setting.Option.VerbTickSkip>跳過閒置 Verb Tick</YaOpt.Setting.Option.VerbTickSkip>
+	<YaOpt.Setting.Option.VerbTickSkip.Desc>對既不在連發、也沒有維持特效的 Verb 不再呼叫 VerbTick —— 小人物沒在戰鬥時，武器和身體部位幾乎都屬於這種情況。而這兩個欄位正是 VerbTick 自己判斷的內容，所以直接讀它們等價。仍處於連發中的 Verb 照常呼叫，因此被「身體忙碌」打斷的近戰攻擊會在後續 tick 正常繼續。</YaOpt.Setting.Option.VerbTickSkip.Desc>
+	<YaOpt.Setting.Option.VerbTickSkip.Compatibility>當其他模組修改 Verb.VerbTick 時自動停用，因為跳過呼叫會連帶跳過該補丁。</YaOpt.Setting.Option.VerbTickSkip.Compatibility>
+	<YaOpt.Setting.Option.FastTickReads>快速讀取遊戲刻</YaOpt.Setting.Option.FastTickReads>
+	<YaOpt.Setting.Option.FastTickReads.Desc>從快取欄位讀取目前遊戲刻，不再每次都穿過 Find.TickManager.TicksGame 的兩層屬性存取。涵蓋 GenTicks.TicksGame，以及驅動大部分每刻排程的雜湊間隔檢查。原版每一處寫入計數的地方都會同步該快取，關閉選項時被改寫的讀取方法會退回原版路徑。</YaOpt.Setting.Option.FastTickReads.Desc>
+	<YaOpt.Setting.Option.FastTickReads.Compatibility>需要重新啟動。若載入期的改寫無法安裝，本選項會回報為未生效，遊戲仍走原版路徑。</YaOpt.Setting.Option.FastTickReads.Compatibility>
 	<YaOpt.Setting.Option.CameraUpdateRate>更新速率計算最佳化</YaOpt.Setting.Option.CameraUpdateRate>
 	<YaOpt.Setting.Option.CameraUpdateRate.Desc>遊戲會在每一幀計算物體在螢幕上的可見性，並調低螢幕外物體的更新速率，然而這個計算過於精細了，以至於它本身就有一定的開銷。此最佳化微調了可見性判斷，稍微放寬了判定標準，減少了更新速率計算的開銷，代價是在一些特定條件下可能有少量接近螢幕邊緣但不可見的物體也被誤判為可見，讓系統增加它們的更新速率導致執行開銷。但在大部分情況下，這個最佳化是值得的。</YaOpt.Setting.Option.CameraUpdateRate.Desc>
 	<YaOpt.Setting.Option.GetMapPawns>地圖角色檢索最佳化</YaOpt.Setting.Option.GetMapPawns>

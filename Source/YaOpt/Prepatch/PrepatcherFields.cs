@@ -74,6 +74,14 @@ namespace YaOpt.Prepatch
 		[PrepatcherField]
 		public static extern ref HediffCompTickCache.Stamp HediffCompTick(this HediffWithComps target);
 
+		/// <summary>
+		/// Verb tick audit stamp. A zero value means "not audited yet", which is also the correct answer
+		/// for a tracker that has not ticked since it was created, so no initializer is needed. See
+		/// <see cref="YaOpt.Helpers.VerbTrackSkip"/> for why the list reference and version are enough.
+		/// </summary>
+		[PrepatcherField]
+		public static extern ref VerbTrackSkip.Plan VerbPlan(this VerbTracker target);
+
 		public static ListerBuildingsCache.State CreateListerState()
 		{
 			return new ListerBuildingsCache.State();
