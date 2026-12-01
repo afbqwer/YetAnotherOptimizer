@@ -23,8 +23,10 @@ namespace YaOpt.Helpers
 		private const string CorpseReason = "WOWGAG's Performance Patch (reuse corpse rendering)";
 		private const string FightTargetReason = "WOWGAG's Performance Patch (fight target reuse)";
 		private const string InvisibilityReason = "WOWGAG's Performance Patch (invisibility judgment reuse)";
+		private const string ConnectivityReason = "WOWGAG's Performance Patch (connectivity dedup)";
 
 		private const string ParallelPawnTickType = "GUIPerformancePatch.GppParPawnTick";
+		private const string ConnDedupType = "GUIPerformancePatch.GppConnDedup";
 
 		private const string ParallelReason = "WOWGAG's Performance Patch (parallel pawn ticking)";
 
@@ -51,6 +53,9 @@ namespace YaOpt.Helpers
 
 		private static readonly MethodInfo TickListTick = AccessTools.Method(
 			typeof(TickList), nameof(TickList.Tick));
+
+		private static readonly MethodInfo UpdateIncrementally = AccessTools.Method(
+			typeof(ConnectivitySource), nameof(ConnectivitySource.UpdateIncrementally));
 
 		/// <summary>
 		/// Explains why the comp tick walk must stay off, or null. GPP's parallel pawn tick moves comp ticks
@@ -125,6 +130,10 @@ namespace YaOpt.Helpers
 			// is attached so only one cache answers the query.
 			var invisibilityConflict = HasGppPatchType(IsPsychologicallyInvisible,
 				"GUIPerformancePatch.GppInvisible");
+			// GPP's dedup transpiler rewrites the same ldsfld/Clear anchors YaOpt's connectivity
+			// patch consumes. GPP attaches first at startup, so YaOpt would only log a no-op shape
+			// warning. Lock the option while the counterpart is attached.
+			var connectivityConflict = HasGppPatchType(UpdateIncrementally, ConnDedupType);
 
 			var changed = SetBan(nameof(YaOptSettings.OptParallelMaterialUpdate), materialConflict,
 				MaterialReason);
@@ -133,6 +142,8 @@ namespace YaOpt.Helpers
 				FightTargetReason);
 			changed |= SetBan(nameof(YaOptSettings.OptInvisibilityCache), invisibilityConflict,
 				InvisibilityReason);
+			changed |= SetBan(nameof(YaOptSettings.OptConnectivityUpdate), connectivityConflict,
+				ConnectivityReason);
 			return changed;
 		}
 
