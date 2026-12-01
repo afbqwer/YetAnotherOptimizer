@@ -890,7 +890,7 @@ namespace YaOpt
 		/// An XML patch marks the stat cacheable and the patch supplies the 120-tick interval. Recent
 		/// changes may take up to 120 ticks (about two seconds) to affect learning speed.
 		/// </remarks>
-		/// <seealso cref="Patches.RimWorld_StatWorker_GetValue_LearningStatCache"/>
+		/// <seealso cref="Patches.RimWorld_StatWorker_GetValue_IntervalCache"/>
 		/// <seealso cref="Patches.Xml.PatchOperationSettingGate"/>
 		public OptimizationOption OptLearningStatCache { get; } = new OptimizationOption
 		{
@@ -909,7 +909,7 @@ namespace YaOpt
 		/// every immunity record on every health interval. Food, rest, bed, resting and age changes
 		/// may take up to 20 ticks to affect immunity gain. An XML patch marks the stat cacheable.
 		/// </remarks>
-		/// <seealso cref="Patches.RimWorld_StatWorker_GetValue_ImmunityStatCache"/>
+		/// <seealso cref="Patches.RimWorld_StatWorker_GetValue_IntervalCache"/>
 		/// <seealso cref="Patches.Xml.PatchOperationSettingGate"/>
 		public OptimizationOption OptImmunityStatCache { get; } = new OptimizationOption
 		{
@@ -927,7 +927,7 @@ namespace YaOpt
 		/// The colonist bar reads these thresholds every frame even though the stat rarely changes.
 		/// Trait, gene or hediff changes can take up to 120 ticks (about two seconds) to appear.
 		/// </remarks>
-		/// <seealso cref="Patches.RimWorld_StatWorker_GetValue_MentalBreakThresholdCache"/>
+		/// <seealso cref="Patches.RimWorld_StatWorker_GetValue_IntervalCache"/>
 		public OptimizationOption OptMentalBreakThresholdStatCache { get; } = new OptimizationOption
 		{
 			Name = "YaOpt.Setting.Option.MentalBreakThresholdStatCache",
@@ -1123,10 +1123,11 @@ namespace YaOpt
 		/// <remarks>
 		/// The index is built before the first <c>[StaticConstructorOnStartup]</c> constructor, so
 		/// mods that query these lists during startup also benefit. Vanilla's own per-def caches are
-		/// still filled with fresh copies, and the index is dropped when play data is torn down.
+		/// still filled with fresh copies, once the constructor pass is over, and the index is dropped
+		/// when play data is torn down.
 		/// </remarks>
 		/// <seealso cref="Helpers.DefLookupIndex"/>
-		/// <seealso cref="Patches.Early.Verse_ThingDef_AllRecipes"/>
+		/// <seealso cref="Patches.Early.Verse_RecipeDef_AllRecipeUsers_Index"/>
 		/// <seealso cref="Patches.Early.Verse_ResearchPrerequisitesUtility_ComputeResearchPrerequisites"/>
 		public OptimizationOption OptDefLookupCache { get; } = new OptimizationOption
 		{
@@ -1397,7 +1398,7 @@ namespace YaOpt
 		/// (up to 20 ticks of staleness), whereas OptStatCache only touches temperature and filth.
 		/// Revenants are excluded because StatPart_RevenantSpeed reads the current tick.
 		/// </remarks>
-		/// <seealso cref="Patches.RimWorld_StatWorker_GetValue_MoveSpeedCache"/>
+		/// <seealso cref="Patches.RimWorld_StatWorker_GetValue_IntervalCache"/>
 		/// <seealso cref="Patches.Xml.PatchOperationSettingGate"/>
 		public OptimizationOption OptMoveSpeedStatCache { get; } = new OptimizationOption
 		{

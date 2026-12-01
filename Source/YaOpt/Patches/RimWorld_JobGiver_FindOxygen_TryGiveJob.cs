@@ -10,7 +10,10 @@ namespace YaOpt.Patches
 	{
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptOxygenJobFastExit.Enabled == true;
+			// Without Odyssey the vanilla body returns on its first line, so the prefix would only add
+			// a wrapper to a call that can never do anything.
+			return ModsConfig.OdysseyActive &&
+				YaOptGlobal.Settings?.OptOxygenJobFastExit.Enabled == true;
 		}
 
 		static bool Prefix(Pawn pawn, ref Job __result)

@@ -1,4 +1,5 @@
-using RimWorld;
+﻿using RimWorld;
+using System;
 using System.Collections.Generic;
 using Verse;
 using YaOpt.Helpers;
@@ -14,6 +15,11 @@ namespace YaOpt.Prepatch
 	/// </remarks>
 	public static class PrepatcherMethods
 	{
+		/// <summary>Log key base for broken <see cref="WorkGiverDef"/>s.</summary>
+		private const int LogKeyWorkGiver = 0x5A180000;
+
+		/// <summary>Log key base for broken <see cref="IncidentDef"/>s.</summary>
+		private const int LogKeyIncident = 0x5A170000;
 		public static List<Building> AllBuildingsColonistOfDef(ListerBuildings lister, ThingDef def)
 		{
 			if (PrepatcherState.ListerBuildingsActive)
@@ -251,6 +257,126 @@ namespace YaOpt.Prepatch
 
 			var result = grid.regionGrid[map.cellIndices.CellToIndex(c)];
 			return result != null && result.valid ? result : null;
+		}
+
+		/// <summary>
+		/// Replacement body for <c>Pawn.IsShambler</c>. The cached answer is a single injected field
+		/// read; the vanilla hediff scan stays as the fallback when the cache is off or the field was
+		/// not injected.
+		/// </summary>
+		/// <remarks>
+		/// A load-time replacement is used instead of a Harmony prefix because the getter is a hot,
+		/// tiny property: <c>GenHostility.HostileTo</c> reads it twice per pair, so the prefix wrapper
+		/// both cost more than the list scan it replaced and stopped the getter from being inlined at
+		/// those call sites.
+		/// </remarks>
+		public static bool IsShambler(Pawn pawn)
+		{
+			return PawnShamblerCache.IsShambler(pawn);
+		}
+
+		/// <summary>
+		/// Replacement body for <c>WorkGiverDef.Worker</c>. The hit path is the vanilla one — a null
+		/// check on <c>workerInt</c> — and the tolerance only engages when the class cannot be created.
+		/// </summary>
+		/// <remarks>
+		/// Neither <c>ConfigErrors</c> implementation validates the worker type in 1.7, so a def whose
+		/// class is missing or unconstructible turns into an exception the moment a pawn looks for a
+		/// job. A load-time body replacement keeps the cost at one field read: the prefix and finalizer
+		/// this replaces made every access to the getter non-inlineable, and a finalizer additionally
+		/// wrapped the whole method in an exception handler.
+		/// </remarks>
+		public static WorkGiver WorkGiverWorker(WorkGiverDef def)
+		{
+			var worker = def.workerInt;
+			if (worker != null)
+				return worker;
+
+			if (!PrepatcherState.DefWorkerValidationActive)
+			{
+				worker = (WorkGiver)Activator.CreateInstance(def.giverClass);
+				worker.def = def;
+				def.workerInt = worker;
+				return worker;
+			}
+
+			if (def.giverClass == null)
+				return DisableWorkGiver(def, null);
+
+			try
+			{
+				worker = (WorkGiver)Activator.CreateInstance(def.giverClass);
+			}
+			catch (Exception exception)
+			{
+				// Only a failed construction is swallowed; the def becomes inert instead of fatal.
+				return DisableWorkGiver(def, exception);
+			}
+
+			worker.def = def;
+			def.workerInt = worker;
+			return worker;
+		}
+
+		/// <summary>
+		/// Replacement body for <c>IncidentDef.Worker</c>; same reasoning as
+		/// <see cref="WorkGiverWorker"/>.
+		/// </summary>
+		public static IncidentWorker IncidentDefWorker(IncidentDef def)
+		{
+			var worker = def.workerInt;
+			if (worker != null)
+				return worker;
+
+			if (!PrepatcherState.DefWorkerValidationActive)
+			{
+				worker = (IncidentWorker)Activator.CreateInstance(def.workerClass);
+				worker.def = def;
+				def.workerInt = worker;
+				return worker;
+			}
+
+			if (def.workerClass == null)
+				return DisableIncidentWorker(def, null);
+
+			try
+			{
+				worker = (IncidentWorker)Activator.CreateInstance(def.workerClass);
+			}
+			catch (Exception exception)
+			{
+				return DisableIncidentWorker(def, exception);
+			}
+
+			worker.def = def;
+			def.workerInt = worker;
+			return worker;
+		}
+
+		private static WorkGiver DisableWorkGiver(WorkGiverDef def, Exception exception)
+		{
+			var fallback = new WorkGiver_AlwaysSkip { def = def };
+			def.giverClass = typeof(WorkGiver_AlwaysSkip);
+			def.workerInt = fallback;
+			Log.ErrorOnce(
+				$"WorkGiverDef '{(def.defName ?? "null")}' from mod "
+				+ $"'{(def.modContentPack?.Name ?? "null")}' {(exception == null ? "has no giverClass" : "could not instantiate its worker")}. "
+				+ $"YaOpt disabled it to stop the error spam.{(exception == null ? string.Empty : " " + exception)}",
+				LogKeyWorkGiver + def.index);
+			return fallback;
+		}
+
+		private static IncidentWorker DisableIncidentWorker(IncidentDef def, Exception exception)
+		{
+			var fallback = new IncidentWorker_AlwaysSkip { def = def };
+			def.workerClass = typeof(IncidentWorker_AlwaysSkip);
+			def.workerInt = fallback;
+			Log.ErrorOnce(
+				$"IncidentDef '{(def.defName ?? "null")}' from mod "
+				+ $"'{(def.modContentPack?.Name ?? "null")}' {(exception == null ? "has no workerClass" : "could not instantiate its worker")}. "
+				+ $"YaOpt disabled it to stop the error spam.{(exception == null ? string.Empty : " " + exception)}",
+				LogKeyIncident + def.index);
+			return fallback;
 		}
 	}
 }

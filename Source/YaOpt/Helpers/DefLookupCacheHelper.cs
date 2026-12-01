@@ -175,6 +175,12 @@ namespace YaOpt.Helpers
 					DefLookupIndex.Build(source);
 			}
 
+			// The recipe getter no longer carries a prefix; fill the per-def caches here instead.
+			// PrefillAllRecipes re-checks the index state, so an unavailable index simply leaves the
+			// caches empty and the getter builds them lazily as vanilla does.
+			if (CanUse(YaOptGlobal.Settings.OptDefLookupCache))
+				DefLookupIndex.PrefillAllRecipes();
+
 			_buildDone = true;
 		}
 

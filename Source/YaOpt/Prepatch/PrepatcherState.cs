@@ -57,6 +57,25 @@ namespace YaOpt.Prepatch
 		internal static bool ShamblerActive;
 
 		/// <summary>
+		/// Set when the <c>Pawn.IsShambler</c> getter body was replaced at load time. The replacement
+		/// keeps the vanilla hediff scan as its fallback, so only the flag and the injected field decide
+		/// whether the cached answer is used.
+		/// </summary>
+		internal static bool ShamblerPatched;
+
+		/// <summary>
+		/// Set when both <c>WorkGiverDef.Worker</c> and <c>IncidentDef.Worker</c> bodies were replaced at
+		/// load time. There is no setting for this tolerance shim, so the flag is the whole gate.
+		/// </summary>
+		internal static bool DefWorkerValidationPatched;
+
+		/// <summary>
+		/// True when the worker getters answer from the replacement bodies. Off means the replacements
+		/// run the vanilla path, which is what a missing patch has to do as well.
+		/// </summary>
+		internal static bool DefWorkerValidationActive;
+
+		/// <summary>
 		/// True when the per-driver toil guard field is injected. The guard patch checks this in
 		/// <c>Prepare</c>, because calling an uninjected <c>extern</c> accessor would throw.
 		/// </summary>
@@ -140,8 +159,21 @@ namespace YaOpt.Prepatch
 			RegionQueryPatched = true;
 		}
 
+		internal static void MarkShamblerPatched()
+		{
+			ShamblerPatched = true;
+		}
+
+		internal static void MarkDefWorkerValidationPatched()
+		{
+			DefWorkerValidationPatched = true;
+		}
+
 		internal static void Refresh()
 		{
+			// Not a setting: the tolerance shim is either installed at load time or it is not.
+			DefWorkerValidationActive = DefWorkerValidationPatched;
+
 			var settings = YaOptMod.Instance?.Settings;
 			if (settings == null)
 			{
@@ -215,12 +247,16 @@ namespace YaOpt.Prepatch
 			if (settings.OptInvisibilityCache.Enabled && !InvisibilityActive)
 				WarnInvisibilityInactive();
 
-			ShamblerActive = settings.OptShamblerStateCache.Enabled &&
+			ShamblerActive = ShamblerPatched && settings.OptShamblerStateCache.Enabled &&
 				HasInjectedAccessorField(nameof(PrepatcherFields.ShamblerState), typeof(Pawn));
 			if (settings.OptShamblerStateCache.Enabled && !ShamblerActive && !_warnedShamblerInactive)
 			{
 				_warnedShamblerInactive = true;
-				YaOptMod.Warning("The shambler state cache is enabled but its per-pawn field was not injected; the cache stays inactive.");
+				YaOptMod.Warning(
+					"The shambler state cache is enabled but stayed inactive: " +
+					(ShamblerPatched
+						? "the per-pawn field was not injected."
+						: "the IsShambler body replacement could not be installed."));
 			}
 
 			// The plan stamp is a struct injected into ThingWithComps, so a type match alone could also be

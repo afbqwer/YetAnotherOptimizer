@@ -221,6 +221,38 @@ namespace YaOpt.Helpers
 		}
 
 		/// <summary>
+		/// Fills every def's private <c>allRecipesCached</c> once the constructor pass is over, so the
+		/// getter never has to scan the recipe database during play.
+		/// </summary>
+		/// <remarks>
+		/// This replaces the prefix that used to do the same work on first access. That prefix ran on
+		/// every call even though it only ever filled the cache once, and it turned a one-field getter
+		/// into a method Harmony can no longer inline.
+		/// <para>
+		/// Called from <see cref="DefLookupCacheHelper.RebuildAfterConstructors" />, i.e. after every
+		/// <c>[StaticConstructorOnStartup]</c> has run: a constructor may still append a recipe to a
+		/// def, and prefilling earlier would freeze that def's list before the append.
+		/// </para>
+		/// </remarks>
+		internal static void PrefillAllRecipes()
+		{
+			if (ByDef == null || !RecipeIndexCurrent)
+				return;
+
+			var defs = DefDatabase<ThingDef>.AllDefsListForReading;
+			for (var i = 0; i < defs.Count; i++)
+			{
+				var def = defs[i];
+				if (def.allRecipesCached != null)
+					continue;
+
+				var recipes = BuildRecipes(def);
+				if (recipes != null)
+					def.allRecipesCached = recipes;
+			}
+		}
+
+		/// <summary>
 		/// Composes <see cref="RecipeDef.AllRecipeUsers" />: the recipe's own <c>recipeUsers</c> first,
 		/// then the defs whose <c>recipes</c> name it, in vanilla order.
 		/// </summary>

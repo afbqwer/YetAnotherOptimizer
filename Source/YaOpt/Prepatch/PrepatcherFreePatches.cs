@@ -202,6 +202,52 @@ namespace YaOpt.Prepatch
 			PrepatcherState.MarkRegionQueryPatched();
 		}
 
+		/// <summary>
+		/// Replaces the <c>Pawn.IsShambler</c> getter body with the packed-state lookup, for the same
+		/// reason as <see cref="PatchRegionQuery"/>: the vanilla body is a hediff list scan on an
+		/// extremely hot property, and the prefix wrapper cost more than the scan it removed while also
+		/// blocking inlining at the call sites.
+		/// </summary>
+		[FreePatch]
+		private static void PatchShambler(ModuleDefinition module)
+		{
+			var pawn = module.GetType("Verse", "Pawn") ??
+					   throw new MissingTypeException("Verse.Pawn");
+			Replace(module, FindInstanceMethod(pawn, "get_IsShambler"),
+				Import(module, typeof(PrepatcherMethods), nameof(PrepatcherMethods.IsShambler),
+					typeof(Pawn)));
+
+			PrepatcherState.MarkShamblerPatched();
+		}
+
+		/// <summary>
+		/// Replaces both def-worker getters with bodies that fall back to an inert worker when the class
+		/// is missing or cannot be constructed.
+		/// </summary>
+		/// <remarks>
+		/// A load-time replacement instead of a prefix plus finalizer: the getter's hit path is one
+		/// field read, and both a prefix and a finalizer would be paid on every access — the finalizer
+		/// additionally forces the whole method into an exception handler. The failure path is rare
+		/// enough that a body replacement loses nothing there.
+		/// </remarks>
+		[FreePatch]
+		private static void PatchDefWorker(ModuleDefinition module)
+		{
+			var workGiverDef = module.GetType("RimWorld", "WorkGiverDef") ??
+							   throw new MissingTypeException("RimWorld.WorkGiverDef");
+			Replace(module, FindInstanceMethod(workGiverDef, "get_Worker"),
+				Import(module, typeof(PrepatcherMethods), nameof(PrepatcherMethods.WorkGiverWorker),
+					typeof(WorkGiverDef)));
+
+			var incidentDef = module.GetType("RimWorld", "IncidentDef") ??
+							  throw new MissingTypeException("RimWorld.IncidentDef");
+			Replace(module, FindInstanceMethod(incidentDef, "get_Worker"),
+				Import(module, typeof(PrepatcherMethods), nameof(PrepatcherMethods.IncidentDefWorker),
+					typeof(IncidentDef)));
+
+			PrepatcherState.MarkDefWorkerValidationPatched();
+		}
+
 		private static MethodReference Import(ModuleDefinition module, Type type, string name,
 			params Type[] parameterTypes)
 		{
