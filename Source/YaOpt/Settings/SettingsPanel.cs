@@ -6,6 +6,7 @@ using UnityEngine;
 using Verse;
 using YaOpt.Defines;
 using YaOpt.Helpers;
+using YaOpt.Patches;
 
 namespace YaOpt.Settings
 {
@@ -31,9 +32,16 @@ namespace YaOpt.Settings
 		private string _showingDesc = string.Empty;
 		private bool _checkOptionChanged = false;
 
+		/// <summary>
+		/// Handed to <see cref="Listing_Standard"/> so it can cull rows outside the scroll viewport.
+		/// Built once because the listing is rebuilt on every redraw.
+		/// </summary>
+		private readonly Func<Vector2> _optionScrollPosGetter;
+
 		public SettingsPanel(YaOptSettings settings)
 		{
 			_settings = settings;
+			_optionScrollPosGetter = () => _optionScrollPos;
 		}
 
 		public void Draw(Rect inRect)
@@ -46,6 +54,12 @@ namespace YaOpt.Settings
 				_descTextScrollPos = Vector2.zero;
 				_lastMouseOverOption = null;
 				_showingDesc = string.Empty;
+				// A different window, so the language may have changed and every cached label is stale.
+				YaOptGlobal.InvalidateMarkers();
+				// Foreign-patch state is read once as the window opens rather than every frame: the pass
+				// walks dozens of Harmony patch tables and probes types that are absent on most installs,
+				// and GPP or Overclock only change a feature from their own window, which closes this one.
+				Patcher.RefreshSettingsCompatibility();
 			}
 
 			var tabHeader = inRect;
@@ -122,30 +136,23 @@ namespace YaOpt.Settings
 			leftRect.width -= 25;
 			var viewRect = new Rect(0, 0, leftRect.width - 25, _optionViewHeight);
 			Widgets.BeginScrollView(leftRect, ref _optionScrollPos, viewRect, true);
-			var listing = new Listing_Standard
+			// The bounding rect and scroll position getter are what makes Listing_Standard.BoundingRectCached
+			// resolve, which every row cull in this listing and in the post-draw widgets depends on. The
+			// rect is view-relative, not screen-relative: rows lay out from y 0 and the visible band starts
+			// at the scroll offset.
+			var listing = new Listing_Standard(new Rect(0f, 0f, leftRect.width, leftRect.height),
+				_optionScrollPosGetter)
 			{
 				verticalSpacing = 4f,
 				maxOneColumn = true,
 				ColumnWidth = viewRect.width * 0.93f
 			};
 			listing.Begin(viewRect);
-			var lastCategory = string.Empty;
-			var lastSubCategory = string.Empty;
-			switch (_selectedTab)
-			{
-				case SettingsTab.Main:
-					lastCategory = GetCategoryText(OptimizationCategory.Main);
-					break;
-				case SettingsTab.Fps:
-					lastCategory = GetCategoryText(OptimizationCategory.Fps);
-					break;
-				case SettingsTab.Tps:
-					lastCategory = GetCategoryText(OptimizationCategory.Tps);
-					break;
-				case SettingsTab.Misc:
-					lastCategory = GetCategoryText(OptimizationCategory.Misc);
-					break;
-			}
+			// The page's first group never prints a header, because the tab already names it.
+			var lastCategory = _selectedTab == SettingsTab.Main
+				? OptimizationCategory.Main
+				: _categoryFilter;
+			string lastSubCategory = null;
 			if (CompatibilityChecker.HasProblem)
 			{
 				leftRect.SplitHorizontally(35f, out var btnRect, out leftRect);
@@ -167,37 +174,38 @@ namespace YaOpt.Settings
 					}
 				}
 			}
-			foreach (var option in _settings.AllOptimizations)
+			var options = _settings.AllOptimizations;
+			for (var i = 0; i < options.Count; i++)
 			{
-				if ((_categoryFilter & option.Category) > 0 && option.ShouldShow(_settings))
-				{
-					var cateText = GetCategoryText(option.Category);
-					if (lastCategory != cateText)
-					{
-						lastCategory = cateText;
-						lastSubCategory = string.Empty;
-						if (!string.IsNullOrWhiteSpace(cateText))
-						{
-							Text.Font = GameFont.Medium;
-							listing.Label($"<b>{cateText}</b>");
-							Text.Font = GameFont.Small;
-						}
-					}
+				var option = options[i];
+				if ((_categoryFilter & option.Category) <= 0 || !option.ShouldShow(_settings))
+					continue;
 
-					var subCateText = !string.IsNullOrWhiteSpace(option.SubCategory) ?
-						option.SubCategory.Translate().ToString() :
-						string.Empty;
-					if (lastSubCategory != subCateText)
+				// Compare the category and the subcategory key, not their translated text: the page has
+				// more than a hundred rows and every one of them used to resolve three translations per redraw.
+				if (lastCategory != option.Category)
+				{
+					lastCategory = option.Category;
+					lastSubCategory = null;
+					var cateText = GetCategoryText(option.Category);
+					if (!string.IsNullOrWhiteSpace(cateText))
 					{
-						lastSubCategory = subCateText;
-						if (!string.IsNullOrWhiteSpace(subCateText))
-						{
-							listing.Gap(listing.verticalSpacing);
-							listing.Label($"<b>{subCateText}</b>");
-						}
+						Text.Font = GameFont.Medium;
+						DrawLabel(listing, $"<b>{cateText}</b>");
+						Text.Font = GameFont.Small;
 					}
-					DrawOption(listing, option);
 				}
+
+				if (!string.Equals(lastSubCategory, option.SubCategory, StringComparison.Ordinal))
+				{
+					lastSubCategory = option.SubCategory;
+					if (!string.IsNullOrWhiteSpace(option.SubCategory))
+					{
+						listing.Gap(listing.verticalSpacing);
+						DrawLabel(listing, $"<b>{option.SubCategory.Translate()}</b>");
+					}
+				}
+				DrawOption(listing, option);
 			}
 			listing.End();
 			Widgets.EndScrollView();
@@ -250,7 +258,74 @@ namespace YaOpt.Settings
 			Widgets.LabelScrollable(rightRect, _showingDesc, ref _descTextScrollPos, true, false, true);
 		}
 
+		/// <summary>
+		/// Draws a label through the listing while keeping the row spacing unconditional. <see
+		/// cref="Listing_Standard.Label(string, float, TipSignal?)"/> returns before its own <c>Gap</c> when
+		/// the row is culled, which would shrink the page height every time a header scrolls out of view.
+		/// </summary>
+		private static void DrawLabel(Listing_Standard listing, TaggedString text)
+		{
+			var label = text.Resolve();
+			Rect rect = listing.GetRect(Text.CalcHeight(label, listing.ColumnWidth));
+			var viewport = listing.BoundingRectCached;
+			if (!viewport.HasValue || rect.Overlaps(viewport.Value))
+				Widgets.Label(rect, label);
+			listing.Gap(listing.verticalSpacing);
+		}
+
 		private void DrawOption(Listing_Standard listing, OptimizationOption option)
+		{
+			var label = RowLabel(listing, option, out var height);
+			var hasConflict = CompatibilityDefines.TryGetConflict(option.SettingId, out var conflictKind);
+			var enabled = option.Enabled;
+			// Only a hard ban locks the checkbox; a detected patch only lowers the default.
+			var disabledByDef = option.IsLockedOff ||
+								(hasConflict && conflictKind == ConflictKind.Ban);
+			DrawCheckboxLabeled(listing, label, enabled, disabledByDef, out var mouseOver, out var result,
+				0f, height);
+			if (mouseOver && _lastMouseOverOption != option)
+			{
+				MouseOverOption(option);
+			}
+			if (result != enabled && !disabledByDef)
+			{
+				option._enabled = result;
+				CheckIfOptionChanged();
+			}
+			// The sub panels take layout space whether they are visible or not, so they always run. Their
+			// own widgets cull the drawing through the same listing bounding rect.
+			if (option.FuncPostDraw != null)
+				option.FuncPostDraw(this, listing, option);
+			listing.Gap(listing.verticalSpacing);
+		}
+
+		/// <summary>
+		/// Returns the row label and the height the listing has to reserve for it, both cached on the
+		/// option. The text only changes when a marker changes and the height only changes with it or with
+		/// the column width, so a scrolled frame rebuilds and measures nothing.
+		/// </summary>
+		private string RowLabel(Listing_Standard listing, OptimizationOption option, out float height)
+		{
+			var revision = YaOptGlobal.MarkerRevision;
+			if (option._labelRevision == revision && option._labelWidth == listing.ColumnWidth)
+			{
+				height = option._labelHeight;
+				return option._label;
+			}
+
+			var label = BuildLabel(option);
+			// Measured while the row font is Small, which is what the checkbox draws with. CalcHeight runs
+			// the color tags through a regex, so it is the part worth caching.
+			var measured = Text.CalcHeight(label, listing.ColumnWidth);
+			option._label = label;
+			option._labelHeight = measured;
+			option._labelWidth = listing.ColumnWidth;
+			option._labelRevision = revision;
+			height = measured;
+			return label;
+		}
+
+		private string BuildLabel(OptimizationOption option)
 		{
 			var label = option.Name.Translate().ToString();
 			var hasNoteS = !string.IsNullOrWhiteSpace(option.NoteStability);
@@ -283,44 +358,28 @@ namespace YaOpt.Settings
 					sb.Append(" <color=#FF9020>[!]</color>");
 				label = sb.ToString();
 			}
-			var enabled = option.Enabled;
-			// Only a hard ban locks the checkbox; a detected patch only lowers the default.
-			var disabledByDef = option.IsLockedOff ||
-								(hasConflict && conflictKind == ConflictKind.Ban);
-			DrawCheckboxLabeled(listing, label, enabled, disabledByDef, out var mouseOver, out var result);
-			if (mouseOver && _lastMouseOverOption != option)
-			{
-				MouseOverOption(option);
-			}
-			if (result != enabled && !disabledByDef)
-			{
-				option._enabled = result;
-				CheckIfOptionChanged();
-			}
-			if (option.FuncPostDraw != null)
-				option.FuncPostDraw(this, listing, option);
-			listing.Gap(listing.verticalSpacing);
+			return label;
 		}
 
 		private static void DrawCheckboxLabeled(Listing_Standard listing, string label,
-			bool isChecked, bool isDisabled, out bool mouseOver, out bool result, float widthOffset = 0)
+			bool isChecked, bool isDisabled, out bool mouseOver, out bool result, float widthOffset = 0,
+			float height = 0)
 		{
+			// A culled row reports its value back unchanged, so the caller cannot mistake "not drawn" for
+			// "the player unticked it".
 			mouseOver = false;
-			result = false;
-			Rect rect = listing.GetRect(Text.CalcHeight(label, listing.ColumnWidth));
+			result = isChecked;
+			// The option rows pass their cached height; the few labels built inline here are plain
+			// translated text, so measuring them costs nothing extra.
+			if (height <= 0f)
+				height = Text.CalcHeight(label, listing.ColumnWidth);
+			Rect rect = listing.GetRect(height);
 			rect.width += widthOffset;
-			//rect.width = Math.Min(rect.width + 24f, listing.ColumnWidth);
-			Rect? boundingRectCached = listing.BoundingRectCached;
-			if (boundingRectCached.HasValue)
-			{
-				ref Rect local = ref rect;
-				Rect other = boundingRectCached.Value;
-				if (!local.Overlaps(other))
-				{
-					listing.Gap(listing.verticalSpacing);
-					return;
-				}
-			}
+			// The caller adds the row spacing either way, so a culled row must not add a second one or the
+			// list height would change as the row scrolls in.
+			var viewport = listing.BoundingRectCached;
+			if (viewport.HasValue && !rect.Overlaps(viewport.Value))
+				return;
 			if (Mouse.IsOver(rect))
 			{
 				Widgets.DrawHighlight(rect);
@@ -463,8 +522,8 @@ namespace YaOpt.Settings
 			listing.Gap(1);
 			var oldColor = GUI.color;
 			GUI.color = new Color(1f, 0.42f, 0.42f);
-			listing.Label("YaOpt.Setting.BeautyFastPath.Blocked".Translate());
-			listing.Label(reason);
+			DrawLabel(listing, "YaOpt.Setting.BeautyFastPath.Blocked".Translate());
+			DrawLabel(listing, reason);
 			GUI.color = oldColor;
 			listing.Outdent();
 		}
@@ -520,7 +579,7 @@ namespace YaOpt.Settings
 
 				{
 					listing.Gap(listing.verticalSpacing);
-					listing.Label("YaOpt.Setting.Option.IdleThrottle.GetUp.Title".Translate());
+					DrawLabel(listing, "YaOpt.Setting.Option.IdleThrottle.GetUp.Title".Translate());
 				}
 
 				{
@@ -623,7 +682,7 @@ namespace YaOpt.Settings
 				#region StopWander
 
 				{
-					listing.Label("YaOpt.Setting.Option.IdleThrottle.StopWander.Title".Translate());
+					DrawLabel(listing, "YaOpt.Setting.Option.IdleThrottle.StopWander.Title".Translate());
 				}
 
 				{

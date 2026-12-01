@@ -33,20 +33,46 @@ namespace YaOpt.Helpers
 
 		private const string Reason = "Overclock parallel pawn ticking";
 
+		private static string _verdict;
+
+		private static bool _scanned;
+
+		/// <summary>
+		/// Drops the per-pass memo so the next probe reads the current patch state. Called at the start of
+		/// every compatibility pass.
+		/// </summary>
+		internal static void ResetScanCache()
+		{
+			_scanned = false;
+			_verdict = null;
+		}
+
+		/// <summary>
+		/// Explains why the comp tick walk must stay off, or null.
+		/// </summary>
+		/// <remarks>
+		/// Memoized for the pass: three detectors ask the same question, and when Overclock is not
+		/// installed every ask is a guaranteed miss that walks the whole cached type table.
+		/// </remarks>
 		internal static string DescribeParallelPawnTick()
 		{
+			if (_scanned)
+				return _verdict;
+
+			_scanned = true;
+
 			var parallel = AccessTools.TypeByName(ParallelType);
 			if (parallel == null)
 				return null;
 
 			if (HasParallelPatch())
-				return Reason + " is patched in";
+				return _verdict = Reason + " is patched in";
 
 			var enabled = TryReadEnabledSetting(parallel, out var known);
 			if (!known)
-				return Reason + " could not be read while " + OwnerPrefix + " is loaded";
+				return _verdict = Reason + " could not be read while " + OwnerPrefix + " is loaded";
 			if (enabled)
-				return Reason + " is enabled in its settings";
+				return _verdict = Reason + " is enabled in its settings";
 
 			return null;
 		}

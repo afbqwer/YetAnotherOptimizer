@@ -30,7 +30,9 @@ namespace YaOpt.Helpers
 
 		private const string ParallelReason = "WOWGAG's Performance Patch (parallel pawn ticking)";
 
-		private static int _lastUiRefreshFrame = -1;
+		private static string _parallelVerdict;
+
+		private static bool _parallelScanned;
 
 		private static readonly MethodInfo GetMaterial = AccessTools.Method(typeof(PawnRenderNodeWorker),
 			nameof(PawnRenderNodeWorker.GetMaterialPropertyBlock));
@@ -58,6 +60,16 @@ namespace YaOpt.Helpers
 			typeof(ConnectivitySource), nameof(ConnectivitySource.UpdateIncrementally));
 
 		/// <summary>
+		/// Drops the per-pass memo so the next probe reads the current patch state. Called at the start of
+		/// every compatibility pass.
+		/// </summary>
+		internal static void ResetScanCache()
+		{
+			_parallelScanned = false;
+			_parallelVerdict = null;
+		}
+
+		/// <summary>
 		/// Explains why the comp tick walk must stay off, or null. GPP's parallel pawn tick moves comp ticks
 		/// onto worker threads, and the per-thing stamp that the walk writes is not synchronized, so a
 		/// concurrent write plus a torn plan is a real hazard rather than a lost optimization.
@@ -65,16 +77,25 @@ namespace YaOpt.Helpers
 		/// <remarks>
 		/// An attached patch is the reliable signal. The saved setting is also read because GPP may install
 		/// its patches after YaOpt, in which case the option has to be banned before the first tick.
+		/// <para>
+		/// The answer is memoized for the pass: three detectors ask it, and each answer costs several
+		/// <c>GetPatchInfo</c> calls plus a type probe that is guaranteed to miss when GPP is not installed.
+		/// </para>
 		/// </remarks>
 		internal static string DescribeParallelPawnTick()
 		{
+			if (_parallelScanned)
+				return _parallelVerdict;
+
+			_parallelScanned = true;
+
 			if (HasGppPatchType(HealthTick, ParallelPawnTickType) ||
 				HasGppPatchType(TickListTick, ParallelPawnTickType) ||
 				HasParallelPawnTickPrefix())
-				return ParallelReason + " is patched in";
+				return _parallelVerdict = ParallelReason + " is patched in";
 
 			if (HasParallelPawnTickSetting())
-				return ParallelReason + " is enabled in its settings";
+				return _parallelVerdict = ParallelReason + " is enabled in its settings";
 
 			return null;
 		}
@@ -145,20 +166,6 @@ namespace YaOpt.Helpers
 			changed |= SetBan(nameof(YaOptSettings.OptConnectivityUpdate), connectivityConflict,
 				ConnectivityReason);
 			return changed;
-		}
-
-		/// <summary>
-		/// Re-checks attached patches while the settings window is open and reapplies YaOpt patches when
-		/// the lock state changes, so turning a GPP counterpart off makes the YaOpt option usable.
-		/// </summary>
-		internal static void RefreshFromSettingsWindow()
-		{
-			var frame = UnityEngine.Time.frameCount;
-			if (frame == _lastUiRefreshFrame)
-				return;
-			_lastUiRefreshFrame = frame;
-			if (Refresh())
-				YaOpt.Patches.Patcher.TryPatch(true, false);
 		}
 
 		private static bool HasGppMaterialPatch(MethodBase target)

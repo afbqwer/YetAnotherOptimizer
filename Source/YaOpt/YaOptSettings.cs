@@ -15,6 +15,11 @@ namespace YaOpt
 {
 	public class YaOptSettings : ModSettings
 	{
+		/// <summary>
+		/// Read once. Every option row asks its show predicate on every redraw of the settings page.
+		/// </summary>
+		private static readonly bool IsWindowsPlatform = RuntimeInformation.IsOSPlatform(OSPlatform.Windows);
+
 		public OptimizationOption DebugOutput { get; } = new OptimizationOption
 		{
 			Name = "YaOpt.Setting.Option.DebugOutput",
@@ -65,7 +70,7 @@ namespace YaOpt
 			Category = OptimizationCategory.Main,
 			SubCategory = "Diagnostics",
 			Flags = OptimizationFlags.IgnoreEnableAll | OptimizationFlags.IgnoreDisableAll,
-			FuncShow = (_) => RuntimeInformation.IsOSPlatform(OSPlatform.Windows)
+			FuncShow = (_) => IsWindowsPlatform
 		};
 
 		/// <summary>
@@ -92,7 +97,7 @@ namespace YaOpt
 			Category = OptimizationCategory.Main,
 			SubCategory = "Diagnostics",
 			Flags = OptimizationFlags.IgnoreEnableAll | OptimizationFlags.IgnoreDisableAll,
-			FuncShow = (_) => RuntimeInformation.IsOSPlatform(OSPlatform.Windows)
+			FuncShow = (_) => IsWindowsPlatform
 		};
 
 		/// <summary>
@@ -2747,6 +2752,13 @@ namespace YaOpt
 		[Unsaved]
 		private readonly List<OptimizationOption> _allOptimizations;
 
+		/// <summary>
+		/// Built once in the constructor. The list is never replaced or reordered after that, so a fresh
+		/// <c>AsReadOnly()</c> wrapper per draw would only add garbage to every redraw.
+		/// </summary>
+		[Unsaved]
+		private IReadOnlyList<OptimizationOption> _allOptimizationsView;
+
 		[Unsaved]
 		private readonly SettingsPanel _settingsPanel;
 
@@ -2756,7 +2768,7 @@ namespace YaOpt
 		/// </summary>
 		private List<string> _conflictDefaultsApplied = new List<string>();
 
-		public IReadOnlyList<OptimizationOption> AllOptimizations => _allOptimizations.AsReadOnly();
+		public IReadOnlyList<OptimizationOption> AllOptimizations => _allOptimizationsView;
 
 		public bool DebugLogging
 		{
@@ -2801,6 +2813,7 @@ namespace YaOpt
 				return i;
 			});
 
+			_allOptimizationsView = _allOptimizations.AsReadOnly();
 			_settingsPanel = new SettingsPanel(this);
 		}
 
@@ -2868,10 +2881,6 @@ namespace YaOpt
 
 		public void DoSettingsWindowContents(Rect inRect)
 		{
-			GppCompatibility.RefreshFromSettingsWindow();
-			EmptyCompTickCompatibility.RefreshFromSettingsWindow();
-			EmptyHediffCompTickCompatibility.RefreshFromSettingsWindow();
-			VerbTickSkipCompatibility.RefreshFromSettingsWindow();
 			_settingsPanel.Draw(inRect);
 		}
 	}

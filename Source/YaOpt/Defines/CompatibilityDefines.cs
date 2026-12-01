@@ -52,6 +52,7 @@ namespace YaOpt.Defines
 			CachedPatchConflictsBy.Remove(settingId);
 			CachedBannedOptimizations.Add(settingId);
 			CachedBannedBy[settingId] = reason;
+			YaOptGlobal.InvalidateMarkers();
 		}
 
 		/// <summary>
@@ -62,6 +63,8 @@ namespace YaOpt.Defines
 		{
 			var removed = CachedBannedOptimizations.Remove(settingId);
 			CachedBannedBy.Remove(settingId);
+			if (removed)
+				YaOptGlobal.InvalidateMarkers();
 			return removed;
 		}
 
@@ -79,6 +82,7 @@ namespace YaOpt.Defines
 			var added = CachedPatchConflicts.Add(settingId);
 			AddConflictReason(settingId, reason);
 			YaOptMod.Instance?.Settings?.ApplyPatchConflictDefault(settingId);
+			YaOptGlobal.InvalidateMarkers();
 			return added;
 		}
 
@@ -97,6 +101,7 @@ namespace YaOpt.Defines
 			for (var i = 0; i < reasons.Count; i++)
 				AddConflictReason(settingId, reasons[i]);
 			YaOptMod.Instance?.Settings?.ApplyPatchConflictDefault(settingId);
+			YaOptGlobal.InvalidateMarkers();
 			return added;
 		}
 

@@ -152,6 +152,22 @@ namespace YaOpt
 		}
 
 		/// <summary>
+		/// Bumped whenever a fact the settings labels render from can have changed: a ban, a lifted ban,
+		/// a detected patch conflict, or a patch pass that may have re-decided the prepatch gates.
+		/// </summary>
+		/// <seealso cref="InvalidateMarkers"/>
+		/// <seealso cref="YaOpt.Settings.SettingsPanel"/>
+		internal static int MarkerRevision { get; private set; }
+
+		/// <summary>
+		/// Tells the settings panel its cached label text and measured row heights are stale.
+		/// </summary>
+		internal static void InvalidateMarkers()
+		{
+			MarkerRevision++;
+		}
+
+		/// <summary>
 		/// Whether foreign-patch compatibility detection has run for the current patch set.
 		/// </summary>
 		/// <remarks>

@@ -148,8 +148,38 @@ namespace YaOpt.Patches
 					null, MessageTypeDefOf.CautionInput, false);
 			}
 
+			// The pass can re-decide the facts the settings labels render: the fast-removal conflict, the
+			// beauty refusal and every detected patch conflict.
+			YaOptGlobal.InvalidateMarkers();
+
 			if (updateOptionSnapshot)
 				YaOptGlobal.CreateOptionSnapshot();
+		}
+
+		/// <summary>
+		/// Re-runs the detectors whose answer can change while the game is running and reapplies the
+		/// patches when one of them flipped.
+		/// </summary>
+		/// <remarks>
+		/// The settings window calls this once as it opens rather than every frame. GPP and Overclock only
+		/// change a feature from their own window, which means this one closed in between, so a per-frame
+		/// rescan could only repeat answers. One pass still walks several dozen Harmony patch tables and
+		/// probes types that are absent on most installs.
+		/// </remarks>
+		internal static void RefreshSettingsCompatibility()
+		{
+			GppCompatibility.ResetScanCache();
+			OverclockCompatibility.ResetScanCache();
+
+			var changed = GppCompatibility.Refresh();
+			// The empty comp options are banned through the same detectors and the Prepatcher gate reads
+			// those bans, so all four settle before a single re-patch.
+			changed |= EmptyCompTickCompatibility.Refresh();
+			changed |= EmptyHediffCompTickCompatibility.Refresh();
+			changed |= VerbTickSkipCompatibility.Refresh();
+
+			if (changed)
+				TryPatch(true, false);
 		}
 
 		/// <summary>
@@ -159,6 +189,9 @@ namespace YaOpt.Patches
 		/// </summary>
 		private static bool RefreshCompatibility()
 		{
+			GppCompatibility.ResetScanCache();
+			OverclockCompatibility.ResetScanCache();
+
 			var rloChanged = RloCompatibility.Refresh();
 			var gppChanged = GppCompatibility.Refresh();
 			// The empty comp option is banned by overlapping owners, and the Prepatcher gate below reads

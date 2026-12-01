@@ -8,6 +8,20 @@ namespace YaOpt.Settings
 	{
 		internal bool _enabled = true;
 
+		/// <summary>
+		/// Settings-row label and the height it was measured to, kept so that scrolling the page neither
+		/// rebuilds the rich-text string nor runs a text measurement per row. <see
+		/// cref="YaOpt.Settings.SettingsPanel"/> fills them and invalidates through <see
+		/// cref="YaOptGlobal.MarkerRevision"/>.
+		/// </summary>
+		internal string _label = string.Empty;
+
+		internal float _labelHeight;
+
+		internal float _labelWidth;
+
+		internal int _labelRevision = -1;
+
 		private bool _default = true;
 
 		public bool IsLockedOff => (Flags & OptimizationFlags.LockedOff) != 0;

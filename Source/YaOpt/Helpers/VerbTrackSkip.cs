@@ -87,6 +87,16 @@ namespace YaOpt.Helpers
 
 		private static bool _probePassed;
 
+		/// <summary>
+		/// Resolved at type init. <see cref="FindConflict"/> is asked while the settings are open, and
+		/// <c>AccessTools.Method</c> builds a lookup key on every call.
+		/// </summary>
+		private static readonly MethodInfo VerbTickMethod = AccessTools.Method(
+			typeof(Verb), nameof(Verb.VerbTick));
+
+		private static readonly MethodInfo VerbsTickMethod = AccessTools.Method(
+			typeof(VerbTracker), nameof(VerbTracker.VerbsTick));
+
 		/// <summary>The tracker's verb list, or null when it has not been initialised yet.</summary>
 		internal static List<Verb> Verbs(VerbTracker tracker)
 		{
@@ -242,18 +252,15 @@ namespace YaOpt.Helpers
 			try
 			{
 				// Skipping the call skips every patch attached to it, whatever the patch kind.
-				var reason = DescribeForeignPatches(AccessTools.Method(typeof(Verb), nameof(Verb.VerbTick)),
-					"Verb.VerbTick");
+				var reason = DescribeForeignPatches(VerbTickMethod, "Verb.VerbTick");
 				if (reason != null)
 					return reason;
 
 				// The body is replaced at load time, so a transpiler written against the three-instruction
 				// vanilla loop may no longer find its anchors.
-				reason = DescribeForeignTranspilers(
-					AccessTools.Method(typeof(VerbTracker), nameof(VerbTracker.VerbsTick)),
-					"VerbTracker.VerbsTick");
-				if (reason != null)
-					return reason;
+				var transpilerReason = DescribeForeignTranspilers(VerbsTickMethod, "VerbTracker.VerbsTick");
+				if (transpilerReason != null)
+					return transpilerReason;
 
 				var parallel = GppCompatibility.DescribeParallelPawnTick();
 				if (parallel != null)

@@ -1,5 +1,4 @@
 using YaOpt.Defines;
-using YaOpt.Patches;
 
 namespace YaOpt.Helpers
 {
@@ -21,27 +20,9 @@ namespace YaOpt.Helpers
 
 		private static bool _bannedByThis;
 
-		private static int _lastUiRefreshFrame = -1;
-
 		internal static bool Refresh()
 		{
 			return ApplyBan(HediffCompTickCache.FindConflict());
-		}
-
-		/// <summary>
-		/// Recomputes the gate when a conflicting mod's patches appear or disappear while the settings
-		/// window is open, so the option becomes usable again without a restart. The body replacement
-		/// itself stays installed.
-		/// </summary>
-		internal static void RefreshFromSettingsWindow()
-		{
-			var frame = UnityEngine.Time.frameCount;
-			if (frame == _lastUiRefreshFrame)
-				return;
-			_lastUiRefreshFrame = frame;
-
-			if (Refresh())
-				Patcher.TryPatch(true, false);
 		}
 
 		private static bool ApplyBan(string conflict)
