@@ -94,14 +94,11 @@ namespace YaOpt.Helpers
 					return false;
 				}
 
-				var holderType = AccessTools.TypeByName(SettingsHolderType);
-				var getter = holderType == null ? null : AccessTools.PropertyGetter(holderType, "Settings");
-				if (getter == null)
-					return false;
-
-				var settings = getter.Invoke(null, null);
+				var settings = GetSettings();
 				if (settings == null)
 				{
+					// The mod is loaded but its settings object is not available yet; nothing can be
+					// running off the main thread before it is, so this is not a conflict.
 					known = true;
 					return false;
 				}
@@ -122,6 +119,25 @@ namespace YaOpt.Helpers
 				known = false;
 				return false;
 			}
+		}
+
+		/// <summary>
+		/// Resolves <c>OverclockMod.Settings</c>. The 1.7 build exposes it as a public static field on
+		/// <c>Overclock.OverclockMod</c> of type <c>Overclock.OverclockSettings</c>; earlier builds used a
+		/// static property with the settings class nested, so both shapes are accepted.
+		/// </summary>
+		private static object GetSettings()
+		{
+			var holderType = AccessTools.TypeByName(SettingsHolderType);
+			if (holderType == null)
+				return null;
+
+			var field = AccessTools.Field(holderType, "Settings");
+			if (field != null)
+				return field.GetValue(null);
+
+			var getter = AccessTools.PropertyGetter(holderType, "Settings");
+			return getter?.Invoke(null, null);
 		}
 	}
 }
