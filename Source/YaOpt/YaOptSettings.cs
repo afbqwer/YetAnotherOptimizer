@@ -113,6 +113,7 @@ namespace YaOpt
 		{
 			Name = "YaOpt.Setting.Option.ToilRecursionGuard",
 			Desc = "YaOpt.Setting.Option.ToilRecursionGuard.Desc",
+			RequiresRestart = true,
 			Category = OptimizationCategory.Misc,
 			SubCategory = "Stability",
 			Flags = OptimizationFlags.IgnoreEnableAll | OptimizationFlags.IgnoreDisableAll
@@ -336,6 +337,7 @@ namespace YaOpt
 		{
 			Name = "YaOpt.Setting.Option.ParallelMaterialUpdate",
 			Desc = "YaOpt.Setting.Option.ParallelMaterialUpdate.Desc",
+			RequiresRestart = true,
 			Category = OptimizationCategory.Fps,
 			SubCategory = "Graphics"
 		};
@@ -352,6 +354,7 @@ namespace YaOpt
 		{
 			Name = "YaOpt.Setting.Option.ReuseCorpseRender",
 			Desc = "YaOpt.Setting.Option.ReuseCorpseRender.Desc",
+			RequiresRestart = true,
 			NoteCompatibility = "YaOpt.Setting.Option.ReuseCorpseRender.Compatibility",
 			Category = OptimizationCategory.Fps,
 			SubCategory = "Graphics",
@@ -771,6 +774,7 @@ namespace YaOpt
 		{
 			Name = "YaOpt.Setting.Option.ShamblerStateCache",
 			Desc = "YaOpt.Setting.Option.ShamblerStateCache.Desc",
+			RequiresRestart = true,
 			Category = OptimizationCategory.Tps,
 			SubCategory = "StatsAndCaches",
 			FuncShow = (_) => ModsConfig.AnomalyActive
@@ -2028,6 +2032,7 @@ namespace YaOpt
 		{
 			Name = "YaOpt.Setting.Option.ListerBuildingsCache",
 			Desc = "YaOpt.Setting.Option.ListerBuildingsCache.Desc",
+			RequiresRestart = true,
 			Category = OptimizationCategory.Tps,
 			SubCategory = "ThingsAndRooms"
 		};
@@ -2046,6 +2051,7 @@ namespace YaOpt
 		{
 			Name = "YaOpt.Setting.Option.ImmunityCache",
 			Desc = "YaOpt.Setting.Option.ImmunityCache.Desc",
+			RequiresRestart = true,
 			Category = OptimizationCategory.Tps,
 			SubCategory = "StatsAndCaches"
 		};
@@ -2073,6 +2079,7 @@ namespace YaOpt
 		{
 			Name = "YaOpt.Setting.Option.SocialOpinionFastPath",
 			Desc = "YaOpt.Setting.Option.SocialOpinionFastPath.Desc",
+			RequiresRestart = true,
 			Category = OptimizationCategory.Tps,
 			SubCategory = "Gameplay"
 		};
@@ -2098,6 +2105,7 @@ namespace YaOpt
 		{
 			Name = "YaOpt.Setting.Option.InvisibilityCache",
 			Desc = "YaOpt.Setting.Option.InvisibilityCache.Desc",
+			RequiresRestart = true,
 			Category = OptimizationCategory.Tps,
 			SubCategory = "StatsAndCaches"
 		};
@@ -2137,6 +2145,7 @@ namespace YaOpt
 		{
 			Name = "YaOpt.Setting.Option.RefuelSearchCache",
 			Desc = "YaOpt.Setting.Option.RefuelSearchCache.Desc",
+			RequiresRestart = true,
 			Category = OptimizationCategory.Tps,
 			SubCategory = "ThingsAndRooms"
 		};
@@ -2262,6 +2271,7 @@ namespace YaOpt
 		{
 			Name = "YaOpt.Setting.Option.RegionQueryFast",
 			Desc = "YaOpt.Setting.Option.RegionQueryFast.Desc",
+			RequiresRestart = true,
 			NoteCompatibility = "YaOpt.Setting.Option.RegionQueryFast.Compatibility",
 			Category = OptimizationCategory.Tps,
 			SubCategory = "MapAndWorld",
@@ -2335,6 +2345,7 @@ namespace YaOpt
 		{
 			Name = "YaOpt.Setting.Option.EmptyCompTick",
 			Desc = "YaOpt.Setting.Option.EmptyCompTick.Desc",
+			RequiresRestart = true,
 			NoteCompatibility = "YaOpt.Setting.Option.EmptyCompTick.Compatibility",
 			Category = OptimizationCategory.Tps,
 			SubCategory = "ThingsAndRooms",
@@ -2360,6 +2371,7 @@ namespace YaOpt
 		{
 			Name = "YaOpt.Setting.Option.EmptyHediffCompTick",
 			Desc = "YaOpt.Setting.Option.EmptyHediffCompTick.Desc",
+			RequiresRestart = true,
 			NoteCompatibility = "YaOpt.Setting.Option.EmptyHediffCompTick.Compatibility",
 			Category = OptimizationCategory.Tps,
 			SubCategory = "ThingsAndRooms",

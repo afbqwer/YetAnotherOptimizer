@@ -73,6 +73,12 @@ namespace YaOpt.Settings
 
 		public string SettingId { get; set; } = string.Empty;
 
+		/// <summary>
+		/// True when the option is backed by a load-time Prepatcher free patch or an injected field,
+		/// so a change only takes effect after the game is restarted.
+		/// </summary>
+		public bool RequiresRestart { get; set; }
+
 		public OptimizationCategory Category { get; set; }
 
 		public OptimizationFlags Flags { get; set; }

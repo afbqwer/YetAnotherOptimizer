@@ -256,6 +256,9 @@ namespace YaOpt.Settings
 			var hasNoteS = !string.IsNullOrWhiteSpace(option.NoteStability);
 			var hasNoteC = !string.IsNullOrWhiteSpace(option.NoteCompatibility);
 			var hasNoteMT = !string.IsNullOrWhiteSpace(option.NoteMultithread);
+			// Free patches and injected fields are installed at load time, so their options only
+			// change after a restart.
+			var requiresRestart = option.RequiresRestart;
 			// A ban (specific mod) and a patch conflict (default off) share one marker and tooltip.
 			var hasConflict = CompatibilityDefines.TryGetConflict(option.SettingId, out var conflictKind);
 			// Mark the options that are enabled but could not be installed this session, so the
@@ -265,7 +268,7 @@ namespace YaOpt.Settings
 			// An inert beauty rewrite counts as skipped too: the checkbox is on, the patch is not.
 			var isBlocked = option == _settings.OptBeautyFastPath &&
 							!string.IsNullOrEmpty(BeautyFastPath.FailReason);
-			if (hasNoteS || hasNoteC || hasNoteMT || hasConflict || isSkipped || isBlocked)
+			if (hasNoteS || hasNoteC || hasNoteMT || hasConflict || isSkipped || isBlocked || requiresRestart)
 			{
 				var sb = new StringBuilder(label);
 				if (hasNoteS)
@@ -274,6 +277,8 @@ namespace YaOpt.Settings
 					sb.Append(" <color=#DEB0D0>[C]</color>");
 				if (hasNoteMT)
 					sb.Append(" <color=#0044FF>[MT]</color>");
+				if (requiresRestart)
+					sb.Append(" <color=#00AAFF>[R]</color>");
 				if (hasConflict || isSkipped || isBlocked)
 					sb.Append(" <color=#FF9020>[!]</color>");
 				label = sb.ToString();
@@ -374,6 +379,13 @@ namespace YaOpt.Settings
 					.Append("YaOpt.Setting.BeautyFastPath.Blocked".Translate())
 					.AppendLine("</color>");
 				sb.Append("<color=#FF4040>").Append(BeautyFastPath.FailReason).AppendLine("</color>");
+			}
+
+			if (option.RequiresRestart)
+			{
+				sb.Append("<color=#00AAFF>")
+					.Append("YaOpt.Setting.Note.RestartRequired".Translate())
+					.AppendLine("</color>");
 			}
 
 			sb.AppendLine(option.Desc.Translate());
