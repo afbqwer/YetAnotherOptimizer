@@ -358,6 +358,79 @@ namespace YaOpt.Prepatch
 			PrepatcherState.MarkVerbTickSkipPatched();
 		}
 
+		/// <summary>
+		/// Replaces the <c>Thing.Spawned</c> getter with a body whose hot path fits the inlining budget,
+		/// moving the invalid-map-index warning into <see cref="PrepatcherMethods"/>'s cold helpers.
+		/// </summary>
+		/// <remarks>
+		/// A load-time replacement is the only way to shrink the getter: a Harmony prefix or postfix would
+		/// keep it out of the inline set entirely and cost more than the branch it removes.
+		/// </remarks>
+		[FreePatch]
+		private static void PatchThingSpawned(ModuleDefinition module)
+		{
+			var type = module.GetType("Verse", "Thing") ??
+					   throw new MissingTypeException("Verse.Thing");
+			Replace(module, FindInstanceMethod(type, "get_Spawned"),
+				Import(module, typeof(PrepatcherMethods), nameof(PrepatcherMethods.ThingSpawned),
+					typeof(Thing)));
+
+			PrepatcherState.MarkThingSpawnedPatched();
+		}
+
+		/// <summary>
+		/// Prepends a spawned-pawn short circuit to <c>WorldPawnsUtility.IsWorldPawn</c> and
+		/// <c>Pawn.Suspended</c> without touching their original bodies.
+		/// </summary>
+		/// <remarks>
+		/// Both methods answer from the pawn's world-pawn membership, which can never be true for a pawn
+		/// that is on a map because <c>Pawn.SpawnSetup</c> removes it from <c>WorldPawns</c>. The prepended
+		/// check reads <c>mapIndexOrState</c> and returns false; every other pawn branches back to the
+		/// original first instruction, so the vanilla behavior is preserved byte for byte.
+		/// </remarks>
+		[FreePatch]
+		private static void PatchWorldPawnFast(ModuleDefinition module)
+		{
+			var utility = module.GetType("RimWorld.Planet", "WorldPawnsUtility") ??
+						  throw new MissingTypeException("RimWorld.Planet.WorldPawnsUtility");
+			var pawn = module.GetType("Verse", "Pawn") ??
+					   throw new MissingTypeException("Verse.Pawn");
+			var thing = module.GetType("Verse", "Thing") ??
+						throw new MissingTypeException("Verse.Thing");
+
+			var isWorldPawn = FindStaticMethod(utility, "IsWorldPawn", "Verse.Pawn");
+			var suspended = FindInstanceMethod(pawn, "get_Suspended");
+			var mapIndex = RequireField(thing, "mapIndexOrState");
+			var active = ImportField(module, typeof(WorldPawnFast), nameof(WorldPawnFast.Active));
+
+			PrependSpawnedShortcut(isWorldPawn, mapIndex, active);
+			PrependSpawnedShortcut(suspended, mapIndex, active);
+
+			PrepatcherState.MarkWorldPawnFastPatched();
+		}
+
+		/// <summary>
+		/// Inserts "if (Active &amp;&amp; mapIndexOrState &gt;= 0) return false;" before the original body.
+		/// The branch target is the original first instruction, so its labels and exception blocks stay
+		/// attached to the vanilla entry point.
+		/// </summary>
+		private static void PrependSpawnedShortcut(MethodDefinition method, FieldReference mapIndex,
+			FieldReference activeField)
+		{
+			var original = method.Body.Instructions[0];
+			var il = method.Body.GetILProcessor();
+			il.InsertBefore(original, il.Create(OpCodes.Ldsfld, activeField));
+			il.InsertBefore(original, il.Create(OpCodes.Brfalse, original));
+			il.InsertBefore(original, il.Create(OpCodes.Ldarg_0));
+			il.InsertBefore(original, il.Create(OpCodes.Ldfld, mapIndex));
+			il.InsertBefore(original, il.Create(OpCodes.Ldc_I4_0));
+			il.InsertBefore(original, il.Create(OpCodes.Blt, original));
+			il.InsertBefore(original, il.Create(OpCodes.Ldc_I4_0));
+			il.InsertBefore(original, il.Create(OpCodes.Ret));
+			// The prepend peaks at two values (the pawn and the field read) before the branch.
+			method.Body.MaxStackSize = Math.Max(method.Body.MaxStackSize, 2);
+		}
+
 		private static bool HasReturn(MethodDefinition method)
 		{
 			return method.Body.Instructions.Any(instruction => instruction.OpCode == OpCodes.Ret);

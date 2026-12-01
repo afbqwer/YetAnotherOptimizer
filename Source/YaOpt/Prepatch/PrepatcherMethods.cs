@@ -1,6 +1,7 @@
 ﻿using RimWorld;
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using Verse;
 using YaOpt.Helpers;
 
@@ -20,6 +21,9 @@ namespace YaOpt.Prepatch
 
 		/// <summary>Log key base for broken <see cref="IncidentDef"/>s.</summary>
 		private const int LogKeyIncident = 0x5A170000;
+
+		/// <summary>Vanilla key for the invalid map index warning in <c>Thing.Spawned</c>.</summary>
+		private const int LogKeyInvalidMapIndex = 64664487;
 		public static List<Building> AllBuildingsColonistOfDef(ListerBuildings lister, ThingDef def)
 		{
 			if (PrepatcherState.ListerBuildingsActive)
@@ -122,6 +126,57 @@ namespace YaOpt.Prepatch
 
 			for (var i = 0; i < verbs.Count; i++)
 				verbs[i].VerbTick();
+		}
+
+		/// <summary>
+		/// Replacement body for <c>Thing.Spawned</c>. The hot path is deliberately small so the JIT can
+		/// inline it at the six or seven reads in <c>Pawn.Tick</c> and at the first line of
+		/// <c>MapHeld</c>, <c>PositionHeld</c> and <c>Suspended</c>.
+		/// </summary>
+		/// <remarks>
+		/// The vanilla getter is dominated by a never-taken <c>Log.ErrorOnce</c> branch with an
+		/// interpolated string, which pushes the whole method past the inlining budget. Both the warning
+		/// branch and the option-off fallback are marked <see cref="MethodImplOptions.NoInlining"/> so the
+		/// cold code cannot be pulled back into the hot body. The log text and key match vanilla exactly.
+		/// </remarks>
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
+		public static bool ThingSpawned(Thing thing)
+		{
+			if (!PrepatcherState.ThingSpawnedActive)
+				return VanillaThingSpawned(thing);
+
+			if (thing.mapIndexOrState < 0)
+				return false;
+
+			var maps = Find.Maps;
+			if (maps == null)
+				return false;
+
+			if (thing.mapIndexOrState < maps.Count)
+				return true;
+
+			return InvalidMapIndex(thing);
+		}
+
+		[MethodImpl(MethodImplOptions.NoInlining)]
+		private static bool VanillaThingSpawned(Thing thing)
+		{
+			if (thing.mapIndexOrState < 0 || Find.Maps == null)
+				return false;
+			if (thing.mapIndexOrState < Find.Maps.Count)
+				return true;
+
+			Log.ErrorOnce($"Thing {thing.ThingID} is associated with invalid map index {thing.mapIndexOrState}",
+				LogKeyInvalidMapIndex);
+			return false;
+		}
+
+		[MethodImpl(MethodImplOptions.NoInlining)]
+		private static bool InvalidMapIndex(Thing thing)
+		{
+			Log.ErrorOnce($"Thing {thing.ThingID} is associated with invalid map index {thing.mapIndexOrState}",
+				LogKeyInvalidMapIndex);
+			return false;
 		}
 
 		/// <summary>Replacement body for <c>ThingWithComps.Tick</c>.</summary>

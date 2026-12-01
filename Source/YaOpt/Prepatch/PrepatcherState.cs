@@ -79,6 +79,24 @@ namespace YaOpt.Prepatch
 		/// <summary>Set when <c>VerbTracker.VerbsTick</c> was replaced at load time.</summary>
 		internal static bool VerbTickSkipPatched;
 
+		/// <summary>Set when the <c>Thing.Spawned</c> getter body was replaced at load time.</summary>
+		internal static bool ThingSpawnedPatched;
+
+		/// <summary>Set when the world-pawn shortcuts were prepended at load time.</summary>
+		internal static bool WorldPawnFastPatched;
+
+		/// <summary>
+		/// True when the replacement <c>Thing.Spawned</c> body uses the short hot path. False makes it run
+		/// the byte-for-byte vanilla copy instead, which has the same observable result.
+		/// </summary>
+		internal static bool ThingSpawnedActive;
+
+		/// <summary>
+		/// True when the prepended <c>IsWorldPawn</c> and <c>Pawn.Suspended</c> shortcuts are armed. Mirrored
+		/// into <see cref="WorldPawnFast.Active"/> because Assembly-CSharp reads that field directly.
+		/// </summary>
+		internal static bool WorldPawnFastActive;
+
 		/// <summary>
 		/// True when the tick mirror is trusted and the rewritten readers use it. Kept in sync with
 		/// <see cref="TickCache.Active"/>, which is what the Assembly-CSharp bodies actually read.
@@ -147,6 +165,10 @@ namespace YaOpt.Prepatch
 
 		private static bool _warnedVerbTickSkipInactive;
 
+		private static bool _warnedThingSpawnedInactive;
+
+		private static bool _warnedWorldPawnFastInactive;
+
 		internal static void MarkListerPatched()
 		{
 			ListerPatched = true;
@@ -202,6 +224,16 @@ namespace YaOpt.Prepatch
 			VerbTickSkipPatched = true;
 		}
 
+		internal static void MarkThingSpawnedPatched()
+		{
+			ThingSpawnedPatched = true;
+		}
+
+		internal static void MarkWorldPawnFastPatched()
+		{
+			WorldPawnFastPatched = true;
+		}
+
 		internal static void Refresh()
 		{
 			// Not a setting: the tolerance shim is either installed at load time or it is not.
@@ -225,6 +257,9 @@ namespace YaOpt.Prepatch
 				TickReadsActive = false;
 				TickCache.Active = false;
 				VerbTickSkipActive = false;
+				ThingSpawnedActive = false;
+				WorldPawnFastActive = false;
+				WorldPawnFast.Active = false;
 				return;
 			}
 
@@ -244,6 +279,25 @@ namespace YaOpt.Prepatch
 			SocialOpinionActive = SocialOpinionPatched && settings.OptSocialOpinionFastPath.Enabled;
 
 			RegionQueryFastActive = RegionQueryPatched && settings.OptRegionQueryFast.Enabled;
+
+			// The replacement getter and the prepended IL both stay installed; these gates only choose
+			// between the short path and the vanilla-equivalent fallback, so they can be flipped without a
+			// reload. WorldPawnFast.Active is public because Assembly-CSharp reads it directly.
+			ThingSpawnedActive = ThingSpawnedPatched && settings.OptFastSpawned.Enabled;
+			WorldPawnFastActive = WorldPawnFastPatched && settings.OptFastWorldPawn.Enabled;
+			WorldPawnFast.Active = WorldPawnFastActive;
+			if (settings.OptFastSpawned.Enabled && !ThingSpawnedActive && !_warnedThingSpawnedInactive)
+			{
+				_warnedThingSpawnedInactive = true;
+				YaOptMod.Warning(
+					"The fast spawned check is enabled but stayed inactive: its load-time body replacement could not be installed.");
+			}
+			if (settings.OptFastWorldPawn.Enabled && !WorldPawnFastActive && !_warnedWorldPawnFastInactive)
+			{
+				_warnedWorldPawnFastInactive = true;
+				YaOptMod.Warning(
+					"The fast world-pawn checks are enabled but stayed inactive: their load-time IL prepend could not be installed.");
+			}
 
 			// The bodies consumed by this option live in Assembly-CSharp, so the gate they read has to be
 			// reachable from there: TickCache.Active is public for exactly that reason and is the real switch.

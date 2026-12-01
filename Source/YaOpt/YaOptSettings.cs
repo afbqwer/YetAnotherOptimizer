@@ -2474,6 +2474,54 @@ namespace YaOpt
 			Default = true
 		};
 
+		/// <summary>
+		/// Keeps the hot body of <see cref="Thing.Spawned"/> small enough for the JIT to inline by moving
+		/// the invalid-map-index logging branch into a separate cold method.
+		/// </summary>
+		/// <remarks>
+		/// The vanilla getter is dominated by a never-taken <c>Log.ErrorOnce</c> branch whose interpolated
+		/// string pushes the IL past the inlining budget. That cost is paid on every direct read, and once
+		/// more inside <c>MapHeld</c>, <c>PositionHeld</c> and <c>Suspended</c>. The replacement keeps the
+		/// exact same result, log text and key; its fast path is only reached while the option is active,
+		/// otherwise a byte-for-byte vanilla copy runs.
+		/// </remarks>
+		/// <seealso cref="Prepatch.PrepatcherMethods.ThingSpawned"/>
+		/// <seealso cref="Prepatch.PrepatcherFreePatches"/>
+		public OptimizationOption OptFastSpawned { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.FastSpawned",
+			Desc = "YaOpt.Setting.Option.FastSpawned.Desc",
+			RequiresRestart = true,
+			NoteCompatibility = "YaOpt.Setting.Option.FastSpawned.Compatibility",
+			Category = OptimizationCategory.Tps,
+			SubCategory = "StatsAndCaches",
+			Default = true
+		};
+
+		/// <summary>
+		/// Answers <c>WorldPawnsUtility.IsWorldPawn</c> and <c>Pawn.Suspended</c> from the pawn's map
+		/// association before falling back to the world-pawn set lookups.
+		/// </summary>
+		/// <remarks>
+		/// A pawn that is on a map is removed from <c>WorldPawns</c> during spawn, so the three
+		/// <c>HashSet&lt;Pawn&gt;.Contains</c> calls in <c>WorldPawns.Contains</c> can only miss for it. Both
+		/// callers run several times per pawn tick; <c>Pawn.Suspended</c> reaches the same lookup through
+		/// <c>GetSituation</c> even after <c>base.Suspended</c> already returned false. The prepended check
+		/// only answers the spawned case; everything else keeps the vanilla body.
+		/// </remarks>
+		/// <seealso cref="Helpers.WorldPawnFast"/>
+		/// <seealso cref="Prepatch.PrepatcherFreePatches"/>
+		public OptimizationOption OptFastWorldPawn { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.FastWorldPawn",
+			Desc = "YaOpt.Setting.Option.FastWorldPawn.Desc",
+			RequiresRestart = true,
+			NoteCompatibility = "YaOpt.Setting.Option.FastWorldPawn.Compatibility",
+			Category = OptimizationCategory.Tps,
+			SubCategory = "StatsAndCaches",
+			Default = true
+		};
+
 		/// <seealso cref="Patches.RimWorld_ChildcareUtility_FindAutofeedBaby"/>
 		/// <seealso cref="Patches.RimWorld_ColonistBar_CheckRecacheEntries"/>
 		/// <seealso cref="Patches.RimWorld_PawnsFinder_AllAlive_FreeColonistsAndPrisoners"/>

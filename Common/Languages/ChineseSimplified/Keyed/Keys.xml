@@ -269,6 +269,12 @@
 	<YaOpt.Setting.Option.FastTickReads>快速读取游戏刻</YaOpt.Setting.Option.FastTickReads>
 	<YaOpt.Setting.Option.FastTickReads.Desc>从缓存字段读取当前游戏刻，不再每次都穿过 Find.TickManager.TicksGame 的两层属性访问。覆盖 GenTicks.TicksGame，以及驱动大部分每刻调度的哈希间隔检查。原版每一处写入计数的地方都会同步该缓存，关闭选项时被改写的读取方法会退回原版路径。</YaOpt.Setting.Option.FastTickReads.Desc>
 	<YaOpt.Setting.Option.FastTickReads.Compatibility>需要重启。若加载期的改写无法安装，本选项会报告为未生效，游戏仍走原版路径。</YaOpt.Setting.Option.FastTickReads.Compatibility>
+	<YaOpt.Setting.Option.FastSpawned>快速 Spawned 判定</YaOpt.Setting.Option.FastSpawned>
+	<YaOpt.Setting.Option.FastSpawned.Desc>重写 Thing.Spawned，把“地图索引无效”的日志分支移到独立的冷方法，让热路径短到可以被 JIT 内联。Pawn.Tick 每刻读取 6~7 次，MapHeld、PositionHeld 与 Suspended 还各读一次。结果、日志文本和错误 key 与原版一致。</YaOpt.Setting.Option.FastSpawned.Desc>
+	<YaOpt.Setting.Option.FastSpawned.Compatibility>当其他模组对 Thing.Spawned 使用 transpiler 时默认关闭，因为改写后的方法体会替换该 transpiler 预期的指令。加载期的改写本身不会撤销，关闭选项只会走逐字节等价的原版回退路径。前缀和后缀补丁仍照常运行。</YaOpt.Setting.Option.FastSpawned.Compatibility>
+	<YaOpt.Setting.Option.FastWorldPawn>快速世界角色判定</YaOpt.Setting.Option.FastWorldPawn>
+	<YaOpt.Setting.Option.FastWorldPawn.Desc>对当前在地图上的角色直接回答 IsWorldPawn 与 Pawn.Suspended。角色生成时会从 WorldPawns 移除，因此 WorldPawns.Contains 的三次 HashSet 查找对它必然落空；其他角色仍走原版查找。</YaOpt.Setting.Option.FastWorldPawn.Desc>
+	<YaOpt.Setting.Option.FastWorldPawn.Compatibility>当其他模组对 IsWorldPawn 或 Pawn.Suspended 使用 transpiler 时默认关闭。前插检查是加载期的 IL 编辑且不会撤销；关闭选项时所有角色都会落回原方法体。</YaOpt.Setting.Option.FastWorldPawn.Compatibility>
 	<YaOpt.Setting.Option.CameraUpdateRate>更新速率计算优化</YaOpt.Setting.Option.CameraUpdateRate>
 	<YaOpt.Setting.Option.CameraUpdateRate.Desc>游戏会在每一帧计算物体在屏幕上的可见性，并调低屏幕外物体的更新速率，然而这个计算过于精细了，以至于它本身就有一定的开销。此优化微调了可见性判断，稍微放宽了判定标准，减少了更新速率计算的开销，代价是在一些特定条件下可能有少量接近屏幕边缘但不可见的物体也被误判为可见，让系统增加它们的更新速率导致运行开销。但在大部分情况下，这个优化是值得的。</YaOpt.Setting.Option.CameraUpdateRate.Desc>
 	<YaOpt.Setting.Option.GetMapPawns>地图角色检索优化</YaOpt.Setting.Option.GetMapPawns>

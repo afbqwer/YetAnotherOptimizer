@@ -2,10 +2,12 @@ using System.Collections.Generic;
 using System.Reflection;
 using HarmonyLib;
 using RimWorld;
+using RimWorld.Planet;
 using Verse;
 using Verse.AI;
 using Verse.Sound;
 using YaOpt.Defines;
+using YaOpt.Prepatch;
 using YaOpt.Settings;
 
 namespace YaOpt.Helpers
@@ -52,6 +54,57 @@ namespace YaOpt.Helpers
 			CheckEarlyRenderPrepare();
 			CheckFastThinkKeyAssign();
 			CheckPostInheritanceMerge();
+			CheckFastSpawned();
+			CheckFastWorldPawn();
+
+			// Some of the checks above lower an option's default after PrepatcherState.Refresh has already
+			// computed the load-time gates. Re-run it so a conflict detected here also closes the gate in
+			// the same pass instead of waiting for the next settings refresh.
+			PrepatcherState.Refresh();
+		}
+
+		/// <summary>
+		/// The <c>Thing.Spawned</c> body is replaced at load time, so a foreign transpiler written against
+		/// the vanilla instructions has nothing to match. Prefixes and postfixes still run around the
+		/// replacement, which is why only transpilers are reported.
+		/// </summary>
+		private static void CheckFastSpawned()
+		{
+			var reasons = new List<string>();
+			var target = AccessTools.PropertyGetter(typeof(Thing), nameof(Thing.Spawned));
+			if (target == null)
+				reasons.Add("目标方法缺失：" + nameof(YaOptSettings.OptFastSpawned));
+			else
+				PatchConflictGuard.CollectForeignTranspilers(target, reasons);
+
+			if (reasons.Count > 0)
+				CompatibilityDefines.PatchConflict(nameof(YaOptSettings.OptFastSpawned), reasons);
+		}
+
+		/// <summary>
+		/// Both world-pawn targets get an IL prepend, so the original body is preserved and only a foreign
+		/// transpiler that anchors on the entry sequence is at risk. A prefix that returns a value still
+		/// bypasses the body entirely, and postfixes still run.
+		/// </summary>
+		private static void CheckFastWorldPawn()
+		{
+			var reasons = new List<string>();
+
+			var isWorldPawn = AccessTools.Method(typeof(WorldPawnsUtility),
+				nameof(WorldPawnsUtility.IsWorldPawn));
+			if (isWorldPawn == null)
+				reasons.Add("目标方法缺失：WorldPawnsUtility.IsWorldPawn");
+			else
+				PatchConflictGuard.CollectForeignTranspilers(isWorldPawn, reasons);
+
+			var suspended = AccessTools.PropertyGetter(typeof(Pawn), nameof(Pawn.Suspended));
+			if (suspended == null)
+				reasons.Add("目标方法缺失：Pawn.Suspended");
+			else
+				PatchConflictGuard.CollectForeignTranspilers(suspended, reasons);
+
+			if (reasons.Count > 0)
+				CompatibilityDefines.PatchConflict(nameof(YaOptSettings.OptFastWorldPawn), reasons);
 		}
 
 		/// <summary>
