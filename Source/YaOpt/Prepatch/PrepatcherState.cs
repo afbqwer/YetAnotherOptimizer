@@ -60,6 +60,12 @@ namespace YaOpt.Prepatch
 		/// </summary>
 		internal static bool CorpseRenderActive;
 
+		/// <summary>
+		/// True when the per-thing plan stamp is injected and the raw comp list accessors work. Every tick
+		/// prefix checks this, because calling an uninjected <c>extern</c> accessor would throw.
+		/// </summary>
+		internal static bool ThingCompTickActive;
+
 		private static bool _warnedToilGuardInactive;
 
 		private static bool _warnedPreparedMaterialInactive;
@@ -67,6 +73,8 @@ namespace YaOpt.Prepatch
 		private static bool _warnedCorpseRenderInactive;
 
 		private static bool _warnedShamblerInactive;
+
+		private static bool _warnedThingCompTickInactive;
 
 		internal static void MarkListerPatched()
 		{
@@ -102,6 +110,7 @@ namespace YaOpt.Prepatch
 				ToilGuardActive = false;
 				PreparedMaterialActive = false;
 				CorpseRenderActive = false;
+				ThingCompTickActive = false;
 				return;
 			}
 
@@ -164,6 +173,19 @@ namespace YaOpt.Prepatch
 			{
 				_warnedShamblerInactive = true;
 				YaOptMod.Warning("The shambler state cache is enabled but its per-pawn field was not injected; the cache stays inactive.");
+			}
+
+			// The plan stamp is a struct injected into ThingWithComps, so a type match alone could also be
+			// satisfied by a comp list field; the accessor name is the exact signal, and Resolve proves the
+			// raw field paths behind it actually read and write.
+			ThingCompTickActive = settings.OptSkipEmptyCompTick.Enabled &&
+				HasInjectedAccessorField(nameof(PrepatcherFields.CompTickCache), typeof(ThingWithComps)) &&
+				ThingCompTickCache.Resolve();
+			if (settings.OptSkipEmptyCompTick.Enabled && !ThingCompTickActive &&
+				!_warnedThingCompTickInactive)
+			{
+				_warnedThingCompTickInactive = true;
+				YaOptMod.Warning("Empty comp tick skipping is enabled but its per-thing stamp field or raw comp list access is unavailable; the optimization stays inactive.");
 			}
 		}
 

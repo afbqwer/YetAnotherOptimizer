@@ -58,6 +58,14 @@ namespace YaOpt.Prepatch
 		[PrepatcherField]
 		public static extern ref CorpseRenderState CorpseRender(this PawnRenderTree target);
 
+		/// <summary>
+		/// Comp tick plan stamp. A zero value means "no plan yet", which is also the correct answer for a
+		/// thing that has not ticked since it was created, so no initializer is needed. See
+		/// <see cref="YaOpt.Helpers.ThingCompTickCache"/> for why the list reference and version are enough.
+		/// </summary>
+		[PrepatcherField]
+		public static extern ref ThingCompTickCache.Stamp CompTickCache(this ThingWithComps target);
+
 		public static ListerBuildingsCache.State CreateListerState()
 		{
 			return new ListerBuildingsCache.State();

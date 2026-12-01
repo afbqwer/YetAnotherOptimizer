@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Reflection;
 using HarmonyLib;
@@ -23,6 +24,10 @@ namespace YaOpt.Helpers
 		private const string FightTargetReason = "WOWGAG's Performance Patch (fight target reuse)";
 		private const string InvisibilityReason = "WOWGAG's Performance Patch (invisibility judgment reuse)";
 
+		private const string ParallelPawnTickType = "GUIPerformancePatch.GppParPawnTick";
+
+		private const string ParallelReason = "WOWGAG's Performance Patch (parallel pawn ticking)";
+
 		private static int _lastUiRefreshFrame = -1;
 
 		private static readonly MethodInfo GetMaterial = AccessTools.Method(typeof(PawnRenderNodeWorker),
@@ -40,6 +45,75 @@ namespace YaOpt.Helpers
 		private static readonly MethodInfo IsPsychologicallyInvisible = AccessTools.Method(
 			typeof(InvisibilityUtility), nameof(InvisibilityUtility.IsPsychologicallyInvisible),
 			new[] { typeof(Pawn) });
+
+		private static readonly MethodInfo HealthTick = AccessTools.Method(
+			typeof(Pawn_HealthTracker), nameof(Pawn_HealthTracker.HealthTick));
+
+		private static readonly MethodInfo TickListTick = AccessTools.Method(
+			typeof(TickList), nameof(TickList.Tick));
+
+		/// <summary>
+		/// Explains why the comp tick walk must stay off, or null. GPP's parallel pawn tick moves comp ticks
+		/// onto worker threads, and the per-thing stamp that the walk writes is not synchronized, so a
+		/// concurrent write plus a torn plan is a real hazard rather than a lost optimization.
+		/// </summary>
+		/// <remarks>
+		/// An attached patch is the reliable signal. The saved setting is also read because GPP may install
+		/// its patches after YaOpt, in which case the option has to be banned before the first tick.
+		/// </remarks>
+		internal static string DescribeParallelPawnTick()
+		{
+			if (HasGppPatchType(HealthTick, ParallelPawnTickType) ||
+				HasGppPatchType(TickListTick, ParallelPawnTickType) ||
+				HasParallelPawnTickPrefix())
+				return ParallelReason + " is patched in";
+
+			if (HasParallelPawnTickSetting())
+				return ParallelReason + " is enabled in its settings";
+
+			return null;
+		}
+
+		private static bool HasParallelPawnTickPrefix()
+		{
+			for (var i = 0; i < ThingCompTickCache.Targets.Length; i++)
+			{
+				if (HasGppPatchType(ThingCompTickCache.Targets[i], ParallelPawnTickType))
+					return true;
+			}
+			return false;
+		}
+
+		private static bool HasParallelPawnTickSetting()
+		{
+			try
+			{
+				var mod = AccessTools.TypeByName("GUIPerformancePatch.GppMod");
+				var getter = mod == null ? null : AccessTools.PropertyGetter(mod, "Settings");
+				var settings = getter == null ? null : getter.Invoke(null, null);
+				if (settings == null)
+					return false;
+
+				var field = settings.GetType().GetField("parPawnTick",
+					BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+				return field?.GetValue(settings) is bool enabled && enabled;
+			}
+			catch (Exception)
+			{
+				// An unreadable GPP version with parallel ticking possible is treated as enabled.
+				return HasGppAssembly();
+			}
+		}
+
+		private static bool HasGppAssembly()
+		{
+			foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
+			{
+				if (assembly.GetName().Name == "GUIPerformancePatch")
+					return true;
+			}
+			return false;
+		}
 
 		internal static bool Refresh()
 		{

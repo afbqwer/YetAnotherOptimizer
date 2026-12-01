@@ -2315,6 +2315,31 @@ namespace YaOpt
 			SubCategory = "ThingsAndRooms",
 		};
 
+		/// <summary>
+		/// Skips the <see cref="Verse.ThingComp"/> entries in a thing's tick chain that do not implement
+		/// the phase being run.
+		/// </summary>
+		/// <remarks>
+		/// A thing's comp list is built from its def in <c>InitializeComps</c> and vanilla never changes it
+		/// afterwards, so which comps implement <c>CompTick</c>, <c>CompTickInterval</c>, <c>CompTickRare</c>
+		/// and <c>CompTickLong</c> is fixed for the object's lifetime. That set is cached as one 64-bit mask
+		/// per phase, shared between all instances of a def, and the live list is re-checked against it once
+		/// per tick. Measured on .NET 10 the skip wins as soon as one comp can be skipped, because both
+		/// answers pay the entry validation; a thing whose comps all implement the phase keeps the vanilla
+		/// loop, and a list longer than 64 comps cannot be described by the mask.
+		/// </remarks>
+		/// <seealso cref="Patches.Verse_ThingWithComps_CompTick"/>
+		/// <seealso cref="Helpers.ThingCompTickCache"/>
+		public OptimizationOption OptSkipEmptyCompTick { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.EmptyCompTick",
+			Desc = "YaOpt.Setting.Option.EmptyCompTick.Desc",
+			NoteCompatibility = "YaOpt.Setting.Option.EmptyCompTick.Compatibility",
+			Category = OptimizationCategory.Tps,
+			SubCategory = "ThingsAndRooms",
+			Default = false
+		};
+
 		/// <seealso cref="Patches.RimWorld_ChildcareUtility_FindAutofeedBaby"/>
 		/// <seealso cref="Patches.RimWorld_ColonistBar_CheckRecacheEntries"/>
 		/// <seealso cref="Patches.RimWorld_PawnsFinder_AllAlive_FreeColonistsAndPrisoners"/>
@@ -2715,6 +2740,7 @@ namespace YaOpt
 		public void DoSettingsWindowContents(Rect inRect)
 		{
 			GppCompatibility.RefreshFromSettingsWindow();
+			EmptyCompTickCompatibility.RefreshFromSettingsWindow();
 			_settingsPanel.Draw(inRect);
 		}
 	}
