@@ -1040,6 +1040,51 @@ namespace YaOpt
 		};
 
 		/// <summary>
+		/// Skips re-scanning a growing settable (grow zone or plant-grower building) for a short window
+		/// after a full scan found no work.
+		/// </summary>
+		/// <remarks>
+		/// Vanilla enumerates every planted cell on every grower's work scan and runs the full per-cell
+		/// job check, which queries room and temperature even for cells that are simply occupied by the
+		/// wanted crop. When a scan of a settable finds nothing, the settable is skipped for a window:
+		/// the harvest window is derived from the plants' growth so it never outlasts the first
+		/// maturity, while the sow window is a fixed delay that also batches replanting. All windows
+		/// are capped at one game minute, only pawns able to do the work may extend them, and
+		/// player-forced work clears them immediately.
+		/// </remarks>
+		/// <seealso cref="Patches.RimWorld_WorkGiver_Grower_ExtraRequirements"/>
+		/// <seealso cref="Patches.RimWorld_WorkGiver_GrowerSow_ExtraRequirements"/>
+		/// <seealso cref="Helpers.GrowerScanThrottle"/>
+		public OptimizationOption OptGrowerScanThrottle { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.GrowerScanThrottle",
+			Desc = "YaOpt.Setting.Option.GrowerScanThrottle.Desc",
+			Category = OptimizationCategory.Tps,
+			SubCategory = "Gameplay",
+			FuncPostDraw = SettingsPanel.GrowerScanThrottlePostDraw,
+			FuncExposeData = (settings) =>
+			{
+				var ticks = settings.GrowerSowThrottleTicks;
+				Scribe_Values.Look(ref ticks, "OptGrowerScanThrottle_SowTicks", 300);
+				settings.GrowerSowThrottleTicks = ticks;
+			}
+		};
+
+		/// <summary>
+		/// Sow throttle window in ticks, which also sets how long empty cells wait before replanting.
+		/// <c>0</c> disables the sow throttle. Larger values batch replanting and re-align the next
+		/// batch's maturity at the cost of slower filling.
+		/// </summary>
+		public int GrowerSowThrottleTicks
+		{
+			get => _growerSowThrottleTicks;
+			set => _growerSowThrottleTicks = Mathf.Clamp(value, 0, 3600);
+		}
+
+		[Unsaved]
+		private int _growerSowThrottleTicks = 300;
+
+		/// <summary>
 		/// Indexes <see cref="DrugPolicy"/> entry lookups and reuses the scheduled-drug job givers'
 		/// priorities within one tick.
 		/// </summary>

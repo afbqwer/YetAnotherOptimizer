@@ -1,0 +1,270 @@
+using System;
+using System.Collections.Generic;
+using System.Runtime.CompilerServices;
+using RimWorld;
+using UnityEngine;
+using Verse;
+
+namespace YaOpt.Helpers
+{
+	/// <summary>
+	/// Throttles the per-cell scan of growing settables (grow zones and plant-grower buildings) after a
+	/// full scan proved there was no work, so a stable field is not re-enumerated on every think.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// Vanilla <c>WorkGiver_Grower.PotentialWorkCellsGlobal</c> walks every settable on every pawn's
+	/// work-giver scan and runs <c>JobOnCell</c> for each cell, which pays for room/temperature lookups
+	/// even when the cell is simply occupied by the wanted plant. The throttle lives on the settable
+	/// gate (<c>ExtraRequirements</c>): when a scan of a settable found nothing, the settable is not
+	/// yielded for a window, so vanilla skips its cells and its reachability check entirely.
+	/// </para>
+	/// <para>
+	/// The throttle is global per (giver, settable), not per pawn, so a stable field is skipped by every
+	/// pawn's scan and the saving scales with the pawn count. To keep that safe, only a pawn that could
+	/// actually do the work may <em>extend</em> the window: a sow scan by a pawn below the crop's
+	/// <c>sowMinSkill</c> can still find cut work but cannot push the window out, so a capable pawn
+	/// always gets a clean evaluation once the window expires. All windows are capped at
+	/// <see cref="MaxWindowTicks"/> (one game minute), so any missed event self-heals quickly.
+	/// </para>
+	/// <para>
+	/// Both the harvest and sow givers are throttled. The sow window is a fixed, player-tunable delay
+	/// because it doubles as a replant batching knob: delaying replanting lets empty cells accumulate and
+	/// replant together, which re-aligns the next batch's maturity. The harvest window is derived from
+	/// the plants' growth, because a plant reaching maturity is a pure numeric transition with no cheap
+	/// entity event to hook; the window is a lower bound on the earliest maturity so it never outlasts a
+	/// plant.
+	/// </para>
+	/// </remarks>
+	/// <seealso cref="YaOptSettings.OptGrowerScanThrottle"/>
+	/// <seealso cref="YaOptSettings.GrowerSowThrottleTicks"/>
+	internal static class GrowerScanThrottle
+	{
+		/// <summary>Minimum window, matching the original self-healing fallback.</summary>
+		private const int BaseWindowTicks = 300;
+
+		/// <summary>Upper bound so any missed event is picked up within one game minute.</summary>
+		private const int MaxWindowTicks = 3600;
+
+		private const int TickLongInterval = GenTicks.TickLongInterval;
+
+		/// <summary>Growth above which <c>Plant.LifeStage</c> reports <c>Mature</c>.</summary>
+		private const float MatureGrowth = 0.999f;
+
+		private sealed class SettableState
+		{
+			public int NextScanTick;
+			public int ScanTick;
+			public bool Found;
+			public bool Capable;
+		}
+
+		private static readonly Dictionary<WorkGiverDef, ConditionalWeakTable<object, SettableState>> _tables =
+			new Dictionary<WorkGiverDef, ConditionalWeakTable<object, SettableState>>();
+
+		[ThreadStatic] private static int _scanDepth;
+
+		/// <summary>True only while <c>JobGiver_Work.TryIssueJobPackage</c> is running.</summary>
+		internal static bool InScan => _scanDepth > 0;
+
+		internal static void EnterScan()
+		{
+			_scanDepth++;
+		}
+
+		internal static void ExitScan()
+		{
+			if (_scanDepth > 0)
+				_scanDepth--;
+		}
+
+		private static ConditionalWeakTable<object, SettableState> TableFor(WorkGiverDef def)
+		{
+			if (!_tables.TryGetValue(def, out var table))
+			{
+				table = new ConditionalWeakTable<object, SettableState>();
+				_tables[def] = table;
+			}
+			return table;
+		}
+
+		/// <summary>
+		/// Prefix for <c>WorkGiver_Grower.ExtraRequirements</c>. Returns false to suppress the settable
+		/// for this scan; returns true to let the vanilla gate run.
+		/// </summary>
+		internal static bool TrySkipScan(WorkGiver giver, IPlantToGrowSettable settable, ref bool result)
+		{
+			if (!InScan || giver?.def == null || settable == null)
+				return true;
+
+			if (!TableFor(giver.def).TryGetValue(settable, out var state))
+				return true;
+
+			var now = GenTicks.TicksGame;
+			if (state.NextScanTick > now)
+			{
+				result = false;
+				return false;
+			}
+
+			// A previous scan finished without work. Settle it once, on the next think in a later tick,
+			// so every pawn that thinks within the scan tick contributes to the same conclusion.
+			if (state.ScanTick != 0 && !state.Found && now > state.ScanTick)
+			{
+				state.ScanTick = 0;
+				if (state.Capable)
+				{
+					var window = WindowFor(giver, settable);
+					if (window > 0)
+						state.NextScanTick = now + window;
+				}
+				if (state.NextScanTick > now)
+				{
+					result = false;
+					return false;
+				}
+			}
+			return true;
+		}
+
+		/// <summary>
+		/// Postfix for <c>WorkGiver_Grower.ExtraRequirements</c>. When the vanilla gate passed, marks the
+		/// start of this tick's scan and accumulates whether any participating pawn could authorise an
+		/// extension.
+		/// </summary>
+		internal static void NoteScanStarted(WorkGiver giver, IPlantToGrowSettable settable, Pawn pawn,
+			bool ran)
+		{
+			if (!InScan || !ran || giver?.def == null || settable == null)
+				return;
+
+			var state = GetOrCreate(giver.def, settable);
+			var now = GenTicks.TicksGame;
+			if (state.ScanTick != now)
+			{
+				state.ScanTick = now;
+				state.Found = false;
+				state.Capable = false;
+			}
+			if (!state.Capable && CanAuthorize(giver, settable, pawn))
+				state.Capable = true;
+		}
+
+		/// <summary>
+		/// Marks that a per-cell job check succeeded during this tick's scan, so the settable will not be
+		/// throttled while it still has work.
+		/// </summary>
+		internal static void NoteFound(WorkGiver giver, Pawn pawn, IntVec3 cell)
+		{
+			if (!InScan || pawn?.Map == null || giver?.def == null)
+				return;
+
+			var settable = cell.GetPlantToGrowSettable(pawn.Map);
+			if (settable == null)
+				return;
+			if (!TableFor(giver.def).TryGetValue(settable, out var state))
+				return;
+			if (state.ScanTick == GenTicks.TicksGame)
+				state.Found = true;
+		}
+
+		/// <summary>
+		/// Clears the throttle for a settable across every giver. Called on player-forced work so the next
+		/// automatic scan reacts immediately.
+		/// </summary>
+		internal static void Invalidate(IPlantToGrowSettable settable)
+		{
+			if (settable == null)
+				return;
+
+			foreach (var table in _tables.Values)
+			{
+				if (!table.TryGetValue(settable, out var state))
+					continue;
+				state.NextScanTick = 0;
+				state.ScanTick = 0;
+				state.Found = false;
+				state.Capable = false;
+			}
+		}
+
+		private static SettableState GetOrCreate(WorkGiverDef def, IPlantToGrowSettable settable)
+		{
+			var table = TableFor(def);
+			if (!table.TryGetValue(settable, out var state))
+			{
+				state = new SettableState();
+				table.Add(settable, state);
+			}
+			return state;
+		}
+
+		private static bool CanAuthorize(WorkGiver giver, IPlantToGrowSettable settable, Pawn pawn)
+		{
+			// Only the sow giver has a skill gate. Harvest and other growers are open to every pawn.
+			if (!(giver is WorkGiver_GrowerSow) || pawn == null)
+				return true;
+
+			var def = settable.GetPlantDefToGrow();
+			if (def == null)
+				return false;
+
+			var minSkill = def.plant.sowMinSkill;
+			if (minSkill <= 0)
+				return true;
+			if (pawn.skills != null && pawn.skills.GetSkill(SkillDefOf.Plants).Level < minSkill)
+				return false;
+			if (pawn.IsColonyMech && pawn.RaceProps.mechFixedSkillLevel < minSkill)
+				return false;
+			return true;
+		}
+
+		private static int WindowFor(WorkGiver giver, IPlantToGrowSettable settable)
+		{
+			if (giver is WorkGiver_GrowerSow)
+			{
+				var ticks = YaOptGlobal.Settings?.GrowerSowThrottleTicks ?? 0;
+				return Mathf.Clamp(ticks, 0, MaxWindowTicks);
+			}
+			return HarvestWindow(settable);
+		}
+
+		/// <summary>
+		/// Lower bound, in ticks, until the first plant on the settable can mature. The fastest possible
+		/// growth rate is fertility (temperature, light, haze and drought are all &lt;= 1), so the bound
+		/// is never later than the real maturity.
+		/// </summary>
+		private static int HarvestWindow(IPlantToGrowSettable settable)
+		{
+			var map = settable.Map;
+			if (map == null)
+				return BaseWindowTicks;
+
+			var minTicks = float.MaxValue;
+			var any = false;
+			foreach (var cell in settable.Cells)
+			{
+				var plant = cell.GetPlant(map);
+				if (plant == null)
+					continue;
+				any = true;
+				var rate = plant.GrowthRateFactor_Fertility;
+				if (rate < 0.01f)
+					rate = 0.01f;
+				var ticks = (MatureGrowth - plant.Growth) * 60000f * plant.def.plant.growDays / rate;
+				if (ticks < minTicks)
+					minTicks = ticks;
+			}
+
+			if (!any)
+				return BaseWindowTicks;
+
+			var window = (int)minTicks - TickLongInterval;
+			if (window < BaseWindowTicks)
+				window = BaseWindowTicks;
+			if (window > MaxWindowTicks)
+				window = MaxWindowTicks;
+			return window;
+		}
+	}
+}

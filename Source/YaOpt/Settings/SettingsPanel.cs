@@ -568,6 +568,22 @@ namespace YaOpt.Settings
 			listing.Outdent();
 		}
 
+		public static void GrowerScanThrottlePostDraw(SettingsPanel panel,
+			Listing_Standard listing, OptimizationOption option)
+		{
+			if (!option.Enabled)
+				return;
+
+			listing.Indent();
+			listing.Gap(1);
+			var result = (int)listing.SliderLabeled(
+				"YaOpt.Setting.Option.GrowerScanThrottle.SowTicks".Translate(
+					panel._settings.GrowerSowThrottleTicks),
+				panel._settings.GrowerSowThrottleTicks, 0, 3600);
+			panel._settings.GrowerSowThrottleTicks = result / 60 * 60;
+			listing.Outdent();
+		}
+
 		public static void IdleThrottlePostDraw(SettingsPanel panel,
 			Listing_Standard listing, OptimizationOption option)
 		{

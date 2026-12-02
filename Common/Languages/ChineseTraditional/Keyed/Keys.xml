@@ -242,6 +242,9 @@
 	<YaOpt.Setting.Option.FightTargetReuse>戰鬥目標復用</YaOpt.Setting.Option.FightTargetReuse>
 	<YaOpt.Setting.Option.FightTargetReuse.Desc>同一攻擊者以相同參數再次索敵、且校驗條件未改變時，只要上次選中的目標仍已生成、存活、處於敵對狀態且在射程內，就直接復用它。原版每次呼叫都會重掃全部候選並重新計算視線，即使上次的選擇仍然有效。出現新的或更好的目標時，最多會延遲一個間隔才切換，因此結果可能與原版不同。</YaOpt.Setting.Option.FightTargetReuse.Desc>
 	<YaOpt.Setting.Option.FightTargetReuse.Ticks>復用間隔：{0} 刻</YaOpt.Setting.Option.FightTargetReuse.Ticks>
+	<YaOpt.Setting.Option.GrowerScanThrottle>種植掃描節流</YaOpt.Setting.Option.GrowerScanThrottle>
+	<YaOpt.Setting.Option.GrowerScanThrottle.Desc>生長區或種植建築在一次掃描確認沒有工作後，會在短時間內被跳過，而不是被每個農民每次思考都重新檢查一遍。收穫窗口根據作物成長度推算，絕不會晚於成熟；下方的播種窗口則是獨立的固定延遲。所有窗口上限為一遊戲分鐘，技能不足的農民無法延長窗口，強制工作會立即清除節流。較長的播種窗口會讓補種成批進行，從而讓下一批作物成熟相位對齊、收穫更成批，但空位會保持更久。</YaOpt.Setting.Option.GrowerScanThrottle.Desc>
+	<YaOpt.Setting.Option.GrowerScanThrottle.SowTicks>播種窗口：{0} 刻</YaOpt.Setting.Option.GrowerScanThrottle.SowTicks>
 	<YaOpt.Setting.Option.TempTerrainPrune>臨時地形剪枝</YaOpt.Setting.Option.TempTerrainPrune>
 	<YaOpt.Setting.Option.TempTerrainPrune.Desc>當地形不可結冰時，跳過該格的水面結冰處理。原版會先讀取溫度和房間，再檢查地形是否可結冰；對大多數陸地格來說，此檢查避免了這部分工作，可結冰的格子仍走原版邏輯。僅在關閉「臨時地形合併」時顯示。</YaOpt.Setting.Option.TempTerrainPrune.Desc>
 	<YaOpt.Setting.Option.TempTerrainMerge>臨時地形合併</YaOpt.Setting.Option.TempTerrainMerge>
