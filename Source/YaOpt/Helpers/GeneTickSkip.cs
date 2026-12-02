@@ -88,6 +88,9 @@ namespace YaOpt.Helpers
 
 		private static readonly Type[] IntervalParameters = { typeof(int) };
 
+		/// <summary>GPP's hash-gate dedup transpiler, accepted on <c>Gene.TickInterval</c>.</summary>
+		private const string GppHashLoopType = "GUIPerformancePatch.GppHashLoop";
+
 		private static bool _probed;
 
 		private static bool _probePassed;
@@ -146,7 +149,8 @@ namespace YaOpt.Helpers
 			TickPhaseAvailable = tick != null && IsBaseBodyEmpty(tick) && !activePatched &&
 				!PatchConflictGuard.HasForeignPatch(tick) && !HasForeignTranspiler(trackerTick);
 			IntervalPhaseAvailable = interval != null && !activePatched &&
-				!PatchConflictGuard.HasForeignPatch(interval) && !HasForeignTranspiler(trackerInterval);
+				!HasBlockingForeignPatch(interval, IsCompatibleIntervalPatch) &&
+				!HasForeignTranspiler(trackerInterval);
 		}
 
 		/// <summary>
@@ -156,6 +160,10 @@ namespace YaOpt.Helpers
 		internal static List<string> FindConflict()
 		{
 			Evaluate();
+
+			// One usable phase is enough to keep the option on; the runtime gates select the phase.
+			if (TickPhaseAvailable || IntervalPhaseAvailable)
+				return null;
 
 			var reasons = new List<string>();
 			var tick = AccessTools.Method(typeof(Gene), nameof(Gene.Tick));
@@ -178,7 +186,8 @@ namespace YaOpt.Helpers
 			}
 			else
 			{
-				PatchConflictGuard.CollectForeignConflicts(interval, includeAll: true, reasons);
+				PatchConflictGuard.CollectForeignConflicts(interval, includeAll: true, reasons,
+					IsCompatibleIntervalPatch);
 			}
 
 			var active = AccessTools.PropertyGetter(typeof(Gene), nameof(Gene.Active));
@@ -365,6 +374,29 @@ namespace YaOpt.Helpers
 			var reasons = new List<string>(1);
 			PatchConflictGuard.CollectForeignTranspilers(method, reasons);
 			return reasons.Count > 0;
+		}
+
+		private static bool HasBlockingForeignPatch(MethodBase method,
+			Func<MethodBase, Patch, bool> compatiblePatch)
+		{
+			if (method == null)
+				return true;
+
+			var reasons = new List<string>(1);
+			PatchConflictGuard.CollectForeignConflicts(method, includeAll: true, reasons,
+				compatiblePatch);
+			return reasons.Count > 0;
+		}
+
+		/// <summary>
+		/// GPP's hash-loop transpiler only rewrites the pure <c>IsHashIntervalTick</c> gate inside
+		/// <c>Gene.TickInterval</c>. The branch behind that gate still starts with the per-def conditions a
+		/// skipped plan already rejects, so the rewrite cannot make a skipped gene do work.
+		/// </summary>
+		private static bool IsCompatibleIntervalPatch(MethodBase target, Patch patch)
+		{
+			return patch?.PatchMethod?.DeclaringType?.FullName == GppHashLoopType &&
+				patch.PatchMethod.ReturnType == typeof(IEnumerable<CodeInstruction>);
 		}
 
 		private static bool IsBaseBodyEmpty(MethodBase method)
