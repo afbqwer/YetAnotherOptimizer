@@ -456,31 +456,33 @@ namespace YaOpt.Prepatch
 				nameof(GeneTickSkip.IntervalActive));
 			PrependGeneSkip(tick, tickActive,
 				Import(module, typeof(GeneTickSkip), nameof(GeneTickSkip.SkipTick),
-					typeof(Pawn_GeneTracker)));
+					typeof(Pawn_GeneTracker)), passDelta: false);
 			PrependGeneSkip(interval, intervalActive,
 				Import(module, typeof(GeneTickSkip), nameof(GeneTickSkip.SkipTickInterval),
-					typeof(Pawn_GeneTracker)));
+					typeof(Pawn_GeneTracker), typeof(int)), passDelta: true);
 
 			PrepatcherState.MarkGeneTickPatched();
 		}
 
 		/// <summary>
-		/// Inserts "if (Active &amp;&amp; Skip(tracker)) return;" before the original body. The branch target
-		/// is the original first instruction, so its labels and exception blocks stay attached to the
+		/// Inserts "if (Active &amp;&amp; Skip(tracker[, delta])) return;" before the original body. The branch
+		/// target is the original first instruction, so its labels and exception blocks stay attached to the
 		/// vanilla entry point.
 		/// </summary>
 		private static void PrependGeneSkip(MethodDefinition method, FieldReference activeField,
-			MethodReference skipHelper)
+			MethodReference skipHelper, bool passDelta)
 		{
 			var original = method.Body.Instructions[0];
 			var il = method.Body.GetILProcessor();
 			il.InsertBefore(original, il.Create(OpCodes.Ldsfld, activeField));
 			il.InsertBefore(original, il.Create(OpCodes.Brfalse, original));
 			il.InsertBefore(original, il.Create(OpCodes.Ldarg_0));
+			if (passDelta)
+				il.InsertBefore(original, il.Create(OpCodes.Ldarg_1));
 			il.InsertBefore(original, il.Create(OpCodes.Call, skipHelper));
 			il.InsertBefore(original, il.Create(OpCodes.Brfalse, original));
 			il.InsertBefore(original, il.Create(OpCodes.Ret));
-			method.Body.MaxStackSize = Math.Max(method.Body.MaxStackSize, 1);
+			method.Body.MaxStackSize = Math.Max(method.Body.MaxStackSize, passDelta ? 2 : 1);
 		}
 
 		private static bool HasReturn(MethodDefinition method)

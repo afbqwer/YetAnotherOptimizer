@@ -134,8 +134,9 @@ namespace YaOpt.Helpers
 					return false;
 
 				// Reading the slot proves the accessor binds. An uninitialised verb has a null list there,
-				// which is expected: the shortcut only reads verbs the tracker has already built.
-				var verb = (Verb)RuntimeHelpers.GetUninitializedObject(typeof(Verb));
+				// which is expected: the shortcut only reads verbs the tracker has already built. The probe
+				// needs a concrete subclass because GetUninitializedObject rejects the abstract Verb itself.
+				var verb = (Verb)RuntimeHelpers.GetUninitializedObject(typeof(Verb_Shoot));
 				ref var effecters = ref UEffecters(verb);
 				if (effecters != null)
 					effecters.Clear();

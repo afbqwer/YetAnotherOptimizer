@@ -138,10 +138,14 @@ namespace YaOpt.Helpers
 				nameof(Pawn_GeneTracker.GeneTrackerTick));
 			var trackerInterval = AccessTools.Method(typeof(Pawn_GeneTracker),
 				nameof(Pawn_GeneTracker.GeneTrackerTickInterval), IntervalParameters);
+			var active = AccessTools.PropertyGetter(typeof(Gene), nameof(Gene.Active));
 
-			TickPhaseAvailable = tick != null && IsBaseBodyEmpty(tick) &&
+			// Both loops read Active for every gene first, so every patch on that getter has to count.
+			var activePatched = active == null || PatchConflictGuard.HasForeignPatch(active);
+
+			TickPhaseAvailable = tick != null && IsBaseBodyEmpty(tick) && !activePatched &&
 				!PatchConflictGuard.HasForeignPatch(tick) && !HasForeignTranspiler(trackerTick);
-			IntervalPhaseAvailable = interval != null &&
+			IntervalPhaseAvailable = interval != null && !activePatched &&
 				!PatchConflictGuard.HasForeignPatch(interval) && !HasForeignTranspiler(trackerInterval);
 		}
 
@@ -177,6 +181,16 @@ namespace YaOpt.Helpers
 				PatchConflictGuard.CollectForeignConflicts(interval, includeAll: true, reasons);
 			}
 
+			var active = AccessTools.PropertyGetter(typeof(Gene), nameof(Gene.Active));
+			if (active == null)
+			{
+				reasons.Add("Gene.Active is missing");
+			}
+			else
+			{
+				PatchConflictGuard.CollectForeignConflicts(active, includeAll: true, reasons);
+			}
+
 			var trackerTick = AccessTools.Method(typeof(Pawn_GeneTracker),
 				nameof(Pawn_GeneTracker.GeneTrackerTick));
 			if (trackerTick != null)
@@ -197,9 +211,28 @@ namespace YaOpt.Helpers
 		}
 
 		/// <summary>Replacement gate for <c>Pawn_GeneTracker.GeneTrackerTickInterval</c>.</summary>
-		public static bool SkipTickInterval(Pawn_GeneTracker tracker)
+		/// <remarks>
+		/// The vanilla method ends with a tutorial hook that runs even when both gene loops are empty, so
+		/// the skipped path still has to replay it. The vanilla early return for a game without Biotech has
+		/// to stay first, because the hook is Biotech content.
+		/// </remarks>
+		public static bool SkipTickInterval(Pawn_GeneTracker tracker, int delta)
 		{
-			return (AcquirePlan(tracker) & IntervalPlan) != 0;
+			if ((AcquirePlan(tracker) & IntervalPlan) == 0)
+				return false;
+
+			if (ModLister.BiotechInstalled)
+			{
+				var pawn = tracker.pawn;
+				if (pawn != null && pawn.Spawned && tracker.Xenotype != XenotypeDefOf.Baseliner &&
+					pawn.IsHashIntervalTick(300, delta))
+				{
+					LessonAutoActivator.TeachOpportunity(ConceptDefOf.GenesAndXenotypes,
+						OpportunityType.Important);
+				}
+			}
+
+			return true;
 		}
 
 		private static byte AcquirePlan(Pawn_GeneTracker tracker)
@@ -281,10 +314,13 @@ namespace YaOpt.Helpers
 			try
 			{
 				flags = 0;
-				if (DeclaresBaseMethod(type, nameof(Gene.Tick), null))
-					flags |= TickFlag;
-				if (DeclaresBaseMethod(type, nameof(Gene.TickInterval), IntervalParameters))
-					flags |= IntervalFlag;
+				if (ActiveIsVanilla(type))
+				{
+					if (DeclaresBaseMethod(type, nameof(Gene.Tick), null))
+						flags |= TickFlag;
+					if (DeclaresBaseMethod(type, nameof(Gene.TickInterval), IntervalParameters))
+						flags |= IntervalFlag;
+				}
 			}
 			catch (Exception)
 			{
@@ -293,6 +329,19 @@ namespace YaOpt.Helpers
 
 			TypeFlags[type] = flags;
 			return flags;
+		}
+
+		/// <summary>
+		/// True when <c>Gene.Active</c> is not overridden outside the vanilla assembly. The tracker calls the
+		/// getter for every gene before ticking it, so a mod override could do work there and skipping the
+		/// loop would skip it. Vanilla overrides, such as <c>Gene_ChemicalDependency</c>, are read-only.
+		/// </summary>
+		private static bool ActiveIsVanilla(Type type)
+		{
+			var getter = type.GetProperty(nameof(Gene.Active),
+				BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)?.GetGetMethod(true);
+			return getter == null || getter.DeclaringType == typeof(Gene) ||
+				getter.DeclaringType.Assembly == typeof(Gene).Assembly;
 		}
 
 		private static bool DeclaresBaseMethod(Type type, string name, Type[] parameters)

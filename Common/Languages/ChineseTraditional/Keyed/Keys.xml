@@ -87,7 +87,7 @@
 	<YaOpt.Setting.Option.FleckCreateInPlace.Desc>在所屬系統的清單內直接建構新 fleck，省去先建構結構體再整體複製進清單的開銷。Fleck 資料與順序不變。</YaOpt.Setting.Option.FleckCreateInPlace.Desc>
 	<YaOpt.Setting.Option.FleckAutoInstancing>Fleck 合批能力偵測</YaOpt.Setting.Option.FleckAutoInstancing>
 	<YaOpt.Setting.Option.FleckAutoInstancing.Desc>掃描全部 fleck def，對著色器宣告了實例變換與顏色緩衝的按 GPU 實例化合批繪製；使用逐 fleck 屬性塊的 fleck 不受影響。渲染結果不變，需讀檔或重新啟動後生效。</YaOpt.Setting.Option.FleckAutoInstancing.Desc>
-	<YaOpt.Setting.Option.FleckAutoInstancing.Compatibility>著色器未宣告實例緩衝的 fleck 保持原版逐 fleck 提交。預設關閉。</YaOpt.Setting.Option.FleckAutoInstancing.Compatibility>
+	<YaOpt.Setting.Option.FleckAutoInstancing.Compatibility>著色器未宣告實例緩衝的 fleck 保持原版逐 fleck 提交。</YaOpt.Setting.Option.FleckAutoInstancing.Compatibility>
 	<YaOpt.Setting.Option.SoundOneShotManager>單次音效管理器最佳化</YaOpt.Setting.Option.SoundOneShotManager>
 	<YaOpt.Setting.Option.SoundOneShotManager.Desc>把單次音效管理器裡每次播放的 LINQ 計數與每幀的清理掃描換成直接走訪與原地壓縮。播放哪些音效、聲部優先級與順序皆不變。</YaOpt.Setting.Option.SoundOneShotManager.Desc>
 	<YaOpt.Setting.Option.ColoredText>富文本最佳化</YaOpt.Setting.Option.ColoredText>
@@ -239,7 +239,6 @@
 	<YaOpt.Setting.Option.PawnLabelCache.Desc>短時間快取角色的名字標籤及其測量寬度。原版對每個正在渲染的角色每幀至少構造兩次標籤字串並重新量寬；快取每 60 幀刷新一次，改名最多只會有很小的延遲。</YaOpt.Setting.Option.PawnLabelCache.Desc>
 	<YaOpt.Setting.Option.TurretTargetPrune>砲塔索敵剪枝</YaOpt.Setting.Option.TurretTargetPrune>
 	<YaOpt.Setting.Option.TurretTargetPrune.Desc>玩家陣營的砲塔在沒有敵對、狂暴或無派系候選目標時，跳過完整的索敵流程。有人操作的砲塔及其他陣營的砲塔仍交還原版處理。此提前退出只跳過空候選集的搜索，存在目標時不會增加額外掃描。</YaOpt.Setting.Option.TurretTargetPrune.Desc>
-	<YaOpt.Setting.Option.TurretTargetPrune.Compatibility>替換了炮塔索敵邏輯的Mod可能衝突。</YaOpt.Setting.Option.TurretTargetPrune.Compatibility>
 	<YaOpt.Setting.Option.FightTargetReuse>戰鬥目標復用</YaOpt.Setting.Option.FightTargetReuse>
 	<YaOpt.Setting.Option.FightTargetReuse.Desc>同一攻擊者以相同參數再次索敵、且校驗條件未改變時，只要上次選中的目標仍已生成、存活、處於敵對狀態且在射程內，就直接復用它。原版每次呼叫都會重掃全部候選並重新計算視線，即使上次的選擇仍然有效。出現新的或更好的目標時，最多會延遲一個間隔才切換，因此結果可能與原版不同。</YaOpt.Setting.Option.FightTargetReuse.Desc>
 	<YaOpt.Setting.Option.FightTargetReuse.Ticks>復用間隔：{0} 刻</YaOpt.Setting.Option.FightTargetReuse.Ticks>
@@ -247,37 +246,30 @@
 	<YaOpt.Setting.Option.TempTerrainPrune.Desc>當地形不可結冰時，跳過該格的水面結冰處理。原版會先讀取溫度和房間，再檢查地形是否可結冰；對大多數陸地格來說，此檢查避免了這部分工作，可結冰的格子仍走原版邏輯。僅在關閉「臨時地形合併」時顯示。</YaOpt.Setting.Option.TempTerrainPrune.Desc>
 	<YaOpt.Setting.Option.TempTerrainMerge>臨時地形合併</YaOpt.Setting.Option.TempTerrainMerge>
 	<YaOpt.Setting.Option.TempTerrainMerge.Desc>把每格的結冰與融化處理合併為一次：溫度只讀取一次，房間查詢延遲到對應隨機判定成功之後，徑向掃描先檢查地形再查詢房間。隨機序列、結冰機率與最終生成的冰面均保持不變。</YaOpt.Setting.Option.TempTerrainMerge.Desc>
-	<YaOpt.Setting.Option.TempTerrainMerge.Compatibility>若其他模組修改了結冰/融化流程或其地形判定，本選項可能繞過它們。</YaOpt.Setting.Option.TempTerrainMerge.Compatibility>
 	<YaOpt.Setting.Option.RegionQueryFast>區域查詢快速路徑</YaOpt.Setting.Option.RegionQueryFast>
 	<YaOpt.Setting.Option.RegionQueryFast.Desc>當區域網格沒有待重建內容時，直接讀取區域陣列，省去每次區域/房間查詢的重建檢查與重複邊界檢查。區域為髒、更新器停用、網格已釋放或越界時仍走原版邏輯（包含日誌）。不快取任何結果，因此無需失效處理。</YaOpt.Setting.Option.RegionQueryFast.Desc>
-	<YaOpt.Setting.Option.RegionQueryFast.Compatibility>若其他模組修改了 RegionAt 或 GetValidRegionAt，本選項可能繞過它們。</YaOpt.Setting.Option.RegionQueryFast.Compatibility>
 	<YaOpt.Setting.Option.RegionProcessorDistFilter>最近物品搜尋優先算距離</YaOpt.Setting.Option.RegionProcessorDistFilter>
 	<YaOpt.Setting.Option.RegionProcessorDistFilter.Desc>無優先權的最近可達物品搜尋中，先依距離平方過濾，再進行可達性檢查。超出最大距離、或無法優於目前最佳候選的物品會在路徑網格與禁止檢查之前被跳過。驗證器呼叫與搜尋順序不變；帶優先權的搜尋由單獨的選項控制。</YaOpt.Setting.Option.RegionProcessorDistFilter.Desc>
-	<YaOpt.Setting.Option.RegionProcessorDistFilter.Compatibility>若其他模組修改了 ThingFromRegionListerReachable，被距離過濾掉的物品可能繞過它們。</YaOpt.Setting.Option.RegionProcessorDistFilter.Compatibility>
 	<YaOpt.Setting.Option.RegionProcessorPriorityDistFilter>帶優先權搜尋優先算距離</YaOpt.Setting.Option.RegionProcessorPriorityDistFilter>
 	<YaOpt.Setting.Option.RegionProcessorPriorityDistFilter.Desc>帶優先權的最近可達物品搜尋中，先依距離平方過濾，再進行可達性與優先權檢查。超出最大距離的物品無論優先權多高都不會被選中，因此會跳過它的路徑網格、禁止和優先權函式呼叫。驗證器呼叫與搜尋順序不變；不使用「目前最佳候選距離」剪枝，因為更高優先權可以從更遠處勝出。</YaOpt.Setting.Option.RegionProcessorPriorityDistFilter.Desc>
-	<YaOpt.Setting.Option.RegionProcessorPriorityDistFilter.Compatibility>若其他模組修改了 ThingFromRegionListerReachable 或 StealAIUtility.GetValue，被距離過濾掉的物品可能繞過它們。其他優先權函式由呼叫方以委派傳入，無法靜態檢測。</YaOpt.Setting.Option.RegionProcessorPriorityDistFilter.Compatibility>
+	<YaOpt.Setting.Option.RegionProcessorPriorityDistFilter.Compatibility>由呼叫方以委派傳入的其它優先權函式無法靜態檢測。</YaOpt.Setting.Option.RegionProcessorPriorityDistFilter.Compatibility>
 	<YaOpt.Setting.Option.EmptyCompTick>跳過空元件 Tick</YaOpt.Setting.Option.EmptyCompTick>
 	<YaOpt.Setting.Option.EmptyCompTick.Desc>只呼叫確實實作了該 tick 階段的元件，不再對每個元件空轉一次。依物品快取，每次 tick 校驗一次。</YaOpt.Setting.Option.EmptyCompTick.Desc>
-	<YaOpt.Setting.Option.EmptyCompTick.Compatibility>當其他模組以會被繞過的方式修改物品或元件的 tick 方法，或開啟 GPP、Overclock 的平行小人物 tick 時，本選項自動停用。</YaOpt.Setting.Option.EmptyCompTick.Compatibility>
 	<YaOpt.Setting.Option.EmptyHediffCompTick>跳過空健康狀態元件 Tick</YaOpt.Setting.Option.EmptyHediffCompTick>
 	<YaOpt.Setting.Option.EmptyHediffCompTick.Desc>只呼叫確實實作了 CompPostTick 或 CompPostTickInterval 的健康狀態元件，不再對每個元件空轉一次。依健康狀態快取，每次 tick 校驗一次；累積的嚴重度修正與實作與原版完全一致。</YaOpt.Setting.Option.EmptyHediffCompTick.Desc>
-	<YaOpt.Setting.Option.EmptyHediffCompTick.Compatibility>當其他模組以會被繞過的方式修改健康狀態的 PostTick 方法或健康狀態元件的 tick 方法，或開啟 GPP、Overclock 的平行小人物 tick 時，本選項自動停用。</YaOpt.Setting.Option.EmptyHediffCompTick.Compatibility>
 	<YaOpt.Setting.Option.EmptyGeneTick>跳過空基因 Tick</YaOpt.Setting.Option.EmptyGeneTick>
 	<YaOpt.Setting.Option.EmptyGeneTick.Desc>當所有基因都繼承原版空的 Tick 時，直接跳過 Pawn_GeneTracker 的逐基因 Tick 迴圈；當沒有基因可能觸發精神崩潰時，同樣跳過 Interval 迴圈。原版 Gene.Tick 沒有任何覆寫，TickInterval 又被 mentalBreakMtbDays 攔住，所以一般基因清單沒有實際工作。重寫了這兩個方法的基因子類別仍走原版迴圈。</YaOpt.Setting.Option.EmptyGeneTick.Desc>
-	<YaOpt.Setting.Option.EmptyGeneTick.Compatibility>當其他模組修改 Gene.Tick、Gene.TickInterval，或對 Pawn_GeneTracker 的兩個 tick 方法使用 transpiler，或 Gene.Tick 不再是空方法時預設關閉。基因清單變更時會重建每個角色的計畫。</YaOpt.Setting.Option.EmptyGeneTick.Compatibility>
 	<YaOpt.Setting.Option.VerbTickSkip>跳過閒置 Verb Tick</YaOpt.Setting.Option.VerbTickSkip>
 	<YaOpt.Setting.Option.VerbTickSkip.Desc>對既不在連發、也沒有維持特效的 Verb 不再呼叫 VerbTick —— 小人物沒在戰鬥時，武器和身體部位幾乎都屬於這種情況。而這兩個欄位正是 VerbTick 自己判斷的內容，所以直接讀它們等價。仍處於連發中的 Verb 照常呼叫，因此被「身體忙碌」打斷的近戰攻擊會在後續 tick 正常繼續。</YaOpt.Setting.Option.VerbTickSkip.Desc>
-	<YaOpt.Setting.Option.VerbTickSkip.Compatibility>當其他模組修改 Verb.VerbTick 時自動停用，因為跳過呼叫會連帶跳過該補丁。</YaOpt.Setting.Option.VerbTickSkip.Compatibility>
 	<YaOpt.Setting.Option.FastTickReads>快速讀取遊戲刻</YaOpt.Setting.Option.FastTickReads>
 	<YaOpt.Setting.Option.FastTickReads.Desc>從快取欄位讀取目前遊戲刻，不再每次都穿過 Find.TickManager.TicksGame 的兩層屬性存取。涵蓋 GenTicks.TicksGame，以及驅動大部分每刻排程的雜湊間隔檢查。原版每一處寫入計數的地方都會同步該快取，關閉選項時被改寫的讀取方法會退回原版路徑。</YaOpt.Setting.Option.FastTickReads.Desc>
 	<YaOpt.Setting.Option.FastTickReads.Compatibility>需要重新啟動。若載入期的改寫無法安裝，本選項會回報為未生效，遊戲仍走原版路徑。</YaOpt.Setting.Option.FastTickReads.Compatibility>
 	<YaOpt.Setting.Option.FastSpawned>快速 Spawned 判定</YaOpt.Setting.Option.FastSpawned>
 	<YaOpt.Setting.Option.FastSpawned.Desc>重寫 Thing.Spawned，把「地圖索引無效」的日誌分支移到獨立的冷方法，讓熱路徑短到可以被 JIT 內聯。Pawn.Tick 每刻讀取 6~7 次，MapHeld、PositionHeld 與 Suspended 還各讀一次。結果、日誌文字和錯誤 key 與原版一致。</YaOpt.Setting.Option.FastSpawned.Desc>
-	<YaOpt.Setting.Option.FastSpawned.Compatibility>當其他模組對 Thing.Spawned 使用 transpiler 時預設關閉，因為改寫後的方法體會替換該 transpiler 預期的指令。載入期的改寫本身不會撤銷，關閉選項只會走逐位元組等價的原版回退路徑。前綴和後綴補丁仍照常執行。</YaOpt.Setting.Option.FastSpawned.Compatibility>
+	<YaOpt.Setting.Option.FastSpawned.Compatibility>載入期的改寫本身不會撤銷，關閉選項只會走逐位元組等價的原版回退路徑。前綴和後綴補丁仍照常執行。</YaOpt.Setting.Option.FastSpawned.Compatibility>
 	<YaOpt.Setting.Option.FastWorldPawn>快速世界角色判定</YaOpt.Setting.Option.FastWorldPawn>
 	<YaOpt.Setting.Option.FastWorldPawn.Desc>對目前在地圖上的角色直接回答 IsWorldPawn 與 Pawn.Suspended。角色生成時會從 WorldPawns 移除，因此 WorldPawns.Contains 的三次 HashSet 查找對它必然落空；其他角色仍走原版查詢。</YaOpt.Setting.Option.FastWorldPawn.Desc>
-	<YaOpt.Setting.Option.FastWorldPawn.Compatibility>當其他模組對 IsWorldPawn 或 Pawn.Suspended 使用 transpiler 時預設關閉。前插檢查是載入期的 IL 編輯且不會撤銷；關閉選項時所有角色都會落回原方法體。</YaOpt.Setting.Option.FastWorldPawn.Compatibility>
+	<YaOpt.Setting.Option.FastWorldPawn.Compatibility>前插檢查是載入期的 IL 編輯且不會撤銷；關閉選項時所有角色都會落回原方法體。</YaOpt.Setting.Option.FastWorldPawn.Compatibility>
 	<YaOpt.Setting.Option.CameraUpdateRate>更新速率計算最佳化</YaOpt.Setting.Option.CameraUpdateRate>
 	<YaOpt.Setting.Option.CameraUpdateRate.Desc>遊戲會在每一幀計算物體在螢幕上的可見性，並調低螢幕外物體的更新速率，然而這個計算過於精細了，以至於它本身就有一定的開銷。此最佳化微調了可見性判斷，稍微放寬了判定標準，減少了更新速率計算的開銷，代價是在一些特定條件下可能有少量接近螢幕邊緣但不可見的物體也被誤判為可見，讓系統增加它們的更新速率導致執行開銷。但在大部分情況下，這個最佳化是值得的。</YaOpt.Setting.Option.CameraUpdateRate.Desc>
 	<YaOpt.Setting.Option.GetMapPawns>地圖角色檢索最佳化</YaOpt.Setting.Option.GetMapPawns>
@@ -296,7 +288,7 @@
 	<YaOpt.Setting.Option.ShamblerIdleThrottle.Desc>將蹣跚者的閒置週期索敵從 900-1800 幀延長到 9000-12000 幀。已有目標、待觸發的警戒或最近 180 幀內交過戰的蹣跚者保持原版頻率；受傷、Lord 警戒和附近蹣跚者的喚醒仍會立即指定目標。</YaOpt.Setting.Option.ShamblerIdleThrottle.Desc>
 	<YaOpt.Setting.Option.GravshipJobFastExit>飛船上下船任務檢查優化</YaOpt.Setting.Option.GravshipJobFastExit>
 	<YaOpt.Setting.Option.GravshipJobFastExit.Desc>原版在無引力引擎或無需上下船時已經會早退。本項保持原版控制流程，只把引擎清單的 FirstOrDefault LINQ 列舉替換為直接索引，避免額外查詢、列舉器開銷和活動任務重複掃描。</YaOpt.Setting.Option.GravshipJobFastExit.Desc>
-	<YaOpt.Setting.Option.GravshipJobFastExit.Compatibility>已相容 Vanilla Gravship Expanded Chapter 1 的引擎清單 Transpiler；其他修改該方法的模組仍會使本項預設關閉。</YaOpt.Setting.Option.GravshipJobFastExit.Compatibility>
+	<YaOpt.Setting.Option.GravshipJobFastExit.Compatibility>已相容 Vanilla Gravship Expanded Chapter 1 的引擎清單 Transpiler。</YaOpt.Setting.Option.GravshipJobFastExit.Compatibility>
 	<YaOpt.Setting.Option.OxygenJobFastExit>氧氣任務早退</YaOpt.Setting.Option.OxygenJobFastExit>
 	<YaOpt.Setting.Option.OxygenJobFastExit.Desc>在非真空地圖直接跳過 JobGiver_FindOxygen，避免每個角色反覆計算真空抗性、檢查真空暴露狀態並查詢所在位置。真空地圖仍執行原版邏輯。</YaOpt.Setting.Option.OxygenJobFastExit.Desc>
 	<YaOpt.Setting.Option.ShamblerStateCache>蹣跚者狀態快取</YaOpt.Setting.Option.ShamblerStateCache>
@@ -305,7 +297,6 @@
 	<YaOpt.Setting.Option.RefuelSearchCache.Desc>在Refuel工作的可執行檢查與任務建立之間重用一次最佳燃料和全部燃料的搜尋結果，並提供一份地圖Refuel候選清單。候選清單在生成和消失時維護；燃料量、自動Refuel開關、霧、預約等動態條件仍由原版即時檢查。該清單只用於正常局部掃描之後的全域回退。</YaOpt.Setting.Option.RefuelSearchCache.Desc>
 	<YaOpt.Setting.Option.DeathThoughts>死亡想法最佳化</YaOpt.Setting.Option.DeathThoughts>
 	<YaOpt.Setting.Option.DeathThoughts.Desc>只在死者周圍 12 格尋找見證者，而不是掃描所有存活角色；對多格角色去重，避免重複疊加見證想法；關係專屬想法只掃描關係候選。通用 lost 想法仍涵蓋地圖、世界和臨時角色；跨地圖見證會被省略。</YaOpt.Setting.Option.DeathThoughts.Desc>
-	<YaOpt.Setting.Option.DeathThoughts.Compatibility>改寫了死亡或救援想法邏輯的 Mod 可能被繞過。</YaOpt.Setting.Option.DeathThoughts.Compatibility>
 	<YaOpt.Setting.Option.AppendThingHolders>物體容器檢索最佳化</YaOpt.Setting.Option.AppendThingHolders>
 	<YaOpt.Setting.Option.AppendThingHolders.Desc>最佳化對物體容器的遞迴搜索，減少了對非容器的內容物的檢查開銷。</YaOpt.Setting.Option.AppendThingHolders.Desc>
 	<YaOpt.Setting.Option.MeditationTick>冥想更新節流</YaOpt.Setting.Option.MeditationTick>
@@ -417,7 +408,7 @@
 	<YaOpt.Setting.Option.TerrainBeautyCache.Desc>在遊戲開始後記住每個地形 Def 的 Beauty 和 BeautyOutdoors。BeautyUtility 會為每個取樣格讀取一次地形美觀值，而抽象屬性請求沒有 Thing 可供原版屬性快取使用。讀檔時會重新計算。</YaOpt.Setting.Option.TerrainBeautyCache.Desc>
 	<YaOpt.Setting.Option.BeautyFastPath>美觀取樣快速路徑</YaOpt.Setting.Option.BeautyFastPath>
 	<YaOpt.Setting.Option.BeautyFastPath.Desc>用一次走訪取代感知美觀值的取樣，資料來自讀檔時依 Def 預先算好的表。原版每次取樣 241 格，每格查兩次房間，並對每個相關物品跑完整屬性計算，因為 Beauty 屬性既不是 immutable 也不快取。取樣範圍與數值都不變，只是把重複的查詢去掉了。物品和建築的材料、品質、內容物與組件仍然照常計入。</YaOpt.Setting.Option.BeautyFastPath.Desc>
-	<YaOpt.Setting.Option.BeautyFastPath.Compatibility>重寫整個美觀取樣方法，其他 Mod 對該方法的補丁會被繞過。因此預設關閉；偵測到衝突補丁時會自動關掉。</YaOpt.Setting.Option.BeautyFastPath.Compatibility>
+	<YaOpt.Setting.Option.BeautyFastPath.Compatibility>重寫整個美觀取樣方法，其他 Mod 對該方法的補丁會被繞過。</YaOpt.Setting.Option.BeautyFastPath.Compatibility>
 	<YaOpt.Setting.BeautyFastPath.Blocked>本次遊戲未生效，Beauty 屬性的結構不是本最佳化能重現的形式：</YaOpt.Setting.BeautyFastPath.Blocked>
 	<YaOpt.Setting.Option.WorldPawnsListCache>世界 pawn 清單快取</YaOpt.Setting.Option.WorldPawnsListCache>
 	<YaOpt.Setting.Option.WorldPawnsListCache.Desc>重用世界 pawn 清單，不再每次存取都重建。原版每次都會清空並從存活、封存、死亡三個集合重新填充，即使內容沒有變化。只要有 pawn 增刪清單就會正常重建，呼叫方拿到的內容與原版一致。</YaOpt.Setting.Option.WorldPawnsListCache.Desc>

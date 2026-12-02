@@ -2210,7 +2210,6 @@ namespace YaOpt
 		{
 			Name = "YaOpt.Setting.Option.DeathThoughts",
 			Desc = "YaOpt.Setting.Option.DeathThoughts.Desc",
-			NoteCompatibility = "YaOpt.Setting.Option.DeathThoughts.Compatibility",
 			Category = OptimizationCategory.Tps,
 			SubCategory = "Gameplay"
 		};
@@ -2223,7 +2222,6 @@ namespace YaOpt
 		{
 			Name = "YaOpt.Setting.Option.TurretTargetPrune",
 			Desc = "YaOpt.Setting.Option.TurretTargetPrune.Desc",
-			NoteCompatibility = "YaOpt.Setting.Option.TurretTargetPrune.Compatibility",
 			Category = OptimizationCategory.Tps,
 			SubCategory = "Combat"
 		};
@@ -2274,7 +2272,6 @@ namespace YaOpt
 		{
 			Name = "YaOpt.Setting.Option.TempTerrainMerge",
 			Desc = "YaOpt.Setting.Option.TempTerrainMerge.Desc",
-			NoteCompatibility = "YaOpt.Setting.Option.TempTerrainMerge.Compatibility",
 			Category = OptimizationCategory.Tps,
 			SubCategory = "MapAndWorld",
 			FuncShow = (_) => ModsConfig.OdysseyActive,
@@ -2318,7 +2315,6 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.RegionQueryFast",
 			Desc = "YaOpt.Setting.Option.RegionQueryFast.Desc",
 			RequiresRestart = true,
-			NoteCompatibility = "YaOpt.Setting.Option.RegionQueryFast.Compatibility",
 			Category = OptimizationCategory.Tps,
 			SubCategory = "MapAndWorld",
 			Default = true
@@ -2343,7 +2339,6 @@ namespace YaOpt
 		{
 			Name = "YaOpt.Setting.Option.RegionProcessorDistFilter",
 			Desc = "YaOpt.Setting.Option.RegionProcessorDistFilter.Desc",
-			NoteCompatibility = "YaOpt.Setting.Option.RegionProcessorDistFilter.Compatibility",
 			Category = OptimizationCategory.Tps,
 			SubCategory = "ThingsAndRooms",
 		};
@@ -2392,7 +2387,6 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.EmptyCompTick",
 			Desc = "YaOpt.Setting.Option.EmptyCompTick.Desc",
 			RequiresRestart = true,
-			NoteCompatibility = "YaOpt.Setting.Option.EmptyCompTick.Compatibility",
 			Category = OptimizationCategory.Tps,
 			SubCategory = "ThingsAndRooms",
 			Default = true
@@ -2418,7 +2412,6 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.EmptyHediffCompTick",
 			Desc = "YaOpt.Setting.Option.EmptyHediffCompTick.Desc",
 			RequiresRestart = true,
-			NoteCompatibility = "YaOpt.Setting.Option.EmptyHediffCompTick.Compatibility",
 			Category = OptimizationCategory.Tps,
 			SubCategory = "ThingsAndRooms",
 			Default = true
@@ -2442,7 +2435,6 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.EmptyGeneTick",
 			Desc = "YaOpt.Setting.Option.EmptyGeneTick.Desc",
 			RequiresRestart = true,
-			NoteCompatibility = "YaOpt.Setting.Option.EmptyGeneTick.Compatibility",
 			Category = OptimizationCategory.Tps,
 			SubCategory = "StatsAndCaches",
 			Default = true,
@@ -2468,7 +2460,6 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.VerbTickSkip",
 			Desc = "YaOpt.Setting.Option.VerbTickSkip.Desc",
 			RequiresRestart = true,
-			NoteCompatibility = "YaOpt.Setting.Option.VerbTickSkip.Compatibility",
 			Category = OptimizationCategory.Tps,
 			SubCategory = "Combat",
 			Default = true
