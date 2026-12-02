@@ -263,6 +263,9 @@
 	<YaOpt.Setting.Option.EmptyHediffCompTick>跳過空健康狀態元件 Tick</YaOpt.Setting.Option.EmptyHediffCompTick>
 	<YaOpt.Setting.Option.EmptyHediffCompTick.Desc>只呼叫確實實作了 CompPostTick 或 CompPostTickInterval 的健康狀態元件，不再對每個元件空轉一次。依健康狀態快取，每次 tick 校驗一次；累積的嚴重度修正與實作與原版完全一致。</YaOpt.Setting.Option.EmptyHediffCompTick.Desc>
 	<YaOpt.Setting.Option.EmptyHediffCompTick.Compatibility>當其他模組以會被繞過的方式修改健康狀態的 PostTick 方法或健康狀態元件的 tick 方法，或開啟 GPP、Overclock 的平行小人物 tick 時，本選項自動停用。</YaOpt.Setting.Option.EmptyHediffCompTick.Compatibility>
+	<YaOpt.Setting.Option.EmptyGeneTick>跳過空基因 Tick</YaOpt.Setting.Option.EmptyGeneTick>
+	<YaOpt.Setting.Option.EmptyGeneTick.Desc>當所有基因都繼承原版空的 Tick 時，直接跳過 Pawn_GeneTracker 的逐基因 Tick 迴圈；當沒有基因可能觸發精神崩潰時，同樣跳過 Interval 迴圈。原版 Gene.Tick 沒有任何覆寫，TickInterval 又被 mentalBreakMtbDays 攔住，所以一般基因清單沒有實際工作。重寫了這兩個方法的基因子類別仍走原版迴圈。</YaOpt.Setting.Option.EmptyGeneTick.Desc>
+	<YaOpt.Setting.Option.EmptyGeneTick.Compatibility>當其他模組修改 Gene.Tick、Gene.TickInterval，或對 Pawn_GeneTracker 的兩個 tick 方法使用 transpiler，或 Gene.Tick 不再是空方法時預設關閉。基因清單變更時會重建每個角色的計畫。</YaOpt.Setting.Option.EmptyGeneTick.Compatibility>
 	<YaOpt.Setting.Option.VerbTickSkip>跳過閒置 Verb Tick</YaOpt.Setting.Option.VerbTickSkip>
 	<YaOpt.Setting.Option.VerbTickSkip.Desc>對既不在連發、也沒有維持特效的 Verb 不再呼叫 VerbTick —— 小人物沒在戰鬥時，武器和身體部位幾乎都屬於這種情況。而這兩個欄位正是 VerbTick 自己判斷的內容，所以直接讀它們等價。仍處於連發中的 Verb 照常呼叫，因此被「身體忙碌」打斷的近戰攻擊會在後續 tick 正常繼續。</YaOpt.Setting.Option.VerbTickSkip.Desc>
 	<YaOpt.Setting.Option.VerbTickSkip.Compatibility>當其他模組修改 Verb.VerbTick 時自動停用，因為跳過呼叫會連帶跳過該補丁。</YaOpt.Setting.Option.VerbTickSkip.Compatibility>

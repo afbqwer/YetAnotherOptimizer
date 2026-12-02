@@ -1,6 +1,7 @@
 using System;
 using System.Reflection;
 using System.Text;
+using RimWorld;
 using Verse;
 using Verse.AI;
 using Waylith.Injection;
@@ -85,6 +86,9 @@ namespace YaOpt.Prepatch
 		/// <summary>Set when the world-pawn shortcuts were prepended at load time.</summary>
 		internal static bool WorldPawnFastPatched;
 
+		/// <summary>Set when both <c>Pawn_GeneTracker</c> tick gates were prepended at load time.</summary>
+		internal static bool GeneTickPatched;
+
 		/// <summary>
 		/// True when the replacement <c>Thing.Spawned</c> body uses the short hot path. False makes it run
 		/// the byte-for-byte vanilla copy instead, which has the same observable result.
@@ -96,6 +100,12 @@ namespace YaOpt.Prepatch
 		/// into <see cref="WorldPawnFast.Active"/> because Assembly-CSharp reads that field directly.
 		/// </summary>
 		internal static bool WorldPawnFastActive;
+
+		/// <summary>
+		/// True when the injected gene plan stamp and <c>List._version</c> access are usable. The public
+		/// per-phase gates on <see cref="GeneTickSkip"/> are derived from this and the conflict check.
+		/// </summary>
+		internal static bool GeneTickActive;
 
 		/// <summary>
 		/// True when the tick mirror is trusted and the rewritten readers use it. Kept in sync with
@@ -169,6 +179,8 @@ namespace YaOpt.Prepatch
 
 		private static bool _warnedWorldPawnFastInactive;
 
+		private static bool _warnedGeneTickInactive;
+
 		internal static void MarkListerPatched()
 		{
 			ListerPatched = true;
@@ -234,6 +246,11 @@ namespace YaOpt.Prepatch
 			WorldPawnFastPatched = true;
 		}
 
+		internal static void MarkGeneTickPatched()
+		{
+			GeneTickPatched = true;
+		}
+
 		internal static void Refresh()
 		{
 			// Not a setting: the tolerance shim is either installed at load time or it is not.
@@ -260,6 +277,9 @@ namespace YaOpt.Prepatch
 				ThingSpawnedActive = false;
 				WorldPawnFastActive = false;
 				WorldPawnFast.Active = false;
+				GeneTickActive = false;
+				GeneTickSkip.TickActive = false;
+				GeneTickSkip.IntervalActive = false;
 				return;
 			}
 
@@ -404,6 +424,22 @@ namespace YaOpt.Prepatch
 			{
 				_warnedHediffCompTickInactive = true;
 				YaOptMod.Warning("Empty hediff comp tick skipping is enabled but its load-time replacement, per-hediff stamp field or List version access is unavailable; the optimization stays inactive.");
+			}
+
+			// The injected stamp is the exact signal; the raw List version path behind it is proved by
+			// Resolve. Evaluate is deliberately not cached, because the first refresh can run before other
+			// mods have applied their Harmony patches.
+			GeneTickActive = GeneTickPatched && settings.OptSkipEmptyGeneTick.Enabled &&
+				HasInjectedAccessorField(nameof(PrepatcherFields.GeneTick), typeof(Pawn_GeneTracker)) &&
+				GeneTickSkip.Resolve();
+			if (GeneTickActive)
+				GeneTickSkip.Evaluate();
+			GeneTickSkip.TickActive = GeneTickActive && GeneTickSkip.TickPhaseAvailable;
+			GeneTickSkip.IntervalActive = GeneTickActive && GeneTickSkip.IntervalPhaseAvailable;
+			if (settings.OptSkipEmptyGeneTick.Enabled && !GeneTickActive && !_warnedGeneTickInactive)
+			{
+				_warnedGeneTickInactive = true;
+				YaOptMod.Warning("Empty gene tick skipping is enabled but stayed inactive: its load-time prepend, per-tracker stamp field or List version access is unavailable.");
 			}
 		}
 

@@ -2425,6 +2425,31 @@ namespace YaOpt
 		};
 
 		/// <summary>
+		/// Skips <see cref="Pawn_GeneTracker"/>'s per-gene tick loops when every gene inherits the vanilla
+		/// behavior.
+		/// </summary>
+		/// <remarks>
+		/// <c>Gene.Tick()</c> is empty in vanilla and no vanilla subclass overrides it. <c>Gene.TickInterval</c>
+		/// only does work when Biotech is active and the def has a positive <c>mentalBreakMtbDays</c> plus a
+		/// <c>mentalBreakDef</c>. The live gene list is audited once per change; when nothing can run, the
+		/// whole loop is skipped. A subclass that overrides either method keeps the vanilla loop, and the
+		/// option falls back when <c>Gene.Tick</c> is no longer empty or another mod patches either method.
+		/// </remarks>
+		/// <seealso cref="Helpers.GeneTickSkip"/>
+		/// <seealso cref="Prepatch.PrepatcherFreePatches"/>
+		public OptimizationOption OptSkipEmptyGeneTick { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.EmptyGeneTick",
+			Desc = "YaOpt.Setting.Option.EmptyGeneTick.Desc",
+			RequiresRestart = true,
+			NoteCompatibility = "YaOpt.Setting.Option.EmptyGeneTick.Compatibility",
+			Category = OptimizationCategory.Tps,
+			SubCategory = "StatsAndCaches",
+			Default = true,
+			FuncShow = (_) => ModLister.BiotechInstalled
+		};
+
+		/// <summary>
 		/// Skips the per-verb <c>VerbTick</c> call for verbs whose state and effecter list say they have
 		/// nothing to do.
 		/// </summary>

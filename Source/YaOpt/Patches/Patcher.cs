@@ -177,6 +177,7 @@ namespace YaOpt.Patches
 			changed |= EmptyCompTickCompatibility.Refresh();
 			changed |= EmptyHediffCompTickCompatibility.Refresh();
 			changed |= VerbTickSkipCompatibility.Refresh();
+			changed |= GeneTickSkipCompatibility.Refresh();
 
 			if (changed)
 				TryPatch(true, false);
@@ -199,6 +200,7 @@ namespace YaOpt.Patches
 			var emptyCompChanged = EmptyCompTickCompatibility.Refresh();
 			var emptyHediffCompChanged = EmptyHediffCompTickCompatibility.Refresh();
 			var verbTickChanged = VerbTickSkipCompatibility.Refresh();
+			var geneTickChanged = GeneTickSkipCompatibility.Refresh();
 			PrepatcherState.Refresh();
 			var gridChanged = GridOptimizationCompat.Refresh();
 			var pathfindingChanged = PathfindingOptimizationCompat.Refresh();
@@ -208,7 +210,7 @@ namespace YaOpt.Patches
 			PawnGearRebuildCompat.Refresh();
 			PatchConflictDetector.Refresh();
 			return rloChanged || gppChanged || emptyCompChanged || emptyHediffCompChanged ||
-				verbTickChanged || gridChanged || pathfindingChanged;
+				verbTickChanged || geneTickChanged || gridChanged || pathfindingChanged;
 		}
 	}
 }

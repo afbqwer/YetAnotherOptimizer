@@ -82,6 +82,14 @@ namespace YaOpt.Prepatch
 		[PrepatcherField]
 		public static extern ref VerbTrackSkip.Plan VerbPlan(this VerbTracker target);
 
+		/// <summary>
+		/// Gene tick plan stamp. A zero value means "no plan yet", which is also the correct answer for a
+		/// tracker that has not ticked since it was created, so no initializer is needed. See
+		/// <see cref="YaOpt.Helpers.GeneTickSkip"/> for why the list references and versions are enough.
+		/// </summary>
+		[PrepatcherField]
+		public static extern ref GeneTickSkip.Stamp GeneTick(this Pawn_GeneTracker target);
+
 		public static ListerBuildingsCache.State CreateListerState()
 		{
 			return new ListerBuildingsCache.State();
