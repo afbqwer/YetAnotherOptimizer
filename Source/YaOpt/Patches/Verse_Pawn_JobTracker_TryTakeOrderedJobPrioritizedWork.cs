@@ -21,7 +21,7 @@ namespace YaOpt.Patches
 
 		static void Postfix(Pawn_JobTracker __instance, WorkGiver giver, IntVec3 cell, bool __result)
 		{
-			if (!__result || !(giver is WorkGiver_Grower))
+			if (!__result || !GrowerScanThrottle.IsGrowerGiver(giver))
 				return;
 			var map = __instance.pawn?.Map;
 			if (map == null)

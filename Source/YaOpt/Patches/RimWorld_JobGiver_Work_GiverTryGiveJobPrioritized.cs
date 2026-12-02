@@ -27,7 +27,7 @@ namespace YaOpt.Patches
 
 		static void Postfix(Pawn pawn, WorkGiver giver, IntVec3 cell, Job __result)
 		{
-			if (__result == null || !(giver is WorkGiver_Grower) || pawn?.Map == null)
+			if (__result == null || !GrowerScanThrottle.IsGrowerGiver(giver) || pawn?.Map == null)
 				return;
 			GrowerScanThrottle.Invalidate(cell.GetPlantToGrowSettable(pawn.Map));
 		}

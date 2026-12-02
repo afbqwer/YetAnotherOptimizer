@@ -35,6 +35,11 @@ namespace YaOpt.Helpers
 	/// entity event to hook; the window is a lower bound on the earliest maturity so it never outlasts a
 	/// plant.
 	/// </para>
+	/// <para>
+	/// Compatibility patches let modded grow-zone givers and farming-drone work scans participate. A
+	/// giver that does not derive from the vanilla sow class is treated as sowing when its type or def
+	/// name contains <c>Sow</c>; everything else uses the growth-derived harvest window.
+	/// </para>
 	/// </remarks>
 	/// <seealso cref="YaOptSettings.OptGrowerScanThrottle"/>
 	/// <seealso cref="YaOptSettings.GrowerSowThrottleTicks"/>
@@ -201,8 +206,9 @@ namespace YaOpt.Helpers
 
 		private static bool CanAuthorize(WorkGiver giver, IPlantToGrowSettable settable, Pawn pawn)
 		{
-			// Only the sow giver has a skill gate. Harvest and other growers are open to every pawn.
-			if (!(giver is WorkGiver_GrowerSow) || pawn == null)
+			// Harvest givers have no skill gate. Only a sow scan by a pawn that could actually sow the
+			// crop may extend the window, so a low-skill farmer cannot freeze a capable one out.
+			if (!IsSowGiver(giver) || pawn == null)
 				return true;
 
 			var def = settable.GetPlantDefToGrow();
@@ -212,16 +218,19 @@ namespace YaOpt.Helpers
 			var minSkill = def.plant.sowMinSkill;
 			if (minSkill <= 0)
 				return true;
-			if (pawn.skills != null && pawn.skills.GetSkill(SkillDefOf.Plants).Level < minSkill)
-				return false;
-			if (pawn.IsColonyMech && pawn.RaceProps.mechFixedSkillLevel < minSkill)
-				return false;
+			if (pawn.skills != null)
+				return pawn.skills.GetSkill(SkillDefOf.Plants).Level >= minSkill;
+
+			// Only the vanilla sow giver is known to fall back to a mechanoid's fixed skill level;
+			// modded sowers do their own gating so a skill-less pawn must not block them.
+			if (giver is WorkGiver_GrowerSow && pawn.IsColonyMech)
+				return pawn.RaceProps.mechFixedSkillLevel >= minSkill;
 			return true;
 		}
 
 		private static int WindowFor(WorkGiver giver, IPlantToGrowSettable settable)
 		{
-			if (giver is WorkGiver_GrowerSow)
+			if (IsSowGiver(giver))
 			{
 				var ticks = YaOptGlobal.Settings?.GrowerSowThrottleTicks ?? 0;
 				return Mathf.Clamp(ticks, 0, MaxWindowTicks);
@@ -230,9 +239,44 @@ namespace YaOpt.Helpers
 		}
 
 		/// <summary>
-		/// Lower bound, in ticks, until the first plant on the settable can mature. The fastest possible
-		/// growth rate is fertility (temperature, light, haze and drought are all &lt;= 1), so the bound
-		/// is never later than the real maturity.
+		/// True for a giver whose work can be throttled here: the vanilla grower hierarchy and every
+		/// modded giver that belongs to the Growing work type. Used to reset the throttle after the
+		/// player forces a job.
+		/// </summary>
+		internal static bool IsGrowerGiver(WorkGiver giver)
+		{
+			if (giver == null)
+				return false;
+			if (giver is WorkGiver_Grower)
+				return true;
+			return giver.def?.workType == WorkTypeDefOf.Growing;
+		}
+
+		/// <summary>
+		/// True for the vanilla sow giver and for modded grower givers that sow (More Plants' zone
+		/// sowers and Drone Factory's farming drone sower). Those use the player-tunable sow window
+		/// instead of the growth-derived harvest window.
+		/// </summary>
+		private static bool IsSowGiver(WorkGiver giver)
+		{
+			if (giver == null)
+				return false;
+			if (giver is WorkGiver_GrowerSow)
+				return true;
+
+			var typeName = giver.GetType().Name;
+			if (typeName.IndexOf("Sow", StringComparison.Ordinal) >= 0)
+				return true;
+
+			var defName = giver.def?.defName;
+			return defName != null && defName.IndexOf("Sow", StringComparison.Ordinal) >= 0;
+		}
+
+		/// <summary>
+		/// Lower bound, in ticks, until the first plant on the settable can mature. Vanilla's other
+		/// growth-rate factors are all &lt;= 1, and the <see cref="TickLongInterval" /> margin absorbs
+		/// the modded factors that go slightly above 1 (More Plants' tandem bonus and VEF's snow bonus
+		/// stop at 1.5), so the bound is never later than the real maturity.
 		/// </summary>
 		private static int HarvestWindow(IPlantToGrowSettable settable)
 		{
