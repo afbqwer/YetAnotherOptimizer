@@ -265,7 +265,7 @@
 	<YaOpt.Setting.Option.FastTickReads.Desc>从缓存字段读取当前游戏刻，不再每次都穿过 Find.TickManager.TicksGame 的两层属性访问。覆盖 GenTicks.TicksGame，以及驱动大部分每刻调度的哈希间隔检查。原版每一处写入计数的地方都会同步该缓存，关闭选项时被改写的读取方法会退回原版路径。</YaOpt.Setting.Option.FastTickReads.Desc>
 	<YaOpt.Setting.Option.FastTickReads.Compatibility>需要重启。若加载期的改写无法安装，本选项会报告为未生效，游戏仍走原版路径。</YaOpt.Setting.Option.FastTickReads.Compatibility>
 	<YaOpt.Setting.Option.FastSpawned>快速 Spawned 判定</YaOpt.Setting.Option.FastSpawned>
-	<YaOpt.Setting.Option.FastSpawned.Desc>重写 Thing.Spawned，把“地图索引无效”的日志分支移到独立的冷方法，让热路径短到可以被 JIT 内联。Pawn.Tick 每刻读取 6~7 次，MapHeld、PositionHeld 与 Suspended 还各读一次。结果、日志文本和错误 key 与原版一致。</YaOpt.Setting.Option.FastSpawned.Desc>
+	<YaOpt.Setting.Option.FastSpawned.Desc>重写 Thing.Spawned，把冷日志分支移出热路径，让 getter 短到可被 JIT 内联；结果与日志不变。</YaOpt.Setting.Option.FastSpawned.Desc>
 	<YaOpt.Setting.Option.FastSpawned.Compatibility>加载期的改写本身不会撤销，关闭选项只会走逐字节等价的原版回退路径。前缀和后缀补丁仍照常运行。</YaOpt.Setting.Option.FastSpawned.Compatibility>
 	<YaOpt.Setting.Option.FastWorldPawn>快速世界角色判定</YaOpt.Setting.Option.FastWorldPawn>
 	<YaOpt.Setting.Option.FastWorldPawn.Desc>对当前在地图上的角色直接回答 IsWorldPawn 与 Pawn.Suspended。角色生成时会从 WorldPawns 移除，因此 WorldPawns.Contains 的三次 HashSet 查找对它必然落空；其他角色仍走原版查找。</YaOpt.Setting.Option.FastWorldPawn.Desc>
