@@ -7,9 +7,12 @@
          UserSettings.props. It must never be on for a shipped assembly. -->
     <YaOptXmlTiming Condition="'$(YaOptXmlTiming)' == ''">false</YaOptXmlTiming>
 
-    <!-- Aggregate work-giver decision probe (Helpers/WorkGiverProbe.cs). Off in normal builds.
-         Enable per build with -p:YaOptWorkGiverProbe=true, or set it in the gitignored
-         UserSettings.props. It must never be on for a shipped assembly. -->
+    <!-- Unified AI tick probe (Helpers/AiTickProbe.cs): think tree, work givers and job drivers in
+         one ledger. Off in normal builds. Enable per build with -p:YaOptAiProbe=true, or set it in
+         the gitignored UserSettings.props. It must never be on for a shipped assembly.
+         YaOptWorkGiverProbe is kept as an alias for the older build command. -->
     <YaOptWorkGiverProbe Condition="'$(YaOptWorkGiverProbe)' == ''">false</YaOptWorkGiverProbe>
+    <YaOptAiProbe Condition="'$(YaOptAiProbe)' == ''">$(YaOptWorkGiverProbe)</YaOptAiProbe>
+    <YaOptAiProbe Condition="'$(YaOptAiProbe)' == ''">false</YaOptAiProbe>
   </PropertyGroup>
 </Project>
