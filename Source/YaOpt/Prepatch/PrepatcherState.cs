@@ -90,12 +90,6 @@ namespace YaOpt.Prepatch
 		internal static bool GeneTickPatched;
 
 		/// <summary>
-		/// True when the replacement <c>Thing.Spawned</c> body uses the short hot path. False makes it run
-		/// the byte-for-byte vanilla copy instead, which has the same observable result.
-		/// </summary>
-		internal static bool ThingSpawnedActive;
-
-		/// <summary>
 		/// True when the prepended <c>IsWorldPawn</c> and <c>Pawn.Suspended</c> shortcuts are armed. Mirrored
 		/// into <see cref="WorldPawnFast.Active"/> because Assembly-CSharp reads that field directly.
 		/// </summary>
@@ -274,7 +268,6 @@ namespace YaOpt.Prepatch
 				TickReadsActive = false;
 				TickCache.Active = false;
 				VerbTickSkipActive = false;
-				ThingSpawnedActive = false;
 				WorldPawnFastActive = false;
 				WorldPawnFast.Active = false;
 				GeneTickActive = false;
@@ -300,13 +293,13 @@ namespace YaOpt.Prepatch
 
 			RegionQueryFastActive = RegionQueryPatched && settings.OptRegionQueryFast.Enabled;
 
-			// The replacement getter and the prepended IL both stay installed; these gates only choose
-			// between the short path and the vanilla-equivalent fallback, so they can be flipped without a
-			// reload. WorldPawnFast.Active is public because Assembly-CSharp reads it directly.
-			ThingSpawnedActive = ThingSpawnedPatched && settings.OptFastSpawned.Enabled;
+			// The prepended IL stays installed; that gate only chooses between the short path and the
+			// vanilla-equivalent fallback, so it can be flipped without a reload. WorldPawnFast.Active is
+			// public because Assembly-CSharp reads it directly. The fast Spawned gate is latched once by
+			// SpawnedGate after conflict detection, so it has no refreshable flag here.
 			WorldPawnFastActive = WorldPawnFastPatched && settings.OptFastWorldPawn.Enabled;
 			WorldPawnFast.Active = WorldPawnFastActive;
-			if (settings.OptFastSpawned.Enabled && !ThingSpawnedActive && !_warnedThingSpawnedInactive)
+			if (settings.OptFastSpawned.Enabled && !ThingSpawnedPatched && !_warnedThingSpawnedInactive)
 			{
 				_warnedThingSpawnedInactive = true;
 				YaOptMod.Warning(

@@ -138,11 +138,13 @@ namespace YaOpt.Prepatch
 		/// interpolated string, which pushes the whole method past the inlining budget. Both the warning
 		/// branch and the option-off fallback are marked <see cref="MethodImplOptions.NoInlining"/> so the
 		/// cold code cannot be pulled back into the hot body. The log text and key match vanilla exactly.
+		/// The option gate is a <c>static readonly</c> latch (see <see cref="SpawnedGate"/>) so CoreCLR
+		/// folds it into a constant and no per-read branch survives in the inlined body.
 		/// </remarks>
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		public static bool ThingSpawned(Thing thing)
 		{
-			if (!PrepatcherState.ThingSpawnedActive)
+			if (!SpawnedGate.Active)
 				return VanillaThingSpawned(thing);
 
 			if (thing.mapIndexOrState < 0)

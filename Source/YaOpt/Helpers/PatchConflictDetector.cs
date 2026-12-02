@@ -61,6 +61,10 @@ namespace YaOpt.Helpers
 			// computed the load-time gates. Re-run it so a conflict detected here also closes the gate in
 			// the same pass instead of waiting for the next settings refresh.
 			PrepatcherState.Refresh();
+
+			// Latch the fast Spawned gate only after conflicts have settled its option. A static readonly
+			// field lets CoreCLR fold the check away, so it must not be read before this point.
+			SpawnedGate.Lock();
 		}
 
 		/// <summary>
