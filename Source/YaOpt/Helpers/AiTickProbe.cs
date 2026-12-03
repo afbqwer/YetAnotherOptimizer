@@ -175,6 +175,16 @@ namespace YaOpt.Helpers
 		MakeDriver,
 		SetupToils,
 		PreToilReservations,
+		// AI input refresh. "Is an enemy near me" runs from MindState on its own 100-tick schedule,
+		// not inside a think tree, so it is invisible in ThinkTree / JobDriver / Interval even
+		// though it is an 18-region breadth-first walk per pawn. Nothing in the ledger covered it,
+		// which meant the candidate shortcut ("no hostile on this map -> answer false") had no size.
+		EnemyScan,
+		// The stat read at the top of a plant work tick. HarvestDesignated spends 16.3 us per
+		// interval action and its vanilla body is one GetStatValue plus one Learn, so this frame
+		// says how much of that 16.3 the uncached stat pipeline owns. A WorkDonePerTick frame is
+		// one call per harvest tick, i.e. ~1000 per window, which is cheap enough to probe.
+		PlantWorkSpeed,
 		Count
 	}
 
@@ -240,6 +250,10 @@ namespace YaOpt.Helpers
 			// frame opens for the same reason the toil is classified first.
 			public int IntervalDelta;
 			public bool IntervalAction;
+			// The job is the 1-tick Wait_MaintainPosture that vanilla inserts after every
+			// successful job (Pawn_JobTracker.EndCurrentJob). A real MaintainPosture job can last
+			// minutes, so only the def is not enough to separate the life-cycle tax from real work.
+			public bool ShortWait;
 		}
 
 		private sealed class Ledger
@@ -384,6 +398,53 @@ namespace YaOpt.Helpers
 			public int JobDefIndex = -1;
 		}
 
+		// One row for PawnUtility.EnemiesAreNearby. It is a leaf frame: nothing inside it is probed,
+		// so self and inclusive are the same number. The splits exist because the three ways to
+		// shrink it need different evidence:
+		//   MindCalls  the 100-tick MindState refresh, which is the only caller that runs for every
+		//              pawn regardless of state. If this is not the bulk, the bucket is not worth a
+		//              shortcut and the other callers should be read one by one.
+		//   OwnCalls   calls made by a player-faction pawn. A "TargetsHostileToColony is empty"
+		//              check can only answer those, so this is the ceiling of that optimisation.
+		//   EmptyCalls calls that returned false. A shortcut that fires changes exactly this set.
+		private sealed class EnemyScanLedger
+		{
+			public long Calls;
+			public long Self;
+			public long Max;
+			public long MindCalls;
+			public long MindSelf;
+			public long OwnCalls;
+			public long OwnSelf;
+			public long EmptyCalls;
+		}
+
+		// CheckForAutoAttack, split by whether the pawn belongs to the player. The same 9-cell scan
+		// runs for wild animals, and a hostile-presence shortcut can only be exact for player-faction
+		// pawns; without this split the size of P2 is a guess that depends on which animals happen to
+		// be wandering.
+		private sealed class WaitAutoAttackLedger
+		{
+			public long PlayerCalls;
+			public long PlayerSelf;
+			public long OtherCalls;
+			public long OtherSelf;
+		}
+
+		// The 1-tick Wait_MaintainPosture life cycle. Three separate hooks add to it because the tax
+		// is paid in three places (construction, one toil advance, teardown) and the fix for each is
+		// different. End is self, not inclusive: EndCurrentJob's inclusive contains the whole
+		// follow-up think, which would make this row look thirty times larger than it is.
+		private sealed class ShortWaitLedger
+		{
+			public long Starts;
+			public long StartTicks;
+			public long Advances;
+			public long AdvanceTicks;
+			public long Ends;
+			public long EndTicks;
+		}
+
 		public const int WindowTicks = 600;
 
 		// Slots 0..7 are global fail conditions, 8..15 the toil's end conditions. Slot 15 absorbs
@@ -456,6 +517,22 @@ namespace YaOpt.Helpers
 		[ThreadStatic] private static Dictionary<int, string> _conditionNames;
 		// GenClosest searches, split by ThingRequestGroup. Sized from the enum on first use.
 		[ThreadStatic] private static SearchLedger[] _threadSearches;
+
+		// --- probe v2: the AI input refresh, the two life-cycle taxes and the wait faction split ---
+		// A search is opened by JobGiver_Work's own body, before any giver frame exists, so
+		// SavedGiver is -1 for exactly the searches worth attributing. The giver is recovered from
+		// the first validator that runs inside the search: HasJobOnThing is a giver frame, and one
+		// search validates candidates of one giver only.
+		[ThreadStatic] private static int _searchDepth;
+		[ThreadStatic] private static int _searchGiver;
+		[ThreadStatic] private static EnemyScanLedger _enemyScans;
+		[ThreadStatic] private static long _enemyScanStart;
+		[ThreadStatic] private static int _enemyScanDepth;
+		// Depth, not a flag: a mind-state tick can run another pawn's tick through a lord or a
+		// mental-state transition, and the inner call would clear the flag for the outer one.
+		[ThreadStatic] private static int _mindStateDepth;
+		[ThreadStatic] private static WaitAutoAttackLedger _waitAutoAttacks;
+		[ThreadStatic] private static ShortWaitLedger _shortWaits;
 		// Who issued the search. Group alone is not enough: BuildingArtificial at 490 us per call
 		// can be a chair lookup, a reading chair or a turret mount, and the fix differs. Captured
 		// from a sampled stack trace because the group table said "no giver" for 94% of the time
@@ -893,6 +970,7 @@ namespace YaOpt.Helpers
 			frame.Tick = default(TickClass);
 			frame.IntervalDelta = 0;
 			frame.IntervalAction = false;
+			frame.ShortWait = false;
 			_childTicks = 0;
 			// Only a root declares itself, and only at depth 0. A root that opens while another root
 			// is already open (CheckForJobOverride -> DetermineNextJob -> constant tree) is recorded
@@ -907,6 +985,10 @@ namespace YaOpt.Helpers
 		{
 			frame.GiverIndex = index;
 			_giver = index;
+			// The first validator inside a search names the giver that issued it: JobGiver_Work
+			// calls GenClosest from its own loop, where no giver frame is open yet.
+			if (_searchDepth > 0 && _searchGiver < 0 && index >= 0)
+				_searchGiver = index;
 		}
 
 		// Self time of the frame that End() just closed, in stopwatch ticks.
@@ -1236,6 +1318,134 @@ namespace YaOpt.Helpers
 			var givers = Givers();
 			if (index < givers.Length)
 				givers[index].Enum += inclusive;
+		}
+
+		// --- probe v2 ----------------------------------------------------------------
+
+		// Opened by Probe_ClosestThingReachable. Nested searches keep the outer giver: an inner
+		// search is issued by a validator of the outer one and belongs to the same giver.
+		internal static void EnterSearch()
+		{
+			if (_searchDepth++ == 0)
+				_searchGiver = -1;
+		}
+
+		internal static void ExitSearch()
+		{
+			if (_searchDepth > 0)
+				_searchDepth--;
+		}
+
+		// SavedGiver is the giver that was innermost when the search opened, which is -1 for every
+		// search issued from JobGiver_Work's own loop. The validator that the search runs is a
+		// giver frame, so the first one seen inside the search names the giver the search belongs
+		// to. Falling back to SavedGiver keeps searches issued from inside a validator attributed
+		// the way they were before this existed.
+		internal static int SearchGiver(int savedGiver)
+		{
+			if (_searchGiver >= 0)
+				return _searchGiver;
+			return savedGiver;
+		}
+
+		internal static void EnterMindStateTick()
+		{
+			_mindStateDepth++;
+		}
+
+		internal static void ExitMindStateTick()
+		{
+			if (_mindStateDepth > 0)
+				_mindStateDepth--;
+		}
+
+		// Depth, not a flag: a conditional think node can call this while the mind-state refresh is
+		// already inside it, and a bare flag would let the inner call clear the outer timestamp.
+		internal static void BeginEnemyScan()
+		{
+			if (_enemyScanDepth++ == 0)
+				_enemyScanStart = Stopwatch.GetTimestamp();
+		}
+
+		// EnemiesAreNearby is a leaf: no probed frame opens inside it, so this wall time is also its
+		// self time. The three splits are counters, not timers, and each answers a different
+		// question (see EnemyScanLedger).
+		internal static void EndEnemyScan(Pawn pawn, bool result)
+		{
+			if (_enemyScanDepth == 0)
+				return;
+			if (--_enemyScanDepth != 0)
+				return;
+			var start = _enemyScanStart;
+			_enemyScanStart = 0;
+			if (start == 0)
+				return;
+			var ticks = Stopwatch.GetTimestamp() - start;
+			var ledger = _enemyScans ?? (_enemyScans = new EnemyScanLedger());
+			ledger.Calls++;
+			ledger.Self += ticks;
+			if (ticks > ledger.Max)
+				ledger.Max = ticks;
+			if (_mindStateDepth > 0)
+			{
+				ledger.MindCalls++;
+				ledger.MindSelf += ticks;
+			}
+			if (pawn != null && pawn.Faction == Faction.OfPlayer)
+			{
+				ledger.OwnCalls++;
+				ledger.OwnSelf += ticks;
+			}
+			if (!result)
+				ledger.EmptyCalls++;
+		}
+
+		// CheckForAutoAttack's 9-cell scan. The player/other split decides whether the hostile-
+		// presence shortcut reaches most of it: the shortcut is only exact for player-faction pawns.
+		internal static void RecordWaitAutoAttack(bool playerFaction, long self)
+		{
+			var ledger = _waitAutoAttacks ?? (_waitAutoAttacks = new WaitAutoAttackLedger());
+			if (playerFaction)
+			{
+				ledger.PlayerCalls++;
+				ledger.PlayerSelf += self;
+			}
+			else
+			{
+				ledger.OtherCalls++;
+				ledger.OtherSelf += self;
+			}
+		}
+
+		// True for the 1-tick Wait_MaintainPosture that vanilla inserts after a successful job.
+		// A real maintain-posture job (rituals, guards) carries a much larger expiryInterval, so
+		// the def alone would mix the tax with real work.
+		internal static bool IsShortWait(Job job)
+		{
+			return job != null && job.def == JobDefOf.Wait_MaintainPosture && job.expiryInterval <= 1;
+		}
+
+		internal static void RecordShortWaitStart(long inclusive)
+		{
+			var ledger = _shortWaits ?? (_shortWaits = new ShortWaitLedger());
+			ledger.Starts++;
+			ledger.StartTicks += inclusive;
+		}
+
+		internal static void RecordShortWaitAdvance(long inclusive)
+		{
+			var ledger = _shortWaits ?? (_shortWaits = new ShortWaitLedger());
+			ledger.Advances++;
+			ledger.AdvanceTicks += inclusive;
+		}
+
+		// Self, not inclusive: EndCurrentJob's inclusive contains the entire follow-up think, which
+		// is the thing this tax delays rather than a part of it.
+		internal static void RecordShortWaitEnd(long self)
+		{
+			var ledger = _shortWaits ?? (_shortWaits = new ShortWaitLedger());
+			ledger.Ends++;
+			ledger.EndTicks += self;
 		}
 
 		internal static void RecordShape(byte shape, long self)
@@ -2126,6 +2336,17 @@ namespace YaOpt.Helpers
 			var searches = _threadSearches;
 			if (searches != null)
 				Array.Clear(searches, 0, searches.Length);
+			// probe v2: three single-instance ledgers. Dropping the reference is cheaper than
+			// listing every field, and one allocation per window is invisible next to the
+			// per-window dictionary churn the probe already does.
+			_enemyScans = null;
+			_waitAutoAttacks = null;
+			_shortWaits = null;
+			_searchDepth = 0;
+			_searchGiver = -1;
+			_mindStateDepth = 0;
+			_enemyScanStart = 0;
+			_enemyScanDepth = 0;
 			// Names stay allocated; only the counters restart, so the next window reuses the keys.
 			var callers = _callers;
 			if (callers != null)
@@ -2199,6 +2420,7 @@ namespace YaOpt.Helpers
 				AppendSkipCandidates(sb, driver, frameMs);
 				AppendShadow(sb, driver, frameMs);
 				AppendComponents(sb, buckets);
+				AppendProbeV2(sb, buckets);
 				AppendGivers(sb);
 				AppendWorkScans(sb);
 				AppendJobs(sb, driver);
@@ -2305,6 +2527,77 @@ namespace YaOpt.Helpers
 			AppendHelperRow(sb, "Toils_LayDown.BedEffects", bed);
 			AppendHelperRow(sb, "RestUtility.ShouldWakeUp", wake);
 			AppendHelperRow(sb, "RestUtility.CanFallAsleep", fall);
+			AppendHelperRow(sb, "JobDriver_PlantWork.WorkDonePerTick",
+				buckets[(int)AiProbeBucket.PlantWorkSpeed]);
+		}
+
+		// Three blocks the first version of the probe could not see. They are printed together
+		// because each is the sizing input for a different candidate and all three are "cost of a
+		// decision that runs on a schedule of its own", not inside any root frame:
+		//
+		//   ENEMY PRESENCE   the 100-tick "is an enemy near" walk. Outside every root frame, so it
+		//                    never appeared in the AI budget at all.
+		//   WAIT AUTO-ATTACK the 9-cell scan, split by faction, because a hostile-presence shortcut
+		//                    can only answer it for player-faction pawns.
+		//   LIFE CYCLE CHURN the 1-tick Wait_MaintainPosture inserted after every successful job:
+		//                    construction, one toil advance and teardown, i.e. a whole job life
+		//                    cycle spent holding a posture.
+		private static void AppendProbeV2(StringBuilder sb, Ledger[] buckets)
+		{
+			var enemies = _enemyScans;
+			if (enemies != null && enemies.Calls != 0)
+			{
+				sb.AppendLine("[YaOpt-Probe] ENEMY PRESENCE SCAN (EnemiesAreNearby, leaf, outside every root frame):");
+				sb.AppendLine("[YaOpt-Probe]   " + "scope".PadRight(20) + "   ms/win   calls   us/call  max us");
+				AppendEnemyRow(sb, "all", enemies.Self, enemies.Calls, enemies.Max);
+				AppendEnemyRow(sb, "  MindState 100t", enemies.MindSelf, enemies.MindCalls, 0);
+				AppendEnemyRow(sb, "  player faction", enemies.OwnSelf, enemies.OwnCalls, 0);
+				sb.AppendLine("[YaOpt-Probe]   -- MindState " + Share(enemies.MindCalls, enemies.Calls) +
+					" of calls, player faction " + Share(enemies.OwnCalls, enemies.Calls) +
+					", returned false " + Share(enemies.EmptyCalls, enemies.Calls) +
+					" (that last set is what a hostile-presence shortcut changes)");
+			}
+
+			var waits = _waitAutoAttacks;
+			if (waits != null && waits.PlayerCalls + waits.OtherCalls != 0)
+			{
+				sb.AppendLine("[YaOpt-Probe] WAIT AUTO-ATTACK BY FACTION (CheckForAutoAttack, 9-cell scan):");
+				sb.AppendLine("[YaOpt-Probe]   " + "faction".PadRight(20) + "   ms/win   calls   us/call");
+				AppendEnemyRow(sb, "player", waits.PlayerSelf, waits.PlayerCalls, 0);
+				AppendEnemyRow(sb, "other", waits.OtherSelf, waits.OtherCalls, 0);
+				sb.AppendLine("[YaOpt-Probe]   -- player share " +
+					Share(waits.PlayerSelf, waits.PlayerSelf + waits.OtherSelf) +
+					" of the time; a shortcut can only reach the player rows");
+			}
+
+			var churn = _shortWaits;
+			if (churn != null && churn.Starts != 0)
+			{
+				var startCalls = buckets[(int)AiProbeBucket.StartJob].Calls;
+				var total = churn.StartTicks + churn.AdvanceTicks + churn.EndTicks;
+				sb.AppendLine("[YaOpt-Probe] JOB LIFE CYCLE CHURN (1-tick Wait_MaintainPosture inserted after a job):");
+				sb.AppendLine("[YaOpt-Probe]   starts " + churn.Starts + " (" +
+					Share(churn.Starts, startCalls) + " of StartJob calls)  construction " +
+					Ms(churn.StartTicks) + " ms  advance " + Ms(churn.AdvanceTicks) +
+					" ms  teardown " + Ms(churn.EndTicks) + " ms (self)");
+				sb.AppendLine("[YaOpt-Probe]   -- total " + Ms(total) +
+					" ms, " + Share(total, buckets[(int)AiProbeBucket.DriverTick].Inclusive) +
+					" of DriverTick, for a job whose only effect is to keep the posture for one tick");
+			}
+		}
+
+		private static void AppendEnemyRow(StringBuilder sb, string name, long ticks, long calls, long max)
+		{
+			sb.AppendLine("[YaOpt-Probe]   " + name.PadRight(20) + " " + Ms(ticks).PadLeft(8) + " " +
+				calls.ToString().PadLeft(7) + " " + Us(ticks, calls).PadLeft(8) +
+				(max > 0 ? "  " + Us(max, 1).PadLeft(7) : "         "));
+		}
+
+		private static string Share(long part, long whole)
+		{
+			if (whole <= 0)
+				return "0%";
+			return (part * 100.0 / whole).ToString("F1") + "%";
 		}
 
 		private static void AppendHelperRow(StringBuilder sb, string name, Ledger ledger)
@@ -3523,21 +3816,29 @@ namespace YaOpt.Helpers
 	{
 		static void Prefix(out AiTickProbe.Frame __state)
 		{
+			AiTickProbe.EnterSearch();
 			AiTickProbe.Begin(out __state);
 		}
 
 		static void Postfix(AiTickProbe.Frame __state, ThingRequest thingReq)
 		{
+			// A prefix installed ahead of ours that returns false skips our prefix but still runs
+			// this postfix, which then receives the default frame. Decrementing the search depth
+			// there would corrupt an enclosing search, so the guard has to come first.
 			if (!AiTickProbe.IsOpen(__state))
 				return;
 			var inclusive = AiTickProbe.End(AiProbeBucket.ClosestSearch, __state);
 			// SavedGiver is the giver that was innermost when the search started, so a search issued
 			// from inside a validator is charged to that validator's giver, not to the caller.
-			AiTickProbe.RecordGiverSearch(__state.SavedGiver, inclusive);
-			// A negative SavedGiver means the search came from a think node, a toil or a mod, not
+			// SearchGiver adds the case this used to miss: a search issued from JobGiver_Work's own
+			// loop, whose giver is only known from the validator the search itself runs.
+			var giver = AiTickProbe.SearchGiver(__state.SavedGiver);
+			AiTickProbe.ExitSearch();
+			AiTickProbe.RecordGiverSearch(giver, inclusive);
+			// A negative giver means the search came from a think node, a toil or a mod, not
 			// from a work scan. Grouping by request group says which target it was hunting for.
-			AiTickProbe.RecordSearchGroup(thingReq.group, AiTickProbe.LastSelf(), __state.SavedGiver < 0);
-			if (__state.SavedGiver < 0)
+			AiTickProbe.RecordSearchGroup(thingReq.group, AiTickProbe.LastSelf(), giver < 0);
+			if (giver < 0)
 				AiTickProbe.RecordSearchCaller();
 		}
 	}
@@ -3646,6 +3947,7 @@ namespace YaOpt.Helpers
 		{
 			AiTickProbe.Begin(out __state, AiProbeBucket.StartJob);
 			__state.JobDefIndex = AiTickProbe.DefIndex(newJob);
+			__state.ShortWait = AiTickProbe.IsShortWait(newJob);
 		}
 
 		static void Postfix(AiTickProbe.Frame __state)
@@ -3654,6 +3956,8 @@ namespace YaOpt.Helpers
 				return;
 			var inclusive = AiTickProbe.End(AiProbeBucket.StartJob, __state);
 			AiTickProbe.RecordStart(__state.JobDefIndex, inclusive);
+			if (__state.ShortWait)
+				AiTickProbe.RecordShortWaitStart(inclusive);
 		}
 
 		// JobDriver.TryMakePreToilReservations is abstract in 1.7 (243 overrides), so patching the
@@ -3905,9 +4209,66 @@ namespace YaOpt.Helpers
 		}
 	}
 
+	// HarvestDesignated spends 16.3 us per interval action and its vanilla body is two lines:
+	// skills.Learn (already probed) and WorkDonePerTick, which is one GetStatValue(PlantWorkSpeed).
+	// The stat is not cacheable in vanilla, so every call walks traits, hediffs, precepts, genes and
+	// apparel. Probing the helper instead of StatWorker.GetValue keeps this affordable: one call
+	// per harvest tick (~1000 per window) versus a stat getter the whole game calls thousands of
+	// times per tick.
+	[HarmonyPatch(typeof(JobDriver_PlantWork), nameof(JobDriver_PlantWork.WorkDonePerTick))]
+	internal static class Probe_PlantWorkDonePerTick
+	{
+		static void Prefix(out AiTickProbe.Frame __state)
+		{
+			AiTickProbe.Begin(out __state);
+		}
+
+		static void Postfix(AiTickProbe.Frame __state)
+		{
+			if (!AiTickProbe.IsOpen(__state))
+				return;
+			AiTickProbe.End(AiProbeBucket.PlantWorkSpeed, __state);
+		}
+	}
+
+	// "Is an enemy near me", 18-24 regions of breadth-first traversal, once per 100 ticks per
+	// spawned pawn. It runs from Pawn_MindState, outside every root frame the ledger has, so an
+	// optimisation that answers it in O(1) had no measured size. MindStateTickInterval is also the
+	// caller that runs for every pawn regardless of state, which is why it is tagged separately.
+	[HarmonyPatch(typeof(PawnUtility), nameof(PawnUtility.EnemiesAreNearby))]
+	internal static class Probe_EnemiesAreNearby
+	{
+		static void Prefix()
+		{
+			AiTickProbe.BeginEnemyScan();
+		}
+
+		static void Postfix(Pawn pawn, bool __result)
+		{
+			AiTickProbe.EndEnemyScan(pawn, __result);
+		}
+	}
+
+	// Tags the 100-tick refresh so Probe_EnemiesAreNearby can split its own bucket by caller. The
+	// method also ticks mental state and inspiration, which is why this is a depth counter around
+	// the whole body rather than a name check: the enemy call is the only EnemiesAreNearby inside
+	// it, so anything recorded while the counter is open came from here.
+	[HarmonyPatch(typeof(Pawn_MindState), nameof(Pawn_MindState.MindStateTickInterval))]
+	internal static class Probe_MindStateTick
+	{
+		static void Prefix()
+		{
+			AiTickProbe.EnterMindStateTick();
+		}
+
+		static void Postfix()
+		{
+			AiTickProbe.ExitMindStateTick();
+		}
+	}
+
 	// Every toil that declares an activeSkill pays for this once per tick, and four mods patch
-	// SkillRecord.Learn inside it. If the scanner cost is not in Used, it is here.
-	[HarmonyPatch(typeof(Pawn_SkillTracker), nameof(Pawn_SkillTracker.Learn))]
+	// SkillRecord.Learn inside it. If the scanner cost is not in Used, it is here.	[HarmonyPatch(typeof(Pawn_SkillTracker), nameof(Pawn_SkillTracker.Learn))]
 	internal static class Probe_SkillLearn
 	{
 		static void Prefix(out AiTickProbe.Frame __state)
@@ -4073,6 +4434,7 @@ namespace YaOpt.Helpers
 			AiTickProbe.Begin(out __state);
 			var def = __instance.job?.def;
 			__state.JobDefIndex = def != null ? def.index : -1;
+			__state.ShortWait = AiTickProbe.IsShortWait(__instance.job);
 		}
 
 		static void Postfix(AiTickProbe.Frame __state)
@@ -4081,6 +4443,8 @@ namespace YaOpt.Helpers
 				return;
 			var inclusive = AiTickProbe.End(AiProbeBucket.DriverToilAdvance, __state);
 			AiTickProbe.RecordJobToilAdvance(__state.JobDefIndex, inclusive);
+			if (__state.ShortWait)
+				AiTickProbe.RecordShortWaitAdvance(inclusive);
 		}
 	}
 
@@ -4142,6 +4506,7 @@ namespace YaOpt.Helpers
 		{
 			AiTickProbe.Begin(out __state, AiProbeBucket.JobEnd);
 			__state.JobDefIndex = AiTickProbe.DefIndex(__instance.curJob);
+			__state.ShortWait = AiTickProbe.IsShortWait(__instance.curJob);
 		}
 
 		static void Postfix(AiTickProbe.Frame __state)
@@ -4150,6 +4515,8 @@ namespace YaOpt.Helpers
 				return;
 			var inclusive = AiTickProbe.End(AiProbeBucket.JobEnd, __state);
 			AiTickProbe.RecordJobEnd(__state.JobDefIndex, inclusive, AiTickProbe.LastSelf());
+			if (__state.ShortWait)
+				AiTickProbe.RecordShortWaitEnd(AiTickProbe.LastSelf());
 		}
 	}
 
@@ -4281,11 +4648,17 @@ namespace YaOpt.Helpers
 			AiTickProbe.Begin(out __state, AiProbeBucket.WaitAutoAttack);
 		}
 
-		static void Postfix(AiTickProbe.Frame __state)
+		static void Postfix(JobDriver_Wait __instance, AiTickProbe.Frame __state)
 		{
 			if (!AiTickProbe.IsOpen(__state))
 				return;
 			AiTickProbe.End(AiProbeBucket.WaitAutoAttack, __state);
+			// A hostile-presence shortcut can only answer this scan for player-faction pawns, so
+			// the split decides how much of the bucket a shortcut could ever reach. Without it the
+			// size depends on how many wild animals happen to be wandering that window.
+			var pawn = __instance?.pawn;
+			AiTickProbe.RecordWaitAutoAttack(pawn != null && pawn.Faction == Faction.OfPlayer,
+				AiTickProbe.LastSelf());
 		}
 	}
 
