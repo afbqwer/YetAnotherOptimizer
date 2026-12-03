@@ -744,18 +744,21 @@ namespace YaOpt
 		};
 
 		/// <summary>
-		/// Skips the 9-cell auto-attack scan in <see cref="Verse.AI.JobDriver_Wait"/> when the map has
-		/// no potential hostile target and no fire, and the pawn is neither drafted nor in a mental
-		/// state.
+		/// Skips the 9-cell auto-attack scan in <see cref="Verse.AI.JobDriver_Wait"/> when
+		/// <c>Pawn_MindState.anyCloseHostilesRecently</c> is false, the map has no fire, and the pawn
+		/// is neither drafted nor in a mental state.
 		/// </summary>
 		/// <remarks>
 		/// <c>CheckForAutoAttack</c> looks for exactly two things: an adjacent hostile pawn and a
-		/// fire. <c>attackTargetsCache.GetPotentialTargetsFor</c> is the same candidate source the
-		/// ranged branch uses and already filters by <c>HostileTo</c>, so an empty result proves the
-		/// scan cannot find anything. Any hostile target (or fire) makes this option fall back to the
-		/// vanilla path, so combat, drafted combat and firefighting are never affected.
+		/// fire. The adjacent cells are a subset of the region scan that sets
+		/// <c>anyCloseHostilesRecently</c>, so a false value rules out the pawn branch; fire is
+		/// checked directly. The flag refreshes every 100 ticks, so a newly arrived enemy could be
+		/// missed for up to one refresh; a hostile melee hit forces the flag so the next wait tick
+		/// counterattacks instead of waiting for it. Any close hostile (or fire) makes this option fall
+		/// back to the vanilla path, so drafted combat and firefighting are never affected.
 		/// </remarks>
 		/// <seealso cref="Patches.Verse_AI_JobDriver_Wait_CheckForAutoAttack"/>
+		/// <seealso cref="Patches.Verse_AI_Pawn_MindState_Notify_DamageTaken"/>
 		/// <seealso cref="Helpers.HostileTargetPresence"/>
 		public OptimizationOption OptWaitAutoAttackShortCircuit { get; } = new OptimizationOption
 		{
@@ -766,16 +769,18 @@ namespace YaOpt
 		};
 
 		/// <summary>
-		/// Short-circuits <see cref="RimWorld.PawnUtility.EnemiesAreNearby"/> for a player-faction pawn
-		/// when the map has no potential hostile target.
+		/// Replaces the region breadth-first <c>PawnUtility.EnemiesAreNearby</c> call inside
+		/// <c>Pawn_MindState.MindStateTickInterval</c> with a radius check over the attack-target
+		/// cache.
 		/// </summary>
 		/// <remarks>
-		/// The region breadth-first scan can only return true if some thing in
-		/// <c>ThingRequestGroup.AttackTarget</c> is hostile to the pawn. The attack-target cache holds
-		/// every such thing and is maintained by vanilla spawn/despawn and hostility events, so an
-		/// empty candidate set is an exact answer. Non-player pawns keep the vanilla path.
+		/// The 18/24-region traversal is spent per spawned pawn every 100 ticks. The same question is
+		/// answered by testing every cached hostile target against a 45-50 cell horizontal radius:
+		/// the previously-true case uses the larger radius so the result keeps its hysteresis.
+		/// Pawns without a faction and the global <c>PawnUtility.EnemiesAreNearby</c> keep the vanilla
+		/// path. Walls and doors no longer block the check, which makes it slightly more alert.
 		/// </remarks>
-		/// <seealso cref="Patches.RimWorld_PawnUtility_EnemiesAreNearby"/>
+		/// <seealso cref="Patches.Verse_AI_Pawn_MindState_MindStateTickInterval"/>
 		/// <seealso cref="Helpers.HostileTargetPresence"/>
 		public OptimizationOption OptEnemyPresenceShortCircuit { get; } = new OptimizationOption
 		{
@@ -786,22 +791,22 @@ namespace YaOpt
 		};
 
 		/// <summary>
-		/// Builds a minimal toil for the one-tick <c>Wait_MaintainPosture</c> job vanilla inserts
-		/// after every successful job.
+		/// Skips the one-tick <c>Wait_MaintainPosture</c> job vanilla inserts after every successful
+		/// job when the pawn is idle and peaceful.
 		/// </summary>
 		/// <remarks>
-		/// The job only exists to keep the pawn's posture for one tick. The vanilla toil adds a
-		/// repeat auto-attack poll, facing rotation and two delegate combines for a job that expires
-		/// immediately; the minimal toil keeps the reservation, the stop and the initial auto-attack
-		/// check, and still ends through the vanilla expiry path. Only jobs with
-		/// <c>expiryInterval == 1</c> and no <c>forceSleep</c> are affected.
+		/// Vanilla only uses the job to defer the next think and to keep the posture; when the pawn is
+		/// not drafted, not in a mental state, has no close hostile and the map has no fire, the job's
+		/// reservation, stop and auto-attack check are all no-ops. Falling through to the normal job
+		/// search instead of building the job removes <c>JobMaker.MakeJob</c>,
+		/// <c>Job.MakeDriver</c> and the toil setup. Combat and fire keep the vanilla job.
 		/// </remarks>
-		/// <seealso cref="Patches.Verse_AI_JobDriver_Wait_MakeNewToils"/>
-		/// <seealso cref="Helpers.MaintainPostureToil"/>
-		public OptimizationOption OptMaintainPostureToil { get; } = new OptimizationOption
+		/// <seealso cref="Patches.Verse_AI_Pawn_JobTracker_EndCurrentJob"/>
+		/// <seealso cref="Helpers.MaintainPostureSkip"/>
+		public OptimizationOption OptSkipMaintainPosture { get; } = new OptimizationOption
 		{
-			Name = "YaOpt.Setting.Option.MaintainPostureToil",
-			Desc = "YaOpt.Setting.Option.MaintainPostureToil.Desc",
+			Name = "YaOpt.Setting.Option.SkipMaintainPosture",
+			Desc = "YaOpt.Setting.Option.SkipMaintainPosture.Desc",
 			Category = OptimizationCategory.Tps,
 			SubCategory = "Gameplay"
 		};
@@ -825,26 +830,6 @@ namespace YaOpt
 		{
 			Name = "YaOpt.Setting.Option.SleepHediffCache",
 			Desc = "YaOpt.Setting.Option.SleepHediffCache.Desc",
-			Category = OptimizationCategory.Tps,
-			SubCategory = "Gameplay"
-		};
-
-		/// <summary>
-		/// Caches whether a bed's <c>statBases</c> list contains
-		/// <see cref="RimWorld.StatDefOf.BedRestEffectiveness"/> per def list.
-		/// </summary>
-		/// <remarks>
-		/// <c>Toils_LayDown.ApplyBedRelatedEffects</c> scans the bed def's stat list every tick for
-		/// every sleeping pawn. Def stat lists do not change during play, so the answer is cached by
-		/// list identity and cleared on game load. Only the <c>BedRestEffectiveness</c> query is
-		/// cached; every other stat keeps the vanilla linear scan.
-		/// </remarks>
-		/// <seealso cref="Patches.RimWorld_StatUtility_StatListContains"/>
-		/// <seealso cref="Helpers.BedStatListCache"/>
-		public OptimizationOption OptBedStatListCache { get; } = new OptimizationOption
-		{
-			Name = "YaOpt.Setting.Option.BedStatListCache",
-			Desc = "YaOpt.Setting.Option.BedStatListCache.Desc",
 			Category = OptimizationCategory.Tps,
 			SubCategory = "Gameplay"
 		};

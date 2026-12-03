@@ -9,10 +9,10 @@ namespace YaOpt.Helpers
 	/// for this tick.
 	/// </summary>
 	/// <remarks>
-	/// The scan looks for an adjacent hostile pawn and for fire. Every hostile pawn that could be
-	/// adjacent is present in vanilla's attack-target cache, and fire is on the map's thing lister,
-	/// so an empty result for both proves the scan cannot change anything. When either is non-empty
-	/// this returns false and vanilla runs unchanged.
+	/// The scan looks for an adjacent hostile pawn and for fire. The adjacent cells are a subset of
+	/// the region scan behind <c>Pawn_MindState.anyCloseHostilesRecently</c>, so an up-to-date false
+	/// value proves the pawn branch cannot fire; fire is checked directly on the map's thing lister.
+	/// When either is non-empty this returns false and vanilla runs unchanged.
 	/// </remarks>
 	/// <seealso cref="YaOptSettings.OptWaitAutoAttackShortCircuit"/>
 	/// <seealso cref="HostileTargetPresence"/>
@@ -45,7 +45,10 @@ namespace YaOpt.Helpers
 			if (!(violent | firefighting))
 				return false;
 
-			if (!HostileTargetPresence.NoHostileTargets(pawn))
+			// anyCloseHostilesRecently is a 45-50 cell check refreshed every 100 ticks. When it is
+			// false there is no hostile in the adjacent 9 cells. NotifyDamaged forces the flag on a
+			// hostile melee hit, so the stale window cannot delay a counterattack.
+			if (pawn.mindState != null && pawn.mindState.anyCloseHostilesRecently)
 				return false;
 			if (!HostileTargetPresence.NoFire(pawn.Map))
 				return false;
@@ -54,6 +57,34 @@ namespace YaOpt.Helpers
 			// rest of the method is skipped.
 			driver.collideWithPawns = false;
 			return true;
+		}
+
+		/// <summary>
+		/// Marks the pawn as having a close hostile when it takes a non-ranged hit from a hostile.
+		/// </summary>
+		/// <remarks>
+		/// The refresh in <c>Pawn_MindState.MindStateTickInterval</c> only runs every 100 ticks. Without
+		/// this hook an idle non-drafted pawn could skip the 9-cell scan for up to that long after a
+		/// new melee attacker lands its first hit. Writing the flag makes the next wait tick run the
+		/// vanilla scan, so retaliation returns to the normal driver cadence. Ranged hits are ignored
+		/// because the 9-cell scan only melee-attacks.
+		/// </remarks>
+		internal static void NotifyDamaged(Pawn_MindState mindState, DamageInfo dinfo)
+		{
+			if (mindState == null)
+				return;
+
+			var pawn = mindState.pawn;
+			if (pawn == null || pawn.Faction != Faction.OfPlayer)
+				return;
+			if (mindState.anyCloseHostilesRecently || dinfo.Def.isRanged)
+				return;
+
+			var instigator = dinfo.Instigator;
+			if (instigator == null || !pawn.HostileTo(instigator))
+				return;
+
+			mindState.anyCloseHostilesRecently = true;
 		}
 	}
 }
