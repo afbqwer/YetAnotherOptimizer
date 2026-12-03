@@ -96,6 +96,12 @@ namespace YaOpt.Helpers
 			if (table != null)
 				Array.Clear(table, 0, table.Length);
 			ResetPatherTickState();
+			ResetPatherDetails();
+		}
+
+		internal static bool InPatherTick()
+		{
+			return _patherRootDepth > 0;
 		}
 
 		// Void, one int argument: safe to insert immediately before a call whose own arguments
@@ -269,6 +275,7 @@ namespace YaOpt.Helpers
 				perPawnTick.ToString("F2") + " us/pawn-tick, " +
 				collisionsPerPawnTick.ToString("F2") + " collisions/pawn-tick, " +
 				requestsPerPawnTick.ToString("F3") + " requests/pawn-tick");
+			AppendPatherDetails(sb, pawnCount);
 		}
 
 		private static void AppendPatherRow(StringBuilder sb, string name, Ledger ledger)
@@ -292,14 +299,23 @@ namespace YaOpt.Helpers
 			AiTickProbe.EnterPatherTickFrame();
 			AiTickProbe.Begin(out __state, AiProbeBucket.PatherTick);
 			__state.Shape = __instance.Moving ? (byte)1 : (byte)0;
+			// Snapshot the job before the body runs: PatherArrived/Failed can start a new job
+			// before the postfix reads it. Pawn.CurJobDef is a two-property chain, but this is
+			// outside the timed region only in the sense that End() excludes the prefix; the
+			// prefix itself is inside inclusive. It is a few ns on a 300 ns frame.
+			var pawn = __instance.pawn;
+			var job = pawn != null ? pawn.CurJob : null;
+			__state.JobDefIndex = job != null && job.def != null ? job.def.index : -1;
 		}
 
-		static void Postfix(AiTickProbe.Frame __state)
+		static void Postfix(Pawn_PathFollower __instance, AiTickProbe.Frame __state)
 		{
 			if (!AiTickProbe.IsOpen(__state))
 				return;
-			AiTickProbe.End(AiProbeBucket.PatherTick, __state);
+			var inclusive = AiTickProbe.End(AiProbeBucket.PatherTick, __state);
 			AiTickProbe.ExitPatherTickFrame();
+			AiTickProbe.RecordPatherEntry(__instance.pawn, __state.JobDefIndex, __state.Shape,
+				AiTickProbe.LastSelf(), inclusive);
 		}
 	}
 
@@ -401,8 +417,18 @@ namespace YaOpt.Helpers
 			AiTickProbe.Begin(out __state, AiProbeBucket.PatherGetPath);
 		}
 
-		static void Postfix(AiTickProbe.Frame __state)
+		// TryGetPath is polled every tick. Only a ready result is a completed request; counting
+		// every call would make "pending" proportional to path length instead of request latency.
+		static void Postfix(PathRequest __instance, bool __result, PawnPath outPath, AiTickProbe.Frame __state)
 		{
+			if (!__result)
+				AiTickProbe.RecordPatherRequest(PatherRequestOutcome.Pending);
+			else if (!__instance.Found.HasValue || __instance.Found.Value)
+				AiTickProbe.RecordPatherRequest(outPath != null && outPath.Found
+					? PatherRequestOutcome.ReadyFound : PatherRequestOutcome.InvalidPath);
+			else
+				AiTickProbe.RecordPatherRequest(PatherRequestOutcome.ReadyFailed);
+
 			if (!AiTickProbe.IsOpen(__state))
 				return;
 			AiTickProbe.End(AiProbeBucket.PatherGetPath, __state);

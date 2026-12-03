@@ -210,6 +210,8 @@ namespace YaOpt.Helpers
 				var frameMs = _frameTicks / _perMs;
 				sb.AppendLine("[YaOpt-Probe] ===== window " + WindowTicks + " ticks | " + mapCount +
 					" maps | " + pawnCount + " pawns =====");
+				sb.AppendLine("[YaOpt-Probe] CONFIG: OptMoveSpeedStatCache=" +
+					(YaOptGlobal.Settings?.OptMoveSpeedStatCache?.Enabled == true ? "on" : "off"));
 				sb.AppendLine("[YaOpt-Probe] FRAME: " + Ms(_frameTicks) + " ms = " +
 					(frameMs / WindowTicks).ToString("F3") + " ms/tick" +
 					" | max " + Ms(_frameMax) + " ms at tick " + _frameMaxAt);
