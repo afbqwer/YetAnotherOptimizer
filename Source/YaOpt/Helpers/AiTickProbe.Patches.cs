@@ -131,9 +131,46 @@ namespace YaOpt.Helpers
 			// inner steps of the same decision and would inflate the count.
 			var entry = bucket == AiProbeBucket.ThingCheck || bucket == AiProbeBucket.CellCheck ||
 				bucket == AiProbeBucket.NonScan;
-			var offer = bucket == AiProbeBucket.ThingJob || bucket == AiProbeBucket.CellJob ||
-				bucket == AiProbeBucket.NonScan;
-			AiTickProbe.RecordGiver(__state.GiverIndex, AiTickProbe.LastSelf(), entry, offer);
+			// The actual non-null Job result is recorded by Probe_WorkGiverJobResults. A JobOnThing
+			// call that returns null is a rejected candidate, not an offer.
+			AiTickProbe.RecordGiver(__state.GiverIndex, AiTickProbe.LastSelf(), entry);
+		}
+	}
+
+	// Keep the result parameter typed as Job: one unified postfix cannot declare Job __result for
+	// the bool-returning HasJobOnThing methods. This second pass only counts results and does not
+	// open another timing frame.
+	[HarmonyPatch]
+	internal static class Probe_WorkGiverJobResults
+	{
+		static IEnumerable<MethodBase> TargetMethods()
+		{
+			var names = new[]
+			{
+				nameof(WorkGiver.NonScanJob),
+				nameof(WorkGiver_Scanner.JobOnThing),
+				nameof(WorkGiver_Scanner.JobOnCell)
+			};
+			yield return AccessTools.Method(typeof(WorkGiver), names[0]);
+			yield return AccessTools.Method(typeof(WorkGiver_Scanner), names[1]);
+			yield return AccessTools.Method(typeof(WorkGiver_Scanner), names[2]);
+
+			foreach (var type in typeof(WorkGiver).AllSubclasses())
+			{
+				for (var i = 0; i < names.Length; i++)
+				{
+					var method = AccessTools.DeclaredMethod(type, names[i]);
+					if (method != null && method.DeclaringType == type)
+						yield return method;
+				}
+			}
+		}
+
+		static void Postfix(object __instance, Job __result)
+		{
+			if (__result == null || __instance is not WorkGiver giver || giver.def == null)
+				return;
+			AiTickProbe.RecordGiverJobResult(giver.def.index);
 		}
 	}
 
@@ -186,7 +223,7 @@ namespace YaOpt.Helpers
 			if (!AiTickProbe.IsOpen(__state))
 				return;
 			AiTickProbe.End(AiProbeBucket.GiverUsable, __state);
-			AiTickProbe.RecordGiver(__state.GiverIndex, AiTickProbe.LastSelf(), false, false);
+			AiTickProbe.RecordGiver(__state.GiverIndex, AiTickProbe.LastSelf(), false);
 		}
 	}
 

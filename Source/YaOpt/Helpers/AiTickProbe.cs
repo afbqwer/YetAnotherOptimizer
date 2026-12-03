@@ -1302,7 +1302,7 @@ namespace YaOpt.Helpers
 			}
 		}
 
-		internal static void RecordGiver(int index, long self, bool entry, bool offer)
+		internal static void RecordGiver(int index, long self, bool entry)
 		{
 			if (index < 0)
 				return;
@@ -1312,7 +1312,17 @@ namespace YaOpt.Helpers
 			givers[index].Self += self;
 			if (entry)
 				givers[index].Calls++;
-			if (offer)
+		}
+
+		internal static void RecordGiverJobResult(int index)
+		{
+			// Float-menu validation can also call JobOnThing outside an AI decision. Only count
+			// results produced while a probe frame (normally JobGiver_Work or one of its giver
+			// frames) is open.
+			if (_depth == 0 || index < 0)
+				return;
+			var givers = Givers();
+			if (index < givers.Length)
 				givers[index].Offers++;
 		}
 

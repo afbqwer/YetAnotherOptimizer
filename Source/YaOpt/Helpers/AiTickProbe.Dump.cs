@@ -1047,7 +1047,7 @@ namespace YaOpt.Helpers
 			rows.Sort((a, b) => Total(b, givers).CompareTo(Total(a, givers)));
 			sb.AppendLine("[YaOpt-Probe] TOP GIVERS (self + search + enum, top 15):");
 			sb.AppendLine("[YaOpt-Probe]   " + "giver".PadRight(34) + "   self    search     enum" +
-				"   calls  offers   total");
+				"   calls   jobOK   total");
 			for (var i = 0; i < rows.Count && i < 15; i++)
 			{
 				var row = givers[rows[i]];
@@ -1109,7 +1109,7 @@ namespace YaOpt.Helpers
 				return;
 			rows.Sort((a, b) => scans[b].CompareTo(scans[a]));
 			sb.AppendLine("[YaOpt-Probe] WORK SCAN BY WORKTYPE (all givers of the type summed):");
-			sb.AppendLine("[YaOpt-Probe]   " + "worktype".PadRight(26) + "   scans  offers  offer%"
+			sb.AppendLine("[YaOpt-Probe]   " + "worktype".PadRight(26) + "   scans   jobOK  jobOK%"
 				+ "      self    search      enum");
 			for (var i = 0; i < rows.Count && i < 12; i++)
 			{

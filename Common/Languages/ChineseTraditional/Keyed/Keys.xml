@@ -251,6 +251,10 @@
 	<YaOpt.Setting.Option.GrowerScanThrottle>種植掃描節流</YaOpt.Setting.Option.GrowerScanThrottle>
 	<YaOpt.Setting.Option.GrowerScanThrottle.Desc>生長區或種植建築在一次掃描確認沒有工作後，會在短時間內被跳過，而不是被每個農民每次思考都重新檢查一遍。收穫窗口根據作物成長度推算，絕不會晚於成熟；下方的播種窗口則是獨立的固定延遲。所有窗口上限為一遊戲分鐘，技能不足的農民無法延長窗口，強制工作會立即清除節流。較長的播種窗口會讓補種成批進行，從而讓下一批作物成熟相位對齊、收穫更成批，但空位會保持更久。</YaOpt.Setting.Option.GrowerScanThrottle.Desc>
 	<YaOpt.Setting.Option.GrowerScanThrottle.SowTicks>播種窗口：{0} 刻</YaOpt.Setting.Option.GrowerScanThrottle.SowTicks>
+	<YaOpt.Setting.Option.VqeReactivateDroneGlobalSearch>VQE 無人機重啟全域搜尋</YaOpt.Setting.Option.VqeReactivateDroneGlobalSearch>
+	<YaOpt.Setting.Option.VqeReactivateDroneGlobalSearch.Desc>只改變 Vanilla Quests Expanded - Drone Factory 的重啟無人機 giver 在自動工作掃描中的路徑：直接使用 mod 自己的待機倉列表，而不是先搜尋附近區域的所有人造建築。強制與緊急優先任務保持原樣，可達性、預留、禁止、陣營和重啟標記檢查仍正常執行。</YaOpt.Setting.Option.VqeReactivateDroneGlobalSearch.Desc>
+	<YaOpt.Setting.Option.ExosuitGantryGlobalSearch>Exosuit 整備架全域搜尋</YaOpt.Setting.Option.ExosuitGantryGlobalSearch>
+	<YaOpt.Setting.Option.ExosuitGantryGlobalSearch.Desc>只改變 Exosuit 的模組安裝/卸載與整備架維修 giver 在自動工作掃描中的路徑：直接使用 mod 自己的整備架列表，而不是先搜尋附近區域的所有人造建築。強制與緊急優先任務保持原樣，模組請求、維修、彈藥、可達性和預留檢查仍正常執行。</YaOpt.Setting.Option.ExosuitGantryGlobalSearch.Desc>
 	<YaOpt.Setting.Option.TempTerrainPrune>臨時地形剪枝</YaOpt.Setting.Option.TempTerrainPrune>
 	<YaOpt.Setting.Option.TempTerrainPrune.Desc>當地形不可結冰時，跳過該格的水面結冰處理。原版會先讀取溫度和房間，再檢查地形是否可結冰；對大多數陸地格來說，此檢查避免了這部分工作，可結冰的格子仍走原版邏輯。僅在關閉「臨時地形合併」時顯示。</YaOpt.Setting.Option.TempTerrainPrune.Desc>
 	<YaOpt.Setting.Option.TempTerrainMerge>臨時地形合併</YaOpt.Setting.Option.TempTerrainMerge>

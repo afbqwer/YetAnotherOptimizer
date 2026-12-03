@@ -1302,6 +1302,47 @@ namespace YaOpt
 		private int _growerSowThrottleTicks = SettingDefaults.GrowerScanThrottle.SowTicks;
 
 		/// <summary>
+		/// Makes VQE's drone-reactivation giver use its own global standby-building list in the
+		/// automatic work scan instead of first searching every artificial building in nearby regions.
+		/// </summary>
+		/// <remarks>
+		/// Only <c>WorkGiver_Scanner.Prioritized</c> is changed for the exact mod giver type. Vanilla
+		/// still performs the reachability, reservation, forbidden, faction and designation checks.
+		/// Forced and emergency targeted work does not read this property.
+		/// </remarks>
+		/// <seealso cref="Patches.Compatibility.DroneFactory.DroneFactory_ReactivateDrone_GlobalSearch"/>
+		public OptimizationOption OptVqeReactivateDroneGlobalSearch { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.VqeReactivateDroneGlobalSearch",
+			Desc = "YaOpt.Setting.Option.VqeReactivateDroneGlobalSearch.Desc",
+			Category = OptimizationCategory.Tps,
+			SubCategory = "Gameplay",
+			FuncShow = (_) => YaOptGlobal.HasType(
+				"VanillaQuestsExpandedDroneFactory.WorkGiver_ReactivateDrone")
+		};
+
+		/// <summary>
+		/// Makes Exosuit's module and repair-at-gantry givers use their own global maintenance-bay
+		/// list in the automatic work scan instead of first searching every artificial building in
+		/// nearby regions.
+		/// </summary>
+		/// <remarks>
+		/// The exact two mod giver types are gated in the postfix because they currently inherit the
+		/// patched getter from <c>WorkGiver_Scanner</c>. All original bay-state, ammunition,
+		/// reachability and reservation checks remain intact.
+		/// </remarks>
+		/// <seealso cref="Patches.Compatibility.Exosuit.Exosuit_GantryWork_GlobalSearch"/>
+		public OptimizationOption OptExosuitGantryGlobalSearch { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.ExosuitGantryGlobalSearch",
+			Desc = "YaOpt.Setting.Option.ExosuitGantryGlobalSearch.Desc",
+			Category = OptimizationCategory.Tps,
+			SubCategory = "Gameplay",
+			FuncShow = (_) => YaOptGlobal.HasType("Exosuit.WorkGiver_ModuleAtGantry") ||
+				YaOptGlobal.HasType("Exosuit.WorkGiver_RepairAtGantry")
+		};
+
+		/// <summary>
 		/// Indexes <see cref="DrugPolicy"/> entry lookups and reuses the scheduled-drug job givers'
 		/// priorities within one tick.
 		/// </summary>
