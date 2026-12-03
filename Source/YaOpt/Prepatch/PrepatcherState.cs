@@ -137,6 +137,13 @@ namespace YaOpt.Prepatch
 		internal static bool DriverConditionCadenceActive;
 
 		/// <summary>
+		/// True when the per-bed rest effectiveness field is injected and the option is enabled. The
+		/// bed effects patch checks this in <c>Prepare</c>, because calling an uninjected
+		/// <c>extern</c> accessor would throw.
+		/// </summary>
+		internal static bool BedRestStatActive;
+
+		/// <summary>
 		/// True when the per-node material preparation stamp was injected. The render patches check
 		/// this in <c>Prepare</c> because calling an uninjected <c>extern</c> accessor would throw.
 		/// </summary>
@@ -172,6 +179,8 @@ namespace YaOpt.Prepatch
 		private static bool _warnedSleepWakeInactive;
 
 		private static bool _warnedDriverConditionCadenceInactive;
+
+		private static bool _warnedBedRestStatInactive;
 
 		private static bool _warnedPreparedMaterialInactive;
 
@@ -280,6 +289,7 @@ namespace YaOpt.Prepatch
 				ToilGuardActive = false;
 				SleepWakeActive = false;
 				DriverConditionCadenceActive = false;
+				BedRestStatActive = false;
 				PreparedMaterialActive = false;
 				CorpseRenderActive = false;
 				ThingCompTickActive = false;
@@ -389,6 +399,15 @@ namespace YaOpt.Prepatch
 			{
 				_warnedDriverConditionCadenceInactive = true;
 				YaOptMod.Warning("The driver condition cadence is enabled but stayed inactive: its per-driver field was not injected.");
+			}
+
+			BedRestStatActive = settings.OptBedRestStatCache.Enabled &&
+				HasInjectedAccessorField(nameof(PrepatcherFields.BedRestStat), typeof(Building_Bed)) &&
+				HasInjectedField(typeof(Building_Bed), typeof(BedRestStatCache.State));
+			if (settings.OptBedRestStatCache.Enabled && !BedRestStatActive && !_warnedBedRestStatInactive)
+			{
+				_warnedBedRestStatInactive = true;
+				YaOptMod.Warning("The bed rest effectiveness cache is enabled but stayed inactive: its per-bed field was not injected.");
 			}
 
 			PreparedMaterialActive = settings.OptParallelMaterialUpdate.Enabled &&

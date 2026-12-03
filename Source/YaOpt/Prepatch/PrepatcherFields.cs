@@ -62,6 +62,14 @@ namespace YaOpt.Prepatch
 		public static extern ref DriverConditionCadence.State DriverCondCadence(this JobDriver target);
 
 		/// <summary>
+		/// Cached rest effectiveness for <see cref="BedRestStatCache"/>. A zero
+		/// <c>ValidUntilTick</c> means "never computed", which is always older than the current tick,
+		/// so no initializer is needed.
+		/// </summary>
+		[PrepatcherField]
+		public static extern ref BedRestStatCache.State BedRestStat(this Building_Bed target);
+
+		/// <summary>
 		/// Draw parameters used by the parallel material preparation, so the draw phase can tell
 		/// whether this node's block was filled for the current request.
 		/// </summary>

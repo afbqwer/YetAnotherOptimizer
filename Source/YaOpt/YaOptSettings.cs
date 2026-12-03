@@ -744,10 +744,51 @@ namespace YaOpt
 		};
 
 		/// <summary>
+		/// Skips <c>Pawn_PathFollower.PatherTick</c> for pawns that are lying down and not moving.
+		/// </summary>
+		/// <remarks>
+		/// A pawn that is not moving cannot advance a path or arrive, so the whole tick reduces to
+		/// the own-cell collision sweep, the cached next-cell flag and clearing <c>lastBlocker</c>.
+		/// The sweep only reports a hit for a hostile pawn or for a pawn whose job asks for space,
+		/// and overlap prevention is the moving pawn's job, so sleeping colonists and animals stop
+		/// paying for a check that the probe measures at a 0.0% hit rate. The cached flag is only
+		/// read behind a <c>Moving</c> test, so leaving it untouched cannot be observed.
+		/// </remarks>
+		/// <seealso cref="Patches.Verse_AI_Pawn_PathFollower_PatherTick"/>
+		/// <seealso cref="Helpers.LyingPatherSkip"/>
+		public OptimizationOption OptLyingPatherSkip { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.LyingPatherSkip",
+			Desc = "YaOpt.Setting.Option.LyingPatherSkip.Desc",
+			Category = OptimizationCategory.Tps,
+			SubCategory = "Gameplay"
+		};
+
+		/// <summary>
+		/// Caches <see cref="StatDefOf.BedRestEffectiveness"/> per bed instead of re-probing the
+		/// temporary stat cache on every sleeping pawn's every tick.
+		/// </summary>
+		/// <remarks>
+		/// The value is a function of the bed's <c>statBases</c> entry and its quality factor, both
+		/// fixed once it spawns. Vanilla adds only <c>StatPart_Quality</c>. The window is roughly
+		/// four seconds, so a mod that appends a time-varying <c>StatPart</c> still refreshes.
+		/// </remarks>
+		/// <seealso cref="Patches.RimWorld_Toils_LayDown_ApplyBedRelatedEffects"/>
+		/// <seealso cref="Helpers.BedRestStatCache"/>
+		public OptimizationOption OptBedRestStatCache { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.BedRestStatCache",
+			Desc = "YaOpt.Setting.Option.BedRestStatCache.Desc",
+			Category = OptimizationCategory.Tps,
+			SubCategory = "Gameplay"
+		};
+
+		/// <summary>
 		/// Skips the 9-cell auto-attack scan in <see cref="Verse.AI.JobDriver_Wait"/> when
 		/// <c>Pawn_MindState.anyCloseHostilesRecently</c> is false, the map has no fire, and the pawn
 		/// is neither drafted nor in a mental state.
 		/// </summary>
+
 		/// <remarks>
 		/// <c>CheckForAutoAttack</c> looks for exactly two things: an adjacent hostile pawn and a
 		/// fire. The adjacent cells are a subset of the region scan that sets
