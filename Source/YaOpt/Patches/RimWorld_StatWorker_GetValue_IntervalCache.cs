@@ -82,6 +82,18 @@ namespace YaOpt.Patches
 				   settings.OptWorkSpeedStatCache.Enabled;
 		}
 
+		/// <remarks>
+		/// <para>
+		/// This prefix only fills in an interval the caller left unset; it never skips the original
+		/// body.
+		/// </para>
+		/// <para>
+		/// It runs at <see cref="Priority.First"/> so the interval acts as a default: a foreign prefix
+		/// that deliberately overwrites the argument still runs after it and wins. Running last would
+		/// silently override another mod's choice.
+		/// </para>
+		/// </remarks>
+		[HarmonyPriority(Priority.First)]
 		static void Prefix(StatDef ___stat, Thing thing, ref int cacheStaleAfterTicks)
 		{
 			var settings = YaOptGlobal.Settings;

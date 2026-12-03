@@ -79,7 +79,7 @@ namespace YaOpt.Helpers
 				return;
 
 			var pawn = mindState.pawn;
-			if (pawn == null || mindState.anyCloseHostilesRecently || dinfo.Def.isRanged)
+			if (pawn == null || mindState.anyCloseHostilesRecently || dinfo.Def == null || dinfo.Def.isRanged)
 				return;
 
 			var instigator = dinfo.Instigator;

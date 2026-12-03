@@ -11,8 +11,10 @@ namespace YaOpt.Patches
 	/// </summary>
 	/// <remarks>
 	/// The three assignments after construction are copied verbatim from <c>Job.MakeDriver</c>. When
-	/// no public parameterless constructor exists the prefix returns true and vanilla runs, which
-	/// keeps any resulting exception identical to unpatched behaviour. The probe patches the same
+	/// no public parameterless constructor exists the prefix returns true and vanilla runs, so the
+	/// missing-constructor error stays identical to unpatched behaviour. A constructor that itself
+	/// throws propagates its own exception because the compiled delegate calls it directly, rather
+	/// than <c>Activator</c>'s <c>TargetInvocationException</c> wrapper. The probe patches the same
 	/// method with the default priority, so this prefix runs last and its timing still records the
 	/// shorter call.
 	/// </remarks>

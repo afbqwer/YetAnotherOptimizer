@@ -43,6 +43,12 @@ namespace YaOpt.Helpers
 
 		internal static bool TryGetBlocksSleeping(HediffSet set, out bool value)
 		{
+			if (set == null)
+			{
+				value = false;
+				return false;
+			}
+
 			var cached = set.SleepWakeState().BlocksSleeping;
 			switch (cached)
 			{
@@ -60,6 +66,8 @@ namespace YaOpt.Helpers
 
 		internal static void StoreBlocksSleeping(HediffSet set, bool value)
 		{
+			if (set == null)
+				return;
 			set.SleepWakeState().BlocksSleeping = value ? Yes : No;
 		}
 

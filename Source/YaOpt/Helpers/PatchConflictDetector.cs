@@ -44,6 +44,12 @@ namespace YaOpt.Helpers
 			CheckGravshipJobFastExit();
 			CheckOxygenJobFastExit();
 			CheckShamblerStateCache();
+			CheckWaitAutoAttackShortCircuit();
+			CheckEnemyPresenceShortCircuit();
+			CheckSkipMaintainPosture();
+			CheckSleepHediffCache();
+			CheckMakeDriverFactory();
+			CheckWorkSpeedStatCache();
 			CheckRegionQueryFast();
 			CheckRegionProcessorDistFilter();
 			CheckRegionProcessorPriorityDistFilter();
@@ -288,6 +294,98 @@ namespace YaOpt.Helpers
 
 			Check(nameof(YaOptSettings.OptShamblerStateCache), includeAll: true,
 				AccessTools.PropertyGetter(typeof(Pawn), nameof(Pawn.IsShambler)));
+		}
+
+		/// <summary>
+		/// The wait prefix returns false at <see cref="Priority.Low"/> when it skips the 9-cell scan,
+		/// which also skips every foreign prefix ordered after it and the original body.
+		/// </summary>
+		private static void CheckWaitAutoAttackShortCircuit()
+		{
+			var reasons = new List<string>();
+			var target = AccessTools.Method(typeof(JobDriver_Wait), nameof(JobDriver_Wait.CheckForAutoAttack));
+			if (target == null)
+				reasons.Add("目标方法缺失：" + nameof(YaOptSettings.OptWaitAutoAttackShortCircuit));
+			else
+				PatchConflictGuard.CollectForeignSkippedByPrefix(target, Priority.Low, reasons);
+
+			if (reasons.Count > 0)
+				CompatibilityDefines.PatchConflict(nameof(YaOptSettings.OptWaitAutoAttackShortCircuit), reasons);
+		}
+
+		/// <summary>
+		/// The transpiler rewrites the <c>EnemiesAreNearby</c> call site, so a foreign transpiler that
+		/// anchors the same call would fight over it. Prefixes and postfixes still compose and are not
+		/// treated as conflicts.
+		/// </summary>
+		private static void CheckEnemyPresenceShortCircuit()
+		{
+			var reasons = new List<string>();
+			var target = AccessTools.Method(typeof(Pawn_MindState), nameof(Pawn_MindState.MindStateTickInterval));
+			if (target == null)
+				reasons.Add("目标方法缺失：" + nameof(YaOptSettings.OptEnemyPresenceShortCircuit));
+			else
+				PatchConflictGuard.CollectForeignTranspilers(target, reasons);
+
+			if (reasons.Count > 0)
+				CompatibilityDefines.PatchConflict(nameof(YaOptSettings.OptEnemyPresenceShortCircuit), reasons);
+		}
+
+		/// <summary>
+		/// The transpiler swaps the <c>pather.Moving</c> read, so a foreign transpiler on the job
+		/// tracker or a short-circuiting prefix would fight over the same body.
+		/// </summary>
+		private static void CheckSkipMaintainPosture()
+		{
+			Check(nameof(YaOptSettings.OptSkipMaintainPosture), includeAll: false,
+				AccessTools.Method(typeof(Pawn_JobTracker), nameof(Pawn_JobTracker.EndCurrentJob)));
+		}
+
+		/// <summary>
+		/// The sleep cache replays a skipped original, so a foreign postfix already ran once while the
+		/// value was produced and would run again on every replay. Every foreign patch type conflicts.
+		/// </summary>
+		private static void CheckSleepHediffCache()
+		{
+			Check(nameof(YaOptSettings.OptSleepHediffCache), includeAll: true,
+				AccessTools.Method(typeof(HediffSet), nameof(HediffSet.HasHediffBlocksSleeping)),
+				AccessTools.PropertyGetter(typeof(Pawn), nameof(Pawn.Deathresting)));
+		}
+
+		/// <summary>
+		/// The factory prefix returns false at <see cref="Priority.Low"/> on a cache hit, which skips
+		/// the original body and every foreign transpiler or later prefix on <c>Job.MakeDriver</c>.
+		/// </summary>
+		private static void CheckMakeDriverFactory()
+		{
+			var reasons = new List<string>();
+			var target = AccessTools.Method(typeof(Job), nameof(Job.MakeDriver));
+			if (target == null)
+				reasons.Add("目标方法缺失：" + nameof(YaOptSettings.OptMakeDriverFactory));
+			else
+				PatchConflictGuard.CollectForeignSkippedByPrefix(target, Priority.Low, reasons);
+
+			if (reasons.Count > 0)
+				CompatibilityDefines.PatchConflict(nameof(YaOptSettings.OptMakeDriverFactory), reasons);
+		}
+
+		/// <summary>
+		/// The interval prefix keeps running the original body, but it mutates the stat def's
+		/// cacheability and competes over the call arguments. A transpiler-only check flags the
+		/// incompatible case without letting harmless instrumentation prefixes disable the option.
+		/// </summary>
+		private static void CheckWorkSpeedStatCache()
+		{
+			var reasons = new List<string>();
+			var target = AccessTools.Method(typeof(StatWorker), nameof(StatWorker.GetValue),
+				new[] { typeof(Thing), typeof(bool), typeof(int) });
+			if (target == null)
+				reasons.Add("目标方法缺失：" + nameof(YaOptSettings.OptWorkSpeedStatCache));
+			else
+				PatchConflictGuard.CollectForeignTranspilers(target, reasons);
+
+			if (reasons.Count > 0)
+				CompatibilityDefines.PatchConflict(nameof(YaOptSettings.OptWorkSpeedStatCache), reasons);
 		}
 
 		/// <summary>
