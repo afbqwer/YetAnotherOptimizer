@@ -150,6 +150,14 @@ namespace YaOpt.Helpers
 			if (def.modContentPack == null || !def.modContentPack.IsCoreMod)
 				return Mathf.Clamp(rate, ModMinK, ModMaxK);
 
+			// TryActuallyStartNextToil can end the job and clear its toils before this postfix
+			// unwinds. The driver then still holds the old job, and a job instance that was returned
+			// to the pool can be reused for the new current job, so pawn.CurJob == job can be true
+			// again while curToilIndex is past the now empty toils list. HaveCurToil checks the job
+			// identity and the index bounds without CurToil's error log.
+			if (!driver.HaveCurToil)
+				return 1;
+
 			var toil = driver.CurToil;
 			if (toil == null)
 				return 1;
