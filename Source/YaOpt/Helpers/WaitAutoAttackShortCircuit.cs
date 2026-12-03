@@ -11,8 +11,9 @@ namespace YaOpt.Helpers
 	/// <remarks>
 	/// The scan looks for an adjacent hostile pawn and for fire. The adjacent cells are a subset of
 	/// the region scan behind <c>Pawn_MindState.anyCloseHostilesRecently</c>, so an up-to-date false
-	/// value proves the pawn branch cannot fire; fire is checked directly on the map's thing lister.
-	/// When either is non-empty this returns false and vanilla runs unchanged.
+	/// value proves the pawn branch cannot fire. The fire branch only exists for player-faction
+	/// tool users, so every other pawn only needs the hostile check. When either can fire this
+	/// returns false and vanilla runs unchanged.
 	/// </remarks>
 	/// <seealso cref="YaOptSettings.OptWaitAutoAttackShortCircuit"/>
 	/// <seealso cref="HostileTargetPresence"/>
@@ -21,7 +22,7 @@ namespace YaOpt.Helpers
 		internal static bool ShouldSkip(JobDriver_Wait driver)
 		{
 			var pawn = driver?.pawn;
-			if (pawn == null || pawn.Faction != Faction.OfPlayer)
+			if (pawn == null)
 				return false;
 
 			// Drafted pawns use the ranged branch; mental states can force hostility. Both keep the
@@ -41,7 +42,8 @@ namespace YaOpt.Helpers
 				return false;
 
 			var violent = !pawn.WorkTagIsDisabled(WorkTags.Violent);
-			var firefighting = pawn.RaceProps.ToolUser && !pawn.WorkTagIsDisabled(WorkTags.Firefighting);
+			var firefighting = pawn.RaceProps.ToolUser && pawn.Faction == Faction.OfPlayer &&
+				!pawn.WorkTagIsDisabled(WorkTags.Firefighting);
 			if (!(violent | firefighting))
 				return false;
 
@@ -50,7 +52,9 @@ namespace YaOpt.Helpers
 			// hostile melee hit, so the stale window cannot delay a counterattack.
 			if (pawn.mindState != null && pawn.mindState.anyCloseHostilesRecently)
 				return false;
-			if (!HostileTargetPresence.NoFire(pawn.Map))
+			// The fire branch only runs for player-faction tool users; for animals and enemies the
+			// fire check is dead weight.
+			if (firefighting && !HostileTargetPresence.NoFire(pawn.Map))
 				return false;
 
 			// Vanilla clears this right after the guards; keep the driver state identical while the
@@ -75,9 +79,7 @@ namespace YaOpt.Helpers
 				return;
 
 			var pawn = mindState.pawn;
-			if (pawn == null || pawn.Faction != Faction.OfPlayer)
-				return;
-			if (mindState.anyCloseHostilesRecently || dinfo.Def.isRanged)
+			if (pawn == null || mindState.anyCloseHostilesRecently || dinfo.Def.isRanged)
 				return;
 
 			var instigator = dinfo.Instigator;

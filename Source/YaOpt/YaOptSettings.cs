@@ -751,8 +751,9 @@ namespace YaOpt
 		/// <remarks>
 		/// <c>CheckForAutoAttack</c> looks for exactly two things: an adjacent hostile pawn and a
 		/// fire. The adjacent cells are a subset of the region scan that sets
-		/// <c>anyCloseHostilesRecently</c>, so a false value rules out the pawn branch; fire is
-		/// checked directly. The flag refreshes every 100 ticks, so a newly arrived enemy could be
+		/// <c>anyCloseHostilesRecently</c>, so a false value rules out the pawn branch. Fire is only
+		/// checked for player-faction tool users, because that is the only case where vanilla's fire
+		/// branch can run. The flag refreshes every 100 ticks, so a newly arrived enemy could be
 		/// missed for up to one refresh; a hostile melee hit forces the flag so the next wait tick
 		/// counterattacks instead of waiting for it. Any close hostile (or fire) makes this option fall
 		/// back to the vanilla path, so drafted combat and firefighting are never affected.

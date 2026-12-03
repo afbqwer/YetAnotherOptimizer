@@ -7,8 +7,7 @@ using YaOpt.Helpers;
 namespace YaOpt.Patches
 {
 	/// <summary>
-	/// Forces <c>Pawn_MindState.anyCloseHostilesRecently</c> when a player pawn takes a hostile
-	/// melee hit.
+	/// Forces <c>Pawn_MindState.anyCloseHostilesRecently</c> when a pawn takes a hostile melee hit.
 	/// </summary>
 	/// <remarks>
 	/// The 100-tick refresh can otherwise leave the flag false right after a new attacker arrives,

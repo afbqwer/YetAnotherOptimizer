@@ -451,7 +451,7 @@
 	<YaOpt.Profiler.ExportDoneTruncated>已导出最新 {0}/{1} 帧（受体积上限限制）到 {2}</YaOpt.Profiler.ExportDoneTruncated>
 	<YaOpt.Profiler.ExportFailed>火焰图导出失败：{0}</YaOpt.Profiler.ExportFailed>
 	<YaOpt.Setting.Option.WaitAutoAttackShortCircuit>Wait 自动攻击短路</YaOpt.Setting.Option.WaitAutoAttackShortCircuit>
-	<YaOpt.Setting.Option.WaitAutoAttackShortCircuit.Desc>等待时若附近没有敌对目标（anyCloseHostilesRecently 为 false）且没有火焰，且 pawn 未被征召、未处于精神崩溃，则跳过 9 格自动攻击扫描。附近有敌人或火焰就回到原版路径。该标记每 100 tick 刷新一次，但被敌对近战命中时会立即置位，因此近战反击不会被刷新周期延误。</YaOpt.Setting.Option.WaitAutoAttackShortCircuit.Desc>
+	<YaOpt.Setting.Option.WaitAutoAttackShortCircuit.Desc>所有 pawn（含野生动物与敌对）等待时，若附近没有敌对目标（anyCloseHostilesRecently 为 false），且未被征召、未处于精神崩溃，则跳过 9 格自动攻击扫描；只有玩家阵营工具使用者才额外检查火焰。附近有敌人（或对应阵营有火）就回到原版路径。该标记每 100 tick 刷新一次，但被敌对近战命中时会立即置位，因此近战反击不会被刷新周期延误。</YaOpt.Setting.Option.WaitAutoAttackShortCircuit.Desc>
 	<YaOpt.Setting.Option.EnemyPresenceShortCircuit>敌情扫描半径判定</YaOpt.Setting.Option.EnemyPresenceShortCircuit>
 	<YaOpt.Setting.Option.EnemyPresenceShortCircuit.Desc>把 Pawn_MindState 每 100 tick 的区域敌人扫描换成攻击目标缓存上的半径判定（45–50 格）。保留原版 18/24 区域的滞回：上一轮为真时用更大半径。无阵营 pawn 与全局 PawnUtility.EnemiesAreNearby 仍走原版。墙与门不再阻挡判定，因此警觉度略高。</YaOpt.Setting.Option.EnemyPresenceShortCircuit.Desc>
 	<YaOpt.Setting.Option.SkipMaintainPosture>和平期跳过保持姿势 job</YaOpt.Setting.Option.SkipMaintainPosture>
