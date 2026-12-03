@@ -30,6 +30,10 @@
 	<YaOpt.Setting.Button.EnableAllTps>Enable All TPS Optimizations</YaOpt.Setting.Button.EnableAllTps>
 	<YaOpt.Setting.Button.DisableAllMisc>Disable All Misc Optimizations</YaOpt.Setting.Button.DisableAllMisc>
 	<YaOpt.Setting.Button.EnableAllMisc>Enable All Misc Optimizations</YaOpt.Setting.Button.EnableAllMisc>
+	<YaOpt.Setting.Button.ResetDefaults>Reset All To Defaults</YaOpt.Setting.Button.ResetDefaults>
+	<YaOpt.Setting.Button.ResetDefaultsFps>Reset FPS To Defaults</YaOpt.Setting.Button.ResetDefaultsFps>
+	<YaOpt.Setting.Button.ResetDefaultsTps>Reset TPS To Defaults</YaOpt.Setting.Button.ResetDefaultsTps>
+	<YaOpt.Setting.Button.ResetDefaultsMisc>Reset Misc To Defaults</YaOpt.Setting.Button.ResetDefaultsMisc>
 	<YaOpt.Setting.Category.Fps>FPS Optimizations</YaOpt.Setting.Category.Fps>
 	<YaOpt.Setting.Category.Tps>TPS Optimizations</YaOpt.Setting.Category.Tps>
 	<YaOpt.Setting.Category.Misc>Other Optimizations</YaOpt.Setting.Category.Misc>

@@ -215,43 +215,54 @@ namespace YaOpt.Settings
 			}
 
 			Rect drawRect;
-			string btnTextDisable;
-			string btnTextEnable;
+			string btnKeyEnable;
+			string btnKeyDisable;
+			string btnKeyReset;
 			OptimizationCategory category;
 			switch (_selectedTab)
 			{
 				case SettingsTab.Main:
-					btnTextDisable = "YaOpt.Setting.Button.DisableAll";
-					btnTextEnable = "YaOpt.Setting.Button.EnableAll";
+					btnKeyEnable = "YaOpt.Setting.Button.EnableAll";
+					btnKeyDisable = "YaOpt.Setting.Button.DisableAll";
+					btnKeyReset = "YaOpt.Setting.Button.ResetDefaults";
 					category = OptimizationCategory.Any;
 					break;
 				case SettingsTab.Fps:
-					btnTextDisable = "YaOpt.Setting.Button.DisableAllFps";
-					btnTextEnable = "YaOpt.Setting.Button.EnableAllFps";
+					btnKeyEnable = "YaOpt.Setting.Button.EnableAllFps";
+					btnKeyDisable = "YaOpt.Setting.Button.DisableAllFps";
+					btnKeyReset = "YaOpt.Setting.Button.ResetDefaultsFps";
 					category = OptimizationCategory.Fps;
 					break;
 				case SettingsTab.Tps:
-					btnTextDisable = "YaOpt.Setting.Button.DisableAllTps";
-					btnTextEnable = "YaOpt.Setting.Button.EnableAllTps";
+					btnKeyEnable = "YaOpt.Setting.Button.EnableAllTps";
+					btnKeyDisable = "YaOpt.Setting.Button.DisableAllTps";
+					btnKeyReset = "YaOpt.Setting.Button.ResetDefaultsTps";
 					category = OptimizationCategory.Tps;
 					break;
 				case SettingsTab.Misc:
-					btnTextDisable = "YaOpt.Setting.Button.DisableAllMisc";
-					btnTextEnable = "YaOpt.Setting.Button.EnableAllMisc";
+					btnKeyEnable = "YaOpt.Setting.Button.EnableAllMisc";
+					btnKeyDisable = "YaOpt.Setting.Button.DisableAllMisc";
+					btnKeyReset = "YaOpt.Setting.Button.ResetDefaultsMisc";
 					category = OptimizationCategory.Misc;
 					break;
 				default:
 					throw new ArgumentOutOfRangeException();
 			}
+			// The label has to name the action the click will take, so the direction is decided
+			// before the button is drawn and reused by the handler. Recomputing it inside the
+			// handler could disagree with the text if the frame in between changed an option.
+			var enableAll = ShouldBulkEnable(category);
+			var btnTextToggle = (enableAll ? btnKeyEnable : btnKeyDisable).Translate();
+			var btnTextReset = btnKeyReset.Translate();
 			rightRect.SplitHorizontally(rightRect.height - 35f, out rightRect, out drawRect);
-			if (Widgets.ButtonText(drawRect.ContractedBy(30, 2.5f), btnTextDisable.Translate()))
+			if (Widgets.ButtonText(drawRect.ContractedBy(30, 2.5f), btnTextToggle))
 			{
-				SetAllOption(false, category);
+				SetAllOption(enableAll, category);
 			}
 			rightRect.SplitHorizontally(rightRect.height - 35f, out rightRect, out drawRect);
-			if (Widgets.ButtonText(drawRect.ContractedBy(30, 2.5f), btnTextEnable.Translate()))
+			if (Widgets.ButtonText(drawRect.ContractedBy(30, 2.5f), btnTextReset))
 			{
-				SetAllOption(true, category);
+				ResetAllOption(category);
 			}
 
 			rightRect = rightRect.ContractedBy(10);
@@ -483,6 +494,64 @@ namespace YaOpt.Settings
 				default:
 					throw new ArgumentOutOfRangeException(nameof(category), category, null);
 			}
+		}
+
+		/// <summary>
+		/// Decides which way the single bulk button goes for a tab: a page where most options are
+		/// already on turns them all off, otherwise it turns them all on.
+		/// </summary>
+		/// <remarks>
+		/// Only the options a bulk action may touch are counted, so a diagnostics switch that both
+		/// actions skip cannot skew the ratio. A tie enables, which leaves the page fully on and
+		/// makes the next click flip it; an empty page therefore does nothing rather than disabling
+		/// something the player cannot see.
+		/// </remarks>
+		private bool ShouldBulkEnable(OptimizationCategory category)
+		{
+			const OptimizationFlags ignoredByBulk =
+				OptimizationFlags.IgnoreEnableAll | OptimizationFlags.IgnoreDisableAll;
+			var total = 0;
+			var enabled = 0;
+			var options = _settings.AllOptimizations;
+			for (var i = 0; i < options.Count; i++)
+			{
+				var option = options[i];
+				if ((option.Category & category) <= 0 || option.IsLockedOff)
+					continue;
+				if ((option.Flags & ignoredByBulk) == ignoredByBulk)
+					continue;
+				total++;
+				if (option.Enabled)
+					enabled++;
+			}
+			return enabled * 2 <= total;
+		}
+
+		/// <summary>
+		/// Puts every option of a tab back to its shipped default, including the numeric and boolean
+		/// sub-settings drawn under the option's checkbox. <see cref="OptimizationOption.Default"/>
+		/// already carries a detected foreign-patch conflict, so a reset cannot re-enable something
+		/// the compatibility check turned off by default.
+		/// </summary>
+		/// <remarks>
+		/// Unlike the bulk buttons this ignores <see cref="OptimizationFlags.IgnoreEnableAll"/> and
+		/// <see cref="OptimizationFlags.IgnoreDisableAll"/>: those keep a diagnostics switch out of
+		/// "all on/all off", but a reset is expected to restore it too.
+		/// </remarks>
+		private void ResetAllOption(OptimizationCategory category)
+		{
+			var options = _settings.AllOptimizations;
+			for (var i = 0; i < options.Count; i++)
+			{
+				var option = options[i];
+				if ((option.Category & category) <= 0 || option.IsLockedOff)
+					continue;
+				option.Enabled = option.Default;
+				// Runs even when the option is off: its sub-settings are hidden then, but the values
+				// they hold are still the player's and still get persisted.
+				option.FuncReset?.Invoke(_settings);
+			}
+			CheckIfOptionChanged();
 		}
 
 		private void SetAllOption(bool enable, OptimizationCategory category)

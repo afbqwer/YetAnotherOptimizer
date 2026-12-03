@@ -30,6 +30,10 @@
 	<YaOpt.Setting.Button.EnableAllTps>启用全部TPS优化</YaOpt.Setting.Button.EnableAllTps>
 	<YaOpt.Setting.Button.DisableAllMisc>禁用全部杂类优化</YaOpt.Setting.Button.DisableAllMisc>
 	<YaOpt.Setting.Button.EnableAllMisc>启用全部杂类优化</YaOpt.Setting.Button.EnableAllMisc>
+	<YaOpt.Setting.Button.ResetDefaults>还原全部默认值</YaOpt.Setting.Button.ResetDefaults>
+	<YaOpt.Setting.Button.ResetDefaultsFps>还原FPS优化默认值</YaOpt.Setting.Button.ResetDefaultsFps>
+	<YaOpt.Setting.Button.ResetDefaultsTps>还原TPS优化默认值</YaOpt.Setting.Button.ResetDefaultsTps>
+	<YaOpt.Setting.Button.ResetDefaultsMisc>还原杂类优化默认值</YaOpt.Setting.Button.ResetDefaultsMisc>
 	<YaOpt.Setting.Category.Fps>FPS优化</YaOpt.Setting.Category.Fps>
 	<YaOpt.Setting.Category.Tps>TPS优化</YaOpt.Setting.Category.Tps>
 	<YaOpt.Setting.Category.Misc>其他优化</YaOpt.Setting.Category.Misc>

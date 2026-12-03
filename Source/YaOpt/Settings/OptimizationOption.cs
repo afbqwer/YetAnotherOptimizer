@@ -101,6 +101,15 @@ namespace YaOpt.Settings
 
 		public Action<SettingsPanel, Listing_Standard, OptimizationOption> FuncPostDraw { get; set; } = null;
 
+		/// <summary>
+		/// Puts the sub-settings drawn by <see cref="FuncPostDraw"/> back to their shipped defaults.
+		/// </summary>
+		/// <remarks>
+		/// The checkbox itself is not reset here: the caller owns that value. An option without
+		/// sub-settings leaves this null.
+		/// </remarks>
+		public Action<YaOptSettings> FuncReset { get; set; } = null;
+
 		public Action<YaOptSettings> FuncExposeData { get; set; } = null;
 
 		public bool MultiplayerCompatibility => (Flags & OptimizationFlags.MultiplayerIncompatible) == 0;

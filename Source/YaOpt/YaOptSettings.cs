@@ -398,10 +398,12 @@ namespace YaOpt
 			Category = OptimizationCategory.Fps,
 			SubCategory = "Graphics",
 			FuncPostDraw = SettingsPanel.MapMeshUpdateThrottlePostDraw,
+			FuncReset = SettingDefaults.MapMeshUpdateThrottle.Reset,
 			FuncExposeData = (settings) =>
 			{
 				var interval = settings.MapMeshUpdateInterval;
-				Scribe_Values.Look(ref interval, "OptMapMeshUpdateThrottle_Interval", 300);
+				Scribe_Values.Look(ref interval, "OptMapMeshUpdateThrottle_Interval",
+					SettingDefaults.MapMeshUpdateThrottle.Interval);
 				settings.MapMeshUpdateInterval = interval;
 			}
 		};
@@ -505,7 +507,7 @@ namespace YaOpt
 		};
 
 		[Unsaved]
-		private int _mapMeshUpdateInterval = 300;
+		private int _mapMeshUpdateInterval = SettingDefaults.MapMeshUpdateThrottle.Interval;
 
 		/// <summary>
 		/// Fixes a bug where <see cref="PawnRenderNodeProperties.Worker"/>
@@ -937,38 +939,49 @@ namespace YaOpt
 			Category = OptimizationCategory.Tps,
 			SubCategory = "Gameplay",
 			FuncPostDraw = SettingsPanel.IdleThrottlePostDraw,
+			FuncReset = SettingDefaults.IdleThrottle.Reset,
 			FuncExposeData = (settings) =>
 			{
 				bool bValue = settings.IdleThrottleGetUpDynamic;
-				Scribe_Values.Look(ref bValue, "OptIdleThrottle_GetUp_Dynamic", true);
+				Scribe_Values.Look(ref bValue, "OptIdleThrottle_GetUp_Dynamic",
+					SettingDefaults.IdleThrottle.GetUpDynamic);
 				settings.IdleThrottleGetUpDynamic = bValue;
 				bValue = settings.IdleThrottleStopWanderDynamic;
-				Scribe_Values.Look(ref bValue, "OptIdleThrottle_StopWander_Dynamic", true);
+				Scribe_Values.Look(ref bValue, "OptIdleThrottle_StopWander_Dynamic",
+					SettingDefaults.IdleThrottle.StopWanderDynamic);
 				settings.IdleThrottleStopWanderDynamic = bValue;
 
 				int iValue = settings.IdleThrottleGetUpIntervalMin;
-				Scribe_Values.Look(ref iValue, "OptIdleThrottle_GetUp_MinInterval", 211);
+				Scribe_Values.Look(ref iValue, "OptIdleThrottle_GetUp_MinInterval",
+					SettingDefaults.IdleThrottle.GetUpIntervalMin);
 				settings.IdleThrottleGetUpIntervalMin = iValue;
 				iValue = settings.IdleThrottleGetUpIntervalMax;
-				Scribe_Values.Look(ref iValue, "OptIdleThrottle_GetUp_MaxInterval", 600);
+				Scribe_Values.Look(ref iValue, "OptIdleThrottle_GetUp_MaxInterval",
+					SettingDefaults.IdleThrottle.GetUpIntervalMax);
 				settings.IdleThrottleGetUpIntervalMax = iValue;
 				iValue = settings.IdleThrottleGetUpPeopleMin;
-				Scribe_Values.Look(ref iValue, "OptIdleThrottle_GetUp_MinPeople", 3);
+				Scribe_Values.Look(ref iValue, "OptIdleThrottle_GetUp_MinPeople",
+					SettingDefaults.IdleThrottle.GetUpPeopleMin);
 				settings.IdleThrottleGetUpPeopleMin = iValue;
 				iValue = settings._idleThrottleGetUpPeopleMax;
-				Scribe_Values.Look(ref iValue, "OptIdleThrottle_GetUp_MaxPeople", 15);
+				Scribe_Values.Look(ref iValue, "OptIdleThrottle_GetUp_MaxPeople",
+					SettingDefaults.IdleThrottle.GetUpPeopleMax);
 				settings._idleThrottleGetUpPeopleMax = iValue;
 				iValue = settings._idleThrottleStopWanderIntervalMin;
-				Scribe_Values.Look(ref iValue, "OptIdleThrottle_StopWander_MinInterval", 125);
+				Scribe_Values.Look(ref iValue, "OptIdleThrottle_StopWander_MinInterval",
+					SettingDefaults.IdleThrottle.StopWanderIntervalMin);
 				settings._idleThrottleStopWanderIntervalMin = iValue;
 				iValue = settings.IdleThrottleStopWanderIntervalMax;
-				Scribe_Values.Look(ref iValue, "OptIdleThrottle_StopWander_MaxInterval", 360);
+				Scribe_Values.Look(ref iValue, "OptIdleThrottle_StopWander_MaxInterval",
+					SettingDefaults.IdleThrottle.StopWanderIntervalMax);
 				settings.IdleThrottleStopWanderIntervalMax = iValue;
 				iValue = settings.IdleThrottleStopWanderPeopleMin;
-				Scribe_Values.Look(ref iValue, "OptIdleThrottle_StopWander_MinPeople", 3);
+				Scribe_Values.Look(ref iValue, "OptIdleThrottle_StopWander_MinPeople",
+					SettingDefaults.IdleThrottle.StopWanderPeopleMin);
 				settings.IdleThrottleStopWanderPeopleMin = iValue;
 				iValue = settings._idleThrottleStopWanderPeopleMax;
-				Scribe_Values.Look(ref iValue, "OptIdleThrottle_StopWander_MaxPeople", 10);
+				Scribe_Values.Look(ref iValue, "OptIdleThrottle_StopWander_MaxPeople",
+					SettingDefaults.IdleThrottle.StopWanderPeopleMax);
 				settings._idleThrottleStopWanderPeopleMax = iValue;
 			}
 		};
@@ -1003,7 +1016,7 @@ namespace YaOpt
 		};
 
 		[field: Unsaved]
-		public bool IdleThrottleGetUpDynamic { get; set; } = true;
+		public bool IdleThrottleGetUpDynamic { get; set; } = SettingDefaults.IdleThrottle.GetUpDynamic;
 
 		public int IdleThrottleGetUpIntervalMin
 		{
@@ -1030,7 +1043,7 @@ namespace YaOpt
 		}
 
 		[field: Unsaved]
-		public bool IdleThrottleStopWanderDynamic { get; set; } = true;
+		public bool IdleThrottleStopWanderDynamic { get; set; } = SettingDefaults.IdleThrottle.StopWanderDynamic;
 
 		public int IdleThrottleStopWanderIntervalMin
 		{
@@ -1057,28 +1070,28 @@ namespace YaOpt
 		}
 
 		[Unsaved]
-		private int _idleThrottleGetUpIntervalMin = 211;
+		private int _idleThrottleGetUpIntervalMin = SettingDefaults.IdleThrottle.GetUpIntervalMin;
 
 		[Unsaved]
-		private int _idleThrottleGetUpIntervalMax = 600;
+		private int _idleThrottleGetUpIntervalMax = SettingDefaults.IdleThrottle.GetUpIntervalMax;
 
 		[Unsaved]
-		private int _idleThrottleGetUpPeopleMin = 3;
+		private int _idleThrottleGetUpPeopleMin = SettingDefaults.IdleThrottle.GetUpPeopleMin;
 
 		[Unsaved]
-		private int _idleThrottleGetUpPeopleMax = 15;
+		private int _idleThrottleGetUpPeopleMax = SettingDefaults.IdleThrottle.GetUpPeopleMax;
 
 		[Unsaved]
-		private int _idleThrottleStopWanderIntervalMin = 125;
+		private int _idleThrottleStopWanderIntervalMin = SettingDefaults.IdleThrottle.StopWanderIntervalMin;
 
 		[Unsaved]
-		private int _idleThrottleStopWanderIntervalMax = 360;
+		private int _idleThrottleStopWanderIntervalMax = SettingDefaults.IdleThrottle.StopWanderIntervalMax;
 
 		[Unsaved]
-		private int _idleThrottleStopWanderPeopleMin = 3;
+		private int _idleThrottleStopWanderPeopleMin = SettingDefaults.IdleThrottle.StopWanderPeopleMin;
 
 		[Unsaved]
-		private int _idleThrottleStopWanderPeopleMax = 10;
+		private int _idleThrottleStopWanderPeopleMax = SettingDefaults.IdleThrottle.StopWanderPeopleMax;
 
 		/// <summary>
 		/// Extends the vanilla stat caching system to include <see cref="StatDefOf.ComfyTemperatureMin"/>,
@@ -1263,10 +1276,12 @@ namespace YaOpt
 			Category = OptimizationCategory.Tps,
 			SubCategory = "Gameplay",
 			FuncPostDraw = SettingsPanel.GrowerScanThrottlePostDraw,
+			FuncReset = SettingDefaults.GrowerScanThrottle.Reset,
 			FuncExposeData = (settings) =>
 			{
 				var ticks = settings.GrowerSowThrottleTicks;
-				Scribe_Values.Look(ref ticks, "OptGrowerScanThrottle_SowTicks", 300);
+				Scribe_Values.Look(ref ticks, "OptGrowerScanThrottle_SowTicks",
+					SettingDefaults.GrowerScanThrottle.SowTicks);
 				settings.GrowerSowThrottleTicks = ticks;
 			}
 		};
@@ -1283,7 +1298,7 @@ namespace YaOpt
 		}
 
 		[Unsaved]
-		private int _growerSowThrottleTicks = 300;
+		private int _growerSowThrottleTicks = SettingDefaults.GrowerScanThrottle.SowTicks;
 
 		/// <summary>
 		/// Indexes <see cref="DrugPolicy"/> entry lookups and reuses the scheduled-drug job givers'
@@ -2484,10 +2499,11 @@ namespace YaOpt
 			Category = OptimizationCategory.Tps,
 			SubCategory = "Combat",
 			FuncPostDraw = SettingsPanel.FightTargetReusePostDraw,
+			FuncReset = SettingDefaults.FightTargetReuse.Reset,
 			FuncExposeData = (settings) =>
 			{
 				var ticks = settings.FightTargetReuseTicks;
-				Scribe_Values.Look(ref ticks, "OptFightTargetReuse_Ticks", 60);
+				Scribe_Values.Look(ref ticks, "OptFightTargetReuse_Ticks", SettingDefaults.FightTargetReuse.Ticks);
 				settings.FightTargetReuseTicks = ticks;
 			}
 		};
@@ -2499,7 +2515,7 @@ namespace YaOpt
 		}
 
 		[Unsaved]
-		private int _fightTargetReuseTicks = 60;
+		private int _fightTargetReuseTicks = SettingDefaults.FightTargetReuse.Ticks;
 
 		/// <summary>
 		/// Merges the per-cell freeze and melt passes so one temperature read serves both and room
