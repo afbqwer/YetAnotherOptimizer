@@ -744,6 +744,151 @@ namespace YaOpt
 		};
 
 		/// <summary>
+		/// Skips the 9-cell auto-attack scan in <see cref="Verse.AI.JobDriver_Wait"/> when the map has
+		/// no potential hostile target and no fire, and the pawn is neither drafted nor in a mental
+		/// state.
+		/// </summary>
+		/// <remarks>
+		/// <c>CheckForAutoAttack</c> looks for exactly two things: an adjacent hostile pawn and a
+		/// fire. <c>attackTargetsCache.GetPotentialTargetsFor</c> is the same candidate source the
+		/// ranged branch uses and already filters by <c>HostileTo</c>, so an empty result proves the
+		/// scan cannot find anything. Any hostile target (or fire) makes this option fall back to the
+		/// vanilla path, so combat, drafted combat and firefighting are never affected.
+		/// </remarks>
+		/// <seealso cref="Patches.Verse_AI_JobDriver_Wait_CheckForAutoAttack"/>
+		/// <seealso cref="Helpers.HostileTargetPresence"/>
+		public OptimizationOption OptWaitAutoAttackShortCircuit { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.WaitAutoAttackShortCircuit",
+			Desc = "YaOpt.Setting.Option.WaitAutoAttackShortCircuit.Desc",
+			Category = OptimizationCategory.Tps,
+			SubCategory = "Combat"
+		};
+
+		/// <summary>
+		/// Short-circuits <see cref="RimWorld.PawnUtility.EnemiesAreNearby"/> for a player-faction pawn
+		/// when the map has no potential hostile target.
+		/// </summary>
+		/// <remarks>
+		/// The region breadth-first scan can only return true if some thing in
+		/// <c>ThingRequestGroup.AttackTarget</c> is hostile to the pawn. The attack-target cache holds
+		/// every such thing and is maintained by vanilla spawn/despawn and hostility events, so an
+		/// empty candidate set is an exact answer. Non-player pawns keep the vanilla path.
+		/// </remarks>
+		/// <seealso cref="Patches.RimWorld_PawnUtility_EnemiesAreNearby"/>
+		/// <seealso cref="Helpers.HostileTargetPresence"/>
+		public OptimizationOption OptEnemyPresenceShortCircuit { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.EnemyPresenceShortCircuit",
+			Desc = "YaOpt.Setting.Option.EnemyPresenceShortCircuit.Desc",
+			Category = OptimizationCategory.Tps,
+			SubCategory = "Combat"
+		};
+
+		/// <summary>
+		/// Builds a minimal toil for the one-tick <c>Wait_MaintainPosture</c> job vanilla inserts
+		/// after every successful job.
+		/// </summary>
+		/// <remarks>
+		/// The job only exists to keep the pawn's posture for one tick. The vanilla toil adds a
+		/// repeat auto-attack poll, facing rotation and two delegate combines for a job that expires
+		/// immediately; the minimal toil keeps the reservation, the stop and the initial auto-attack
+		/// check, and still ends through the vanilla expiry path. Only jobs with
+		/// <c>expiryInterval == 1</c> and no <c>forceSleep</c> are affected.
+		/// </remarks>
+		/// <seealso cref="Patches.Verse_AI_JobDriver_Wait_MakeNewToils"/>
+		/// <seealso cref="Helpers.MaintainPostureToil"/>
+		public OptimizationOption OptMaintainPostureToil { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.MaintainPostureToil",
+			Desc = "YaOpt.Setting.Option.MaintainPostureToil.Desc",
+			Category = OptimizationCategory.Tps,
+			SubCategory = "Gameplay"
+		};
+
+		/// <summary>
+		/// Caches the hediff results used by <see cref="RimWorld.RestUtility.ShouldWakeUp"/> until the
+		/// next <c>HediffSet.DirtyCache</c>.
+		/// </summary>
+		/// <remarks>
+		/// <c>Pawn.Deathresting</c> and <c>HediffSet.HasHediffBlocksSleeping</c> are both linear scans
+		/// over the hediff list and are queried every tick by every sleeping pawn. Hediff add/remove
+		/// and severity stage changes all funnel through <c>Notify_HediffChanged</c> into
+		/// <c>HediffSet.DirtyCache</c>, so the cached booleans are dropped exactly when the underlying
+		/// list or a stage can change. The value itself is unchanged.
+		/// </remarks>
+		/// <seealso cref="Patches.Verse_HediffSet_HasHediffBlocksSleeping"/>
+		/// <seealso cref="Patches.Verse_Pawn_Deathresting"/>
+		/// <seealso cref="Patches.Verse_HediffSet_DirtyCache"/>
+		/// <seealso cref="Helpers.SleepWakeCache"/>
+		public OptimizationOption OptSleepHediffCache { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.SleepHediffCache",
+			Desc = "YaOpt.Setting.Option.SleepHediffCache.Desc",
+			Category = OptimizationCategory.Tps,
+			SubCategory = "Gameplay"
+		};
+
+		/// <summary>
+		/// Caches whether a bed's <c>statBases</c> list contains
+		/// <see cref="RimWorld.StatDefOf.BedRestEffectiveness"/> per def list.
+		/// </summary>
+		/// <remarks>
+		/// <c>Toils_LayDown.ApplyBedRelatedEffects</c> scans the bed def's stat list every tick for
+		/// every sleeping pawn. Def stat lists do not change during play, so the answer is cached by
+		/// list identity and cleared on game load. Only the <c>BedRestEffectiveness</c> query is
+		/// cached; every other stat keeps the vanilla linear scan.
+		/// </remarks>
+		/// <seealso cref="Patches.RimWorld_StatUtility_StatListContains"/>
+		/// <seealso cref="Helpers.BedStatListCache"/>
+		public OptimizationOption OptBedStatListCache { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.BedStatListCache",
+			Desc = "YaOpt.Setting.Option.BedStatListCache.Desc",
+			Category = OptimizationCategory.Tps,
+			SubCategory = "Gameplay"
+		};
+
+		/// <summary>
+		/// Replaces the reflective <c>Activator.CreateInstance</c> in <see cref="Verse.AI.Job.MakeDriver"/>
+		/// with a compiled parameterless constructor.
+		/// </summary>
+		/// <remarks>
+		/// The created object and the three fields assigned afterwards are identical; only the
+		/// reflection call is removed. Types without a public parameterless constructor keep the
+		/// vanilla call, so a mod driver cannot change behaviour because of this option.
+		/// </remarks>
+		/// <seealso cref="Patches.Verse_AI_Job_MakeDriver"/>
+		/// <seealso cref="Helpers.JobDriverFactory"/>
+		public OptimizationOption OptMakeDriverFactory { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.MakeDriverFactory",
+			Desc = "YaOpt.Setting.Option.MakeDriverFactory.Desc",
+			Category = OptimizationCategory.Tps,
+			SubCategory = "Gameplay"
+		};
+
+		/// <summary>
+		/// Adds <see cref="RimWorld.StatDefOf.ResearchSpeed"/>, <see cref="RimWorld.StatDefOf.PlantWorkSpeed"/>
+		/// and <see cref="RimWorld.StatDefOf.WorkSpeedGlobal"/> to the interval stat cache.
+		/// </summary>
+		/// <remarks>
+		/// The research and plant-work interval actions evaluate their work-speed stat on every
+		/// interval tick. Those stats change only with skills, capacities, traits, genes, equipment
+		/// and ideology state, so a 30-tick window is invisible in play. The XML patch marks the stats
+		/// cacheable; the existing <c>IntervalCache</c> prefix supplies the window.
+		/// </remarks>
+		/// <seealso cref="Patches.RimWorld_StatWorker_GetValue_IntervalCache"/>
+		/// <seealso cref="Patches.Xml.PatchOperationSettingGate"/>
+		public OptimizationOption OptWorkSpeedStatCache { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.WorkSpeedStatCache",
+			Desc = "YaOpt.Setting.Option.WorkSpeedStatCache.Desc",
+			Category = OptimizationCategory.Tps,
+			SubCategory = "StatsAndCaches"
+		};
+
+		/// <summary>
 		/// Dynamically throttles idle job checks based on the number of colonists.
 		/// Includes optimizations for:
 		/// 1. Lay down job override check (Toils_LayDown.LayDown)

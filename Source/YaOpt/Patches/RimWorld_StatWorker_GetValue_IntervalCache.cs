@@ -5,18 +5,18 @@ using Verse;
 namespace YaOpt.Patches
 {
 	/// <summary>
-	/// Supplies the temporary-stat-cache interval for the four stats whose vanilla call sites pass an
+	/// Supplies the temporary-stat-cache interval for the stats whose vanilla call sites pass an
 	/// interval that is too short (or no interval at all).
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// These used to be four separate patch classes on the same method, so every
-	/// <see cref="StatWorker.GetValue"/> call paid four Harmony wrappers and four option lookups.
-	/// The dispatch below is a handful of reference comparisons, and the stat references are mutually
-	/// exclusive, so one prefix does exactly the same work as the four did.
+	/// These used to be separate patch classes on the same method, so every
+	/// <see cref="StatWorker.GetValue"/> call paid one Harmony wrapper and one option lookup per
+	/// stat. The dispatch below is a handful of reference comparisons, and the stat references are
+	/// mutually exclusive, so one prefix does exactly the same work as the separate classes did.
 	/// </para>
 	/// <para>
-	/// Each option is still checked per call: the patch installs when any of the four is on, and the
+	/// Each option is still checked per call: the patch installs when any option is on, and the
 	/// options can be toggled without a restart.
 	/// </para>
 	/// </remarks>
@@ -24,6 +24,7 @@ namespace YaOpt.Patches
 	/// <seealso cref="YaOptSettings.OptImmunityStatCache"/>
 	/// <seealso cref="YaOptSettings.OptLearningStatCache"/>
 	/// <seealso cref="YaOptSettings.OptMentalBreakThresholdStatCache"/>
+	/// <seealso cref="YaOptSettings.OptWorkSpeedStatCache"/>
 	/// <seealso cref="Xml.PatchOperationSettingGate"/>
 	[HarmonyPatch(typeof(StatWorker))]
 	[HarmonyPatch(nameof(StatWorker.GetValue), typeof(Thing), typeof(bool), typeof(int))]
@@ -34,6 +35,13 @@ namespace YaOpt.Patches
 		/// second. MoveSpeed is the only stat that uses this window.
 		/// </summary>
 		private const int MoveSpeedInterval = 20;
+
+		/// <summary>
+		/// One half-second window for the work-speed stats. They change only with skills,
+		/// capacities, traits, genes, gear and ideology state, so a skill level-up or equipment
+		/// change takes at most 30 ticks to affect the work rate.
+		/// </summary>
+		private const int WorkSpeedInterval = 30;
 
 		/// <summary>
 		/// ImmunityGainSpeed depends on food, rest, bed, resting and age; one second of staleness
@@ -63,7 +71,8 @@ namespace YaOpt.Patches
 			return settings.OptMoveSpeedStatCache.Enabled ||
 				   settings.OptImmunityStatCache.Enabled ||
 				   settings.OptLearningStatCache.Enabled ||
-				   settings.OptMentalBreakThresholdStatCache.Enabled;
+				   settings.OptMentalBreakThresholdStatCache.Enabled ||
+				   settings.OptWorkSpeedStatCache.Enabled;
 		}
 
 		static void Prefix(StatDef ___stat, Thing thing, ref int cacheStaleAfterTicks)
@@ -114,6 +123,17 @@ namespace YaOpt.Patches
 
 			if (___stat == StatDefOf.GlobalLearningFactor && settings.OptLearningStatCache.Enabled)
 				cacheStaleAfterTicks = LearningInterval;
+
+			// Research, plant work and bills evaluate these stats on every interval tick. Global
+			// work speed also appears as a factor inside the recipe-specific speed stats, so caching
+			// it removes that nested evaluation without touching the outer recipe stat.
+			if (settings.OptWorkSpeedStatCache.Enabled &&
+				(___stat == StatDefOf.ResearchSpeed ||
+				 ___stat == StatDefOf.PlantWorkSpeed ||
+				 ___stat == StatDefOf.WorkSpeedGlobal))
+			{
+				cacheStaleAfterTicks = WorkSpeedInterval;
+			}
 		}
 
 		private static bool IsSpawnedPawn(Thing thing)

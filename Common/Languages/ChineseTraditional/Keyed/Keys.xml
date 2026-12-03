@@ -450,6 +450,20 @@
 	<YaOpt.Profiler.ExportDone>已匯出 {0} 幀至 {1}</YaOpt.Profiler.ExportDone>
 	<YaOpt.Profiler.ExportDoneTruncated>已匯出最新 {0}/{1} 幀（受體積上限限制）至 {2}</YaOpt.Profiler.ExportDoneTruncated>
 	<YaOpt.Profiler.ExportFailed>火焰圖匯出失敗：{0}</YaOpt.Profiler.ExportFailed>
+	<YaOpt.Setting.Option.WaitAutoAttackShortCircuit>Wait 自動攻擊短路</YaOpt.Setting.Option.WaitAutoAttackShortCircuit>
+	<YaOpt.Setting.Option.WaitAutoAttackShortCircuit.Desc>等待時若全圖沒有潛在敵對目標且沒有火焰，且 pawn 未被徵召、未處於精神崩潰，則跳過 9 格自動攻擊掃描。只要存在敵對目標或火焰就回到原版路徑，戰鬥、徵召戰鬥與滅火不受影響。</YaOpt.Setting.Option.WaitAutoAttackShortCircuit.Desc>
+	<YaOpt.Setting.Option.EnemyPresenceShortCircuit>敵情掃描短路</YaOpt.Setting.Option.EnemyPresenceShortCircuit>
+	<YaOpt.Setting.Option.EnemyPresenceShortCircuit.Desc>玩家陣營 pawn 在全圖沒有潛在敵對目標時跳過區域廣度優先敵人搜尋。攻擊目標快取由原版生成/敵對事件維護，空集意味著掃描不可能命中；非玩家陣營保持原路徑。</YaOpt.Setting.Option.EnemyPresenceShortCircuit.Desc>
+	<YaOpt.Setting.Option.MaintainPostureToil>保持姿勢最小 Toil</YaOpt.Setting.Option.MaintainPostureToil>
+	<YaOpt.Setting.Option.MaintainPostureToil.Desc>為原版在每個 job 結束後插入的 1 tick Wait_MaintainPosture 建構最小 toil：保留預約、停止與首次自動攻擊檢查，只移除重複輪詢、朝向與委派合併。job 仍依原版到期路徑結束。</YaOpt.Setting.Option.MaintainPostureToil.Desc>
+	<YaOpt.Setting.Option.SleepHediffCache>睡眠 Hediff 掃描快取</YaOpt.Setting.Option.SleepHediffCache>
+	<YaOpt.Setting.Option.SleepHediffCache.Desc>快取睡眠 pawn 判斷是否該醒來時用到的死亡休眠與阻止睡眠 hediff 查找。hediff 集合變化（含嚴重度階段變化）時立即失效，結果與原版一致。</YaOpt.Setting.Option.SleepHediffCache.Desc>
+	<YaOpt.Setting.Option.BedStatListCache>床屬性列表快取</YaOpt.Setting.Option.BedStatListCache>
+	<YaOpt.Setting.Option.BedStatListCache.Desc>快取床的 stat 列表是否包含 BedRestEffectiveness，避免每個睡眠 pawn 每 tick 線性掃描。Def 的 stat 列表在執行期不變，讀檔時清空快取。</YaOpt.Setting.Option.BedStatListCache.Desc>
+	<YaOpt.Setting.Option.MakeDriverFactory>Job Driver 工廠</YaOpt.Setting.Option.MakeDriverFactory>
+	<YaOpt.Setting.Option.MakeDriverFactory.Desc>job 建立 driver 時用編譯好的無參建構子取代反射 Activator.CreateInstance。建立出的 driver 與隨後賦值的欄位完全相同。</YaOpt.Setting.Option.MakeDriverFactory.Desc>
+	<YaOpt.Setting.Option.WorkSpeedStatCache>工作速度屬性快取</YaOpt.Setting.Option.WorkSpeedStatCache>
+	<YaOpt.Setting.Option.WorkSpeedStatCache.Desc>在 interval 工作動作裡把 ResearchSpeed、PlantWorkSpeed、WorkSpeedGlobal 快取 30 tick。這些屬性只隨技能、能力、特質、基因、裝備與意識形態狀態變化，因此變化最多晚半秒生效。</YaOpt.Setting.Option.WorkSpeedStatCache.Desc>
 	<YaOpt.Setting.Tab.Main>全部</YaOpt.Setting.Tab.Main>
 	<YaOpt.Setting.Tab.Fps>FPS</YaOpt.Setting.Tab.Fps>
 	<YaOpt.Setting.Tab.Tps>TPS</YaOpt.Setting.Tab.Tps>

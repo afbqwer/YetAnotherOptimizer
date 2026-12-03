@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Patch>
+	<!--
+		ResearchSpeed, PlantWorkSpeed and WorkSpeedGlobal are not cacheable in vanilla, so StatWorker
+		never creates their temporary cache dictionary and a cacheStaleAfterTicks value is silently
+		ignored. Turn cacheability on so the 30-tick interval set by
+		RimWorld_StatWorker_GetValue_IntervalCache takes effect. Each stat is a separate gate so one
+		stat already marked cacheable by another mod cannot stop the other two.
+	-->
+	<Operation Class="YaOpt.Patches.Xml.PatchOperationSettingGate">
+		<setting>OptWorkSpeedStatCache</setting>
+		<match Class="PatchOperationAdd">
+			<xpath>/Defs/StatDef[defName="ResearchSpeed" and not(cacheable)]</xpath>
+			<value>
+				<cacheable>true</cacheable>
+			</value>
+		</match>
+	</Operation>
+	<Operation Class="YaOpt.Patches.Xml.PatchOperationSettingGate">
+		<setting>OptWorkSpeedStatCache</setting>
+		<match Class="PatchOperationAdd">
+			<xpath>/Defs/StatDef[defName="PlantWorkSpeed" and not(cacheable)]</xpath>
+			<value>
+				<cacheable>true</cacheable>
+			</value>
+		</match>
+	</Operation>
+	<Operation Class="YaOpt.Patches.Xml.PatchOperationSettingGate">
+		<setting>OptWorkSpeedStatCache</setting>
+		<match Class="PatchOperationAdd">
+			<xpath>/Defs/StatDef[defName="WorkSpeedGlobal" and not(cacheable)]</xpath>
+			<value>
+				<cacheable>true</cacheable>
+			</value>
+		</match>
+	</Operation>
+</Patch>

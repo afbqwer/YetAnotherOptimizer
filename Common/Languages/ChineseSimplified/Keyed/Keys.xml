@@ -450,6 +450,20 @@
 	<YaOpt.Profiler.ExportDone>已导出 {0} 帧到 {1}</YaOpt.Profiler.ExportDone>
 	<YaOpt.Profiler.ExportDoneTruncated>已导出最新 {0}/{1} 帧（受体积上限限制）到 {2}</YaOpt.Profiler.ExportDoneTruncated>
 	<YaOpt.Profiler.ExportFailed>火焰图导出失败：{0}</YaOpt.Profiler.ExportFailed>
+	<YaOpt.Setting.Option.WaitAutoAttackShortCircuit>Wait 自动攻击短路</YaOpt.Setting.Option.WaitAutoAttackShortCircuit>
+	<YaOpt.Setting.Option.WaitAutoAttackShortCircuit.Desc>等待时若全图没有潜在敌对目标且没有火焰，且 pawn 未被征召、未处于精神崩溃，则跳过 9 格自动攻击扫描。只要存在敌对目标或火焰就回到原版路径，战斗、征召战斗与灭火不受影响。</YaOpt.Setting.Option.WaitAutoAttackShortCircuit.Desc>
+	<YaOpt.Setting.Option.EnemyPresenceShortCircuit>敌情扫描短路</YaOpt.Setting.Option.EnemyPresenceShortCircuit>
+	<YaOpt.Setting.Option.EnemyPresenceShortCircuit.Desc>玩家阵营 pawn 在全图没有潜在敌对目标时跳过区域广度优先敌人搜索。攻击目标缓存由原版生成/敌对事件维护，空集意味着扫描不可能命中；非玩家阵营保持原路径。</YaOpt.Setting.Option.EnemyPresenceShortCircuit.Desc>
+	<YaOpt.Setting.Option.MaintainPostureToil>保持姿势最小 Toil</YaOpt.Setting.Option.MaintainPostureToil>
+	<YaOpt.Setting.Option.MaintainPostureToil.Desc>为原版在每个 job 结束后插入的 1 tick Wait_MaintainPosture 构造最小 toil：保留预约、停止与首次自动攻击检查，只去掉重复轮询、朝向与委托合并。job 仍按原版到期路径结束。</YaOpt.Setting.Option.MaintainPostureToil.Desc>
+	<YaOpt.Setting.Option.SleepHediffCache>睡眠 Hediff 扫描缓存</YaOpt.Setting.Option.SleepHediffCache>
+	<YaOpt.Setting.Option.SleepHediffCache.Desc>缓存睡眠 pawn 判断是否该醒来时用到的死亡休眠与阻止睡眠 hediff 查找。hediff 集合变化（含严重度阶段变化）时立即失效，结果与原版一致。</YaOpt.Setting.Option.SleepHediffCache.Desc>
+	<YaOpt.Setting.Option.BedStatListCache>床属性列表缓存</YaOpt.Setting.Option.BedStatListCache>
+	<YaOpt.Setting.Option.BedStatListCache.Desc>缓存床的 stat 列表是否包含 BedRestEffectiveness，避免每个睡眠 pawn 每 tick 线性扫描。Def 的 stat 列表在运行期不变，读档时清空缓存。</YaOpt.Setting.Option.BedStatListCache.Desc>
+	<YaOpt.Setting.Option.MakeDriverFactory>Job Driver 工厂</YaOpt.Setting.Option.MakeDriverFactory>
+	<YaOpt.Setting.Option.MakeDriverFactory.Desc>job 创建 driver 时用编译好的无参构造替代反射 Activator.CreateInstance。创建出的 driver 与随后赋值的字段完全相同。</YaOpt.Setting.Option.MakeDriverFactory.Desc>
+	<YaOpt.Setting.Option.WorkSpeedStatCache>工作速度属性缓存</YaOpt.Setting.Option.WorkSpeedStatCache>
+	<YaOpt.Setting.Option.WorkSpeedStatCache.Desc>在 interval 工作动作里把 ResearchSpeed、PlantWorkSpeed、WorkSpeedGlobal 缓存 30 tick。这些属性只随技能、能力、特质、基因、装备与意识形态状态变化，因此变化最多晚半秒生效。</YaOpt.Setting.Option.WorkSpeedStatCache.Desc>
 	<YaOpt.Setting.Tab.Main>全部</YaOpt.Setting.Tab.Main>
 	<YaOpt.Setting.Tab.Fps>FPS</YaOpt.Setting.Tab.Fps>
 	<YaOpt.Setting.Tab.Tps>TPS</YaOpt.Setting.Tab.Tps>

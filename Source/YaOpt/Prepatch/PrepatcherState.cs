@@ -123,6 +123,13 @@ namespace YaOpt.Prepatch
 		internal static bool ToilGuardActive;
 
 		/// <summary>
+		/// True when the per-hediff-set sleep cache field is injected and the option is enabled. The
+		/// sleep patches check this in <c>Prepare</c>, because calling an uninjected <c>extern</c>
+		/// accessor would throw.
+		/// </summary>
+		internal static bool SleepWakeActive;
+
+		/// <summary>
 		/// True when the per-driver condition cadence field is injected and the option is enabled. The
 		/// cadence patches check this in <c>Prepare</c>, because calling an uninjected <c>extern</c>
 		/// accessor would throw.
@@ -161,6 +168,8 @@ namespace YaOpt.Prepatch
 		internal static bool RegionQueryFastActive;
 
 		private static bool _warnedToilGuardInactive;
+
+		private static bool _warnedSleepWakeInactive;
 
 		private static bool _warnedDriverConditionCadenceInactive;
 
@@ -269,6 +278,7 @@ namespace YaOpt.Prepatch
 				InvisibilityActive = false;
 				ShamblerActive = false;
 				ToilGuardActive = false;
+				SleepWakeActive = false;
 				DriverConditionCadenceActive = false;
 				PreparedMaterialActive = false;
 				CorpseRenderActive = false;
@@ -360,6 +370,15 @@ namespace YaOpt.Prepatch
 			{
 				_warnedToilGuardInactive = true;
 				YaOptMod.Warning("The toil recursion guard is enabled but its per-driver field was not injected; the guard stays inactive.");
+			}
+
+			SleepWakeActive = settings.OptSleepHediffCache.Enabled &&
+				HasInjectedAccessorField(nameof(PrepatcherFields.SleepWakeState), typeof(HediffSet)) &&
+				HasInjectedField(typeof(HediffSet), typeof(SleepWakeCache.State));
+			if (settings.OptSleepHediffCache.Enabled && !SleepWakeActive && !_warnedSleepWakeInactive)
+			{
+				_warnedSleepWakeInactive = true;
+				YaOptMod.Warning("The sleep hediff cache is enabled but stayed inactive: its per-hediff-set field was not injected.");
 			}
 
 			DriverConditionCadenceActive = settings.OptDriverConditionCadence.Enabled &&

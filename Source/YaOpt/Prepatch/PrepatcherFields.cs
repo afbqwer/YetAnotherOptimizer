@@ -39,6 +39,14 @@ namespace YaOpt.Prepatch
 		public static extern ref bool ShamblerState(this Pawn target);
 
 		/// <summary>
+		/// Cached sleep-related hediff answers. Zero means "unknown", which is the correct answer for
+		/// a hediff set that has not been queried yet, so no initializer is needed. See
+		/// <see cref="SleepWakeCache"/>.
+		/// </summary>
+		[PrepatcherField]
+		public static extern ref SleepWakeCache.State SleepWakeState(this HediffSet target);
+
+		/// <summary>
 		/// Per-driver bookkeeping for <see cref="ToilRecursionGuard"/>. All fields are counters for
 		/// the current tick, so a zero default is correct and no initializer is needed.
 		/// </summary>
