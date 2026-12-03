@@ -852,7 +852,8 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.SkipMaintainPosture",
 			Desc = "YaOpt.Setting.Option.SkipMaintainPosture.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Gameplay"
+			SubCategory = "Gameplay",
+			Default = false
 		};
 
 		/// <summary>

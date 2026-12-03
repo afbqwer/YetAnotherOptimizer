@@ -465,7 +465,7 @@
 	<YaOpt.Setting.Option.BedRestStatCache>床铺休息效率缓存</YaOpt.Setting.Option.BedRestStatCache>
 	<YaOpt.Setting.Option.BedRestStatCache.Desc>睡眠 pawn 每 tick 都要查一次床铺的休息效率。原版虽然给了 15 tick 的缓存窗口，但每次调用仍要走 Find.TickManager 加一次字典查找。该值是床的 statBases 与品质系数的函数，床生成后就不再变化（原版只挂了 StatPart_Quality），所以改成每张床各自缓存约 4 秒，把这整条查找换成一次字段比较。</YaOpt.Setting.Option.BedRestStatCache.Desc>
 	<YaOpt.Setting.Option.SleepHediffCache>睡眠 Hediff 扫描缓存</YaOpt.Setting.Option.SleepHediffCache>
-	<YaOpt.Setting.Option.SleepHediffCache.Desc>缓存睡眠 pawn 判断是否该醒来时用到的死亡休眠与阻止睡眠 hediff 查找。hediff 集合变化（含严重度阶段变化）时立即失效，结果与原版一致。</YaOpt.Setting.Option.SleepHediffCache.Desc>
+	<YaOpt.Setting.Option.SleepHediffCache.Desc>缓存睡眠 pawn 判断是否该醒来时用到的死眠与阻止睡眠 hediff 查找。hediff 集合变化（含严重度阶段变化）时立即失效，结果与原版一致。</YaOpt.Setting.Option.SleepHediffCache.Desc>
 	<YaOpt.Setting.Option.MakeDriverFactory>Job Driver 工厂</YaOpt.Setting.Option.MakeDriverFactory>
 	<YaOpt.Setting.Option.MakeDriverFactory.Desc>job 创建 driver 时用编译好的无参构造替代反射 Activator.CreateInstance。创建出的 driver 与随后赋值的字段完全相同。</YaOpt.Setting.Option.MakeDriverFactory.Desc>
 	<YaOpt.Setting.Option.WorkSpeedStatCache>工作速度属性缓存</YaOpt.Setting.Option.WorkSpeedStatCache>
