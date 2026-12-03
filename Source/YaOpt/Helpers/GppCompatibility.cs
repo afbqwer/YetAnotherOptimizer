@@ -27,6 +27,7 @@ namespace YaOpt.Helpers
 
 		private const string ParallelPawnTickType = "GUIPerformancePatch.GppParPawnTick";
 		private const string ConnDedupType = "GUIPerformancePatch.GppConnDedup";
+		private const string ForbidCacheType = "GUIPerformancePatch.GppForbidCache";
 
 		private const string ParallelReason = "WOWGAG's Performance Patch (parallel pawn ticking)";
 
@@ -58,6 +59,9 @@ namespace YaOpt.Helpers
 
 		private static readonly MethodInfo UpdateIncrementally = AccessTools.Method(
 			typeof(ConnectivitySource), nameof(ConnectivitySource.UpdateIncrementally));
+
+		private static readonly MethodInfo CheckCurrentToilEndOrFail = AccessTools.Method(
+			typeof(JobDriver), nameof(JobDriver.CheckCurrentToilEndOrFail));
 
 		/// <summary>
 		/// Drops the per-pass memo so the next probe reads the current patch state. Called at the start of
@@ -215,6 +219,24 @@ namespace YaOpt.Helpers
 		{
 			return patch?.owner != null &&
 				patch.owner.StartsWith(GppHarmonyPrefix, System.StringComparison.Ordinal);
+		}
+
+		/// <summary>
+		/// Returns true when a foreign patch on <see cref="JobDriver.CheckCurrentToilEndOrFail"/>
+		/// coexists with the condition cadence, so the cadence option keeps its default.
+		/// </summary>
+		/// <remarks>
+		/// GPP's forbid cache transpiler only brackets the body with <c>EnterInj</c>/<c>LeaveInj</c>
+		/// so <c>ForbidUtility.IsForbidden</c> can reuse a result within one end check. The cadence
+		/// prefix skips that body on non-due ticks, which skips both halves of the bracket together:
+		/// the scope is never left half-entered, and on a due tick the transpiler runs exactly as it
+		/// would without the cadence. GPP's cache is simply not consulted on the ticks the cadence
+		/// removes, where no forbid check runs at all.
+		/// </remarks>
+		internal static bool IsCompatibleEndCheckPatch(MethodBase target, Patch patch)
+		{
+			return target == CheckCurrentToilEndOrFail &&
+				patch?.PatchMethod?.DeclaringType?.FullName == ForbidCacheType;
 		}
 
 		private static bool SetBan(string settingId, bool conflict, string reason)

@@ -435,6 +435,11 @@ namespace YaOpt.Helpers
 		/// The condition cadence prefix returns false at <see cref="Priority.Last"/>, which skips a
 		/// foreign transpiler on the private end-check method and any same-priority prefix.
 		/// </summary>
+		/// <remarks>
+		/// GPP's forbid cache wraps the same body in a scope bracket instead of changing its result.
+		/// Skipping the bracket together with the body is harmless, so that one transpiler is
+		/// whitelisted; see <see cref="GppCompatibility.IsCompatibleEndCheckPatch"/>.
+		/// </remarks>
 		private static void CheckDriverConditionCadence()
 		{
 			var reasons = new List<string>();
@@ -442,7 +447,8 @@ namespace YaOpt.Helpers
 			if (target == null)
 				reasons.Add("目标方法缺失：" + nameof(YaOptSettings.OptDriverConditionCadence));
 			else
-				PatchConflictGuard.CollectForeignSkippedByPrefix(target, Priority.Last, reasons);
+				PatchConflictGuard.CollectForeignSkippedByPrefix(target, Priority.Last, reasons,
+					GppCompatibility.IsCompatibleEndCheckPatch);
 
 			if (reasons.Count > 0)
 				CompatibilityDefines.PatchConflict(nameof(YaOptSettings.OptDriverConditionCadence), reasons);
