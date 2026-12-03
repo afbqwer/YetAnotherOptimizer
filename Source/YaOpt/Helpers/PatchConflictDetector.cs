@@ -53,6 +53,7 @@ namespace YaOpt.Helpers
 			CheckPawnRenderPreparation();
 			CheckEarlyRenderPrepare();
 			CheckFastThinkKeyAssign();
+			CheckDriverConditionCadence();
 			CheckPostInheritanceMerge();
 			CheckFastSpawned();
 			CheckFastWorldPawn();
@@ -428,6 +429,23 @@ namespace YaOpt.Helpers
 
 			if (reasons.Count > 0)
 				CompatibilityDefines.PatchConflict(nameof(YaOptSettings.OptFastThinkKeyAssign), reasons);
+		}
+
+		/// <summary>
+		/// The condition cadence prefix returns false at <see cref="Priority.Last"/>, which skips a
+		/// foreign transpiler on the private end-check method and any same-priority prefix.
+		/// </summary>
+		private static void CheckDriverConditionCadence()
+		{
+			var reasons = new List<string>();
+			var target = AccessTools.Method(typeof(JobDriver), nameof(JobDriver.CheckCurrentToilEndOrFail));
+			if (target == null)
+				reasons.Add("目标方法缺失：" + nameof(YaOptSettings.OptDriverConditionCadence));
+			else
+				PatchConflictGuard.CollectForeignSkippedByPrefix(target, Priority.Last, reasons);
+
+			if (reasons.Count > 0)
+				CompatibilityDefines.PatchConflict(nameof(YaOptSettings.OptDriverConditionCadence), reasons);
 		}
 
 		/// <summary>

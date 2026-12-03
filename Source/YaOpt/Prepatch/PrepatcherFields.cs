@@ -46,6 +46,14 @@ namespace YaOpt.Prepatch
 		public static extern ref ToilRecursionGuard.State ToilGuard(this JobDriver target);
 
 		/// <summary>
+		/// Per-driver condition sampling state for <see cref="DriverConditionCadence"/>. A zero value
+		/// means "due and unclassified", which is correct for a driver that has not ticked yet, so no
+		/// initializer is needed.
+		/// </summary>
+		[PrepatcherField]
+		public static extern ref DriverConditionCadence.State DriverCondCadence(this JobDriver target);
+
+		/// <summary>
 		/// Draw parameters used by the parallel material preparation, so the draw phase can tell
 		/// whether this node's block was filled for the current request.
 		/// </summary>

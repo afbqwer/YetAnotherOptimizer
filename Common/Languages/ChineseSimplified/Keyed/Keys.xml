@@ -73,6 +73,8 @@
 	<YaOpt.Setting.Option.FatalStderrCapture.Desc>以无缓冲方式把进程 stderr 重定向到 YaOpt_Crash_&lt;pid&gt;.log，让运行时在退出前打出的内容（例如栈溢出时反复出现的函数名）追加到同一份报告。当 [WG] WOWGAG's Performance Patch 已加载，或 stderr 已是文件/控制台时会自动禁用，避免接管其他 Mod 正在使用的全局句柄。仅限 Windows。更改此选项后需要重启游戏来生效。</YaOpt.Setting.Option.FatalStderrCapture.Desc>
 	<YaOpt.Setting.Option.ToilRecursionGuard>Toil 循环防护</YaOpt.Setting.Option.ToilRecursionGuard>
 	<YaOpt.Setting.Option.ToilRecursionGuard.Desc>限制单个小人在一个 tick 内能推进的 toil 数量。原版会在当前栈帧上直接执行下一个 toil 的启动动作，而部分 toil 会立即完成（Instant toil，或目标格就是脚下所在格）。如果 toil 图反复跳回这种会立即完成的 toil，就会持续递归直到栈溢出；在 .NET 下栈溢出无法捕获，进程会直接退出。超出上限的推进会被推迟到下一个 tick；若连续 1 秒仍无法推进，则报错并结束该工作，避免小人永久卡死。正常工作流不会触及上限，因此不改变游戏行为。更改此选项后需要重启游戏来生效。</YaOpt.Setting.Option.ToilRecursionGuard.Desc>
+	<YaOpt.Setting.Option.DriverConditionCadence>工作条件检查节流</YaOpt.Setting.Option.DriverConditionCadence>
+	<YaOpt.Setting.Option.DriverConditionCadence.Desc>把工作驱动器的失败/结束条件从每 tick 求值改为每隔若干 tick 求值，这是 AI 执行侧的主要开销。驱动器主体仍每 tick 运行，因此 toil 计数、tickAction、mote 与 interval 行为不变。被征召、精神崩溃、战斗与进食等工作保持每 tick 检查；原版工作按小人更新率使用较短延迟，未知 Mod 工作使用最多 4 tick 的保守延迟。条件成立后任务会晚若干 tick（通常不超过半秒）结束。不支持多人模式。</YaOpt.Setting.Option.DriverConditionCadence.Desc>
 	<YaOpt.Setting.Option.MaterialGetColor>材质颜色缓存</YaOpt.Setting.Option.MaterialGetColor>
 	<YaOpt.Setting.Option.MaterialGetColor.Desc>缓存材质颜色以减少频繁调用底层引擎函数带来的开销。当颜色发生变化时会自动更新缓存。</YaOpt.Setting.Option.MaterialGetColor.Desc>
 	<YaOpt.Setting.Option.GlowGridCombine>光照合并优化</YaOpt.Setting.Option.GlowGridCombine>

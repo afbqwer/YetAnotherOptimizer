@@ -1040,6 +1040,30 @@ namespace YaOpt
 		};
 
 		/// <summary>
+		/// Evaluates a job driver's fail and end conditions periodically instead of every tick.
+		/// </summary>
+		/// <remarks>
+		/// <c>JobDriver.CheckCurrentToilEndOrFail</c> is the largest execution-side cost: almost every
+		/// evaluation confirms that the job may continue, and the conditions read configuration state
+		/// that does not change between ticks. Sampling them at a bounded interval removes most of that
+		/// work without touching the driver body, toil counters, tick actions or interval actions. The
+		/// delay is at most K ticks and is 1 for drafted, mental-state, combat and ingestion jobs, so a
+		/// failing condition can end a job a few ticks late but never hangs it. Multiplayer is not
+		/// supported because K would otherwise follow each client's camera.
+		/// </remarks>
+		/// <seealso cref="Patches.Verse_AI_JobDriver_CheckCurrentToilEndOrFail"/>
+		/// <seealso cref="Patches.Verse_AI_JobDriver_TryActuallyStartNextToil_ConditionCadence"/>
+		/// <seealso cref="Helpers.DriverConditionCadence"/>
+		public OptimizationOption OptDriverConditionCadence { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.DriverConditionCadence",
+			Desc = "YaOpt.Setting.Option.DriverConditionCadence.Desc",
+			Category = OptimizationCategory.Tps,
+			SubCategory = "Gameplay",
+			Flags = OptimizationFlags.MultiplayerIncompatible
+		};
+
+		/// <summary>
 		/// Skips re-scanning a growing settable (grow zone or plant-grower building) for a short window
 		/// after a full scan found no work.
 		/// </summary>

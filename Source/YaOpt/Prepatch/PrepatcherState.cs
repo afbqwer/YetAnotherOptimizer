@@ -123,6 +123,13 @@ namespace YaOpt.Prepatch
 		internal static bool ToilGuardActive;
 
 		/// <summary>
+		/// True when the per-driver condition cadence field is injected and the option is enabled. The
+		/// cadence patches check this in <c>Prepare</c>, because calling an uninjected <c>extern</c>
+		/// accessor would throw.
+		/// </summary>
+		internal static bool DriverConditionCadenceActive;
+
+		/// <summary>
 		/// True when the per-node material preparation stamp was injected. The render patches check
 		/// this in <c>Prepare</c> because calling an uninjected <c>extern</c> accessor would throw.
 		/// </summary>
@@ -154,6 +161,8 @@ namespace YaOpt.Prepatch
 		internal static bool RegionQueryFastActive;
 
 		private static bool _warnedToilGuardInactive;
+
+		private static bool _warnedDriverConditionCadenceInactive;
 
 		private static bool _warnedPreparedMaterialInactive;
 
@@ -260,6 +269,7 @@ namespace YaOpt.Prepatch
 				InvisibilityActive = false;
 				ShamblerActive = false;
 				ToilGuardActive = false;
+				DriverConditionCadenceActive = false;
 				PreparedMaterialActive = false;
 				CorpseRenderActive = false;
 				ThingCompTickActive = false;
@@ -350,6 +360,16 @@ namespace YaOpt.Prepatch
 			{
 				_warnedToilGuardInactive = true;
 				YaOptMod.Warning("The toil recursion guard is enabled but its per-driver field was not injected; the guard stays inactive.");
+			}
+
+			DriverConditionCadenceActive = settings.OptDriverConditionCadence.Enabled &&
+				HasInjectedAccessorField(nameof(PrepatcherFields.DriverCondCadence), typeof(JobDriver)) &&
+				HasInjectedField(typeof(JobDriver), typeof(DriverConditionCadence.State));
+			if (settings.OptDriverConditionCadence.Enabled && !DriverConditionCadenceActive &&
+				!_warnedDriverConditionCadenceInactive)
+			{
+				_warnedDriverConditionCadenceInactive = true;
+				YaOptMod.Warning("The driver condition cadence is enabled but stayed inactive: its per-driver field was not injected.");
 			}
 
 			PreparedMaterialActive = settings.OptParallelMaterialUpdate.Enabled &&
