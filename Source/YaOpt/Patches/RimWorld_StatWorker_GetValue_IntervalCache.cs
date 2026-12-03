@@ -1,6 +1,7 @@
 using HarmonyLib;
 using RimWorld;
 using Verse;
+using YaOpt.Helpers;
 
 namespace YaOpt.Patches
 {
@@ -37,11 +38,17 @@ namespace YaOpt.Patches
 		private const int MoveSpeedInterval = 20;
 
 		/// <summary>
-		/// One half-second window for the work-speed stats. They change only with skills,
-		/// capacities, traits, genes, gear and ideology state, so a skill level-up or equipment
-		/// change takes at most 30 ticks to affect the work rate.
+		/// One second window for the work-speed stats. They change only with skills, capacities,
+		/// traits, genes, gear, ideology state and ground glow, and every consumer of them is a
+		/// per-tick work increment, so a change can take up to one second to affect the work rate.
 		/// </summary>
-		private const int WorkSpeedInterval = 30;
+		/// <remarks>
+		/// The window is not longer than this because <c>StatPart_Glow</c> rides on
+		/// <see cref="RimWorld.StatDefOf.WorkSpeedGlobal"/>: walking into shade or turning a lamp on
+		/// is a step change, and one second is the point where a player can still read the work rate
+		/// moving as the light changes.
+		/// </remarks>
+		private const int WorkSpeedInterval = 60;
 
 		/// <summary>
 		/// ImmunityGainSpeed depends on food, rest, bed, resting and age; one second of staleness
@@ -132,6 +139,19 @@ namespace YaOpt.Patches
 				 ___stat == StatDefOf.PlantWorkSpeed ||
 				 ___stat == StatDefOf.WorkSpeedGlobal))
 			{
+				cacheStaleAfterTicks = WorkSpeedInterval;
+			}
+
+			// Everything else that is work-speed by shape rather than by name: the rest of the
+			// PawnWork category (ConstructionSpeed, MiningSpeed, GeneralLaborSpeed, ...), the
+			// recipe-specific stats that factor in WorkSpeedGlobal, and any stat a mod adds to
+			// either group. The three names above stay hard-coded so a classifier miss cannot
+			// regress the original three, and EnsureCacheable is what makes the interval take
+			// effect at all — vanilla marks none of these cacheable.
+			if (settings.OptWorkSpeedStatCache.Enabled &&
+				WorkSpeedStatClassifier.IsWorkSpeedStat(___stat))
+			{
+				WorkSpeedStatClassifier.EnsureCacheable(___stat);
 				cacheStaleAfterTicks = WorkSpeedInterval;
 			}
 		}

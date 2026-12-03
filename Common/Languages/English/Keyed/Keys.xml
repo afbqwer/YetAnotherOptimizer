@@ -463,7 +463,7 @@
 	<YaOpt.Setting.Option.MakeDriverFactory>Job Driver Factory</YaOpt.Setting.Option.MakeDriverFactory>
 	<YaOpt.Setting.Option.MakeDriverFactory.Desc>Uses a compiled parameterless constructor instead of reflective Activator.CreateInstance when a job creates its driver. The created driver and the fields assigned afterwards are identical.</YaOpt.Setting.Option.MakeDriverFactory.Desc>
 	<YaOpt.Setting.Option.WorkSpeedStatCache>Work Speed Stat Cache</YaOpt.Setting.Option.WorkSpeedStatCache>
-	<YaOpt.Setting.Option.WorkSpeedStatCache.Desc>Caches ResearchSpeed, PlantWorkSpeed and WorkSpeedGlobal for 30 ticks at the interval work actions. These stats change only with skills, capacities, traits, genes, gear and ideology state, so a change can take up to half a second to affect work speed.</YaOpt.Setting.Option.WorkSpeedStatCache.Desc>
+	<YaOpt.Setting.Option.WorkSpeedStatCache.Desc>Caches work-speed stats for 60 ticks at the interval work actions. Covers the whole PawnWork category plus every stat that factors in WorkSpeedGlobal, so modded work stats are included too. These stats change only with skills, capacities, traits, genes, gear, ideology state and ground glow, so a change can take up to one second to affect work speed.</YaOpt.Setting.Option.WorkSpeedStatCache.Desc>
 	<YaOpt.Setting.Tab.Main>All</YaOpt.Setting.Tab.Main>
 	<YaOpt.Setting.Tab.Fps>FPS</YaOpt.Setting.Tab.Fps>
 	<YaOpt.Setting.Tab.Tps>TPS</YaOpt.Setting.Tab.Tps>

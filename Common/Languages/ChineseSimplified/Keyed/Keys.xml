@@ -463,7 +463,7 @@
 	<YaOpt.Setting.Option.MakeDriverFactory>Job Driver 工厂</YaOpt.Setting.Option.MakeDriverFactory>
 	<YaOpt.Setting.Option.MakeDriverFactory.Desc>job 创建 driver 时用编译好的无参构造替代反射 Activator.CreateInstance。创建出的 driver 与随后赋值的字段完全相同。</YaOpt.Setting.Option.MakeDriverFactory.Desc>
 	<YaOpt.Setting.Option.WorkSpeedStatCache>工作速度属性缓存</YaOpt.Setting.Option.WorkSpeedStatCache>
-	<YaOpt.Setting.Option.WorkSpeedStatCache.Desc>在 interval 工作动作里把 ResearchSpeed、PlantWorkSpeed、WorkSpeedGlobal 缓存 30 tick。这些属性只随技能、能力、特质、基因、装备与意识形态状态变化，因此变化最多晚半秒生效。</YaOpt.Setting.Option.WorkSpeedStatCache.Desc>
+	<YaOpt.Setting.Option.WorkSpeedStatCache.Desc>在 interval 工作动作里把工作速度类属性缓存 60 tick。覆盖整个 PawnWork 分类，以及所有以 WorkSpeedGlobal 为系数的属性，因此 mod 新增的工作速度也能纳入。这些属性只随技能、能力、特质、基因、装备、意识形态状态与地面光照变化，因此变化最多晚一秒生效。</YaOpt.Setting.Option.WorkSpeedStatCache.Desc>
 	<YaOpt.Setting.Tab.Main>全部</YaOpt.Setting.Tab.Main>
 	<YaOpt.Setting.Tab.Fps>FPS</YaOpt.Setting.Tab.Fps>
 	<YaOpt.Setting.Tab.Tps>TPS</YaOpt.Setting.Tab.Tps>

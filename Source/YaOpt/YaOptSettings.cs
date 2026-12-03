@@ -869,16 +869,21 @@ namespace YaOpt
 		};
 
 		/// <summary>
-		/// Adds <see cref="RimWorld.StatDefOf.ResearchSpeed"/>, <see cref="RimWorld.StatDefOf.PlantWorkSpeed"/>
-		/// and <see cref="RimWorld.StatDefOf.WorkSpeedGlobal"/> to the interval stat cache.
+		/// Puts every work-speed stat on the interval stat cache: the whole
+		/// <see cref="RimWorld.StatCategoryDefOf.PawnWork"/> category, every stat that factors in
+		/// <see cref="RimWorld.StatDefOf.WorkSpeedGlobal"/>, and
+		/// <see cref="RimWorld.StatDefOf.ResearchSpeed"/>.
 		/// </summary>
 		/// <remarks>
-		/// The research and plant-work interval actions evaluate their work-speed stat on every
-		/// interval tick. Those stats change only with skills, capacities, traits, genes, equipment
-		/// and ideology state, so a 30-tick window is invisible in play. The XML patch marks the stats
-		/// cacheable; the existing <c>IntervalCache</c> prefix supplies the window.
+		/// Work actions evaluate their work-speed stat as a per-tick increment
+		/// (<c>workLeft -= speed * 1.7f * delta</c>), so a job that runs for a whole day pays a full
+		/// <c>StatWorker</c> evaluation every tick. Those stats change only with skills, capacities,
+		/// traits, genes, equipment and ideology state, so a 60-tick window is invisible in play. The
+		/// same window also collapses the nested <c>WorkSpeedGlobal</c> evaluation that every
+		/// recipe-specific speed stat performs.
 		/// </remarks>
 		/// <seealso cref="Patches.RimWorld_StatWorker_GetValue_IntervalCache"/>
+		/// <seealso cref="Helpers.WorkSpeedStatClassifier"/>
 		/// <seealso cref="Patches.Xml.PatchOperationSettingGate"/>
 		public OptimizationOption OptWorkSpeedStatCache { get; } = new OptimizationOption
 		{

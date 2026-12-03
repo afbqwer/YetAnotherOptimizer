@@ -3,9 +3,14 @@
 	<!--
 		ResearchSpeed, PlantWorkSpeed and WorkSpeedGlobal are not cacheable in vanilla, so StatWorker
 		never creates their temporary cache dictionary and a cacheStaleAfterTicks value is silently
-		ignored. Turn cacheability on so the 30-tick interval set by
-		RimWorld_StatWorker_GetValue_IntervalCache takes effect. Each stat is a separate gate so one
-		stat already marked cacheable by another mod cannot stop the other two.
+		ignored. Turn cacheability on so the 60-tick interval set by
+		RimWorld_StatWorker_GetValue_IntervalCache takes effect.
+
+		This list is only the load-time half. WorkSpeedStatClassifier turns cacheability on at
+		runtime for the rest of the PawnWork category and for any stat that factors in
+		WorkSpeedGlobal, which is how modded work stats get covered without appearing here. These
+		three stay hard-coded so the original behaviour survives a classifier miss; each is a
+		separate gate so one stat already marked cacheable by another mod cannot stop the others.
 	-->
 	<Operation Class="YaOpt.Patches.Xml.PatchOperationSettingGate">
 		<setting>OptWorkSpeedStatCache</setting>
