@@ -767,6 +767,29 @@ namespace YaOpt
 		};
 
 		/// <summary>
+		/// Skips <c>Pawn_PathFollower.PatherTick</c> for standing pawns that are not moving, hold no
+		/// path, and owe no pawn-collision sweep.
+		/// </summary>
+		/// <remarks>
+		/// The standing counterpart of <see cref="OptLyingPatherSkip"/>. A pawn that is not moving
+		/// and holds no path cannot advance a path, arrive, or spend movement cost, so the tick
+		/// reduces to the own-cell collision sweep and the cached next-cell flag. The sweep collapses
+		/// to a single <c>PawnUtility.ShouldCollideWithPawns</c> test, which the probe measures as
+		/// false for 98.7% of collision calls, so this option evaluates that gate itself and skips
+		/// the rest of the tick when it cannot report a hit. Unlike the lying skip it never drops the
+		/// sweep: a hostile in range turns the gate true and the unstuck search runs on that tick.
+		/// </remarks>
+		/// <seealso cref="Patches.Verse_AI_Pawn_PathFollower_PatherTick_Idle"/>
+		/// <seealso cref="Helpers.IdlePatherSkip"/>
+		public OptimizationOption OptIdlePatherSkip { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.IdlePatherSkip",
+			Desc = "YaOpt.Setting.Option.IdlePatherSkip.Desc",
+			Category = OptimizationCategory.Tps,
+			SubCategory = "Gameplay"
+		};
+
+		/// <summary>
 		/// Caches <see cref="StatDefOf.BedRestEffectiveness"/> per bed instead of re-probing the
 		/// temporary stat cache on every sleeping pawn's every tick.
 		/// </summary>

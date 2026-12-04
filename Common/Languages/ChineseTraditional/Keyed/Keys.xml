@@ -468,6 +468,8 @@
 	<YaOpt.Setting.Option.SkipMaintainPosture.Desc>玩家陣營 pawn 在非徵召、非精神崩潰、附近無敵人且全圖無火時，job 成功結束後不再插入 1 tick Wait_MaintainPosture，而是立即尋找下一個 job。戰鬥或有火時保留原版行為。</YaOpt.Setting.Option.SkipMaintainPosture.Desc>
 	<YaOpt.Setting.Option.LyingPatherSkip>躺臥 pawn 跳過 PatherTick</YaOpt.Setting.Option.LyingPatherSkip>
 	<YaOpt.Setting.Option.LyingPatherSkip.Desc>躺下（床上或地上，含睡眠中的殖民者與動物）且未移動的 pawn 不再每 tick 跑 PatherTick。此時該方法只剩三項工作：自身格子的碰撞解卡、快取下一格的碰撞標記、清空 lastBlocker。碰撞解卡只對敵對 pawn 或「要求佔位」的 job 生效，阻止重疊由移動方負責，探針在 400 萬次呼叫裡命中率是 0.0%；快取標記只在移動狀態下被讀取。移動、到達與尋路進度不受影響。</YaOpt.Setting.Option.LyingPatherSkip.Desc>
+	<YaOpt.Setting.Option.IdlePatherSkip>站立 idle pawn 跳過 PatherTick</YaOpt.Setting.Option.IdlePatherSkip>
+	<YaOpt.Setting.Option.IdlePatherSkip.Desc>站立、未移動、且手上沒有路徑的 pawn 不再每 tick 跑 PatherTick。此時該方法只剩自身格子的碰撞解卡，而解卡的第一步是「這個 pawn 是否參與 pawn 碰撞」這一判定；判定為假時整個方法等價於空操作（lastBlocker 清空由本項自己完成）。本項自己做這一判定，為假就跳過其餘部分 —— 探針在每視窗約 12 萬次判定裡測得只有 1.3% 為真。與「躺臥跳過」不同，它從不放棄解卡：敵人一進入視野，判定當 tick 就變真，解卡照舊執行。移動、到達與尋路進度不受影響。</YaOpt.Setting.Option.IdlePatherSkip.Desc>
 	<YaOpt.Setting.Option.BedRestStatCache>床鋪休息效率快取</YaOpt.Setting.Option.BedRestStatCache>
 	<YaOpt.Setting.Option.BedRestStatCache.Desc>睡眠 pawn 每 tick 都要查一次床鋪的休息效率。原版雖然給了 15 tick 的快取視窗，但每次呼叫仍要走 Find.TickManager 加一次字典查找。該值是床的 statBases 與品質係數的函數，床生成後就不再變化（原版只掛了 StatPart_Quality），所以改成每張床各自快取約 4 秒，把整條查找換成一次欄位比較。</YaOpt.Setting.Option.BedRestStatCache.Desc>
 	<YaOpt.Setting.Option.SleepHediffCache>睡眠 Hediff 掃描快取</YaOpt.Setting.Option.SleepHediffCache>

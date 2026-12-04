@@ -224,6 +224,7 @@ namespace YaOpt.Helpers
 					" SkipMaintainPosture=" + Flag(settings?.OptSkipMaintainPosture) +
 					" CondCadence=" + Flag(settings?.OptDriverConditionCadence) +
 					" LyingPather=" + Flag(settings?.OptLyingPatherSkip) +
+					" IdlePather=" + Flag(settings?.OptIdlePatherSkip) +
 					" BedRestStat=" + Flag(settings?.OptBedRestStatCache) +
 					" SleepHediff=" + Flag(settings?.OptSleepHediffCache) +
 					" MakeDriver=" + Flag(settings?.OptMakeDriverFactory) +

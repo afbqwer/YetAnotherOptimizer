@@ -35,4 +35,39 @@ namespace YaOpt.Patches
 			return !LyingPatherSkip.ShouldSkip(__instance);
 		}
 	}
+
+	/// <summary>
+	/// Skips <see cref="Pawn_PathFollower.PatherTick"/> for a standing pawn that is neither moving
+	/// nor holding a path, when the own-cell collision sweep cannot report a hit.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// This is the standing counterpart of <see cref="Verse_AI_Pawn_PathFollower_PatherTick"/>: the
+	/// lying skip covers sleepers and the downed, this one covers the far larger group of pawns that
+	/// are standing at a workstation or a wander destination between moves. See
+	/// <see cref="IdlePatherSkip"/> for why nothing else in the tick survives the guard.
+	/// </para>
+	/// <para>
+	/// Kept as its own patch class rather than folded into the lying prefix so that the two options
+	/// stay independently switchable and independently measurable: the lying skip drops the
+	/// collision sweep unconditionally, this one keeps it whenever the gate can report a hit.
+	/// Registered at <see cref="Priority.Low"/> for the same reason as the lying prefix — foreign
+	/// prefixes run first and the probe's root frame still wraps the skipped call.
+	/// </para>
+	/// </remarks>
+	/// <seealso cref="YaOptSettings.OptIdlePatherSkip"/>
+	[HarmonyPatch(typeof(Pawn_PathFollower), nameof(Pawn_PathFollower.PatherTick))]
+	internal static class Verse_AI_Pawn_PathFollower_PatherTick_Idle
+	{
+		static bool Prepare()
+		{
+			return YaOptGlobal.Settings?.OptIdlePatherSkip.Enabled == true;
+		}
+
+		[HarmonyPriority(Priority.Low)]
+		static bool Prefix(Pawn_PathFollower __instance)
+		{
+			return !IdlePatherSkip.ShouldSkip(__instance);
+		}
+	}
 }
