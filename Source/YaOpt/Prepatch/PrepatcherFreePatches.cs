@@ -451,9 +451,9 @@ namespace YaOpt.Prepatch
 			var interval = FindInstanceMethod(type,
 				nameof(Pawn_GeneTracker.GeneTrackerTickInterval), "System.Int32");
 
-			var tickActive = ImportField(module, typeof(GeneTickSkip), nameof(GeneTickSkip.TickActive));
-			var intervalActive = ImportField(module, typeof(GeneTickSkip),
-				nameof(GeneTickSkip.IntervalActive));
+			var tickActive = ImportField(module, typeof(GeneTickGate), nameof(GeneTickGate.TickActive));
+			var intervalActive = ImportField(module, typeof(GeneTickGate),
+				nameof(GeneTickGate.IntervalActive));
 			PrependGeneSkip(tick, tickActive,
 				Import(module, typeof(GeneTickSkip), nameof(GeneTickSkip.SkipTick),
 					typeof(Pawn_GeneTracker)), passDelta: false);

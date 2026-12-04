@@ -302,8 +302,6 @@ namespace YaOpt.Prepatch
 				WorldPawnFastActive = false;
 				WorldPawnFast.Active = false;
 				GeneTickActive = false;
-				GeneTickSkip.TickActive = false;
-				GeneTickSkip.IntervalActive = false;
 				return;
 			}
 
@@ -362,9 +360,7 @@ namespace YaOpt.Prepatch
 
 			// The audit lives in the injected plan field, so both the accessor and the raw field paths behind
 			// it have to work before the option can be reported as active.
-			VerbTickSkipActive = VerbTickSkipPatched && settings.OptVerbTickSkip.Enabled &&
-				HasInjectedAccessorField(nameof(PrepatcherFields.VerbPlan), typeof(VerbTracker)) &&
-				VerbTrackSkip.Resolve();
+			VerbTickSkipActive = ComputeVerbTickSkipActive(settings);
 			if (settings.OptVerbTickSkip.Enabled && !VerbTickSkipActive && !_warnedVerbTickSkipInactive)
 			{
 				_warnedVerbTickSkipInactive = true;
@@ -466,9 +462,7 @@ namespace YaOpt.Prepatch
 			// The plan stamp is a struct injected into ThingWithComps, so a type match alone could also be
 			// satisfied by a comp list field; the accessor name is the exact signal, and Resolve proves the
 			// raw field paths behind it actually read and write.
-			ThingCompTickActive = ThingCompTickPatched && settings.OptSkipEmptyCompTick.Enabled &&
-				HasInjectedAccessorField(nameof(PrepatcherFields.CompTickCache), typeof(ThingWithComps)) &&
-				ThingCompTickCache.Resolve();
+			ThingCompTickActive = ComputeThingCompTickActive(settings);
 			if (settings.OptSkipEmptyCompTick.Enabled && !ThingCompTickActive &&
 				!_warnedThingCompTickInactive)
 			{
@@ -478,10 +472,7 @@ namespace YaOpt.Prepatch
 
 			// The same stamp pattern is used for hediffs: the accessor name is the exact signal, and
 			// Resolve proves the raw field paths behind it actually read and write.
-			HediffCompTickActive = HediffCompTickPatched &&
-				settings.OptSkipEmptyHediffCompTick.Enabled &&
-				HasInjectedAccessorField(nameof(PrepatcherFields.HediffCompTick), typeof(HediffWithComps)) &&
-				HediffCompTickCache.Resolve();
+			HediffCompTickActive = ComputeHediffCompTickActive(settings);
 			if (settings.OptSkipEmptyHediffCompTick.Enabled && !HediffCompTickActive &&
 				!_warnedHediffCompTickInactive)
 			{
@@ -492,18 +483,53 @@ namespace YaOpt.Prepatch
 			// The injected stamp is the exact signal; the raw List version path behind it is proved by
 			// Resolve. Evaluate is deliberately not cached, because the first refresh can run before other
 			// mods have applied their Harmony patches.
-			GeneTickActive = GeneTickPatched && settings.OptSkipEmptyGeneTick.Enabled &&
-				HasInjectedAccessorField(nameof(PrepatcherFields.GeneTick), typeof(Pawn_GeneTracker)) &&
-				GeneTickSkip.Resolve();
+			GeneTickActive = ComputeGeneTickActive(settings);
 			if (GeneTickActive)
 				GeneTickSkip.Evaluate();
-			GeneTickSkip.TickActive = GeneTickActive && GeneTickSkip.TickPhaseAvailable;
-			GeneTickSkip.IntervalActive = GeneTickActive && GeneTickSkip.IntervalPhaseAvailable;
 			if (settings.OptSkipEmptyGeneTick.Enabled && !GeneTickActive && !_warnedGeneTickInactive)
 			{
 				_warnedGeneTickInactive = true;
 				YaOptMod.Warning("Empty gene tick skipping is enabled but stayed inactive: its load-time prepend, per-tracker stamp field or List version access is unavailable.");
 			}
+		}
+
+		/// <summary>
+		/// One-time answer for the verb tick gate. Shared by <see cref="Refresh"/> (diagnostics) and
+		/// <see cref="VerbTickGate"/>, so the reported state and the latch cannot disagree.
+		/// </summary>
+		internal static bool ComputeVerbTickSkipActive(YaOptSettings settings)
+		{
+			return VerbTickSkipPatched &&
+				(settings == null || settings.OptVerbTickSkip.Enabled) &&
+				HasInjectedAccessorField(nameof(PrepatcherFields.VerbPlan), typeof(VerbTracker)) &&
+				VerbTrackSkip.Resolve();
+		}
+
+		/// <summary>One-time answer for the empty-comp tick gate; see <see cref="VerbTickGate"/>.</summary>
+		internal static bool ComputeThingCompTickActive(YaOptSettings settings)
+		{
+			return ThingCompTickPatched &&
+				(settings == null || settings.OptSkipEmptyCompTick.Enabled) &&
+				HasInjectedAccessorField(nameof(PrepatcherFields.CompTickCache), typeof(ThingWithComps)) &&
+				ThingCompTickCache.Resolve();
+		}
+
+		/// <summary>One-time answer for the empty-hediff-comp tick gate.</summary>
+		internal static bool ComputeHediffCompTickActive(YaOptSettings settings)
+		{
+			return HediffCompTickPatched &&
+				(settings == null || settings.OptSkipEmptyHediffCompTick.Enabled) &&
+				HasInjectedAccessorField(nameof(PrepatcherFields.HediffCompTick), typeof(HediffWithComps)) &&
+				HediffCompTickCache.Resolve();
+		}
+
+		/// <summary>One-time answer for the empty-gene tick gate.</summary>
+		internal static bool ComputeGeneTickActive(YaOptSettings settings)
+		{
+			return GeneTickPatched &&
+				(settings == null || settings.OptSkipEmptyGeneTick.Enabled) &&
+				HasInjectedAccessorField(nameof(PrepatcherFields.GeneTick), typeof(Pawn_GeneTracker)) &&
+				GeneTickSkip.Resolve();
 		}
 
 		/// <summary>

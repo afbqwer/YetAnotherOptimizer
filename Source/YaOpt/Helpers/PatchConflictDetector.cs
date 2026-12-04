@@ -82,6 +82,10 @@ namespace YaOpt.Helpers
 			// Latch the fast Spawned gate only after conflicts have settled its option. A static readonly
 			// field lets CoreCLR fold the check away, so it must not be read before this point.
 			SpawnedGate.Lock();
+			VerbTickGate.Lock();
+			ThingCompTickGate.Lock();
+			HediffCompTickGate.Lock();
+			GeneTickGate.Lock();
 		}
 
 		/// <summary>

@@ -204,7 +204,7 @@ namespace YaOpt.Helpers
 		/// </summary>
 		private static bool CanRun()
 		{
-			return PrepatcherState.HediffCompTickActive;
+			return HediffCompTickGate.Active;
 		}
 
 		/// <summary>

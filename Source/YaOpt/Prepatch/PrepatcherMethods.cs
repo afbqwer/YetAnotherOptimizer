@@ -142,19 +142,20 @@ namespace YaOpt.Prepatch
 			// Half of all VerbsTick calls in practice are on trackers whose list was never built
 			// (native verbs, idle ability/equipment trackers). The null check above is the entire
 			// vanilla body for those, so they never reach the plan validation.
-			if (PrepatcherState.VerbTickSkipActive)
+			// A static readonly latch: the option requires a restart, so CoreCLR can fold this read
+			// into a constant and the branch disappears from the optimized body.
+			if (VerbTickGate.Active)
 			{
 				ref var plan = ref PrepatcherFields.VerbPlan(tracker);
-				var count = verbs.Count;
-				// Inlined Describes: mode 0 is "not audited yet". A plan is reused only while the
-				// same list is at the same version; the version catches in-place inserts/replaces.
-				if (plan.Mode == 0 || plan.Count != count || !ReferenceEquals(plan.Source, verbs) ||
-					plan.Version != UVersion(verbs))
+				// A fresh plan has a null Source and verbs is never null here, so the reference check
+				// alone triggers the first audit. Reference plus _version is then the complete
+				// signature of the list state: Add/Remove/Insert/Clear and indexer writes all bump
+				// _version, so a count change cannot hide behind an unchanged version.
+				if (!ReferenceEquals(plan.Source, verbs) || plan.Version != UVersion(verbs))
 				{
 					plan.Source = verbs;
 					plan.Version = UVersion(verbs);
-					plan.Count = count;
-					plan.Mode = VerbTrackSkip.Audit(verbs, count);
+					plan.Mode = VerbTrackSkip.Audit(verbs, verbs.Count);
 				}
 
 				if (plan.Mode == VerbTrackSkip.ModeScan)

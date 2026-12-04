@@ -66,18 +66,6 @@ namespace YaOpt.Helpers
 			public bool Built;
 		}
 
-		/// <summary>
-		/// True when <c>GeneTrackerTick</c> may skip its loop. Read by the rewritten Assembly-CSharp body,
-		/// so it has to stay public.
-		/// </summary>
-		public static bool TickActive;
-
-		/// <summary>
-		/// True when <c>GeneTrackerTickInterval</c> may skip its loop. Read by the rewritten
-		/// Assembly-CSharp body, so it has to stay public.
-		/// </summary>
-		public static bool IntervalActive;
-
 		/// <summary>Whether the base <c>Gene.Tick</c> phase can be skipped at all.</summary>
 		internal static bool TickPhaseAvailable;
 

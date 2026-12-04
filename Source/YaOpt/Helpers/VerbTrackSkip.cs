@@ -16,17 +16,20 @@ namespace YaOpt.Helpers
 	/// <c>VerbTracker.VerbsTick</c> dispatches <c>VerbTick</c> on every verb every tick. For a pawn that
 	/// is not shooting that is pure overhead: the body only acts while <c>state == Bursting</c>, and its
 	/// effecter loop only runs while <c>maintainedEffecters</c> is non-empty. Everything else returns
-	/// after two tests. A tracker with three tool verbs therefore pays three virtual calls per tick to
+	/// after two tests. A tracker with three tool verbs therefore pays three calls per tick to
 	/// execute six comparisons.
 	/// </para>
 	/// <para>
-	/// The shortcut cannot be "skip verbs of type X forever". A melee verb really can stay in
-	/// <c>Bursting</c> across ticks: <c>Verb_MeleeAttack.TryCastShot</c> returns false while the caster is
-	/// <c>FullBodyBusy</c>, <c>TryCastNextBurstShot</c> then leaves <c>burstShotsLeft</c> at one and
-	/// returns before setting <c>Idle</c>, and only the next tick's <c>VerbTick</c> advances it. So the
-	/// decision is made per tick from the two fields the body itself tests, and an active verb is still
-	/// called. That makes the shortcut equivalent to the vanilla loop rather than merely equivalent most
-	/// of the time.
+	/// The shortcut cannot be "skip verbs of type X forever". Vanilla melee is single-shot: the
+	/// <c>WarmupComplete</c> to <c>TryCastNextBurstShot</c> chain runs inside the cast call, so a
+	/// successful hit decrements <c>burstShotsLeft</c> to zero and a failed one (caster
+	/// <c>FullBodyBusy</c>) sets it to zero explicitly; both leave the verb <c>Idle</c> before
+	/// returning, and melee never adds an effecter. A verb with <c>BurstShotCount &gt; 1</c> and a gap
+	/// between shots (ranged bursts, modded melee flurries) does stay in <c>Bursting</c> across ticks,
+	/// and <c>Verb_ShootBeam</c> advances in <c>BurstingTick</c>. Those all have
+	/// <c>state == Bursting</c>, so the per-tick decision still calls them, and an effecter-maintaining
+	/// verb is called for the same reason. That makes the shortcut equivalent to the vanilla loop
+	/// rather than merely equivalent most of the time.
 	/// </para>
 	/// <para>
 	/// <c>VerbTick</c> is not virtual, so a subclass can only hide it with <c>new</c> and that hidden
@@ -45,8 +48,9 @@ namespace YaOpt.Helpers
 		internal const byte ModeWalk = 2;
 
 		/// <summary>
-		/// Per-tracker audit result. A zero value means "not audited yet", which is the correct starting
-		/// state for a tracker created before this ran.
+		/// Per-tracker audit result. A zero value is the correct starting state for a tracker created
+		/// before this ran: its null <see cref="Source"/> is what the hot path tests to trigger the
+		/// first audit.
 		/// </summary>
 		public struct Plan
 		{
@@ -55,9 +59,6 @@ namespace YaOpt.Helpers
 
 			/// <summary><c>List._version</c> when the audit ran.</summary>
 			public int Version;
-
-			/// <summary>The length that was audited.</summary>
-			public int Count;
 
 			/// <summary>One of the mode constants.</summary>
 			public byte Mode;
@@ -117,8 +118,8 @@ namespace YaOpt.Helpers
 
 				ref var plan = ref PrepatcherFields.VerbPlan(tracker);
 				plan.Source = list;
-				plan.Count = 7;
-				if (!ReferenceEquals(plan.Source, list) || plan.Count != 7)
+				plan.Mode = ModeScan;
+				if (!ReferenceEquals(plan.Source, list) || plan.Mode != ModeScan)
 					return false;
 
 				// Reading the slot proves the publicized field is reachable at runtime. An uninitialised

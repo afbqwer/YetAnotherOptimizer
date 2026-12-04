@@ -211,7 +211,7 @@ namespace YaOpt.Helpers
 		/// </summary>
 		private static bool CanRun()
 		{
-			return PrepatcherState.ThingCompTickActive;
+			return ThingCompTickGate.Active;
 		}
 
 		/// <summary>
