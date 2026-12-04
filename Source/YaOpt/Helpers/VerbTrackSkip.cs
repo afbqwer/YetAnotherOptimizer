@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using HarmonyLib;
+using RimWorld;
 using Verse;
 using YaOpt.Prepatch;
 
@@ -20,16 +21,26 @@ namespace YaOpt.Helpers
 	/// execute six comparisons.
 	/// </para>
 	/// <para>
-	/// The shortcut cannot be "skip verbs of type X forever". Vanilla melee is single-shot: the
-	/// <c>WarmupComplete</c> to <c>TryCastNextBurstShot</c> chain runs inside the cast call, so a
+	/// The shortcut is per verb: a type cannot be skipped unconditionally just because of what it is.
+	/// Vanilla melee is the one exception that can be proved statically — it is single-shot, with the
+	/// <c>WarmupComplete</c> to <c>TryCastNextBurstShot</c> chain running inside the cast call, so a
 	/// successful hit decrements <c>burstShotsLeft</c> to zero and a failed one (caster
 	/// <c>FullBodyBusy</c>) sets it to zero explicitly; both leave the verb <c>Idle</c> before
 	/// returning, and melee never adds an effecter. A verb with <c>BurstShotCount &gt; 1</c> and a gap
 	/// between shots (ranged bursts, modded melee flurries) does stay in <c>Bursting</c> across ticks,
 	/// and <c>Verb_ShootBeam</c> advances in <c>BurstingTick</c>. Those all have
 	/// <c>state == Bursting</c>, so the per-tick decision still calls them, and an effecter-maintaining
-	/// verb is called for the same reason. That makes the shortcut equivalent to the vanilla loop
+	/// verb is called for the same reason. That makes the per-verb scan equivalent to the vanilla loop
 	/// rather than merely equivalent most of the time.
+	/// </para>
+	/// <para>
+	/// <see cref="ModeAllMelee"/> goes one step further for a tracker whose verbs are all vanilla melee:
+	/// every one of them is idle at every tick boundary by construction, so the whole walk is dropped
+	/// instead of run with two tests per verb. It is a separate, default-off option because the one
+	/// escape is an exception thrown out of <c>TryCastShot</c>, which leaves the verb in
+	/// <c>Bursting</c> with one shot left; vanilla then retries (and rethrows) every tick, while the
+	/// skip leaves it stuck. Only the exact vanilla classes qualify, so a modded subclass — which may
+	/// override <c>WarmupComplete</c> or <c>ShotsPerBurst</c> — always keeps the per-verb scan.
 	/// </para>
 	/// <para>
 	/// <c>VerbTick</c> is not virtual, so a subclass can only hide it with <c>new</c> and that hidden
@@ -46,6 +57,13 @@ namespace YaOpt.Helpers
 
 		/// <summary>At least one verb needs the real call unconditionally.</summary>
 		internal const byte ModeWalk = 2;
+
+		/// <summary>
+		/// Every verb is a vanilla melee attack, so no verb in the list can be doing anything at a tick
+		/// boundary and the whole walk is skipped. Only reachable while
+		/// <see cref="AllMeleeVerbGate.Active"/> is set.
+		/// </summary>
+		internal const byte ModeAllMelee = 3;
 
 		/// <summary>
 		/// Per-tracker audit result. A zero value is the correct starting state for a tracker created
@@ -140,12 +158,17 @@ namespace YaOpt.Helpers
 		}
 
 		/// <summary>
-		/// Decides whether the whole tracker can use the field scan. One verb that needs an unconditional
-		/// call disables it for the tracker rather than mixing two paths, so the per-tick cost stays a
-		/// single branch.
+		/// Decides whether the whole tracker can use the field scan, or skip it outright. One verb that
+		/// needs an unconditional call disables the scan for the tracker rather than mixing two paths, so
+		/// the per-tick cost stays a single branch.
 		/// </summary>
 		internal static byte Audit(List<Verb> verbs, int count)
 		{
+			// Tried first because it is the cheapest answer to reach for a melee-only list, and it fails
+			// on the first verb that is not one of the two whitelisted classes.
+			if (AllMeleeVerbGate.Active && AllVanillaMelee(verbs, count))
+				return ModeAllMelee;
+
 			for (var i = 0; i < count; i++)
 			{
 				var verb = verbs[i];
@@ -153,6 +176,43 @@ namespace YaOpt.Helpers
 					return ModeWalk;
 			}
 			return ModeScan;
+		}
+
+		/// <summary>
+		/// True when every verb in the list is one of the two concrete vanilla melee classes.
+		/// </summary>
+		/// <remarks>
+		/// Exact type equality is deliberate. A subclass may override <c>WarmupComplete</c> or
+		/// <c>ShotsPerBurst</c>, which is precisely what would make a verb stay <c>Bursting</c> between
+		/// ticks, so only the classes whose behavior is known from the 1.7 sources qualify. A melee class
+		/// added by a later vanilla version simply fails the test and keeps the per-verb scan, which is
+		/// the safe direction for a whitelist.
+		/// <para>
+		/// An effecter already being maintained disqualifies the list as well. Neither class adds one, but
+		/// <c>AddEffecterToMaintain</c> is public, so a mod can put a melee verb in that state; the audit
+		/// only sees the list as it is when it runs, which is why the state is checked here rather than
+		/// assumed.
+		/// </para>
+		/// </remarks>
+		private static bool AllVanillaMelee(List<Verb> verbs, int count)
+		{
+			if (count <= 0)
+				return false;
+
+			for (var i = 0; i < count; i++)
+			{
+				var verb = verbs[i];
+				if (verb == null)
+					return false;
+
+				var type = verb.GetType();
+				if (type != typeof(Verb_MeleeAttackDamage) && type != typeof(Verb_MeleeApplyHediff))
+					return false;
+
+				if (verb.maintainedEffecters.Count != 0)
+					return false;
+			}
+			return true;
 		}
 
 		/// <summary>

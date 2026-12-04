@@ -276,6 +276,8 @@
 	<YaOpt.Setting.Option.EmptyGeneTick.Desc>当所有基因都继承原版空的 Tick 时，直接跳过 Pawn_GeneTracker 的逐基因 Tick 循环；当没有基因可能触发精神崩溃时，同样跳过 Interval 循环。原版 Gene.Tick 没有任何覆写，TickInterval 又被 mentalBreakMtbDays 拦住，所以普通基因列表没有实际工作。重写了这两个方法的基因子类仍走原版循环。</YaOpt.Setting.Option.EmptyGeneTick.Desc>
 	<YaOpt.Setting.Option.VerbTickSkip>跳过空闲 Verb Tick</YaOpt.Setting.Option.VerbTickSkip>
 	<YaOpt.Setting.Option.VerbTickSkip.Desc>对既不在连发、也没有维持特效的 Verb 不再调用 VerbTick —— 小人没在战斗时，武器和身体部位几乎都属于这种情况。而这两个字段正是 VerbTick 自己判断的内容，所以直接读它们等价。仍处于连发中的 Verb 照常调用，因此被「身体忙碌」打断的近战攻击会在后续 tick 正常继续。</YaOpt.Setting.Option.VerbTickSkip.Desc>
+	<YaOpt.Setting.Option.VerbTickSkipAllMelee>跳过纯近战 Verb 整轮 Tick</YaOpt.Setting.Option.VerbTickSkipAllMelee>
+	<YaOpt.Setting.Option.VerbTickSkipAllMelee.Desc>一条 Verb 列表里全是原版近战动作时（小人的两个拳头、近战武器的一到两个招式，战斗中几乎都是这种配置），整轮 tick 直接跳过，不再逐个读取状态。原版近战是单发、且在同一次调用里打完，所以这些 Verb 在两次 tick 之间不可能处于连发状态，这个结论只需判定一次。只认 Verb_MeleeAttackDamage 与 Verb_MeleeApplyHediff 两个原版类，mod 子类照常逐个检查。需要同时开启「跳过空闲 Verb Tick」；默认关闭：若某次近战在 TryCastShot 里抛出异常，原版会每 tick 重试，跳过后该 Verb 会卡在连发状态。</YaOpt.Setting.Option.VerbTickSkipAllMelee.Desc>
 	<YaOpt.Setting.Option.FastTickReads>快速读取游戏刻</YaOpt.Setting.Option.FastTickReads>
 	<YaOpt.Setting.Option.FastTickReads.Desc>从缓存字段读取当前游戏刻，不再每次都穿过 Find.TickManager.TicksGame 的两层属性访问。覆盖 GenTicks.TicksGame，以及驱动大部分每刻调度的哈希间隔检查。原版每一处写入计数的地方都会同步该缓存，关闭选项时被改写的读取方法会退回原版路径。</YaOpt.Setting.Option.FastTickReads.Desc>
 	<YaOpt.Setting.Option.FastTickReads.Compatibility>需要重启。若加载期的改写无法安装，本选项会报告为未生效，游戏仍走原版路径。</YaOpt.Setting.Option.FastTickReads.Compatibility>

@@ -83,6 +83,7 @@ namespace YaOpt.Helpers
 			// field lets CoreCLR fold the check away, so it must not be read before this point.
 			SpawnedGate.Lock();
 			VerbTickGate.Lock();
+			AllMeleeVerbGate.Lock();
 			ThingCompTickGate.Lock();
 			HediffCompTickGate.Lock();
 			GeneTickGate.Lock();

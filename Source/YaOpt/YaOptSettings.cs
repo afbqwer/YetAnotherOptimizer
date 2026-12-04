@@ -2824,6 +2824,33 @@ namespace YaOpt
 		};
 
 		/// <summary>
+		/// Skips the whole <c>VerbTracker.VerbsTick</c> walk for a tracker whose verbs are all vanilla
+		/// melee attacks.
+		/// </summary>
+		/// <remarks>
+		/// A melee-only tracker is the normal case, not an edge case: every pawn carries two fist verbs and
+		/// a melee weapon adds one or two more, and the list never changes after it is built. Vanilla melee
+		/// is single-shot and finishes inside the call that starts it, so none of those verbs can be
+		/// bursting or holding an effecter when the tracker ticks — the option above still reads two fields
+		/// per verb to discover that, this one proves it once and drops the walk. Only the exact
+		/// <c>Verb_MeleeAttackDamage</c> and <c>Verb_MeleeApplyHediff</c> classes qualify; a subclass that
+		/// overrides <c>WarmupComplete</c> or <c>ShotsPerBurst</c> keeps the per-verb scan. Requires
+		/// <see cref="OptVerbTickSkip"/>, and ships off because a melee verb left <c>Bursting</c> by an
+		/// exception inside <c>TryCastShot</c> would no longer be retried every tick.
+		/// </remarks>
+		/// <seealso cref="Prepatch.PrepatcherMethods.VerbsTick"/>
+		/// <seealso cref="Helpers.VerbTrackSkip"/>
+		public OptimizationOption OptSkipAllMeleeVerbTick { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.VerbTickSkipAllMelee",
+			Desc = "YaOpt.Setting.Option.VerbTickSkipAllMelee.Desc",
+			RequiresRestart = true,
+			Category = OptimizationCategory.Tps,
+			SubCategory = "Combat",
+			Default = false
+		};
+
+		/// <summary>
 		/// Mirrors the game tick into a static field and rewrites <c>GenTicks.TicksGame</c> and
 		/// <c>Thing.HashOffsetTicks</c> to read it directly.
 		/// </summary>

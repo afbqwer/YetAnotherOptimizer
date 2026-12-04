@@ -159,6 +159,14 @@ namespace YaOpt.Prepatch
 					plan.Mode = VerbTrackSkip.Audit(verbs, verbs.Count);
 				}
 
+				if (plan.Mode == VerbTrackSkip.ModeAllMelee)
+				{
+					// Every verb is vanilla melee, so none of them can be bursting or holding an
+					// effecter at a tick boundary: the cast runs to completion inside the call that
+					// started it. Nothing is read and nothing is called.
+					return;
+				}
+
 				if (plan.Mode == VerbTrackSkip.ModeScan)
 				{
 					// Same order and same visibility as the vanilla loop, including re-reading Count:

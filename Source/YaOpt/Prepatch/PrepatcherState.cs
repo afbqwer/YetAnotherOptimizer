@@ -136,6 +136,13 @@ namespace YaOpt.Prepatch
 		internal static bool VerbTickSkipActive;
 
 		/// <summary>
+		/// True when a tracker whose verbs are all vanilla melee drops the walk instead of scanning it.
+		/// Requires <see cref="VerbTickSkipActive"/>, since the walk it skips only exists once the body
+		/// replacement is installed. <see cref="AllMeleeVerbGate"/> reads this once.
+		/// </summary>
+		internal static bool AllMeleeVerbSkipActive;
+
+		/// <summary>
 		/// True when the worker getters answer from the replacement bodies. Off means the replacements
 		/// run the vanilla path, which is what a missing patch has to do as well.
 		/// </summary>
@@ -221,6 +228,8 @@ namespace YaOpt.Prepatch
 		private static bool _warnedTickReadsInactive;
 
 		private static bool _warnedVerbTickSkipInactive;
+
+		private static bool _warnedAllMeleeVerbSkipInactive;
 
 		private static bool _warnedThingSpawnedInactive;
 
@@ -338,6 +347,7 @@ namespace YaOpt.Prepatch
 				TickReadsActive = false;
 				TickCache.Active = false;
 				VerbTickSkipActive = false;
+				AllMeleeVerbSkipActive = false;
 				WorldPawnFastActive = false;
 				WorldPawnFast.Active = false;
 				GeneTickActive = false;
@@ -410,6 +420,20 @@ namespace YaOpt.Prepatch
 					(VerbTickSkipPatched
 						? "the per-tracker field was not injected."
 						: "the VerbsTick body replacement could not be installed."));
+			}
+
+			// Nested inside the option above: it only removes a walk that the replacement body owns.
+			AllMeleeVerbSkipActive = ComputeAllMeleeVerbSkipActive(settings);
+			if (settings.OptSkipAllMeleeVerbTick.Enabled && !AllMeleeVerbSkipActive &&
+				!_warnedAllMeleeVerbSkipInactive)
+			{
+				_warnedAllMeleeVerbSkipInactive = true;
+				YaOptMod.Warning("All-melee verb tick skipping is enabled but stayed inactive: " + (
+					!settings.OptVerbTickSkip.Enabled
+						? "it needs verb tick skipping, which is turned off."
+						: !VerbTickSkipActive
+							? "verb tick skipping itself is inactive."
+							: "the verb plan field or the List version access is unavailable."));
 			}
 
 			ToilGuardActive = settings.OptToilRecursionGuard.Enabled &&
@@ -570,6 +594,24 @@ namespace YaOpt.Prepatch
 		{
 			return VerbTickSkipPatched &&
 				(settings == null || settings.OptVerbTickSkip.Enabled) &&
+				HasInjectedAccessorField(nameof(PrepatcherFields.VerbPlan), typeof(VerbTracker)) &&
+				VerbTrackSkip.Resolve();
+		}
+
+		/// <summary>
+		/// One-time answer for the all-melee gate; see <see cref="AllMeleeVerbGate"/>.
+		/// </summary>
+		/// <remarks>
+		/// Unlike <see cref="ComputeVerbTickSkipActive"/> this treats a missing settings object as off,
+		/// because the option ships off and an unknown configuration must not switch it on. The parent
+		/// option is required as well: without its body replacement there is no walk to skip.
+		/// </remarks>
+		internal static bool ComputeAllMeleeVerbSkipActive(YaOptSettings settings)
+		{
+			return VerbTickSkipPatched &&
+				settings != null &&
+				settings.OptVerbTickSkip.Enabled &&
+				settings.OptSkipAllMeleeVerbTick.Enabled &&
 				HasInjectedAccessorField(nameof(PrepatcherFields.VerbPlan), typeof(VerbTracker)) &&
 				VerbTrackSkip.Resolve();
 		}

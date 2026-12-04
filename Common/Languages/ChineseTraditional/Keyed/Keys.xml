@@ -276,6 +276,8 @@
 	<YaOpt.Setting.Option.EmptyGeneTick.Desc>當所有基因都繼承原版空的 Tick 時，直接跳過 Pawn_GeneTracker 的逐基因 Tick 迴圈；當沒有基因可能觸發精神崩潰時，同樣跳過 Interval 迴圈。原版 Gene.Tick 沒有任何覆寫，TickInterval 又被 mentalBreakMtbDays 攔住，所以一般基因清單沒有實際工作。重寫了這兩個方法的基因子類別仍走原版迴圈。</YaOpt.Setting.Option.EmptyGeneTick.Desc>
 	<YaOpt.Setting.Option.VerbTickSkip>跳過閒置 Verb Tick</YaOpt.Setting.Option.VerbTickSkip>
 	<YaOpt.Setting.Option.VerbTickSkip.Desc>對既不在連發、也沒有維持特效的 Verb 不再呼叫 VerbTick —— 小人物沒在戰鬥時，武器和身體部位幾乎都屬於這種情況。而這兩個欄位正是 VerbTick 自己判斷的內容，所以直接讀它們等價。仍處於連發中的 Verb 照常呼叫，因此被「身體忙碌」打斷的近戰攻擊會在後續 tick 正常繼續。</YaOpt.Setting.Option.VerbTickSkip.Desc>
+	<YaOpt.Setting.Option.VerbTickSkipAllMelee>跳過純近戰 Verb 整輪 Tick</YaOpt.Setting.Option.VerbTickSkipAllMelee>
+	<YaOpt.Setting.Option.VerbTickSkipAllMelee.Desc>當一條 Verb 清單裡全是原版近戰動作時（小人的兩個拳頭、近戰武器的一到兩個招式，戰鬥中幾乎都是這種配置），整輪 tick 直接跳過，不再逐一讀取狀態。原版近戰是單發、且在同一次呼叫裡打完，所以這些 Verb 在兩次 tick 之間不可能處於連發狀態，這個結論只需判定一次。只認 Verb_MeleeAttackDamage 與 Verb_MeleeApplyHediff 兩個原版類別，mod 子類別照常逐一檢查。需要同時開啟「跳過閒置 Verb Tick」；預設關閉：若某次近戰在 TryCastShot 裡拋出例外，原版會每 tick 重試，跳過後該 Verb 會卡在連發狀態。</YaOpt.Setting.Option.VerbTickSkipAllMelee.Desc>
 	<YaOpt.Setting.Option.FastTickReads>快速讀取遊戲刻</YaOpt.Setting.Option.FastTickReads>
 	<YaOpt.Setting.Option.FastTickReads.Desc>從快取欄位讀取目前遊戲刻，不再每次都穿過 Find.TickManager.TicksGame 的兩層屬性存取。涵蓋 GenTicks.TicksGame，以及驅動大部分每刻排程的雜湊間隔檢查。原版每一處寫入計數的地方都會同步該快取，關閉選項時被改寫的讀取方法會退回原版路徑。</YaOpt.Setting.Option.FastTickReads.Desc>
 	<YaOpt.Setting.Option.FastTickReads.Compatibility>需要重新啟動。若載入期的改寫無法安裝，本選項會回報為未生效，遊戲仍走原版路徑。</YaOpt.Setting.Option.FastTickReads.Compatibility>
