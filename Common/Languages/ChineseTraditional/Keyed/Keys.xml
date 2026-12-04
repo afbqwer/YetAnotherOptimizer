@@ -461,7 +461,7 @@
 	<YaOpt.Setting.Option.WaitAutoAttackShortCircuit>Wait 自動攻擊短路</YaOpt.Setting.Option.WaitAutoAttackShortCircuit>
 	<YaOpt.Setting.Option.WaitAutoAttackShortCircuit.Desc>所有 pawn（含野生動物與敵對）等待時，若附近沒有敵對目標（anyCloseHostilesRecently 為 false），且未被徵召、未處於精神崩潰，則跳過 9 格自動攻擊掃描；只有玩家陣營工具使用者才額外檢查火焰。附近有敵人（或對應陣營有火）就回到原版路徑。該標記每 100 tick 刷新一次，但被敵對近戰命中時會立即置位，因此近戰反擊不會被刷新週期延誤。</YaOpt.Setting.Option.WaitAutoAttackShortCircuit.Desc>
 	<YaOpt.Setting.Option.EnemyPresenceShortCircuit>敵情掃描半徑判定</YaOpt.Setting.Option.EnemyPresenceShortCircuit>
-	<YaOpt.Setting.Option.EnemyPresenceShortCircuit.Desc>把 Pawn_MindState 每 100 tick 的區域敵人掃描換成攻擊目標快取上的半徑判定（45–50 格）。保留原版 18/24 區域的滯回：上一輪為真時用更大半徑。無陣營 pawn 與全域 PawnUtility.EnemiesAreNearby 仍走原版。牆與門不再阻擋判定，因此警覺度略高。</YaOpt.Setting.Option.EnemyPresenceShortCircuit.Desc>
+	<YaOpt.Setting.Option.EnemyPresenceShortCircuit.Desc>把所有原版 PawnUtility.EnemiesAreNearby 呼叫換成攻擊目標快取「按陣營敵對集合」的半徑判定：包括每 100 tick 的 MindState 掃描（18/24 區域，45–50 格，保留滯回）、25 區域的工作過期檢查、2 格戰鬥壓力節點與獵殺無人機的 1.5 格判定。和平時期該集合為空，一般呼叫只是一次字典查找；無陣營 pawn 與狂暴/越獄/叛亂中的搜尋者改為遍歷完整目標集合並用原版 HostileTo 判定。沒有該快取的地圖與直接呼叫 PawnUtility.EnemiesAreNearby 的模組仍走原版。牆與門不再阻擋判定，因此警覺度略高。</YaOpt.Setting.Option.EnemyPresenceShortCircuit.Desc>
 	<YaOpt.Setting.Option.SkipMaintainPosture>和平期跳過保持姿勢 job</YaOpt.Setting.Option.SkipMaintainPosture>
 	<YaOpt.Setting.Option.SkipMaintainPosture.Desc>玩家陣營 pawn 在非徵召、非精神崩潰、附近無敵人且全圖無火時，job 成功結束後不再插入 1 tick Wait_MaintainPosture，而是立即尋找下一個 job。戰鬥或有火時保留原版行為。</YaOpt.Setting.Option.SkipMaintainPosture.Desc>
 	<YaOpt.Setting.Option.LyingPatherSkip>躺臥 pawn 跳過 PatherTick</YaOpt.Setting.Option.LyingPatherSkip>

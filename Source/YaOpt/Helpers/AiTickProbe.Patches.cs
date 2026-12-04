@@ -630,6 +630,35 @@ namespace YaOpt.Helpers
 		}
 	}
 
+	// VerbTracker.VerbsTick is the method the skip option replaces. Measuring it is the only way to
+	// tell "the skip is not installed or disabled" from "the skip works and the body was already
+	// cheap". The owner type is recorded per call because MVCF and ability/hediff givers add their
+	// own trackers with very different verb counts.
+	[HarmonyPatch(typeof(VerbTracker), nameof(VerbTracker.VerbsTick))]
+	internal static class Probe_VerbTrackerTick
+	{
+		static void Prefix()
+		{
+			AiTickProbe.BeginVerbTick();
+		}
+
+		static void Postfix(VerbTracker __instance)
+		{
+			AiTickProbe.EndVerbTick(__instance);
+		}
+	}
+
+	// Counts the real dispatches that survive the skip. Prefix only: the frame around VerbsTick
+	// already owns the time, and a state parameter would add a boxed object to every call.
+	[HarmonyPatch(typeof(Verb), nameof(Verb.VerbTick))]
+	internal static class Probe_VerbTickBody
+	{
+		static void Prefix()
+		{
+			AiTickProbe.RecordVerbTickBody();
+		}
+	}
+
 	// Every toil that declares an activeSkill pays for this once per tick, and four mods patch
 	// SkillRecord.Learn inside it. If the scanner cost is not in Used, it is here.	[HarmonyPatch(typeof(Pawn_SkillTracker), nameof(Pawn_SkillTracker.Learn))]
 	internal static class Probe_SkillLearn

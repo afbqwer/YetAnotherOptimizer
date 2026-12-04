@@ -112,17 +112,54 @@ namespace YaOpt.Prepatch
 		/// </summary>
 		/// <summary>Replacement body for <c>VerbTracker.VerbsTick</c>.</summary>
 		/// <remarks>
+		/// <para>
 		/// The vanilla loop is the fallback, not a copy of it: it walks the same private list with the same
 		/// call, so anything the shortcut declines still behaves exactly as before.
+		/// </para>
+		/// <para>
+		/// The whole hot path lives in this one method on purpose. The replaced body is emitted as a
+		/// single call, and splitting the gate, audit check and scan into a second helper would add a
+		/// non-inlinable call per tracker per tick -- with one or two idle verbs that call is the size
+		/// of the work the shortcut saves. Every accessor below is a JIT-inlined field read, so the
+		/// only calls left are one into this method and the <c>VerbTick</c> calls a busy verb needs.
+		/// </para>
 		/// </remarks>
 		public static void VerbsTick(VerbTracker tracker)
 		{
-			if (VerbTrackSkip.Tick(tracker))
-				return;
-
 			var verbs = VerbTrackSkip.Verbs(tracker);
 			if (verbs == null)
 				return;
+
+			// Half of all VerbsTick calls in practice are on trackers whose list was never built
+			// (native verbs, idle ability/equipment trackers). The null check above is the entire
+			// vanilla body for those, so they never reach the plan validation.
+			if (PrepatcherState.VerbTickSkipActive)
+			{
+				ref var plan = ref PrepatcherFields.VerbPlan(tracker);
+				var count = verbs.Count;
+				if (!VerbTrackSkip.Describes(ref plan, verbs, count))
+				{
+					plan.Source = verbs;
+					plan.Version = VerbTrackSkip.Version(verbs);
+					plan.Count = count;
+					plan.Mode = VerbTrackSkip.Audit(verbs, count);
+				}
+
+				if (plan.Mode == VerbTrackSkip.ModeScan)
+				{
+					// Same order and same visibility as the vanilla loop, including re-reading Count:
+					// a verb's tick can end up rebuilding the list, and vanilla stops at whatever
+					// count it sees then. A verb whose state or effecter list says it has work still
+					// goes through the real call, so nothing is lost by testing the fields here.
+					for (var i = 0; i < verbs.Count; i++)
+					{
+						var verb = verbs[i];
+						if (VerbTrackSkip.IsActive(verb))
+							verb.VerbTick();
+					}
+					return;
+				}
+			}
 
 			for (var i = 0; i < verbs.Count; i++)
 				verbs[i].VerbTick();

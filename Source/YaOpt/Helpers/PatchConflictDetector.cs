@@ -359,18 +359,29 @@ namespace YaOpt.Helpers
 		}
 
 		/// <summary>
-		/// The transpiler rewrites the <c>EnemiesAreNearby</c> call site, so a foreign transpiler that
-		/// anchors the same call would fight over it. Prefixes and postfixes still compose and are not
-		/// treated as conflicts.
+		/// The transpiler rewrites the <c>EnemiesAreNearby</c> call operand at four call sites, so a
+		/// foreign transpiler that anchors the same call could see a method it does not expect. Prefixes
+		/// and postfixes still compose and are not treated as conflicts.
 		/// </summary>
 		private static void CheckEnemyPresenceShortCircuit()
 		{
 			var reasons = new List<string>();
-			var target = AccessTools.Method(typeof(Pawn_MindState), nameof(Pawn_MindState.MindStateTickInterval));
-			if (target == null)
-				reasons.Add("目标方法缺失：" + nameof(YaOptSettings.OptEnemyPresenceShortCircuit));
-			else
-				PatchConflictGuard.CollectForeignTranspilers(target, reasons);
+			var targets = new[]
+			{
+				AccessTools.Method(typeof(Pawn_MindState), nameof(Pawn_MindState.MindStateTickInterval)),
+				AccessTools.Method(typeof(Pawn_JobTracker), nameof(Pawn_JobTracker.JobTrackerTickInterval)),
+				AccessTools.Method(typeof(ThinkNode_ConditionalUnderCombatPressure), "Satisfied"),
+				AccessTools.Method(typeof(CompHunterDrone), nameof(CompHunterDrone.CompTickInterval))
+			};
+			for (var i = 0; i < targets.Length; i++)
+			{
+				if (targets[i] == null)
+				{
+					reasons.Add("目标方法缺失：" + nameof(YaOptSettings.OptEnemyPresenceShortCircuit));
+					continue;
+				}
+				PatchConflictGuard.CollectForeignTranspilers(targets[i], reasons);
+			}
 
 			if (reasons.Count > 0)
 				CompatibilityDefines.PatchConflict(nameof(YaOptSettings.OptEnemyPresenceShortCircuit), reasons);

@@ -41,10 +41,10 @@ namespace YaOpt.Helpers
 		private const byte ModeUnknown = 0;
 
 		/// <summary>Every verb inherits <c>VerbTick</c>, so the field scan is equivalent to the loop.</summary>
-		private const byte ModeScan = 1;
+		internal const byte ModeScan = 1;
 
 		/// <summary>At least one verb needs the real call unconditionally.</summary>
-		private const byte ModeWalk = 2;
+		internal const byte ModeWalk = 2;
 
 		/// <summary>
 		/// Per-tracker audit result. A zero value means "not audited yet", which is the correct starting
@@ -158,48 +158,31 @@ namespace YaOpt.Helpers
 		}
 
 		/// <summary>
-		/// Ticks the tracker when the shortcut applies. Returns false when the caller has to run the
-		/// vanilla loop instead.
+		/// True when the cached audit still describes this exact list state. Called every tick, so it
+		/// stays a handful of field reads; <see cref="Version"/> is an inlined accessor, not a call.
 		/// </summary>
-		internal static bool Tick(VerbTracker tracker)
-		{
-			if (!PrepatcherState.VerbTickSkipActive)
-				return false;
-
-			var verbs = UVerbs(tracker);
-			if (verbs == null)
-				return true;
-
-			ref var plan = ref PrepatcherFields.VerbPlan(tracker);
-			var count = verbs.Count;
-			if (!Describes(ref plan, verbs, count))
-			{
-				plan.Source = verbs;
-				plan.Version = UVersion(verbs);
-				plan.Count = count;
-				plan.Mode = Audit(verbs, count);
-			}
-
-			if (plan.Mode != ModeScan)
-				return false;
-
-			// Same order and same visibility as the vanilla loop, including re-reading Count: a verb's tick
-			// can end up rebuilding the list, and vanilla stops at whatever count it sees then. A verb whose
-			// state or effecter list says it has work still goes through the real call, so nothing is lost
-			// by testing the fields here.
-			for (var i = 0; i < verbs.Count; i++)
-			{
-				var verb = verbs[i];
-				if (verb.state == VerbState.Bursting || USize(UEffecters(verb)) > 0)
-					verb.VerbTick();
-			}
-			return true;
-		}
-
-		private static bool Describes(ref Plan plan, List<Verb> verbs, int count)
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
+		internal static bool Describes(ref Plan plan, List<Verb> verbs, int count)
 		{
 			return plan.Mode != ModeUnknown && plan.Count == count &&
-				ReferenceEquals(plan.Source, verbs) && plan.Version == UVersion(verbs);
+				ReferenceEquals(plan.Source, verbs) && plan.Version == Version(verbs);
+		}
+
+		/// <summary>The list version, exposed so the patched body can re-validate without a call.</summary>
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
+		internal static int Version(List<Verb> verbs)
+		{
+			return UVersion(verbs);
+		}
+
+		/// <summary>
+		/// True when the verb's own body has work to do. This is the exact test the vanilla body
+		/// starts with, so an inlined false proves the call would return immediately.
+		/// </summary>
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
+		internal static bool IsActive(Verb verb)
+		{
+			return verb.state == VerbState.Bursting || USize(UEffecters(verb)) > 0;
 		}
 
 		/// <summary>
@@ -207,7 +190,7 @@ namespace YaOpt.Helpers
 		/// call disables it for the tracker rather than mixing two paths, so the per-tick cost stays a
 		/// single branch.
 		/// </summary>
-		private static byte Audit(List<Verb> verbs, int count)
+		internal static byte Audit(List<Verb> verbs, int count)
 		{
 			for (var i = 0; i < count; i++)
 			{

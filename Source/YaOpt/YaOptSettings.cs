@@ -813,18 +813,23 @@ namespace YaOpt
 		};
 
 		/// <summary>
-		/// Replaces the region breadth-first <c>PawnUtility.EnemiesAreNearby</c> call inside
-		/// <c>Pawn_MindState.MindStateTickInterval</c> with a radius check over the attack-target
-		/// cache.
+		/// Replaces every vanilla <c>PawnUtility.EnemiesAreNearby</c> call site with a radius check
+		/// over the attack-target cache.
 		/// </summary>
 		/// <remarks>
-		/// The 18/24-region traversal is spent per spawned pawn every 100 ticks. The same question is
-		/// answered by testing every cached hostile target against a 45-50 cell horizontal radius:
-		/// the previously-true case uses the larger radius so the result keeps its hysteresis.
-		/// Pawns without a faction and the global <c>PawnUtility.EnemiesAreNearby</c> keep the vanilla
-		/// path. Walls and doors no longer block the check, which makes it slightly more alert.
+		/// The region traversal is spent by four vanilla callers: the 18/24-region MindState refresh
+		/// every 100 ticks per spawned pawn, the 25-region job-expiry check, the two-cell combat
+		/// pressure node and the hunter drone's 1.5-cell check. The same question is answered by
+		/// testing the attack-target cache's per-faction hostile set against a horizontal radius:
+		/// the MindState scan keeps its 45/50-cell hysteresis and the other region budgets are
+		/// interpolated between those two points. The set is empty in peacetime, so the common call
+		/// is a dictionary lookup; factionless pawns and aggro/prison-breaking/rebelling searchers
+		/// test the full target set with vanilla's <c>HostileTo</c> predicate instead. Maps without
+		/// an attack-target cache and mods that call <c>PawnUtility.EnemiesAreNearby</c> directly
+		/// keep the vanilla path. Walls and doors no longer block the check, which makes it slightly
+		/// more alert.
 		/// </remarks>
-		/// <seealso cref="Patches.Verse_AI_Pawn_MindState_MindStateTickInterval"/>
+		/// <seealso cref="Patches.MultiTargets_PawnUtility_EnemiesAreNearby"/>
 		/// <seealso cref="Helpers.HostileTargetPresence"/>
 		public OptimizationOption OptEnemyPresenceShortCircuit { get; } = new OptimizationOption
 		{

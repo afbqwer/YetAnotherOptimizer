@@ -110,6 +110,7 @@ using HarmonyLib;
 using RimWorld;
 using Verse;
 using Verse.AI;
+using YaOpt.Prepatch;
 
 namespace YaOpt.Helpers
 {
@@ -1198,6 +1199,10 @@ namespace YaOpt.Helpers
 			_reservationStart = 0;
 			_preTickStart = 0;
 			_tickActionStart = 0;
+			// VerbsTick can throw from a mod verb; a leaked depth would silence the verb table for
+			// the rest of the session, so it is reset at the same boundary as the other frames.
+			_verbTickDepth = 0;
+			_verbTickStart = 0;
 			// The collision site tag is set by a transpiler inside PatherTick. A throwing pather
 			// frame can skip its End, so clear the tag and depth here as well.
 			ResetPatherTickState();
@@ -1441,6 +1446,136 @@ namespace YaOpt.Helpers
 				ledger.OtherCalls++;
 				ledger.OtherSelf += self;
 			}
+		}
+
+		// --- verb tick skipping ----------------------------------------------------
+		// VerbsTick runs once per spawned pawn per tick and again for every extra tracker a mod
+		// owns: MVCF ticks its apparel/inventory verb trackers from comp ticks, and abilities and
+		// hediff verb givers have one each. The replacement is supposed to turn every idle verb's
+		// VerbTick call into two field reads, so the useful numbers are how much time the method
+		// still owns and how many scanned verbs reach the real body. The owner type separates the
+		// pawn's own tracker from the trackers mods add, which can have very different verb counts.
+		private sealed class VerbTickLedger
+		{
+			public long Calls;
+			public long Self;
+			public long Max;
+			public long Verbs;
+			public long Active;
+			public long ScanCalls;
+			public long WalkCalls;
+			public long InactiveCalls;
+		}
+
+		private sealed class VerbOwnerLedger
+		{
+			public string Name;
+			public long Calls;
+			public long Self;
+			public long Verbs;
+			public long Active;
+		}
+
+		[ThreadStatic] private static VerbTickLedger _verbTicks;
+		[ThreadStatic] private static long _verbTickStart;
+		[ThreadStatic] private static int _verbTickDepth;
+		[ThreadStatic] private static Dictionary<Type, VerbOwnerLedger> _verbOwners;
+		// Incremented by the Verb.VerbTick prefix. A count, not a timer: the inclusive VerbsTick
+		// frame already owns the body time, and a timestamp pair per dispatch would dominate the
+		// body this probe exists to price.
+		private static long _verbTickBodies;
+		// The subset called while no VerbsTick frame is open. Vanilla has exactly one such caller
+		// (CompTurretGun.CompTick), and mods add their own; this is the number that says whether the
+		// tracker-level replacement actually reaches every dispatch in this save.
+		private static long _verbTickDirectBodies;
+
+		internal static void BeginVerbTick()
+		{
+			if (_verbTickDepth++ == 0)
+				_verbTickStart = Stopwatch.GetTimestamp();
+		}
+
+		internal static void EndVerbTick(VerbTracker tracker)
+		{
+			if (_verbTickDepth == 0)
+				return;
+			if (--_verbTickDepth != 0)
+				return;
+			var start = _verbTickStart;
+			_verbTickStart = 0;
+			if (start == 0 || tracker == null)
+				return;
+
+			var ticks = Stopwatch.GetTimestamp() - start;
+			var ledger = _verbTicks ?? (_verbTicks = new VerbTickLedger());
+			ledger.Calls++;
+			ledger.Self += ticks;
+			if (ticks > ledger.Max)
+				ledger.Max = ticks;
+
+			var verbs = VerbTrackSkip.Verbs(tracker);
+			var count = 0;
+			var active = 0;
+			if (verbs != null)
+			{
+				count = verbs.Count;
+				for (var i = 0; i < count; i++)
+				{
+					var verb = verbs[i];
+					if (verb == null)
+						continue;
+					if (verb.state == VerbState.Bursting ||
+						(verb.maintainedEffecters != null && verb.maintainedEffecters.Count > 0))
+						active++;
+				}
+			}
+			ledger.Verbs += count;
+			ledger.Active += active;
+
+			if (PrepatcherState.VerbTickSkipActive)
+			{
+				// 1 is the field scan and 2 the unconditional walk in VerbTrackSkip.Plan.
+				ref var plan = ref PrepatcherFields.VerbPlan(tracker);
+				if (plan.Mode == 1)
+					ledger.ScanCalls++;
+				else if (plan.Mode == 2)
+					ledger.WalkCalls++;
+			}
+			else
+			{
+				ledger.InactiveCalls++;
+			}
+
+			RecordVerbOwner(tracker, ticks, count, active);
+		}
+
+		internal static void RecordVerbTickBody()
+		{
+			_verbTickBodies++;
+			if (_verbTickDepth == 0)
+				_verbTickDirectBodies++;
+		}
+
+		private static void RecordVerbOwner(VerbTracker tracker, long ticks, int count, long active)
+		{
+			var type = tracker.directOwner?.GetType();
+			if (type == null)
+				return;
+			var table = _verbOwners;
+			if (table == null)
+			{
+				table = new Dictionary<Type, VerbOwnerLedger>(8);
+				_verbOwners = table;
+			}
+			if (!table.TryGetValue(type, out var row))
+			{
+				row = new VerbOwnerLedger { Name = type.Name };
+				table[type] = row;
+			}
+			row.Calls++;
+			row.Self += ticks;
+			row.Verbs += count;
+			row.Active += active;
 		}
 
 		// True for the 1-tick Wait_MaintainPosture that vanilla inserts after a successful job.
