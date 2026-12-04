@@ -10,6 +10,12 @@ namespace YaOpt.Helpers
 	/// call also skips every foreign patch on it, so a detected conflict hard-bans the option instead of
 	/// only lowering its default. A ban closes the gate, which makes the replacement fall back to the
 	/// vanilla copy-and-tick.
+	/// <para>
+	/// GPP's idle world-object skip is reported before the per-method scan: it runs the holder loop from
+	/// a boolean prefix and returns false, so the replacement is never entered and its own reason names
+	/// the overlap instead of the raw patch owner. GPP's empty comp-tick skip on <c>WorldObject.Tick</c>
+	/// is the opposite case and stays allowed; see <see cref="WorldObjectTickCache"/>.
+	/// </para>
 	/// </remarks>
 	/// <seealso cref="WorldObjectTickCache"/>
 	internal static class WorldObjectTickCompatibility
@@ -22,6 +28,10 @@ namespace YaOpt.Helpers
 
 		internal static bool Refresh()
 		{
+			var takeover = GppCompatibility.DescribeIdleWorldObjectTakeover();
+			if (takeover != null)
+				return ApplyBan(takeover);
+
 			var reasons = WorldObjectTickCache.FindConflict();
 			return ApplyBan(reasons == null || reasons.Count == 0 ? null : string.Join("; ", reasons));
 		}

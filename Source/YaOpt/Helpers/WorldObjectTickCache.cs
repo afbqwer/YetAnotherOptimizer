@@ -31,8 +31,11 @@ namespace YaOpt.Helpers
 	/// </para>
 	/// <para>
 	/// Skipping a call also skips any foreign Harmony patch on the skipped method, so every patch on the
-	/// five targets is a conflict. The stamps are injected fields, so an object without a plan is simply a
-	/// zeroed stamp and is rebuilt on first use.
+	/// five targets is a conflict, except for the one overlap that skips the same work: GPP's empty
+	/// comp-tick skip on <c>WorldObject.Tick</c> calls <c>CompTick</c> only on the comps that override
+	/// it, which is a strict superset of what this cache skips, so the two can run together. The stamps
+	/// are injected fields, so an object without a plan is simply a zeroed stamp and is rebuilt on first
+	/// use.
 	/// </para>
 	/// </remarks>
 	/// <seealso cref="Prepatch.PrepatcherMethods.WorldObjectsHolderTick"/>
@@ -314,10 +317,28 @@ namespace YaOpt.Helpers
 
 		private static bool BaseTickLoopsArePure()
 		{
-			return IsPureCompLoop(AccessTools.Method(typeof(WorldObject), "Tick"),
+			return CompLoopVerifiable(AccessTools.Method(typeof(WorldObject), "Tick"),
 					nameof(WorldObjectComp.CompTick)) &&
-				IsPureCompLoop(AccessTools.Method(typeof(WorldObject), "TickInterval", IntervalParameters),
+				CompLoopVerifiable(AccessTools.Method(typeof(WorldObject), "TickInterval", IntervalParameters),
 					nameof(WorldObjectComp.CompTickInterval));
+		}
+
+		/// <summary>
+		/// True when a base tick body still proves the skip: it is the vanilla comps loop, or GPP's
+		/// empty comp-tick skip owns it.
+		/// </summary>
+		/// <remarks>
+		/// Any Harmony patch wraps the body in a call stub, so <see cref="IsPureCompLoop"/> cannot read
+		/// the loop afterwards. For <c>Tick</c> that is expected with GPP installed: its prefix calls
+		/// <c>CompTick</c> only on the comps that override it and returns false, which is the same walk
+		/// this cache assumes for every object it does not skip. The other patch kinds are still
+		/// enumerated by <see cref="FindConflict"/>, so a transpiler or a postfix from anyone else is
+		/// reported there instead of being mistaken for the whitelisted body.
+		/// </remarks>
+		private static bool CompLoopVerifiable(MethodBase method, string compMethodName)
+		{
+			return IsPureCompLoop(method, compMethodName) ||
+				GppCompatibility.SkipsEmptyWorldObjectCompTick(method);
 		}
 
 		private static bool IsBodyEmpty(MethodBase method)
@@ -617,7 +638,13 @@ namespace YaOpt.Helpers
 			if (holderTick == null)
 				reasons.Add("WorldObjectsHolder.WorldObjectsHolderTick is missing");
 			else
-				PatchConflictGuard.CollectForeignPrefixOrTranspilers(holderTick, reasons);
+			{
+				// The holder body is replaced, so a foreign transpiler has nothing left to match. A
+				// plain void prefix or postfix still runs around the replacement — GPP's tick probes
+				// attach exactly that — while a boolean prefix that returns false takes the call over
+				// and is reported by the compatibility pass with its own reason.
+				PatchConflictGuard.CollectForeignConflicts(holderTick, includeAll: false, reasons);
+			}
 
 			var doTick = AccessTools.Method(typeof(WorldObject), nameof(WorldObject.DoTick));
 			if (doTick == null)
@@ -636,9 +663,10 @@ namespace YaOpt.Helpers
 			}
 			else
 			{
-				if (!IsPureCompLoop(tick, nameof(WorldObjectComp.CompTick)))
+				if (!CompLoopVerifiable(tick, nameof(WorldObjectComp.CompTick)))
 					reasons.Add("WorldObject.Tick is no longer a pure comp loop");
-				PatchConflictGuard.CollectForeignConflicts(tick, includeAll: true, reasons);
+				PatchConflictGuard.CollectForeignConflicts(tick, includeAll: true, reasons,
+					GppCompatibility.IsCompatibleWorldObjectTickPatch);
 				PatchConflictGuard.CollectForeignFinalizers(tick, reasons);
 			}
 
@@ -649,7 +677,7 @@ namespace YaOpt.Helpers
 			}
 			else
 			{
-				if (!IsPureCompLoop(interval, nameof(WorldObjectComp.CompTickInterval)))
+				if (!CompLoopVerifiable(interval, nameof(WorldObjectComp.CompTickInterval)))
 					reasons.Add("WorldObject.TickInterval is no longer a pure comp loop");
 				PatchConflictGuard.CollectForeignConflicts(interval, includeAll: true, reasons);
 				PatchConflictGuard.CollectForeignFinalizers(interval, reasons);

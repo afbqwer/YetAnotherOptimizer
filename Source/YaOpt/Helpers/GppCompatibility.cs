@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using HarmonyLib;
 using RimWorld;
+using RimWorld.Planet;
 using Verse;
 using Verse.AI;
 using YaOpt.Defines;
@@ -28,8 +29,12 @@ namespace YaOpt.Helpers
 		private const string ParallelPawnTickType = "GUIPerformancePatch.GppParPawnTick";
 		private const string ConnDedupType = "GUIPerformancePatch.GppConnDedup";
 		private const string ForbidCacheType = "GUIPerformancePatch.GppForbidCache";
+		private const string EmptyWorldObjectType = "GUIPerformancePatch.GppWorldObjTick";
+		private const string IdleWorldObjectType = "GUIPerformancePatch.GppWorldIdle";
 
 		private const string ParallelReason = "WOWGAG's Performance Patch (parallel pawn ticking)";
+		private const string IdleWorldObjectReason =
+			"WOWGAG's Performance Patch (idle world-object tick skip)";
 
 		private static string _parallelVerdict;
 
@@ -62,6 +67,9 @@ namespace YaOpt.Helpers
 
 		private static readonly MethodInfo CheckCurrentToilEndOrFail = AccessTools.Method(
 			typeof(JobDriver), nameof(JobDriver.CheckCurrentToilEndOrFail));
+
+		private static readonly MethodInfo WorldObjectsHolderTick = AccessTools.Method(
+			typeof(WorldObjectsHolder), nameof(WorldObjectsHolder.WorldObjectsHolderTick));
 
 		/// <summary>
 		/// Drops the per-pass memo so the next probe reads the current patch state. Called at the start of
@@ -237,6 +245,56 @@ namespace YaOpt.Helpers
 		{
 			return target == CheckCurrentToilEndOrFail &&
 				patch?.PatchMethod?.DeclaringType?.FullName == ForbidCacheType;
+		}
+
+		/// <summary>
+		/// True when GPP's empty comp-tick skip owns <c>WorldObject.Tick</c>.
+		/// </summary>
+		/// <remarks>
+		/// That prefix calls <c>CompTick</c> on exactly the comps whose type overrides it and then
+		/// returns false, so it replaces the base loop instead of editing it. For every object the
+		/// world-object cache skips (no comp overrides <c>CompTick</c>) it calls nothing and drops the
+		/// original body, which is why the cache may treat the wrapped body as the verified loop.
+		/// </remarks>
+		internal static bool SkipsEmptyWorldObjectCompTick(MethodBase target)
+		{
+			return IsWorldObjectTick(target) && HasGppPatchType(target, EmptyWorldObjectType);
+		}
+
+		/// <summary>
+		/// Whitelists GPP's empty comp-tick skip on <c>WorldObject.Tick</c>: its prefix and its
+		/// stats-only postfix both belong to the same feature, so neither is a lost foreign patch when
+		/// the cache skips <c>DoTick</c> for an inert object.
+		/// </summary>
+		internal static bool IsCompatibleWorldObjectTickPatch(MethodBase target, Patch patch)
+		{
+			return IsWorldObjectTick(target) &&
+				patch?.PatchMethod?.DeclaringType?.FullName == EmptyWorldObjectType;
+		}
+
+		/// <summary>
+		/// Returns why GPP's idle world-object skip makes the load-time holder replacement unreachable,
+		/// or null when that feature is not attached.
+		/// </summary>
+		/// <remarks>
+		/// <c>GppWorldIdle</c> is a priority-0 boolean prefix on <c>WorldObjectsHolderTick</c>: it runs
+		/// the whole object loop itself and returns false, so the replaced body is never entered. Its
+		/// bail-outs (non-main thread, its own foreign-patch watch, the every-256th-tick sample) do fall
+		/// back to the body, but none of them is a state the replacement can rely on.
+		/// </remarks>
+		internal static string DescribeIdleWorldObjectTakeover()
+		{
+			if (!HasGppPatchType(WorldObjectsHolderTick, IdleWorldObjectType))
+				return null;
+
+			return IdleWorldObjectReason + " runs the object loop from its own prefix";
+		}
+
+		private static bool IsWorldObjectTick(MethodBase target)
+		{
+			return target != null && target.Name == "Tick" &&
+				target.DeclaringType == typeof(WorldObject) &&
+				target.GetParameters().Length == 0;
 		}
 
 		private static bool SetBan(string settingId, bool conflict, string reason)
