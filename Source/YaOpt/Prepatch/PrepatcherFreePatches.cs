@@ -176,6 +176,23 @@ namespace YaOpt.Prepatch
 		}
 
 		/// <summary>
+		/// Replaces <c>IdeoManager.IdeoManagerTick</c> with a loop that skips ideoligions with no pawn
+		/// spawned on any map. The replacement is permanent; the gate decides whether it takes the
+		/// filtered path or the vanilla loop.
+		/// </summary>
+		[FreePatch]
+		private static void PatchIdeoManagerTick(ModuleDefinition module)
+		{
+			var type = module.GetType("RimWorld", "IdeoManager") ??
+					   throw new MissingTypeException("RimWorld.IdeoManager");
+			Replace(module, FindInstanceMethod(type, "IdeoManagerTick"),
+				Import(module, typeof(PrepatcherMethods), nameof(PrepatcherMethods.IdeoManagerTick),
+					typeof(IdeoManager)));
+
+			PrepatcherState.MarkIdeoManagerTickPatched();
+		}
+
+		/// <summary>
 		/// Replaces <c>WorldObjectsHolder.WorldObjectsHolderTick</c> with a body that reuses the previous
 		/// snapshot and skips world objects whose tick cannot do observable work.
 		/// </summary>

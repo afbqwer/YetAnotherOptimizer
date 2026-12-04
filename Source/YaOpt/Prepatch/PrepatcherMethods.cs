@@ -1,4 +1,4 @@
-﻿﻿﻿﻿﻿﻿using RimWorld;
+﻿﻿using RimWorld;
 using RimWorld.Planet;
 using System;
 using System.Collections.Generic;
@@ -369,6 +369,37 @@ namespace YaOpt.Prepatch
 
 			if (ideo.colonistBelieverCountCached == -1)
 				ideo.RecacheColonistBelieverCount();
+		}
+
+		/// <summary>
+		/// Replacement body for <c>IdeoManager.IdeoManagerTick</c>. Ideoligions with no pawn spawned on
+		/// any map are skipped until one arrives; the player's primary ideoligion always ticks.
+		/// </summary>
+		/// <remarks>
+		/// This sits above <see cref="IdeoTick"/> on purpose: a foreign prefix that replaces the
+		/// <c>Ideo.IdeoTick</c> loop (for example a per-ideo throttle) never runs for a skipped
+		/// ideoligion, so the whole walk including that prefix is saved.
+		/// </remarks>
+		public static void IdeoManagerTick(IdeoManager manager)
+		{
+			var ideos = manager.ideos;
+			if (ideos == null)
+				return;
+
+			if (!PrepatcherState.IdeoLocalHolderActive)
+			{
+				for (var i = 0; i < ideos.Count; i++)
+					ideos[i].IdeoTick();
+				return;
+			}
+
+			IdeoLocalHolderGate.RefreshIfDue();
+			for (var i = 0; i < ideos.Count; i++)
+			{
+				var ideo = ideos[i];
+				if (IdeoLocalHolderGate.HasLocalHolders(ideo))
+					ideo.IdeoTick();
+			}
 		}
 
 		/// <summary>

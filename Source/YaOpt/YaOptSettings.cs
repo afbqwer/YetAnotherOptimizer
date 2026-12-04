@@ -2250,6 +2250,24 @@ namespace YaOpt
 		};
 
 		/// <summary>
+		/// Skips the per-tick precept walk of ideoligions that have no pawn spawned on any map.
+		/// Vanilla <c>IdeoManagerTick</c> ticks every ideoligion in the world, including NPC faction
+		/// ideoligions that cannot affect anything currently on the map. The holder table is rebuilt by
+		/// one map scan every 250 ticks; the player's primary ideoligion always ticks.
+		/// </summary>
+		/// <seealso cref="Prepatch.PrepatcherMethods.IdeoManagerTick"/>
+		/// <seealso cref="Helpers.IdeoLocalHolderGate"/>
+		public OptimizationOption OptSkipIdleIdeoTick { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.SkipIdleIdeoTick",
+			Desc = "YaOpt.Setting.Option.SkipIdleIdeoTick.Desc",
+			RequiresRestart = true,
+			Category = OptimizationCategory.Tps,
+			SubCategory = "Gameplay",
+			Default = true
+		};
+
+		/// <summary>
 		/// Skips world objects whose tick cannot do observable work, and reuses the previous tick's list
 		/// snapshot while the world-object list is unchanged.
 		/// </summary>

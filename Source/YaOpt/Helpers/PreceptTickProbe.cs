@@ -185,6 +185,8 @@ namespace YaOpt.Helpers
 					"; ideoUsable=" + PrepatcherState.IdeoTickUsable +
 					"; ideoConflict=" + PrepatcherState.IdeoTickConflict +
 					"; ideoPeers=" + (ideoPeers.Length != 0 ? ideoPeers : "none") +
+					"; localGate=" + (PrepatcherState.IdeoLocalHolderActive ? "on" : "off") +
+					"; localIdeos=" + IdeoLocalHolderGate.LocalIdeoCount +
 					"; ritualSkip=" + (PrepatcherState.PreceptRitualSkipActive ? "on" : "off") +
 					" (basePreceptPatch=" + PrepatcherState.BasePreceptTickPatched +
 					", ritualPatch=" + PrepatcherState.PreceptRitualTickPatched +

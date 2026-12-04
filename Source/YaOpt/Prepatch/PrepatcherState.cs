@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Reflection;
 using System.Text;
+using HarmonyLib;
 using RimWorld;
 using RimWorld.Planet;
 using Verse;
@@ -34,6 +36,15 @@ namespace YaOpt.Prepatch
 
 		/// <summary>Set when <c>Ideo.IdeoTick</c> was replaced at load time.</summary>
 		internal static bool IdeoTickPatched;
+
+		/// <summary>Set when <c>IdeoManager.IdeoManagerTick</c> was replaced at load time.</summary>
+		internal static bool IdeoManagerTickPatched;
+
+		/// <summary>
+		/// True when the <c>IdeoManagerTick</c> replacement may skip ideoligions with no pawn spawned on
+		/// any map. Fixed after startup; the replacement reads it on every world tick.
+		/// </summary>
+		internal static bool IdeoLocalHolderActive;
 
 		/// <summary>Set when <c>WorldObjectsHolderTick</c> was replaced at load time.</summary>
 		internal static bool WorldObjectsHolderTickPatched;
@@ -280,6 +291,8 @@ namespace YaOpt.Prepatch
 
 		private static string _lastIdeoTickPeers = string.Empty;
 
+		private static bool _warnedIdeoLocalHolderInactive;
+
 		private static bool _warnedWorldObjectTickInactive;
 
 		internal static void MarkListerPatched()
@@ -357,6 +370,11 @@ namespace YaOpt.Prepatch
 			IdeoTickPatched = true;
 		}
 
+		internal static void MarkIdeoManagerTickPatched()
+		{
+			IdeoManagerTickPatched = true;
+		}
+
 		internal static void MarkWorldObjectsHolderTickPatched()
 		{
 			WorldObjectsHolderTickPatched = true;
@@ -394,6 +412,7 @@ namespace YaOpt.Prepatch
 				GeneTickActive = false;
 				IdeoTickUsable = false;
 				IdeoTickConflict = false;
+				IdeoLocalHolderActive = false;
 				PreceptRitualSkipUsable = false;
 				PreceptRitualSkipActive = false;
 				PreceptRitualTickPatched = false;
@@ -670,6 +689,37 @@ namespace YaOpt.Prepatch
 				_lastRitualSkipReason = ritualSkipReason;
 				YaOptMod.Warning("Conflict: OptIdeoCheck: no-op ritual tick skip inactive: " +
 					ritualSkipReason);
+			}
+
+			// Skipping a whole ideoligion runs in IdeoManagerTick, above both the vanilla loop and any
+			// foreign prefix that replaces the Ideo.IdeoTick loop, so it needs its own gate. A foreign
+			// transpiler on IdeoManagerTick is the only incompatible patch kind: prefixes and postfixes
+			// still wrap the replacement body.
+			var managerTick = AccessTools.Method(typeof(IdeoManager), nameof(IdeoManager.IdeoManagerTick));
+			var managerTickConflicts = new List<string>(1);
+			PatchConflictGuard.CollectForeignTranspilers(managerTick, managerTickConflicts);
+			IdeoLocalHolderActive = IdeoManagerTickPatched &&
+				settings.OptSkipIdleIdeoTick.Enabled && managerTickConflicts.Count == 0;
+
+			var localHolderReason = string.Empty;
+			if (settings.OptSkipIdleIdeoTick.Enabled && !IdeoLocalHolderActive)
+			{
+				if (!IdeoManagerTickPatched)
+					localHolderReason = "IdeoManagerTick body replacement unavailable";
+				else if (managerTickConflicts.Count != 0)
+					localHolderReason = "IdeoManagerTick is patched: " +
+						string.Join("; ", managerTickConflicts);
+			}
+			if (settings.OptSkipIdleIdeoTick.RuntimeSkipReason != localHolderReason)
+			{
+				settings.OptSkipIdleIdeoTick.RuntimeSkipReason = localHolderReason;
+				YaOptGlobal.InvalidateMarkers();
+			}
+			if (localHolderReason.Length != 0 && !_warnedIdeoLocalHolderInactive)
+			{
+				_warnedIdeoLocalHolderInactive = true;
+				YaOptMod.Warning("Conflict: OptSkipIdleIdeoTick: local-holder ideo tick skip inactive: " +
+					localHolderReason);
 			}
 
 			// The world-object replacement is permanent, so this only decides whether it takes the fast

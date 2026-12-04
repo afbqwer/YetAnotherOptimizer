@@ -199,6 +199,8 @@
 	<YaOpt.Setting.Option.ParallelThoughtUpdate.Multithread>使用多執行緒工作，啟用連線Mod時自動停用。</YaOpt.Setting.Option.ParallelThoughtUpdate.Multithread>
 	<YaOpt.Setting.Option.IdeoCheck>文化檢查最佳化</YaOpt.Setting.Option.IdeoCheck>
 	<YaOpt.Setting.Option.IdeoCheck.Desc>遊戲在檢查文化是否允許做某事時，會遍歷其下所有的戒律。此最佳化會在戒律每次更新時，為它建立快取，記錄那些涉及到禁令的戒律，然後在檢查文化是否允許做某事時，只遍歷那些有禁令的戒律。同時跳過未重寫 Tick 的戒律每幀的空基底類別呼叫。</YaOpt.Setting.Option.IdeoCheck.Desc>
+	<YaOpt.Setting.Option.SkipIdleIdeoTick>無本地持有者的文化Tick跳過</YaOpt.Setting.Option.SkipIdleIdeoTick>
+	<YaOpt.Setting.Option.SkipIdleIdeoTick.Desc>當地圖上沒有任何小人持有某個文化時，它的每 tick 戒律更新沒有本地消費者：義務觸發器無法在玩家文化之外生效，角色也沒有本地小人可作用。此最佳化每 250 tick 掃描一次地圖上的小人，重建「本地持有者」表，並在文化於地圖上沒有持有者時跳過整輪戒律更新。玩家主文化始終更新；掃描失敗時全部照常更新。持有者進入地圖後，更新會在最多 250 tick 內恢復，這段時間內到期的更新會被延後而不是立即執行。</YaOpt.Setting.Option.SkipIdleIdeoTick.Desc>
 	<YaOpt.Setting.Option.EmptyWorldObjectTick>空世界物體Tick跳過</YaOpt.Setting.Option.EmptyWorldObjectTick>
 	<YaOpt.Setting.Option.EmptyWorldObjectTick.Desc>世界物體Tick每幀都會複製整個世界物體清單，並對每個物體呼叫DoTick。大多數物體只會執行空的Comp迴圈。此最佳化會在清單未變化時重用上一幀的快照，並對類型與Comp都未重寫任何Tick階段、且不持有物品的物體完全跳過DoTick；任何有實際重寫的物體仍走原版呼叫。</YaOpt.Setting.Option.EmptyWorldObjectTick.Desc>
 	<YaOpt.Setting.Option.BedThrottle>床鋪檢查最佳化</YaOpt.Setting.Option.BedThrottle>
