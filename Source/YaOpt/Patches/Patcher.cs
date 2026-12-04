@@ -45,6 +45,10 @@ namespace YaOpt.Patches
 			YaOptGlobal.MarkCompatibilitySettled();
 			StartupTiming.Report("Patcher.TryPatch (startup total)", start);
 
+			// Foreign transpilers are removed here, not from TryPatch: the removal is one-way for
+			// the session, so a re-patch on save load must not try to repeat it.
+			HatweakerPositionPatch.TryRemove();
+
 			start = StartupTiming.Now();
 			CompatibilityChecker.Check(false);
 			StartupTiming.Report("CompatibilityChecker.Check (patching)", start);

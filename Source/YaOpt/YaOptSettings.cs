@@ -2397,6 +2397,34 @@ namespace YaOpt
 			SubCategory = "ModIntegration"
 		};
 
+		/// <summary>
+		/// Removes AB's Head Apparel Tweaker's transpiler from <c>Thing.Position</c>'s setter.
+		/// </summary>
+		/// <remarks>
+		/// That transpiler runs <c>IsPositionChange</c> after every pawn cell change: two room
+		/// lookups, two thing-list scans for a bed, and on Odyssey two vacuum lookups, all so it can
+		/// decide whether to re-render the pawn's apparel. It only serves the mod's location-driven
+		/// apparel system, so a player who does not use that system pays for the test on every step.
+		/// Removing it restores the vanilla setter but stops that system from refreshing on its own,
+		/// which is why this is off by default and hidden when the mod is absent. The removal is
+		/// one-way for the session and is refused when another transpiler targets the same method.
+		/// </remarks>
+		/// <seealso cref="Helpers.HatweakerPositionPatch"/>
+		public OptimizationOption OptUnpatchHatweakerPositionSetter { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.UnpatchHatweakerPositionSetter",
+			Desc = "YaOpt.Setting.Option.UnpatchHatweakerPositionSetter.Desc",
+			NoteCompatibility = "YaOpt.Setting.Option.UnpatchHatweakerPositionSetter.Compatibility",
+			RequiredMod = "AB.HATweaker",
+			RequiresRestart = true,
+			Category = OptimizationCategory.Tps,
+			SubCategory = "ModIntegration",
+			// Removing another mod's data path must be a deliberate choice, never a side effect of
+			// "enable everything".
+			Flags = OptimizationFlags.IgnoreEnableAll,
+			Default = false
+		};
+
 		/// <seealso cref="Patches.Verse_GenTicks_GetCameraUpdateRate"/>
 		public OptimizationOption OptCameraUpdateRate { get; } = new OptimizationOption
 		{
