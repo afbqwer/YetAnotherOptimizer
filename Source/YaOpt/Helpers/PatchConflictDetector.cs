@@ -25,6 +25,16 @@ namespace YaOpt.Helpers
 	internal static class PatchConflictDetector
 	{
 		private const string HarModId = "erdelf.HumanoidAlienRaces";
+		private const string VefHarmonyId = "OskarPotocki.VEF";
+		private const string MvcfHarmonyId = "legodude17.mvcf";
+		private const string CommonSenseHarmonyId = "net.avilmask.rimworld.mod.CommonSense";
+		private const string AchtungHarmonyId = "net.pardeike.rimworld.mods.achtung";
+
+		private static readonly MethodInfo WaitAutoAttackTarget =
+			AccessTools.Method(typeof(JobDriver_Wait), nameof(JobDriver_Wait.CheckForAutoAttack));
+
+		private static readonly MethodInfo EndCurrentJobTarget =
+			AccessTools.Method(typeof(Pawn_JobTracker), nameof(Pawn_JobTracker.EndCurrentJob));
 
 		internal static void Refresh()
 		{
@@ -303,14 +313,49 @@ namespace YaOpt.Helpers
 		private static void CheckWaitAutoAttackShortCircuit()
 		{
 			var reasons = new List<string>();
-			var target = AccessTools.Method(typeof(JobDriver_Wait), nameof(JobDriver_Wait.CheckForAutoAttack));
-			if (target == null)
+			if (WaitAutoAttackTarget == null)
+			{
 				reasons.Add("目标方法缺失：" + nameof(YaOptSettings.OptWaitAutoAttackShortCircuit));
+			}
 			else
-				PatchConflictGuard.CollectForeignSkippedByPrefix(target, Priority.Low, reasons);
+			{
+				PatchConflictGuard.CollectForeignSkippedByPrefix(WaitAutoAttackTarget, Priority.Low, reasons,
+					IsCompatibleWaitAutoAttackPatch);
+			}
 
 			if (reasons.Count > 0)
 				CompatibilityDefines.PatchConflict(nameof(YaOptSettings.OptWaitAutoAttackShortCircuit), reasons);
+		}
+
+		/// <summary>
+		/// VEF and MVCF only rewrite the ranged target lookup behind the <c>Wait_Combat</c> branch.
+		/// YaOpt never skips that job def, so those instructions still run whenever their branch can
+		/// be reached. MVCF's reload prefix also runs before YaOpt's Low-priority prefix and may
+		/// legitimately replace the whole method itself.
+		/// </summary>
+		private static bool IsCompatibleWaitAutoAttackPatch(MethodBase target, Patch patch)
+		{
+			if (target != WaitAutoAttackTarget || patch?.PatchMethod == null)
+				return false;
+
+			var declaringType = patch.PatchMethod.DeclaringType?.FullName;
+			var methodName = patch.PatchMethod.Name;
+			if (patch.owner == VefHarmonyId)
+			{
+				return declaringType ==
+					"VEF.Weapons.VanillaExpandedFramework_JobDriver_Wait_CheckForAutoAttack_Patch" &&
+					methodName == "Transpiler";
+			}
+
+			if (patch.owner == MvcfHarmonyId)
+			{
+				return (declaringType == "MVCF.PatchSets.PatchSet_TargetFinder" &&
+						methodName == "BestTargetTranspiler") ||
+					(declaringType == "MVCF.PatchSets.PatchSet_Reloading" &&
+					 methodName == "PreCheckAutoAttack" && patch.priority > Priority.Low);
+			}
+
+			return false;
 		}
 
 		/// <summary>
@@ -332,13 +377,51 @@ namespace YaOpt.Helpers
 		}
 
 		/// <summary>
-		/// The transpiler swaps the <c>pather.Moving</c> read, so a foreign transpiler on the job
-		/// tracker or a short-circuiting prefix would fight over the same body.
+		/// The transpiler swaps only the <c>pather.Moving</c> read. Foreign transpilers elsewhere in
+		/// <c>EndCurrentJob</c> compose with that single instruction replacement, and a prefix that
+		/// only queues work without returning false does not bypass it. Known patches of that shape
+		/// are whitelisted by their exact owner and patch method.
 		/// </summary>
 		private static void CheckSkipMaintainPosture()
 		{
-			Check(nameof(YaOptSettings.OptSkipMaintainPosture), includeAll: false,
-				AccessTools.Method(typeof(Pawn_JobTracker), nameof(Pawn_JobTracker.EndCurrentJob)));
+			var reasons = new List<string>();
+			if (EndCurrentJobTarget == null)
+			{
+				reasons.Add("目标方法缺失：" + nameof(YaOptSettings.OptSkipMaintainPosture));
+			}
+			else
+			{
+				PatchConflictGuard.CollectForeignConflicts(EndCurrentJobTarget, includeAll: false, reasons,
+					IsCompatibleEndCurrentJobPatch);
+			}
+
+			if (reasons.Count > 0)
+				CompatibilityDefines.PatchConflict(nameof(YaOptSettings.OptSkipMaintainPosture), reasons);
+		}
+
+		private static bool IsCompatibleEndCurrentJobPatch(MethodBase target, Patch patch)
+		{
+			if (target != EndCurrentJobTarget || patch?.PatchMethod == null)
+				return false;
+
+			var declaringType = patch.PatchMethod.DeclaringType?.FullName;
+			var methodName = patch.PatchMethod.Name;
+			if (patch.owner == CommonSenseHarmonyId)
+			{
+				return declaringType ==
+					"CommonSense.OpportunisticTasks+Pawn_JobTracker_EndCurrentJob_CommonSensePatch" &&
+					methodName == "Prefix";
+			}
+
+			if (patch.owner == AchtungHarmonyId)
+			{
+				// Achtung inserts ForcedJob.ContinueJob after CleanupCurrentJob and does not touch
+				// the pather.Moving instruction replaced by this optimization.
+				return declaringType == "AchtungMod.Pawn_JobTracker_EndCurrentJob_Patch" &&
+					methodName == "Transpiler";
+			}
+
+			return false;
 		}
 
 		/// <summary>
