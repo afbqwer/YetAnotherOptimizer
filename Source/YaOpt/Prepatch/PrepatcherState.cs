@@ -179,6 +179,7 @@ namespace YaOpt.Prepatch
 		private static bool _warnedSleepWakeInactive;
 
 		private static bool _warnedDriverConditionCadenceInactive;
+		private static bool _loggedDriverConditionCadence;
 
 		private static bool _warnedBedRestStatInactive;
 
@@ -399,6 +400,17 @@ namespace YaOpt.Prepatch
 			{
 				_warnedDriverConditionCadenceInactive = true;
 				YaOptMod.Warning("The driver condition cadence is enabled but stayed inactive: its per-driver field was not injected.");
+			}
+			if (DriverConditionCadenceActive && !_loggedDriverConditionCadence)
+			{
+				// One line that answers "is it on, and how aggressive is it" without having to
+				// wait for an error recovery to demote a def. K is a fixed table (active toil 4,
+				// idle toil 8, non-core 2); it no longer follows the camera update rate.
+				_loggedDriverConditionCadence = true;
+				YaOptMod.Log("Driver condition cadence active: end checks sampled at K = 1..8 " +
+					"(idle toil 8, active toil 4, non-core 2, LayDown/Research 4, DoBill/HaulToCell 2, " +
+					"drafted/mental/combat/Ingest 1); demoted defs so far: " +
+					DriverConditionCadence.DemotedCount + ".");
 			}
 
 			BedRestStatActive = settings.OptBedRestStatCache.Enabled &&

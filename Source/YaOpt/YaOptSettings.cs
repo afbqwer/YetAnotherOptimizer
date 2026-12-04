@@ -1238,9 +1238,9 @@ namespace YaOpt
 		/// evaluation confirms that the job may continue, and the conditions read configuration state
 		/// that does not change between ticks. Sampling them at a bounded interval removes most of that
 		/// work without touching the driver body, toil counters, tick actions or interval actions. The
-		/// delay is at most K ticks and is 1 for drafted, mental-state, combat and ingestion jobs, so a
-		/// failing condition can end a job a few ticks late but never hangs it. Multiplayer is not
-		/// supported because K would otherwise follow each client's camera.
+		/// delay is at most 8 ticks, is 1 for drafted, mental-state, combat and ingestion jobs, and is
+		/// a fixed function of the job def and toil shape, so a failing condition can end a job a few
+		/// ticks late but never hangs it and never depends on where the camera is.
 		/// </remarks>
 		/// <seealso cref="Patches.Verse_AI_JobDriver_CheckCurrentToilEndOrFail"/>
 		/// <seealso cref="Patches.Verse_AI_JobDriver_TryActuallyStartNextToil_ConditionCadence"/>

@@ -1474,6 +1474,25 @@ namespace YaOpt.Helpers
 			ledger.EndTicks += self;
 		}
 
+		// Maintain-posture branch decisions, indexed by MaintainPostureOutcome. The churn ledger
+		// above only sees the jobs that were built, so on its own it cannot separate "the branch is
+		// mostly unreachable" from "the branch is mostly captured". Every call records exactly one
+		// outcome, so the sum is the number of times vanilla reached the branch with a pather.
+		private static readonly int[] _maintainPosture = new int[8];
+
+		internal static int[] MaintainPostureCounts => _maintainPosture;
+
+		internal static void RecordMaintainPosture(byte outcome)
+		{
+			if (outcome < _maintainPosture.Length)
+				_maintainPosture[outcome]++;
+		}
+
+		internal static void ResetMaintainPosture()
+		{
+			Array.Clear(_maintainPosture, 0, _maintainPosture.Length);
+		}
+
 		internal static void RecordShape(byte shape, long self)
 		{
 			var shapes = Shapes();

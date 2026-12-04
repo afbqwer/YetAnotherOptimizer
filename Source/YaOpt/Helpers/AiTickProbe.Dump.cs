@@ -18,6 +18,7 @@ namespace YaOpt.Helpers
 		{
 			// Before the buckets == null early return: a pather-only run still has its own ledger.
 			ResetPather();
+			DriverConditionCadence.ResetProbe();
 			_frameTicks = 0;
 			_frameMax = 0;
 			_frameMaxAt = 0;
@@ -158,6 +159,7 @@ namespace YaOpt.Helpers
 			_enemyScans = null;
 			_waitAutoAttacks = null;
 			_shortWaits = null;
+			ResetMaintainPosture();
 			_searchDepth = 0;
 			_searchGiver = -1;
 			_mindStateDepth = 0;
@@ -210,8 +212,21 @@ namespace YaOpt.Helpers
 				var frameMs = _frameTicks / _perMs;
 				sb.AppendLine("[YaOpt-Probe] ===== window " + WindowTicks + " ticks | " + mapCount +
 					" maps | " + pawnCount + " pawns =====");
+				// One line, so an A/B round can prove which switches were in force without the
+				// settings file. The MoveSpeedStatCache prefix is kept verbatim because probe_agg.py
+				// keys on it; everything after it is new.
+				var settings = YaOptGlobal.Settings;
 				sb.AppendLine("[YaOpt-Probe] CONFIG: OptMoveSpeedStatCache=" +
-					(YaOptGlobal.Settings?.OptMoveSpeedStatCache?.Enabled == true ? "on" : "off"));
+					(settings?.OptMoveSpeedStatCache?.Enabled == true ? "on" : "off") +
+					" | WaitAutoAttack=" + Flag(settings?.OptWaitAutoAttackShortCircuit) +
+					" EnemyPresence=" + Flag(settings?.OptEnemyPresenceShortCircuit) +
+					" SkipMaintainPosture=" + Flag(settings?.OptSkipMaintainPosture) +
+					" CondCadence=" + Flag(settings?.OptDriverConditionCadence) +
+					" LyingPather=" + Flag(settings?.OptLyingPatherSkip) +
+					" BedRestStat=" + Flag(settings?.OptBedRestStatCache) +
+					" SleepHediff=" + Flag(settings?.OptSleepHediffCache) +
+					" MakeDriver=" + Flag(settings?.OptMakeDriverFactory) +
+					" WorkSpeedStat=" + Flag(settings?.OptWorkSpeedStatCache));
 				sb.AppendLine("[YaOpt-Probe] FRAME: " + Ms(_frameTicks) + " ms = " +
 					(frameMs / WindowTicks).ToString("F3") + " ms/tick" +
 					" | max " + Ms(_frameMax) + " ms at tick " + _frameMaxAt);
@@ -246,6 +261,7 @@ namespace YaOpt.Helpers
 				AppendJobTable(sb, "TOP END CHECKS", "share of all end check time", _threadEndChecks, 10);
 				AppendConditionDetail(sb, buckets[(int)AiProbeBucket.DriverEndCheck]);
 				AppendConditionCadence(sb);
+				AppendCadenceEffectiveness(sb);
 				AppendJobTable(sb, "TOP TOIL ADVANCES", "share of all advance time", _threadToilAdvances, 8);
 				AppendJobTable(sb, "TOP INTERVAL ACTIONS", "share of all interval action time",
 					_threadIntervals, 8);
@@ -403,6 +419,25 @@ namespace YaOpt.Helpers
 				sb.AppendLine("[YaOpt-Probe]   -- total " + Ms(total) +
 					" ms, " + Share(total, buckets[(int)AiProbeBucket.DriverTick].Inclusive) +
 					" of DriverTick, for a job whose only effect is to keep the posture for one tick");
+			}
+
+			// The churn block above counts the jobs that were built. This one counts the decision
+			// that decided not to build them, which is the only way to see whether the skip is
+			// reaching most of the branch or a corner of it.
+			var posture = _maintainPosture;
+			var reached = posture[0] + posture[1] + posture[2] + posture[3] + posture[4] +
+				posture[5] + posture[6];
+			if (reached != 0)
+			{
+				var skipped = posture[6];
+				var eligible = reached - posture[0];
+				sb.AppendLine("[YaOpt-Probe] MAINTAIN-POSTURE BRANCH (the vanilla test, before the job exists):");
+				sb.AppendLine("[YaOpt-Probe]   reached " + reached + "  moving " + posture[0] +
+					" (vanilla skip)  yaopt-skip " + skipped + " (" + Share(skipped, eligible) +
+					" of the " + eligible + " it could reach)  kept " + (eligible - skipped));
+				sb.AppendLine("[YaOpt-Probe]   -- kept: not-player " + posture[1] + ", drafted " +
+					posture[2] + ", mental " + posture[3] + ", hostiles " + posture[4] +
+					", fire " + posture[5]);
 			}
 		}
 
@@ -925,7 +960,7 @@ namespace YaOpt.Helpers
 			if (ticks == 0)
 				return;
 
-			sb.AppendLine("[YaOpt-Probe] V3 SHADOW (cadence simulation, K from UpdateRateTicks):");
+			sb.AppendLine("[YaOpt-Probe] V3 SHADOW (whole-DriverTick skip projection; NOT the shipped condition cadence):");
 			sb.AppendLine("[YaOpt-Probe]   " + "mode".PadRight(16) + "  ticks   share  skippable  skip%"
 				+ "   avgK  sentinel  deadline   endchk  condsave     saved   of driver");
 			for (var i = 0; i < table.Length; i++)
@@ -952,9 +987,10 @@ namespace YaOpt.Helpers
 				(driver.Inclusive > 0 ? (skippableSelf * 100.0 / driver.Inclusive).ToString("F1") : "0.0") +
 				"% of driver, " +
 				(frameMs > 0 ? (skippableSelf / _perMs * 100.0 / frameMs).ToString("F2") : "0.00") +
-				"% of frame; condition cadence removes about " + Ms(conditionSaved) +
-				" ms of end check (gross; " + Ms(endCheck) + " ms total, 1/K still runs; skipped " +
-				"ticks' end check is already inside the frame saving)");
+				"% of frame; the end-check slice of that projection is about " + Ms(conditionSaved) +
+				" ms over " + Ms(endCheck) + " ms of measured end check at the modes' avg K. This is a" +
+				" ceiling, not a measurement: the shipped condition cadence already skips part of it," +
+				" so read its real effect from DRIVER CONDITION CADENCE above instead of adding the two.");
 
 			var types = _threadDriverTypes;
 			if (types == null || _driverTypeCount == 0)
@@ -1315,6 +1351,131 @@ namespace YaOpt.Helpers
 		//
 		// This is an upper bound on correctness, not on saving: the state that failed here may have
 		// recovered by the due tick. Read it as "the ending could have been seen this much later".
+
+		// TOP END CHECKS counts invocations of CheckCurrentToilEndOrFail, and a skipped invocation
+		// still pays this probe's prefix and postfix, so its call count and us/call are identical
+		// whether K is 1 or 30. That table therefore cannot accept or reject the cadence, which is
+		// why a window with the cadence on and one with it off looked the same. These rows come from
+		// the cadence itself: evals is how often the condition list was actually walked, skipped is
+		// how often the prefix returned false, and us/eval is the only comparable unit.
+		//
+		// avgK is the mean of the K in force on the walked ticks, so a def pinned to 1 (critical,
+		// demoted, or a toil that failed classification) shows avgK 1.00 and skip% 0.0.
+		private static void AppendCadenceEffectiveness(StringBuilder sb)
+		{
+			var evals = DriverConditionCadence.ProbeEvals;
+			var skips = DriverConditionCadence.ProbeSkips;
+			var kSum = DriverConditionCadence.ProbeKSum;
+			var histogram = DriverConditionCadence.ProbeKHistogram;
+			if (evals == null || skips == null)
+				return;
+
+			var totalEvals = 0L;
+			var totalSkips = 0L;
+			for (var i = 0; i < evals.Length; i++)
+			{
+				totalEvals += evals[i];
+				totalSkips += skips[i];
+			}
+
+			var total = totalEvals + totalSkips;
+			if (total == 0)
+				return;
+
+			// Index 0 is unclassified (also every-tick), 1 is the forced every-tick path. Keeping
+			// them apart is what tells "K is working" from "something pinned this def to 1".
+			var unclassified = histogram[0];
+			var everyTick = histogram[1];
+			sb.AppendLine("[YaOpt-Probe] DRIVER CONDITION CADENCE (K in force; evals = condition list walked):");
+			sb.AppendLine("[YaOpt-Probe]   checks " + total + ", walked " + totalEvals + " (" +
+				(totalEvals * 100.0 / total).ToString("F1") + "%), skipped " + totalSkips + " (" +
+				(totalSkips * 100.0 / total).ToString("F1") + "%), of the walked: K=0 " + unclassified +
+				" (" + (unclassified * 100.0 / totalEvals).ToString("F1") + "%), K=1 " + everyTick +
+				" (" + (everyTick * 100.0 / totalEvals).ToString("F1") + "%)");
+
+			// Classifications, not ticks: one per toil advance. A def reading avgK 1.00 is
+			// explained here, so the reader does not have to guess between "critical", "demoted"
+			// and "the toil classification bailed out".
+			var stride = PinLabels.Length;
+			var pins = DriverConditionCadence.ProbePins;
+			if (pins != null && evals.Length > 0 && pins.Length >= evals.Length * stride)
+			{
+				var tally = new int[stride];
+				for (var i = 0; i < evals.Length; i++)
+				{
+					for (var r = 1; r < stride; r++)
+						tally[r] += pins[i * stride + r];
+				}
+				var line = "[YaOpt-Probe]   pins:";
+				for (var r = 1; r < stride; r++)
+					line += " " + PinLabels[r] + "=" + tally[r];
+				sb.AppendLine(line);
+			}
+
+			var checks = _threadEndChecks;
+			var all = DefDatabase<JobDef>.AllDefsListForReading;
+			var rows = new List<int>();
+			for (var i = 0; i < evals.Length; i++)
+			{
+				if (evals[i] != 0 || skips[i] != 0)
+					rows.Add(i);
+			}
+			if (rows.Count == 0)
+				return;
+
+			// Anything with walks but no K at all is an anomaly (Classify never ran) and is worth
+			// seeing before the volume leaders, which are always the same three defs.
+			rows.Sort((a, b) =>
+			{
+				var aAnomaly = evals[a] > 0 && kSum[a] == 0;
+				var bAnomaly = evals[b] > 0 && kSum[b] == 0;
+				if (aAnomaly != bAnomaly)
+					return aAnomaly ? -1 : 1;
+				return (evals[b] + skips[b]).CompareTo(evals[a] + skips[a]);
+			});
+			sb.AppendLine("[YaOpt-Probe]   " + "job def".PadRight(32) + "   checks   walked  skip%" +
+				"    avgK   us/eval  us/check");
+			for (var i = 0; i < rows.Count && i < 12; i++)
+			{
+				var index = rows[i];
+				var walked = evals[index];
+				var skipped = skips[index];
+				var n = walked + skipped;
+				var name = index < all.Count ? all[index].defName : "index" + index;
+				var calls = checks != null && index < checks.Length ? checks[index].Calls : 0L;
+				var time = checks != null && index < checks.Length ? checks[index].Inclusive : 0L;
+				var avgK = walked > 0 ? kSum[index] / (double)walked : 0.0;
+				var tag = avgK <= 1.0 && pins != null && pins.Length >= (index + 1) * stride
+					? DominantPin(pins, index * stride)
+					: string.Empty;
+				sb.AppendLine("[YaOpt-Probe]   " + name.PadRight(32) + " " + n.ToString().PadLeft(8) +
+					" " + walked.ToString().PadLeft(8) + " " +
+					(n > 0 ? (skipped * 100.0 / n).ToString("F1") : "0.0").PadLeft(5) + "% " +
+					avgK.ToString("F2").PadLeft(6) + " " + Us(time, walked).PadLeft(8) + " " +
+					Us(time, calls).PadLeft(9) + tag);
+			}
+		}
+
+		private static readonly string[] PinLabels =
+		{
+			"ok", "critical", "demoted", "soft-demoted", "stale-job", "no-cur-toil", "no-toil", "modded",
+			"deferred", "unclassified", "empty"
+		};
+
+		private static string DominantPin(int[] pins, int at)
+		{
+			var best = 0;
+			var bestCount = 0;
+			for (var r = 1; r < PinLabels.Length; r++)
+			{
+				if (pins[at + r] <= bestCount)
+					continue;
+				bestCount = pins[at + r];
+				best = r;
+			}
+			return bestCount == 0 ? "  [k=1]" : "  [" + PinLabels[best] + "]";
+		}
+
 		private static void AppendConditionCadence(StringBuilder sb)
 		{
 			var ages = _conditionEndAge;
@@ -1501,6 +1662,11 @@ namespace YaOpt.Helpers
 		private static string Ms(long ticks)
 		{
 			return (ticks / _perMs).ToString("F2");
+		}
+
+		private static string Flag(YaOpt.Settings.OptimizationOption option)
+		{
+			return option == null ? "?" : option.Enabled ? "on" : "off";
 		}
 		private static string Us(long ticks, long calls)
 		{
