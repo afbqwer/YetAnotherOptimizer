@@ -38,8 +38,6 @@ namespace YaOpt.Helpers
 	/// <seealso cref="Prepatch.PrepatcherMethods.VerbsTick"/>
 	public static class VerbTrackSkip
 	{
-		private const byte ModeUnknown = 0;
-
 		/// <summary>Every verb inherits <c>VerbTick</c>, so the field scan is equivalent to the loop.</summary>
 		internal const byte ModeScan = 1;
 
@@ -67,21 +65,11 @@ namespace YaOpt.Helpers
 
 		private static readonly Dictionary<Type, bool> OwnVerbTick = new Dictionary<Type, bool>(64);
 
-		[UnsafeAccessor(UnsafeAccessorKind.Field, Name = "verbs")]
-		private static extern ref List<Verb> UVerbs(VerbTracker tracker);
-
-		[UnsafeAccessor(UnsafeAccessorKind.Field, Name = "maintainedEffecters")]
-		private static extern ref List<Tuple<Effecter, TargetInfo, TargetInfo>> UEffecters(Verb verb);
-
+		// Only the BCL's private _version needs an accessor: Krafs.Publicizer covers Assembly-CSharp,
+		// not System.Private.CoreLib. The vanilla fields (tracker.verbs, verb.maintainedEffecters)
+		// and List.Count are read directly through the publicized reference.
 		[UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_version")]
 		private static extern ref int UVersion<T>(List<T> list);
-
-		/// <summary>
-		/// Reads the count straight out of the backing field. <c>List.Count</c> is a property that may or may
-		/// not inline, and this runs once per verb per tick on every pawn in the map.
-		/// </summary>
-		[UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_size")]
-		private static extern ref int USize<T>(List<T> list);
 
 		private static bool _probed;
 
@@ -100,13 +88,13 @@ namespace YaOpt.Helpers
 		/// <summary>The tracker's verb list, or null when it has not been initialised yet.</summary>
 		internal static List<Verb> Verbs(VerbTracker tracker)
 		{
-			return UVerbs(tracker);
+			return tracker.verbs;
 		}
 
 		/// <summary>
-		/// Proves the four field paths the shortcut depends on: the vanilla list, its version, a verb's
-		/// effecter list, and the injected plan field. Unsafe accessors fail per call rather than at patch
-		/// time, so an unusable one has to be detected before the option is reported as active.
+		/// Proves the three runtime paths the shortcut depends on: the vanilla verb list field, the BCL
+		/// list version, and the injected plan field. A failed runtime access check throws on first use,
+		/// so it has to be settled before the option is reported as active.
 		/// </summary>
 		internal static bool Resolve()
 		{
@@ -118,7 +106,7 @@ namespace YaOpt.Helpers
 			{
 				var tracker = (VerbTracker)RuntimeHelpers.GetUninitializedObject(typeof(VerbTracker));
 				var list = new List<Verb>();
-				UVerbs(tracker) = list;
+				tracker.verbs = list;
 				if (!ReferenceEquals(Verbs(tracker), list))
 					return false;
 
@@ -133,20 +121,13 @@ namespace YaOpt.Helpers
 				if (!ReferenceEquals(plan.Source, list) || plan.Count != 7)
 					return false;
 
-				// Reading the slot proves the accessor binds. An uninitialised verb has a null list there,
-				// which is expected: the shortcut only reads verbs the tracker has already built. The probe
-				// needs a concrete subclass because GetUninitializedObject rejects the abstract Verb itself.
+				// Reading the slot proves the publicized field is reachable at runtime. An uninitialised
+				// verb has a null list there, which is expected: the shortcut only reads verbs the
+				// tracker has already built. The probe needs a concrete subclass because
+				// GetUninitializedObject rejects the abstract Verb itself.
 				var verb = (Verb)RuntimeHelpers.GetUninitializedObject(typeof(Verb_Shoot));
-				ref var effecters = ref UEffecters(verb);
-				if (effecters != null)
-					effecters.Clear();
-
-				// _size is what the scan actually reads, so it gets its own probe: the field name in the
-				// runtime's List<> is an implementation detail, not something the metadata guarantees.
-				var probe = new List<Tuple<Effecter, TargetInfo, TargetInfo>>();
-				probe.Add(null);
-				if (USize(probe) != 1)
-					return false;
+				if (verb.maintainedEffecters != null)
+					verb.maintainedEffecters.Clear();
 
 				_probePassed = true;
 			}
@@ -155,34 +136,6 @@ namespace YaOpt.Helpers
 				_probePassed = false;
 			}
 			return _probePassed;
-		}
-
-		/// <summary>
-		/// True when the cached audit still describes this exact list state. Called every tick, so it
-		/// stays a handful of field reads; <see cref="Version"/> is an inlined accessor, not a call.
-		/// </summary>
-		[MethodImpl(MethodImplOptions.AggressiveInlining)]
-		internal static bool Describes(ref Plan plan, List<Verb> verbs, int count)
-		{
-			return plan.Mode != ModeUnknown && plan.Count == count &&
-				ReferenceEquals(plan.Source, verbs) && plan.Version == Version(verbs);
-		}
-
-		/// <summary>The list version, exposed so the patched body can re-validate without a call.</summary>
-		[MethodImpl(MethodImplOptions.AggressiveInlining)]
-		internal static int Version(List<Verb> verbs)
-		{
-			return UVersion(verbs);
-		}
-
-		/// <summary>
-		/// True when the verb's own body has work to do. This is the exact test the vanilla body
-		/// starts with, so an inlined false proves the call would return immediately.
-		/// </summary>
-		[MethodImpl(MethodImplOptions.AggressiveInlining)]
-		internal static bool IsActive(Verb verb)
-		{
-			return verb.state == VerbState.Bursting || USize(UEffecters(verb)) > 0;
 		}
 
 		/// <summary>

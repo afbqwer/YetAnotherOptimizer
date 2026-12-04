@@ -127,16 +127,15 @@ namespace YaOpt.Helpers
 			AccessTools.Method(typeof(ThingComp), nameof(ThingComp.CompTickLong)),
 		};
 
-		[UnsafeAccessor(UnsafeAccessorKind.Field, Name = "comps")]
-		private static extern ref List<ThingComp> UComps(ThingWithComps thing);
-
+		// The vanilla comp list is read through the publicized reference; only the BCL's private
+		// _version needs an accessor, because Krafs.Publicizer does not cover System.Private.CoreLib.
 		[UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_version")]
 		private static extern ref int UVersion<T>(List<T> list);
 
 		/// <summary>
-		/// Proves the three field paths the walk depends on really work: the injected stamp, the private
-		/// vanilla list field, and <c>List._version</c>. An unusable <see cref="UnsafeAccessor"/> or a
-		/// missing injected field fails per call rather than at patch time, so it has to be settled first.
+		/// Proves the three runtime paths the walk depends on really work: the injected stamp, the
+		/// publicized vanilla list field, and <c>List._version</c>. A failed access check throws on
+		/// first use, so it has to be settled before the option is reported as active.
 		/// </summary>
 		internal static bool Resolve()
 		{
@@ -148,8 +147,8 @@ namespace YaOpt.Helpers
 			{
 				var thing = (ThingWithComps)RuntimeHelpers.GetUninitializedObject(typeof(ThingWithComps));
 				var list = new List<ThingComp>();
-				UComps(thing) = list;
-				if (!ReferenceEquals(UComps(thing), list))
+				thing.comps = list;
+				if (!ReferenceEquals(thing.comps, list))
 					return false;
 
 				var before = UVersion(list);
@@ -390,7 +389,7 @@ namespace YaOpt.Helpers
 			if (!CanRun())
 				return false;
 
-			var comps = UComps(thing);
+			var comps = thing.comps;
 			if (comps == null)
 				return false;
 
@@ -419,7 +418,7 @@ namespace YaOpt.Helpers
 			if (!CanRun())
 				return false;
 
-			var comps = UComps(thing);
+			var comps = thing.comps;
 			if (comps == null)
 				return false;
 
@@ -448,7 +447,7 @@ namespace YaOpt.Helpers
 			if (!CanRun())
 				return false;
 
-			var comps = UComps(thing);
+			var comps = thing.comps;
 			if (comps == null)
 				return false;
 
@@ -477,7 +476,7 @@ namespace YaOpt.Helpers
 			if (!CanRun())
 				return false;
 
-			var comps = UComps(thing);
+			var comps = thing.comps;
 			if (comps == null)
 				return false;
 

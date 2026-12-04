@@ -110,6 +110,14 @@ namespace YaOpt.Prepatch
 		/// Replacement body for <c>ThingWithComps.Tick</c>. The cache answers the whole method when it
 		/// can skip at least one comp; otherwise the vanilla loop runs unchanged.
 		/// </summary>
+		// The two vanilla lists are read through the publicized reference directly
+		// (tracker.verbs / verb.maintainedEffecters); only List<T>._version needs an accessor,
+		// because Krafs.Publicizer covers Assembly-CSharp, not System.Private.CoreLib. The hot path
+		// is written out in VerbsTick below so no helper wrapper is between the replaced body and
+		// these reads.
+		[UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_version")]
+		private static extern ref int UVersion<T>(List<T> list);
+
 		/// <summary>Replacement body for <c>VerbTracker.VerbsTick</c>.</summary>
 		/// <remarks>
 		/// <para>
@@ -117,16 +125,17 @@ namespace YaOpt.Prepatch
 		/// call, so anything the shortcut declines still behaves exactly as before.
 		/// </para>
 		/// <para>
-		/// The whole hot path lives in this one method on purpose. The replaced body is emitted as a
-		/// single call, and splitting the gate, audit check and scan into a second helper would add a
-		/// non-inlinable call per tracker per tick -- with one or two idle verbs that call is the size
-		/// of the work the shortcut saves. Every accessor below is a JIT-inlined field read, so the
-		/// only calls left are one into this method and the <c>VerbTick</c> calls a busy verb needs.
+		/// The whole hot path is written out in this one method on purpose. The replaced body is
+		/// emitted as a single call, and every helper the path needs (list read, plan check, version,
+		/// effecter count) is inlined by hand: with one or two idle verbs per tracker a single extra
+		/// wrapper call is the size of the work the shortcut saves. The only call left besides busy
+		/// verbs' <c>VerbTick</c> is <see cref="VerbTrackSkip.Audit"/>, which runs only when the plan
+		/// is invalid.
 		/// </para>
 		/// </remarks>
 		public static void VerbsTick(VerbTracker tracker)
 		{
-			var verbs = VerbTrackSkip.Verbs(tracker);
+			var verbs = tracker.verbs;
 			if (verbs == null)
 				return;
 
@@ -137,10 +146,13 @@ namespace YaOpt.Prepatch
 			{
 				ref var plan = ref PrepatcherFields.VerbPlan(tracker);
 				var count = verbs.Count;
-				if (!VerbTrackSkip.Describes(ref plan, verbs, count))
+				// Inlined Describes: mode 0 is "not audited yet". A plan is reused only while the
+				// same list is at the same version; the version catches in-place inserts/replaces.
+				if (plan.Mode == 0 || plan.Count != count || !ReferenceEquals(plan.Source, verbs) ||
+					plan.Version != UVersion(verbs))
 				{
 					plan.Source = verbs;
-					plan.Version = VerbTrackSkip.Version(verbs);
+					plan.Version = UVersion(verbs);
 					plan.Count = count;
 					plan.Mode = VerbTrackSkip.Audit(verbs, count);
 				}
@@ -149,12 +161,13 @@ namespace YaOpt.Prepatch
 				{
 					// Same order and same visibility as the vanilla loop, including re-reading Count:
 					// a verb's tick can end up rebuilding the list, and vanilla stops at whatever
-					// count it sees then. A verb whose state or effecter list says it has work still
-					// goes through the real call, so nothing is lost by testing the fields here.
+					// count it sees then. IsActive is inlined: the two fields are exactly what the
+					// vanilla body tests before it can do any work, so a false means the call would
+					// have returned immediately.
 					for (var i = 0; i < verbs.Count; i++)
 					{
 						var verb = verbs[i];
-						if (VerbTrackSkip.IsActive(verb))
+						if (verb.state == VerbState.Bursting || verb.maintainedEffecters.Count > 0)
 							verb.VerbTick();
 					}
 					return;
