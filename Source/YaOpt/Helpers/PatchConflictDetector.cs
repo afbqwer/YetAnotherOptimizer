@@ -63,6 +63,7 @@ namespace YaOpt.Helpers
 			CheckRegionQueryFast();
 			CheckRegionProcessorDistFilter();
 			CheckRegionProcessorPriorityDistFilter();
+			CheckClosestValidatorFirst();
 			CheckBeautyFastPath();
 			CheckTempTerrainMerge();
 			CheckPawnComputeMatrix();
@@ -544,6 +545,20 @@ namespace YaOpt.Helpers
 					nameof(ReachabilityWithinRegion.ThingFromRegionListerReachable)),
 				AccessTools.Method(typeof(RegionProcessorClosestThingReachable), "ProcessThing"),
 				AccessTools.Method(typeof(StealAIUtility), nameof(StealAIUtility.GetValue)));
+		}
+
+		/// <summary>
+		/// The rewrite moves the validator guard to the head of two compiler-generated local functions,
+		/// so a foreign transpiler that anchors the guard's instructions would find them relocated.
+		/// Prefixes and postfixes compose and are not treated as conflicts.
+		/// </summary>
+		private static void CheckClosestValidatorFirst()
+		{
+			Check(nameof(YaOptSettings.OptClosestValidatorFirst), includeAll: false,
+				ClosestSearchValidatorOrder.FindLocalFunction(
+					ClosestSearchValidatorOrder.GlobalReachableValidateThingPrefix),
+				ClosestSearchValidatorOrder.FindLocalFunction(
+					ClosestSearchValidatorOrder.ReachableGlobalValidatorPrefix));
 		}
 
 		/// <summary>

@@ -485,6 +485,8 @@ namespace YaOpt.Helpers
 			var toil = __instance.CurToil;
 			var hasAction = toil != null && (toil.tickIntervalAction != null ||
 				(toil.preTickIntervalActions != null && toil.preTickIntervalActions.Count > 0));
+			// Opened before the frame so the frame itself is not counted as its own child.
+			AiTickProbe.BeginInterval();
 			AiTickProbe.Begin(out __state, AiProbeBucket.DriverTickInterval);
 			__state.JobDefIndex = defIndex;
 			__state.IntervalDelta = delta;
@@ -496,7 +498,7 @@ namespace YaOpt.Helpers
 			if (!AiTickProbe.IsOpen(__state))
 				return;
 			var inclusive = AiTickProbe.End(AiProbeBucket.DriverTickInterval, __state);
-			AiTickProbe.RecordInterval(__state.JobDefIndex, inclusive);
+			AiTickProbe.EndInterval(__state.JobDefIndex, inclusive);
 			AiTickProbe.RecordIntervalDelta(__state.JobDefIndex, __state.IntervalDelta, __state.IntervalAction);
 		}
 	}

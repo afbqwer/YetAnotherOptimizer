@@ -885,6 +885,30 @@ namespace YaOpt
 		};
 
 		/// <summary>
+		/// Applies <see cref="OptSkipMaintainPosture"/> to every faction instead of the player faction
+		/// only.
+		/// </summary>
+		/// <remarks>
+		/// The skip's five guards are identical either way: a drafted pawn, a mental state, a close
+		/// hostile and fire on the map all keep the vanilla job. Only the faction test is dropped, so
+		/// animals, visitors and enemies that satisfy the other guards also think immediately instead of
+		/// spending a tick in <c>Wait_MaintainPosture</c>. Wild and colony animals tuned their job
+		/// cadence with this job in place, and a mod may use it as an animation anchor, which is why
+		/// this stays off by default and is only shown while the parent option is enabled.
+		/// </remarks>
+		/// <seealso cref="Patches.Verse_AI_Pawn_JobTracker_EndCurrentJob"/>
+		/// <seealso cref="Helpers.MaintainPostureSkip"/>
+		public OptimizationOption OptMaintainPostureAnyFaction { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.MaintainPostureAnyFaction",
+			Desc = "YaOpt.Setting.Option.MaintainPostureAnyFaction.Desc",
+			Category = OptimizationCategory.Tps,
+			SubCategory = "Gameplay",
+			FuncShow = (s) => s.OptSkipMaintainPosture.Enabled,
+			Default = false
+		};
+
+		/// <summary>
 		/// Caches the hediff results used by <see cref="RimWorld.RestUtility.ShouldWakeUp"/> until the
 		/// next <c>HediffSet.DirtyCache</c>.
 		/// </summary>
@@ -2769,6 +2793,32 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.RegionProcessorPriorityDistFilter",
 			Desc = "YaOpt.Setting.Option.RegionProcessorPriorityDistFilter.Desc",
 			NoteCompatibility = "YaOpt.Setting.Option.RegionProcessorPriorityDistFilter.Compatibility",
+			Category = OptimizationCategory.Tps,
+			SubCategory = "ThingsAndRooms",
+		};
+
+		/// <summary>
+		/// Runs the caller's validator before the reachability check in the two global closest-thing
+		/// searches.
+		/// </summary>
+		/// <remarks>
+		/// <c>ClosestThing_Global_Reachable</c> and the global fallback of <c>ClosestThingReachable</c>
+		/// ask <c>Reachability.CanReach</c> first and the validator second, so a candidate the
+		/// validator rejects still pays a region traversal. Work scans accept fewer than one candidate
+		/// in a thousand, and joy and food searches scan hundreds of things per call, which is where
+		/// the multi-millisecond spikes came from. The validator call set is unchanged: rejected
+		/// candidates were never selected and still are not, while accepted candidates are validated
+		/// exactly once and keep the vanilla reachability, priority and tie-break order. The
+		/// unreachable global scan already uses this order.
+		/// </remarks>
+		/// <seealso cref="Patches.Verse_GenClosest_ClosestThing_Global_Reachable_ValidateThing"/>
+		/// <seealso cref="Patches.Verse_GenClosest_ClosestThingReachable_GlobalValidator"/>
+		/// <seealso cref="Helpers.ClosestSearchValidatorOrder"/>
+		public OptimizationOption OptClosestValidatorFirst { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.ClosestValidatorFirst",
+			Desc = "YaOpt.Setting.Option.ClosestValidatorFirst.Desc",
+			NoteCompatibility = "YaOpt.Setting.Option.ClosestValidatorFirst.Compatibility",
 			Category = OptimizationCategory.Tps,
 			SubCategory = "ThingsAndRooms",
 		};

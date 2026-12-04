@@ -193,6 +193,11 @@ namespace YaOpt.Helpers
 		PatherUnstuck,
 		PatherNeedNewPath,
 		PatherRequest,
+		// StartPath is what an interval action calls when a chase target moved or a toil re-issued
+		// its destination. It resolves the path mode, runs a full reachability query and queues a new
+		// path request; the actual search lands in GetPath later, from PatherTick. Without its own
+		// frame this cost is indistinguishable from the interval action that asked for it.
+		PatherStartPath,
 		PatherGetPath,
 		PatherEnterCell,
 		PatherSetupCell,
@@ -315,6 +320,15 @@ namespace YaOpt.Helpers
 			// is useless when only toil 2 of 6 is. 0xFF means the row never recorded one.
 			public byte WorstToil;
 			public long WorstToilSelf;
+			// Interval rows only. A DriverTickInterval frame is one number, and a chase job and a
+			// reading job reach it for completely different reasons: the reader pays a whole
+			// CheckForJobOverride think every 600 ticks, the chaser pays StartPath whenever the
+			// target moved. Both are ordinary nested frames, so they are already subtracted from
+			// Self; these columns say which of the two owns the average.
+			public long Think;
+			public long ThinkCalls;
+			public long Path;
+			public long PathCalls;
 		}
 
 		private struct ShapeLedger
@@ -483,6 +497,14 @@ namespace YaOpt.Helpers
 		[ThreadStatic] private static JobLedger[] _threadEndChecks;
 		[ThreadStatic] private static JobLedger[] _threadToilAdvances;
 		[ThreadStatic] private static JobLedger[] _threadIntervals;
+		// Child time inside one DriverTickInterval frame, indexed by AiProbeBucket. Only allocated and
+		// filled while an interval frame is open, so the per-tick frames pay nothing. The buckets that
+		// matter are ThinkOverride (the 600-tick CheckForJobOverride inside a reading toil) and
+		// PatherStartPath (a chase toil re-issuing its path); both are ordinary nested frames, which
+		// is why this can be read as a split of the interval frame rather than an addition to it.
+		[ThreadStatic] private static long[] _intervalChild;
+		[ThreadStatic] private static int[] _intervalChildCalls;
+		[ThreadStatic] private static int _intervalDepth;
 		[ThreadStatic] private static JobLedger[] _threadStarts;
 		// Job teardown, the mirror of _threadStarts. EndCurrentJob runs once per finished job and
 		// was completely unmeasured, so its per-def cost had to be guessed from StartJob.
@@ -1135,6 +1157,17 @@ namespace YaOpt.Helpers
 				self = 0;
 			if (_depth > 0)
 				_depth--;
+			// Only frames that are nested inside an open interval frame are charged to it. At this
+			// point _depth is the parent's depth, so 0 means this was the interval root itself.
+			if (_intervalDepth > 0 && _depth > 0)
+			{
+				var intervalChild = _intervalChild;
+				if (intervalChild != null && (int)bucket < intervalChild.Length)
+				{
+					intervalChild[(int)bucket] += inclusive;
+					_intervalChildCalls[(int)bucket]++;
+				}
+			}
 			// Only a nested frame hands its inclusive time to a parent. At depth 0 there is no
 			// parent frame, so writing the value back would leave a leftover in the accumulator at
 			// the end of every single tick -- which is exactly what an earlier version reported as
@@ -1191,6 +1224,7 @@ namespace YaOpt.Helpers
 			}
 			_childTicks = 0;
 			_depth = 0;
+			_intervalDepth = 0;
 			_giver = -1;
 			_openRoot = -1;
 			_openNode = -1;
@@ -1255,6 +1289,7 @@ namespace YaOpt.Helpers
 			}
 			_childTicks = 0;
 			_depth = 0;
+			_intervalDepth = 0;
 			_giver = -1;
 			_openRoot = -1;
 			_openNode = -1;
@@ -2039,17 +2074,71 @@ namespace YaOpt.Helpers
 
 		// Interval action time per def. DriverTickInterval is a sibling root of DriverTick, so this
 		// table cannot overlap the end check one: vanilla never checks conditions there.
-		internal static void RecordInterval(int jobDefIndex, long inclusive)
+		//
+		// The frame alone cannot say why one def pays 156 us and another 2 us. Opening the child
+		// accumulator before the frame and closing it after turns the row into a split: Self is what
+		// the interval action itself costs, Think is the CheckForJobOverride that a reading toil runs
+		// on a 600-tick hash window, and Path is the StartPath a chase toil re-issues every interval.
+		internal static void BeginInterval()
+		{
+			if (_intervalDepth++ != 0)
+				return;
+			var child = _intervalChild;
+			if (child == null)
+			{
+				child = new long[(int)AiProbeBucket.Count];
+				_intervalChild = child;
+				_intervalChildCalls = new int[(int)AiProbeBucket.Count];
+			}
+			else
+			{
+				Array.Clear(child, 0, child.Length);
+				Array.Clear(_intervalChildCalls, 0, _intervalChildCalls.Length);
+			}
+		}
+
+		internal static void EndInterval(int jobDefIndex, long inclusive)
+		{
+			if (_intervalDepth <= 0)
+				return;
+			// A nested interval frame (another pawn's driver reached through a synchronous job start)
+			// keeps its own row but not the split: the child accumulator belongs to the outer frame,
+			// so reading it here would charge the outer frame's children to the inner def as well.
+			var outermost = --_intervalDepth == 0;
+
+			var self = LastSelf();
+			var child = _intervalChild;
+			var calls = _intervalChildCalls;
+			long think = 0, path = 0;
+			int thinkCalls = 0, pathCalls = 0;
+			if (outermost && child != null)
+			{
+				think = child[(int)AiProbeBucket.ThinkOverride];
+				thinkCalls = calls[(int)AiProbeBucket.ThinkOverride];
+				path = child[(int)AiProbeBucket.PatherStartPath];
+				pathCalls = calls[(int)AiProbeBucket.PatherStartPath];
+			}
+			RecordInterval(jobDefIndex, inclusive, self, think, thinkCalls, path, pathCalls);
+		}
+
+		private static void RecordInterval(int jobDefIndex, long inclusive, long self, long think,
+			int thinkCalls, long path, int pathCalls)
 		{
 			if (jobDefIndex < 0)
 				return;
 			var table = Table(ref _threadIntervals);
 			if (jobDefIndex >= table.Length)
 				return;
-			table[jobDefIndex].Calls++;
-			table[jobDefIndex].Inclusive += inclusive;
-			if (inclusive > table[jobDefIndex].Max)
-				table[jobDefIndex].Max = inclusive;
+			ref var row = ref table[jobDefIndex];
+			row.Calls++;
+			row.Inclusive += inclusive;
+			row.Self += self;
+			row.Think += think;
+			row.ThinkCalls += thinkCalls;
+			row.Path += path;
+			row.PathCalls += pathCalls;
+			if (inclusive > row.Max)
+				row.Max = inclusive;
 		}
 
 		// ---- End condition detail -----------------------------------------------------------

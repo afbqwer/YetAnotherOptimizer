@@ -271,6 +271,9 @@
 	<YaOpt.Setting.Option.RegionProcessorPriorityDistFilter>帶優先權搜尋優先算距離</YaOpt.Setting.Option.RegionProcessorPriorityDistFilter>
 	<YaOpt.Setting.Option.RegionProcessorPriorityDistFilter.Desc>帶優先權的最近可達物品搜尋中，先依距離平方過濾，再進行可達性與優先權檢查。超出最大距離的物品無論優先權多高都不會被選中，因此會跳過它的路徑網格、禁止和優先權函式呼叫。驗證器呼叫與搜尋順序不變；不使用「目前最佳候選距離」剪枝，因為更高優先權可以從更遠處勝出。</YaOpt.Setting.Option.RegionProcessorPriorityDistFilter.Desc>
 	<YaOpt.Setting.Option.RegionProcessorPriorityDistFilter.Compatibility>由呼叫方以委派傳入的其它優先權函式無法靜態檢測。</YaOpt.Setting.Option.RegionProcessorPriorityDistFilter.Compatibility>
+	<YaOpt.Setting.Option.ClosestValidatorFirst>最近物品搜尋先校驗</YaOpt.Setting.Option.ClosestValidatorFirst>
+	<YaOpt.Setting.Option.ClosestValidatorFirst.Desc>全域最近可達物品搜尋中，先執行驗證器，再對通過驗證的候選做可達性查詢。原版順序相反：每個候選都先付一次區域可達性巡覽，隨後才被驗證器拒絕，而工作掃描的 jobOK 常低於千分之一；娛樂與覓食搜尋單次會掃過數百個物品，這正是那些毫秒級尖峰的來源。候選集合、優先權比較、平局規則與選中結果均不變，通過驗證的候選仍然只被校驗一次。</YaOpt.Setting.Option.ClosestValidatorFirst.Desc>
+	<YaOpt.Setting.Option.ClosestValidatorFirst.Compatibility>依賴驗證器無副作用，且其結果不依賴可達性。若其它 mod 的驗證器會計數或使用隨機數，請關閉此項。</YaOpt.Setting.Option.ClosestValidatorFirst.Compatibility>
 	<YaOpt.Setting.Option.EmptyCompTick>跳過空元件 Tick</YaOpt.Setting.Option.EmptyCompTick>
 	<YaOpt.Setting.Option.EmptyCompTick.Desc>只呼叫確實實作了該 tick 階段的元件，不再對每個元件空轉一次。依物品快取，每次 tick 校驗一次。</YaOpt.Setting.Option.EmptyCompTick.Desc>
 	<YaOpt.Setting.Option.EmptyHediffCompTick>跳過空健康狀態元件 Tick</YaOpt.Setting.Option.EmptyHediffCompTick>
@@ -474,6 +477,8 @@
 	<YaOpt.Setting.Option.EnemyPresenceShortCircuit.Desc>把所有原版 PawnUtility.EnemiesAreNearby 呼叫換成攻擊目標快取「按陣營敵對集合」的半徑判定：包括每 100 tick 的 MindState 掃描（18/24 區域，45–50 格，保留滯回）、25 區域的工作過期檢查、2 格戰鬥壓力節點與獵殺無人機的 1.5 格判定。和平時期該集合為空，一般呼叫只是一次字典查找；無陣營 pawn 與狂暴/越獄/叛亂中的搜尋者改為遍歷完整目標集合並用原版 HostileTo 判定。沒有該快取的地圖與直接呼叫 PawnUtility.EnemiesAreNearby 的模組仍走原版。牆與門不再阻擋判定，因此警覺度略高。</YaOpt.Setting.Option.EnemyPresenceShortCircuit.Desc>
 	<YaOpt.Setting.Option.SkipMaintainPosture>和平期跳過保持姿勢 job</YaOpt.Setting.Option.SkipMaintainPosture>
 	<YaOpt.Setting.Option.SkipMaintainPosture.Desc>玩家陣營 pawn 在非徵召、非精神崩潰、附近無敵人且全圖無火時，job 成功結束後不再插入 1 tick Wait_MaintainPosture，而是立即尋找下一個 job。戰鬥或有火時保留原版行為。</YaOpt.Setting.Option.SkipMaintainPosture.Desc>
+	<YaOpt.Setting.Option.MaintainPostureAnyFaction>保持姿勢跳過不限陣營</YaOpt.Setting.Option.MaintainPostureAnyFaction>
+	<YaOpt.Setting.Option.MaintainPostureAnyFaction.Desc>把「和平期跳過保持姿勢 job」擴展到非玩家陣營（動物、訪客、敵人）。五道判定完全相同：徵召、精神崩潰、附近敵人、全圖有火時都仍保留原版 job，只去掉陣營這一道。動物模組若依賴這個 1 tick job 做動畫佔位，請關閉此項。</YaOpt.Setting.Option.MaintainPostureAnyFaction.Desc>
 	<YaOpt.Setting.Option.LyingPatherSkip>躺臥 pawn 跳過 PatherTick</YaOpt.Setting.Option.LyingPatherSkip>
 	<YaOpt.Setting.Option.LyingPatherSkip.Desc>躺下（床上或地上，含睡眠中的殖民者與動物）且未移動的 pawn 不再每 tick 跑 PatherTick。此時該方法只剩三項工作：自身格子的碰撞解卡、快取下一格的碰撞標記、清空 lastBlocker。碰撞解卡只對敵對 pawn 或「要求佔位」的 job 生效，阻止重疊由移動方負責，探針在 400 萬次呼叫裡命中率是 0.0%；快取標記只在移動狀態下被讀取。移動、到達與尋路進度不受影響。</YaOpt.Setting.Option.LyingPatherSkip.Desc>
 	<YaOpt.Setting.Option.IdlePatherSkip>站立 idle pawn 跳過 PatherTick</YaOpt.Setting.Option.IdlePatherSkip>

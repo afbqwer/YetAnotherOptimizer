@@ -236,6 +236,7 @@ namespace YaOpt.Helpers
 			AppendPatherRow(sb, "Unstuck", buckets[(int)AiProbeBucket.PatherUnstuck]);
 			AppendPatherRow(sb, "NeedNewPath", buckets[(int)AiProbeBucket.PatherNeedNewPath]);
 			AppendPatherRow(sb, "Request", buckets[(int)AiProbeBucket.PatherRequest]);
+			AppendPatherRow(sb, "StartPath", buckets[(int)AiProbeBucket.PatherStartPath]);
 			AppendPatherRow(sb, "GetPath", buckets[(int)AiProbeBucket.PatherGetPath]);
 			AppendPatherRow(sb, "EnterCell", buckets[(int)AiProbeBucket.PatherEnterCell]);
 			AppendPatherRow(sb, "SetupCell", buckets[(int)AiProbeBucket.PatherSetupCell]);
@@ -409,6 +410,26 @@ namespace YaOpt.Helpers
 			if (!AiTickProbe.IsOpen(__state))
 				return;
 			AiTickProbe.End(AiProbeBucket.PatherRequest, __state);
+		}
+	}
+
+	// StartPath is called from an interval action when a chase toil re-issues its destination, not
+	// only from PatherTick. The frame is nested, so it is taken out of whichever caller opened it;
+	// the interval table reads it as the Path column, which is what separates "the chase repaths
+	// every interval" from "the action itself is expensive".
+	[HarmonyPatch(typeof(Pawn_PathFollower), nameof(Pawn_PathFollower.StartPath))]
+	internal static class Probe_PatherStartPath
+	{
+		static void Prefix(out AiTickProbe.Frame __state)
+		{
+			AiTickProbe.Begin(out __state, AiProbeBucket.PatherStartPath);
+		}
+
+		static void Postfix(AiTickProbe.Frame __state)
+		{
+			if (!AiTickProbe.IsOpen(__state))
+				return;
+			AiTickProbe.End(AiProbeBucket.PatherStartPath, __state);
 		}
 	}
 

@@ -1,4 +1,4 @@
-﻿#if YAOPT_AI_PROBE
+﻿﻿#if YAOPT_AI_PROBE
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -222,6 +222,8 @@ namespace YaOpt.Helpers
 					" | WaitAutoAttack=" + Flag(settings?.OptWaitAutoAttackShortCircuit) +
 					" EnemyPresence=" + Flag(settings?.OptEnemyPresenceShortCircuit) +
 					" SkipMaintainPosture=" + Flag(settings?.OptSkipMaintainPosture) +
+					" MaintainPostureAnyFaction=" + Flag(settings?.OptMaintainPostureAnyFaction) +
+					" ClosestValidatorFirst=" + Flag(settings?.OptClosestValidatorFirst) +
 					" CondCadence=" + Flag(settings?.OptDriverConditionCadence) +
 					" LyingPather=" + Flag(settings?.OptLyingPatherSkip) +
 					" IdlePather=" + Flag(settings?.OptIdlePatherSkip) +
@@ -265,8 +267,7 @@ namespace YaOpt.Helpers
 				AppendConditionCadence(sb);
 				AppendCadenceEffectiveness(sb);
 				AppendJobTable(sb, "TOP TOIL ADVANCES", "share of all advance time", _threadToilAdvances, 8);
-				AppendJobTable(sb, "TOP INTERVAL ACTIONS", "share of all interval action time",
-					_threadIntervals, 8);
+				AppendIntervalActions(sb);
 				AppendIntervalDeltas(sb);
 				AppendJobTable(sb, "TOP JOB CONSTRUCTION", "share of all StartJob time",
 					_threadStarts, 8);
@@ -1232,6 +1233,48 @@ namespace YaOpt.Helpers
 				sb.AppendLine("[YaOpt-Probe]   " + name.PadRight(34) + " " + Ms(row.Inclusive).PadLeft(8) +
 					" ms  " + share.ToString("F1").PadLeft(5) + "%  " + row.Calls + " calls  " +
 					Us(row.Inclusive, row.Calls) + " us/call, max " + Us(row.Max, 1) + " us");
+			}
+		}
+
+		// The interval frame is one number that two unrelated shapes reach. A reading toil runs
+		// CheckForJobOverride on a 600-tick hash window (a whole think tree inside the frame); a chase
+		// toil calls StartPath every time the target moved (a full reachability query and a fresh path
+		// request). Printing only the total made both look like "the interval action is expensive",
+		// which is why the earlier analysis could not tell a vanilla reading job from a mod one.
+		//
+		// self + think + path + everything else = inclusive. The three printed splits are therefore
+		// read as shares of the same row, never added to the table total.
+		private static void AppendIntervalActions(StringBuilder sb)
+		{
+			var ledger = _threadIntervals;
+			if (ledger == null)
+				return;
+			var all = DefDatabase<JobDef>.AllDefsListForReading;
+			var rows = new List<int>();
+			var total = 0L;
+			for (var i = 0; i < ledger.Length; i++)
+			{
+				if (ledger[i].Calls == 0)
+					continue;
+				rows.Add(i);
+				total += ledger[i].Inclusive;
+			}
+			if (rows.Count == 0)
+				return;
+			rows.Sort((a, b) => ledger[b].Inclusive.CompareTo(ledger[a].Inclusive));
+			sb.AppendLine("[YaOpt-Probe] TOP INTERVAL ACTIONS (job def, share of all interval action time; " +
+				"self/think/path split the same frame):");
+			for (var i = 0; i < rows.Count && i < 8; i++)
+			{
+				var row = ledger[rows[i]];
+				var name = rows[i] < all.Count ? all[rows[i]].defName : "index" + rows[i];
+				var share = total > 0 ? row.Inclusive * 100.0 / total : 0.0;
+				sb.AppendLine("[YaOpt-Probe]   " + name.PadRight(34) + " " + Ms(row.Inclusive).PadLeft(8) +
+					" ms  " + share.ToString("F1").PadLeft(5) + "%  " + row.Calls + " calls  " +
+					Us(row.Inclusive, row.Calls) + " us/call, max " + Us(row.Max, 1) + " us" +
+					"  self " + Us(row.Self, row.Calls) + " us" +
+					", think " + Us(row.Think, row.Calls) + " us in " + row.ThinkCalls + " calls" +
+					", path " + Us(row.Path, row.Calls) + " us in " + row.PathCalls + " calls");
 			}
 		}
 

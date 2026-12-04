@@ -15,7 +15,7 @@ namespace YaOpt.Helpers
 	{
 		/// <summary>Vanilla would have skipped the branch too; not attributable to this option.</summary>
 		Moving = 0,
-		/// <summary>Not a player pawn, so the option has no opinion.</summary>
+		/// <summary>Not a player pawn, and the any-faction option is off.</summary>
 		NotPlayer = 1,
 		Drafted = 2,
 		Mental = 3,
@@ -38,8 +38,26 @@ namespace YaOpt.Helpers
 	/// can run instead of building the job.
 	/// </remarks>
 	/// <seealso cref="YaOptSettings.OptSkipMaintainPosture"/>
+	/// <seealso cref="YaOptSettings.OptMaintainPostureAnyFaction"/>
 	internal static class MaintainPostureSkip
 	{
+		/// <summary>
+		/// When true, the faction guard is dropped and the skip applies to every pawn. Set from the
+		/// owning patch's <c>Prepare</c>; a patch that is not installed never reads it.
+		/// </summary>
+		private static bool _anyFaction;
+
+		/// <summary>
+		/// Records the faction scope for the hot path.
+		/// </summary>
+		/// <remarks>
+		/// Written unconditionally so a value from an earlier patch pass cannot survive a re-patch.
+		/// </remarks>
+		internal static void Configure(bool anyFaction)
+		{
+			_anyFaction = anyFaction;
+		}
+
 		/// <summary>
 		/// Replacement for <c>pather.Moving</c> in
 		/// <c>pather != null &amp;&amp; !pather.Moving</c>. Returning true keeps the vanilla branch
@@ -68,7 +86,9 @@ namespace YaOpt.Helpers
 
 		private static MaintainPostureOutcome Verify(Pawn pawn)
 		{
-			if (pawn == null || pawn.Faction != Faction.OfPlayer)
+			if (pawn == null)
+				return MaintainPostureOutcome.NotPlayer;
+			if (!_anyFaction && pawn.Faction != Faction.OfPlayer)
 				return MaintainPostureOutcome.NotPlayer;
 			if (pawn.Drafted)
 				return MaintainPostureOutcome.Drafted;

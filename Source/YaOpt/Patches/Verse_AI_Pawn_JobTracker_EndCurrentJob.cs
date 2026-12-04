@@ -20,13 +20,18 @@ namespace YaOpt.Patches
 	/// outcome as never building the job. Combat and fire keep the vanilla job.
 	/// </remarks>
 	/// <seealso cref="YaOptSettings.OptSkipMaintainPosture"/>
+	/// <seealso cref="YaOptSettings.OptMaintainPostureAnyFaction"/>
 	/// <seealso cref="MaintainPostureSkip"/>
 	[HarmonyPatch(typeof(Pawn_JobTracker), nameof(Pawn_JobTracker.EndCurrentJob))]
 	internal static class Verse_AI_Pawn_JobTracker_EndCurrentJob
 	{
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptSkipMaintainPosture.Enabled == true;
+			var settings = YaOptGlobal.Settings;
+			if (settings?.OptSkipMaintainPosture.Enabled != true)
+				return false;
+			MaintainPostureSkip.Configure(settings.OptMaintainPostureAnyFaction.Enabled);
+			return true;
 		}
 
 		static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase method)
