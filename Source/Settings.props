@@ -14,5 +14,10 @@
     <YaOptWorkGiverProbe Condition="'$(YaOptWorkGiverProbe)' == ''">false</YaOptWorkGiverProbe>
     <YaOptAiProbe Condition="'$(YaOptAiProbe)' == ''">$(YaOptWorkGiverProbe)</YaOptAiProbe>
     <YaOptAiProbe Condition="'$(YaOptAiProbe)' == ''">false</YaOptAiProbe>
+
+    <!-- Precept tick probe (Helpers/PreceptTickProbe.cs): ranks PreceptDefs by Tick cost. Off in
+         normal builds. Enable per build with -p:YaOptPreceptProbe=true, or set it in the gitignored
+         UserSettings.props. It must never be on for a shipped assembly. -->
+    <YaOptPreceptProbe Condition="'$(YaOptPreceptProbe)' == ''">false</YaOptPreceptProbe>
   </PropertyGroup>
 </Project>
