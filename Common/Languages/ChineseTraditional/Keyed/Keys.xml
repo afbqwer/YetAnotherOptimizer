@@ -197,7 +197,9 @@
 	<YaOpt.Setting.Option.ParallelThoughtUpdate.Stable>如果錯誤日誌的呼叫堆疊中出現了ParallelThoughtCreatingJob或ParallelThoughtUpdater字樣，可以嘗試關閉這個最佳化。</YaOpt.Setting.Option.ParallelThoughtUpdate.Stable>
 	<YaOpt.Setting.Option.ParallelThoughtUpdate.Multithread>使用多執行緒工作，啟用連線Mod時自動停用。</YaOpt.Setting.Option.ParallelThoughtUpdate.Multithread>
 	<YaOpt.Setting.Option.IdeoCheck>文化檢查最佳化</YaOpt.Setting.Option.IdeoCheck>
-	<YaOpt.Setting.Option.IdeoCheck.Desc>遊戲在檢查文化是否允許做某事時，會遍歷其下所有的戒律。此最佳化會在戒律每次更新時，為它建立快取，記錄那些涉及到禁令的戒律，然後在檢查文化是否允許做某事時，只遍歷那些有禁令的戒律。</YaOpt.Setting.Option.IdeoCheck.Desc>
+	<YaOpt.Setting.Option.IdeoCheck.Desc>遊戲在檢查文化是否允許做某事時，會遍歷其下所有的戒律。此最佳化會在戒律每次更新時，為它建立快取，記錄那些涉及到禁令的戒律，然後在檢查文化是否允許做某事時，只遍歷那些有禁令的戒律。同時跳過未重寫 Tick 的戒律每幀的空基底類別呼叫。</YaOpt.Setting.Option.IdeoCheck.Desc>
+	<YaOpt.Setting.Option.EmptyWorldObjectTick>空世界物體Tick跳過</YaOpt.Setting.Option.EmptyWorldObjectTick>
+	<YaOpt.Setting.Option.EmptyWorldObjectTick.Desc>世界物體Tick每幀都會複製整個世界物體清單，並對每個物體呼叫DoTick。大多數物體只會執行空的Comp迴圈。此最佳化會在清單未變化時重用上一幀的快照，並對類型與Comp都未重寫任何Tick階段、且不持有物品的物體完全跳過DoTick；任何有實際重寫的物體仍走原版呼叫。</YaOpt.Setting.Option.EmptyWorldObjectTick.Desc>
 	<YaOpt.Setting.Option.BedThrottle>床鋪檢查最佳化</YaOpt.Setting.Option.BedThrottle>
 	<YaOpt.Setting.Option.BedThrottle.Desc>最佳化臥床角色的床鋪可用性檢測，原版臥床角色每幀都會檢測當前床鋪是否可用，雖然很有必要，但卻包含了一些運算量較大的計算，比如判斷因病臥床的角色是否痊癒等。節流後每15幀（0.25秒）才會進行一次完整檢測，其他14幀只會進行簡單的快速檢測，如判斷床鋪是否被毀。</YaOpt.Setting.Option.BedThrottle.Desc>
 	<YaOpt.Setting.Option.BedThrottle.Compatibility>與[WG] WOWGAG's Performance Patch的「床位可用性判定間隔」（Tick標籤頁）重複，只生效一個。本項每15幀做一次完整檢測、其餘幀只做快速檢測，比長時間不檢測更安全。床鋪意外不可用極罕見。</YaOpt.Setting.Option.BedThrottle.Compatibility>

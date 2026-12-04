@@ -1,4 +1,5 @@
 ﻿using RimWorld;
+using RimWorld.Planet;
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
@@ -327,6 +328,35 @@ namespace YaOpt.Prepatch
 				comps[i].CompPostTickInterval(ref severityAdjustment, delta);
 			if (severityAdjustment != 0f)
 				hediff.Severity += severityAdjustment;
+		}
+
+		/// <summary>
+		/// Replacement body for <c>Ideo.IdeoTick</c>. The cache walks only the precepts whose runtime type
+		/// overrides <c>Tick</c>; every other state keeps the vanilla loop.
+		/// </summary>
+		public static void IdeoTick(Ideo ideo)
+		{
+			if (!PreceptTickCache.TickIdeo(ideo))
+			{
+				var precepts = ideo.precepts;
+				if (precepts != null)
+				{
+					for (var i = 0; i < precepts.Count; i++)
+						precepts[i].Tick();
+				}
+			}
+
+			if (ideo.colonistBelieverCountCached == -1)
+				ideo.RecacheColonistBelieverCount();
+		}
+
+		/// <summary>
+		/// Replacement body for <c>WorldObjectsHolder.WorldObjectsHolderTick</c>. The cache reuses the
+		/// previous tick's snapshot while the list is unchanged and skips objects with no tick work.
+		/// </summary>
+		public static void WorldObjectsHolderTick(WorldObjectsHolder holder)
+		{
+			WorldObjectTickCache.TickHolder(holder);
 		}
 
 		/// <summary>

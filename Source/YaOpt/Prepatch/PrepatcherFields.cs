@@ -1,5 +1,6 @@
 using Prepatcher;
 using RimWorld;
+using RimWorld.Planet;
 using Verse;
 using Verse.AI;
 using YaOpt.Helpers;
@@ -113,6 +114,29 @@ namespace YaOpt.Prepatch
 		/// </summary>
 		[PrepatcherField]
 		public static extern ref GeneTickSkip.Stamp GeneTick(this Pawn_GeneTracker target);
+
+		/// <summary>
+		/// Per-ideo tickable-precept list. A zero stamp means "no list yet", which is also correct for an
+		/// ideoligion that has not ticked since it was created, so no initializer is needed. See
+		/// <see cref="YaOpt.Helpers.PreceptTickCache"/> for why the list reference and version are enough.
+		/// </summary>
+		[PrepatcherField]
+		public static extern ref PreceptTickCache.Stamp PreceptTick(this Ideo target);
+
+		/// <summary>
+		/// Per-holder world-object snapshot. A zero stamp means "no snapshot yet", which is always rebuilt
+		/// before the first walk. See <see cref="YaOpt.Helpers.WorldObjectTickCache"/>.
+		/// </summary>
+		[PrepatcherField]
+		public static extern ref WorldObjectTickCache.HolderStamp WorldObjectsSnapshot(
+			this WorldObjectsHolder target);
+
+		/// <summary>
+		/// Per-world-object tick answer. A zero stamp means "not classified yet", which is always rebuilt
+		/// before use. See <see cref="YaOpt.Helpers.WorldObjectTickCache"/>.
+		/// </summary>
+		[PrepatcherField]
+		public static extern ref WorldObjectTickCache.ObjectStamp WorldObjectTick(this WorldObject target);
 
 		public static ListerBuildingsCache.State CreateListerState()
 		{

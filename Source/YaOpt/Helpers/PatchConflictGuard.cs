@@ -241,6 +241,34 @@ namespace YaOpt.Helpers
 		}
 
 		/// <summary>
+		/// Appends every foreign finalizer that touches <paramref name="target"/>.
+		/// </summary>
+		/// <remarks>
+		/// Used where a method is skipped entirely: a finalizer still runs when a prefix skips the original,
+		/// so one attached to a skipped method would be lost. The other collectors deliberately omit
+		/// finalizers because they coexist with a replacement body.
+		/// </remarks>
+		internal static void CollectForeignFinalizers(MethodBase target, List<string> results)
+		{
+			if (target == null || YaOptMod.Instance == null)
+				return;
+
+			var info = Harmony.GetPatchInfo(target);
+			if (info == null)
+				return;
+
+			var mod = YaOptMod.Instance;
+			var harmonyId = mod.Harmony.Id;
+			var earlyId = mod.EarlyHarmony.Id;
+
+			foreach (var patch in info.Finalizers)
+			{
+				if (patch.owner != harmonyId && patch.owner != earlyId)
+					results.Add(patch.owner + " (finalizer)");
+			}
+		}
+
+		/// <summary>
 		/// Returns true when any foreign patch at all touches the method.
 		/// </summary>
 		/// <remarks>

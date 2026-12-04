@@ -2,6 +2,7 @@ using Mono.Cecil;
 using Mono.Cecil.Cil;
 using Prepatcher;
 using RimWorld;
+using RimWorld.Planet;
 using System;
 using System.Linq;
 using System.Reflection;
@@ -155,6 +156,39 @@ namespace YaOpt.Prepatch
 					typeof(ThingWithComps)));
 
 			PrepatcherState.MarkThingCompTickPatched();
+		}
+
+		/// <summary>
+		/// Replaces <c>Ideo.IdeoTick</c> with a body that walks only the precepts whose runtime type
+		/// overrides <c>Tick</c>. A load-time replacement is used instead of a Harmony transpiler because
+		/// the method runs for every ideoligion every tick and the transpiler had no conflict detection.
+		/// </summary>
+		[FreePatch]
+		private static void PatchIdeoTick(ModuleDefinition module)
+		{
+			var type = module.GetType("RimWorld", "Ideo") ??
+					   throw new MissingTypeException("RimWorld.Ideo");
+			Replace(module, FindInstanceMethod(type, "IdeoTick"),
+				Import(module, typeof(PrepatcherMethods), nameof(PrepatcherMethods.IdeoTick),
+					typeof(Ideo)));
+
+			PrepatcherState.MarkIdeoTickPatched();
+		}
+
+		/// <summary>
+		/// Replaces <c>WorldObjectsHolder.WorldObjectsHolderTick</c> with a body that reuses the previous
+		/// snapshot and skips world objects whose tick cannot do observable work.
+		/// </summary>
+		[FreePatch]
+		private static void PatchWorldObjectsHolderTick(ModuleDefinition module)
+		{
+			var type = module.GetType("RimWorld.Planet", "WorldObjectsHolder") ??
+					   throw new MissingTypeException("RimWorld.Planet.WorldObjectsHolder");
+			Replace(module, FindInstanceMethod(type, "WorldObjectsHolderTick"),
+				Import(module, typeof(PrepatcherMethods),
+					nameof(PrepatcherMethods.WorldObjectsHolderTick), typeof(WorldObjectsHolder)));
+
+			PrepatcherState.MarkWorldObjectsHolderTickPatched();
 		}
 
 		/// <summary>

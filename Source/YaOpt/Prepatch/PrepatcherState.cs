@@ -2,6 +2,7 @@ using System;
 using System.Reflection;
 using System.Text;
 using RimWorld;
+using RimWorld.Planet;
 using Verse;
 using Verse.AI;
 using Waylith.Injection;
@@ -29,6 +30,30 @@ namespace YaOpt.Prepatch
 
 		/// <summary>Set when both HediffWithComps post-tick walks were replaced at load time.</summary>
 		internal static bool HediffCompTickPatched;
+
+		/// <summary>Set when <c>Ideo.IdeoTick</c> was replaced at load time.</summary>
+		internal static bool IdeoTickPatched;
+
+		/// <summary>Set when <c>WorldObjectsHolderTick</c> was replaced at load time.</summary>
+		internal static bool WorldObjectsHolderTickPatched;
+
+		/// <summary>
+		/// True when the precept tick stamp is injected and the publicized precept list works. The tick
+		/// helper checks this on every call, because a failed injection would throw in the accessor.
+		/// </summary>
+		internal static bool IdeoTickUsable;
+
+		/// <summary>
+		/// True when a foreign patch or a changed vanilla body prevents the precept fast path. Fixed after
+		/// startup, but tracked separately from the option so re-enabling it cannot bypass the conflict.
+		/// </summary>
+		internal static bool IdeoTickConflict;
+
+		/// <summary>
+		/// True when the world-object replacement may take its fast path. Mirrors
+		/// <see cref="WorldObjectTickGate.Active"/> for warnings; the replacement reads the gate directly.
+		/// </summary>
+		internal static bool WorldObjectTickActive;
 
 		/// <summary>
 		/// Set when <c>RegionAndRoomQuery.RegionAt</c> and <c>RegionGrid.GetValidRegionAt</c> were
@@ -203,6 +228,10 @@ namespace YaOpt.Prepatch
 
 		private static bool _warnedGeneTickInactive;
 
+		private static bool _warnedIdeoTickInactive;
+
+		private static bool _warnedWorldObjectTickInactive;
+
 		internal static void MarkListerPatched()
 		{
 			ListerPatched = true;
@@ -273,6 +302,16 @@ namespace YaOpt.Prepatch
 			GeneTickPatched = true;
 		}
 
+		internal static void MarkIdeoTickPatched()
+		{
+			IdeoTickPatched = true;
+		}
+
+		internal static void MarkWorldObjectsHolderTickPatched()
+		{
+			WorldObjectsHolderTickPatched = true;
+		}
+
 		internal static void Refresh()
 		{
 			// Not a setting: the tolerance shim is either installed at load time or it is not.
@@ -302,6 +341,9 @@ namespace YaOpt.Prepatch
 				WorldPawnFastActive = false;
 				WorldPawnFast.Active = false;
 				GeneTickActive = false;
+				IdeoTickUsable = false;
+				IdeoTickConflict = false;
+				WorldObjectTickActive = false;
 				return;
 			}
 
@@ -491,6 +533,33 @@ namespace YaOpt.Prepatch
 				_warnedGeneTickInactive = true;
 				YaOptMod.Warning("Empty gene tick skipping is enabled but stayed inactive: its load-time prepend, per-tracker stamp field or List version access is unavailable.");
 			}
+
+			// The precept skip shares OptIdeoCheck with the MemberWillingToDo cache, so the conflict is
+			// tracked separately from the option: re-enabling the option cannot reopen a skipping path that
+			// would lose a foreign patch. The tick helper reads IdeoTickUsable/IdeoTickConflict and the
+			// setting directly so it can be toggled without a restart.
+			IdeoTickUsable = IdeoTickPatched &&
+				HasInjectedAccessorField(nameof(PrepatcherFields.PreceptTick), typeof(Ideo)) &&
+				PreceptTickCache.Resolve();
+			IdeoTickConflict = PreceptTickCache.FindConflict() != null;
+			if (settings.OptIdeoCheck.Enabled && (!IdeoTickUsable || IdeoTickConflict) &&
+				!_warnedIdeoTickInactive)
+			{
+				_warnedIdeoTickInactive = true;
+				YaOptMod.Warning(IdeoTickUsable
+					? "Precept tick skipping is inactive because a foreign patch or a changed vanilla body conflicts with it; the vanilla loop stays in place."
+					: "Precept tick skipping is inactive: its load-time replacement, per-ideo stamp field or publicized precept list is unavailable.");
+			}
+
+			// The world-object replacement is permanent, so this only decides whether it takes the fast
+			// path. A detected conflict has already hard-banned the option, which closes this gate too.
+			WorldObjectTickActive = ComputeWorldObjectTickActive(settings);
+			if (settings.OptSkipEmptyWorldObjectTick.Enabled && !WorldObjectTickActive &&
+				!_warnedWorldObjectTickInactive)
+			{
+				_warnedWorldObjectTickInactive = true;
+				YaOptMod.Warning("Empty world-object tick skipping is enabled but its load-time replacement, injected stamps, List version access or base comp loops are unavailable; the optimization stays inactive.");
+			}
 		}
 
 		/// <summary>
@@ -530,6 +599,18 @@ namespace YaOpt.Prepatch
 				(settings == null || settings.OptSkipEmptyGeneTick.Enabled) &&
 				HasInjectedAccessorField(nameof(PrepatcherFields.GeneTick), typeof(Pawn_GeneTracker)) &&
 				GeneTickSkip.Resolve();
+		}
+
+		/// <summary>One-time answer for the empty world-object tick gate.</summary>
+		internal static bool ComputeWorldObjectTickActive(YaOptSettings settings)
+		{
+			return WorldObjectsHolderTickPatched &&
+				(settings == null || settings.OptSkipEmptyWorldObjectTick.Enabled) &&
+				HasInjectedAccessorField(nameof(PrepatcherFields.WorldObjectsSnapshot),
+					typeof(WorldObjectsHolder)) &&
+				HasInjectedAccessorField(nameof(PrepatcherFields.WorldObjectTick),
+					typeof(WorldObject)) &&
+				WorldObjectTickCache.Resolve();
 		}
 
 		/// <summary>

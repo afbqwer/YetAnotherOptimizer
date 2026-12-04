@@ -2205,12 +2205,15 @@ namespace YaOpt
 		};
 
 		/// <summary>
-		/// Optimizes the check for whether an Ideoligion allows a willing action.
-		/// Vanilla iterates through all precepts to make this determination.
-		/// This optimization creates a cache of precepts that impose restrictions whenever precepts are updated.
-		/// When checking permissions, it only iterates through these cached restrictive precepts, ignoring irrelevant ones.
+		/// Optimizes the check for whether an Ideoligion allows a willing action, and the per-tick precept
+		/// walk.
+		/// Vanilla iterates through all precepts to make this determination, and calls <c>Tick</c> on every
+		/// precept every tick even though the base method is empty.
+		/// This optimization creates a cache of precepts that impose restrictions whenever precepts are
+		/// updated, and a per-ideo list of the precepts whose runtime type actually overrides <c>Tick</c>.
 		/// </summary>
-		/// <seealso cref="Patches.RimWorld_Ideo_IdeoTick"/>
+		/// <seealso cref="Prepatch.PrepatcherMethods.IdeoTick"/>
+		/// <seealso cref="Helpers.PreceptTickCache"/>
 		/// <seealso cref="Patches.RimWorld_Ideo_MemberWillingToDo"/>
 		/// <seealso cref="Patches.RimWorld_Ideo_RecachePrecepts"/>
 		public OptimizationOption OptIdeoCheck { get; } = new OptimizationOption
@@ -2219,6 +2222,29 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.IdeoCheck.Desc",
 			Category = OptimizationCategory.Tps,
 			SubCategory = "Gameplay"
+		};
+
+		/// <summary>
+		/// Skips world objects whose tick cannot do observable work, and reuses the previous tick's list
+		/// snapshot while the world-object list is unchanged.
+		/// </summary>
+		/// <remarks>
+		/// <c>WorldObjectsHolderTick</c> copies the whole list every tick and calls <c>DoTick</c> on every
+		/// object. <c>DoTick</c> is a profiler scope plus a virtual comp walk, an interval counter and a
+		/// holder walk; for an object whose type and comps override neither phase and which holds no things,
+		/// none of that has an observable effect. The snapshot is rebuilt only when the list version changes,
+		/// which keeps the vanilla iteration set, including changes made during a tick.
+		/// </remarks>
+		/// <seealso cref="Prepatch.PrepatcherMethods.WorldObjectsHolderTick"/>
+		/// <seealso cref="Helpers.WorldObjectTickCache"/>
+		public OptimizationOption OptSkipEmptyWorldObjectTick { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.EmptyWorldObjectTick",
+			Desc = "YaOpt.Setting.Option.EmptyWorldObjectTick.Desc",
+			RequiresRestart = true,
+			Category = OptimizationCategory.Tps,
+			SubCategory = "MapAndWorld",
+			Default = true
 		};
 
 		/// <summary>
