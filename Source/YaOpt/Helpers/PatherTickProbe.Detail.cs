@@ -125,6 +125,22 @@ namespace YaOpt.Helpers
 		[ThreadStatic] private static PatherCountRow[] _patherCollideSegments;
 		[ThreadStatic] private static long[] _patherDangerCalls;
 		[ThreadStatic] private static long[] _patherDangerHits;
+		[ThreadStatic] private static long[] _patherStepCosts;
+		[ThreadStatic] private static long[] _patherMoveSpeedLatency;
+
+		// Latency edges in microseconds for the TicksPerMove body. A cached MoveSpeed read returns
+		// in a fraction of a microsecond; an uncached one runs the whole StatWorker pipeline, which
+		// profile13 priced at 11.2 us per cell entry. The split says whether a time-windowed cache
+		// option is actually hitting, which no total-per-call figure can: an average of 5 us is
+		// equally consistent with "all hits" and "half misses".
+		private static readonly double[] _moveSpeedLatencyEdges = { 1.0, 2.0, 4.0, 8.0, 16.0 };
+		private const int MoveSpeedLatencyBuckets = 6;
+
+		// Step-cost edges in ticks per cell. They bracket the vanilla locomotion floors: Jog has no
+		// floor (a 4.6 c/s pawn costs 13), Walk clamps to 50 and Amble to 60. Anything at or above
+		// the window used by a stat cache can never hit that cache, so the <=20 column is the one
+		// to read against MoveSpeedInterval.
+		private const int StepCostBuckets = 6;
 
 		// Per-kind segment state. The id encodes site: the low 8 bits are the site index, the high
 		// 8 bits are unused. Keeping separate arrays is what makes nested calls safe.
@@ -157,8 +173,33 @@ namespace YaOpt.Helpers
 			_patherCollideSegments = null;
 			_patherDangerCalls = null;
 			_patherDangerHits = null;
+			_patherStepCosts = null;
+			_patherMoveSpeedLatency = null;
 			_patherSegmentStarts = null;
 			_patherSegmentIds = null;
+		}
+
+		// Buckets the TicksPerMove body. Called from RecordPatherMoveSpeed, so the wall-clock row
+		// and the distribution always describe the same calls.
+		internal static void RecordPatherMoveSpeedLatency(long ticks)
+		{
+			var table = PatherCounters(ref _patherMoveSpeedLatency, MoveSpeedLatencyBuckets);
+			var us = ticks / _perMs * 1000.0;
+			var index = 0;
+			while (index < _moveSpeedLatencyEdges.Length && us >= _moveSpeedLatencyEdges[index])
+				index++;
+			table[index]++;
+		}
+
+		internal static void RecordPatherStepCost(float costTicks)
+		{
+			var table = PatherCounters(ref _patherStepCosts, StepCostBuckets);
+			var index = costTicks <= 13f ? 0
+				: costTicks <= 20f ? 1
+				: costTicks <= 30f ? 2
+				: costTicks <= 50f ? 3
+				: costTicks <= 60f ? 4 : 5;
+			table[index]++;
 		}
 
 		// Called from the root postfix after End() has set LastSelf().
@@ -482,6 +523,26 @@ namespace YaOpt.Helpers
 				});
 		}
 
+		// Count-only histogram. No timings: the point is the shape, not a split of anyone's self.
+		private static void AppendPatherBuckets(StringBuilder sb, string title, long[] table, string[] names)
+		{
+			if (table == null)
+				return;
+			long total = 0;
+			for (var i = 0; i < table.Length; i++)
+				total += table[i];
+			if (total == 0)
+				return;
+			sb.AppendLine("[YaOpt-Probe] " + title + ":");
+			for (var i = 0; i < table.Length && i < names.Length; i++)
+			{
+				if (table[i] == 0)
+					continue;
+				sb.AppendLine("[YaOpt-Probe]   " + names[i].PadRight(12) +
+					table[i].ToString().PadLeft(10) + "  " + Share(table[i], total).PadLeft(6));
+			}
+		}
+
 		private static void AppendPatherCountTable(StringBuilder sb, string title,
 			PatherCountRow[] rows, string[] names, int limit)
 		{
@@ -620,6 +681,47 @@ namespace YaOpt.Helpers
 			AppendPatherCountTable(sb, "PATHER COLLISION PHASES", _patherCollideSegments,
 				new[] { "Gate", "Lookup", "Outside" }, 3);
 
+			AppendPatherBuckets(sb, "PATHER STEP COST (nextCellCostTotal, ticks per cell)",
+				_patherStepCosts, new[] { "<=13 jog", "<=20", "<=30", "<=50 walk", "<=60 amble", ">60" });
+			AppendPatherBuckets(sb, "PATHER MOVESPEED LATENCY (TicksPerMove body)",
+				_patherMoveSpeedLatency, new[] { "<1us", "1-2us", "2-4us", "4-8us", "8-16us", ">=16us" });
+
+			var latency = _patherMoveSpeedLatency;
+			if (latency != null)
+			{
+				long total = 0;
+				long fast = 0;
+				for (var i = 0; i < latency.Length; i++)
+				{
+					total += latency[i];
+					if (i < 2)
+						fast += latency[i];
+				}
+				if (total > 0)
+				{
+					sb.AppendLine("[YaOpt-Probe]   -- under 2us: " + Share(fast, total) + " of " +
+						total + " reads (a cache hit returns here; a miss lands in the upper rows)");
+				}
+			}
+
+			var steps = _patherStepCosts;
+			if (steps != null)
+			{
+				long total = 0;
+				long shortSteps = 0;
+				for (var i = 0; i < steps.Length; i++)
+				{
+					total += steps[i];
+					if (i < 2)
+						shortSteps += steps[i];
+				}
+				if (total > 0)
+				{
+					sb.AppendLine("[YaOpt-Probe]   -- <=20 ticks: " + Share(shortSteps, total) + " of " +
+						total + " cells (only these can hit a 20-tick stat window)");
+				}
+			}
+
 			var dangerCalls = _patherDangerCalls;
 			if (dangerCalls != null && dangerCalls[0] > 0)
 			{
@@ -738,6 +840,45 @@ namespace YaOpt.Helpers
 		{
 			if (AiTickProbe.InPatherTick())
 				AiTickProbe.RecordPatherDanger(__result);
+		}
+	}
+
+	// Arrival is split from entry because it is the one place where the pather does job-system work.
+	// profile13 showed the pair as 28% of everything the game profiler charged to
+	// TryEnterNextPathCell, and a total is all it can show: the parent row cannot say whether the
+	// time was the arrival bookkeeping or the toil that started behind it.
+	[HarmonyPatch(typeof(Pawn_PathFollower), "PatherArrived")]
+	internal static class Probe_PatherArrivedFrame
+	{
+		static void Prefix(out AiTickProbe.Frame __state)
+		{
+			AiTickProbe.Begin(out __state, AiProbeBucket.PatherArrived);
+		}
+
+		static void Postfix(AiTickProbe.Frame __state)
+		{
+			if (!AiTickProbe.IsOpen(__state))
+				return;
+			AiTickProbe.End(AiProbeBucket.PatherArrived, __state);
+		}
+	}
+
+	// Notify_PatherArrived is virtual but has no vanilla override, so patching the base catches every
+	// vanilla driver. A mod override would callvirt its own copy and be missed; that is left as a
+	// known limit rather than patching every JobDriver subclass in the save.
+	[HarmonyPatch(typeof(JobDriver), nameof(JobDriver.Notify_PatherArrived))]
+	internal static class Probe_PatherToilStart
+	{
+		static void Prefix(out AiTickProbe.Frame __state)
+		{
+			AiTickProbe.Begin(out __state, AiProbeBucket.PatherToilStart);
+		}
+
+		static void Postfix(AiTickProbe.Frame __state)
+		{
+			if (!AiTickProbe.IsOpen(__state))
+				return;
+			AiTickProbe.End(AiProbeBucket.PatherToilStart, __state);
 		}
 	}
 }

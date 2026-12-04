@@ -165,6 +165,7 @@ namespace YaOpt.Helpers
 		internal static void RecordPatherMoveSpeed(long ticks)
 		{
 			AddBody(AiProbeBucket.PatherMoveSpeed, ticks);
+			RecordPatherMoveSpeedLatency(ticks);
 		}
 
 		internal static void WarnPather(string message)
@@ -241,6 +242,8 @@ namespace YaOpt.Helpers
 			AppendPatherRow(sb, "CellCost", buckets[(int)AiProbeBucket.PatherCellCost]);
 			AppendPatherRow(sb, "GridCost", buckets[(int)AiProbeBucket.PatherGridCost]);
 			AppendPatherRow(sb, "MoveSpeed", buckets[(int)AiProbeBucket.PatherMoveSpeed]);
+			AppendPatherRow(sb, "Arrived", buckets[(int)AiProbeBucket.PatherArrived]);
+			AppendPatherRow(sb, "ToilStart", buckets[(int)AiProbeBucket.PatherToilStart]);
 
 			var table = _threadPatherCollisions;
 			if (table != null)
@@ -461,11 +464,15 @@ namespace YaOpt.Helpers
 			AiTickProbe.Begin(out __state, AiProbeBucket.PatherSetupCell);
 		}
 
-		static void Postfix(AiTickProbe.Frame __state)
+		static void Postfix(Pawn_PathFollower __instance, AiTickProbe.Frame __state)
 		{
 			if (!AiTickProbe.IsOpen(__state))
 				return;
 			AiTickProbe.End(AiProbeBucket.PatherSetupCell, __state);
+			// nextCellCostTotal is the ticks this cell will take. Its distribution decides whether
+			// a time-windowed stat cache can ever hit: a window shorter than one cell never sees
+			// the same pawn twice before it expires.
+			AiTickProbe.RecordPatherStepCost(__instance.nextCellCostTotal);
 		}
 	}
 

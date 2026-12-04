@@ -1,4 +1,4 @@
-#if YAOPT_AI_PROBE
+﻿#if YAOPT_AI_PROBE
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -160,12 +160,6 @@ namespace YaOpt.Helpers
 			_enemyScans = null;
 			_waitAutoAttacks = null;
 			_shortWaits = null;
-			_verbTicks = null;
-			_verbOwners = null;
-			_verbTickBodies = 0;
-			_verbTickDirectBodies = 0;
-			_verbTickStart = 0;
-			_verbTickDepth = 0;
 			ResetMaintainPosture();
 			_searchDepth = 0;
 			_searchGiver = -1;
@@ -261,7 +255,6 @@ namespace YaOpt.Helpers
 				AppendSkipCandidates(sb, driver, frameMs);
 				AppendShadow(sb, driver, frameMs);
 				AppendComponents(sb, buckets);
-				AppendVerbTick(sb);
 				AppendProbeV2(sb, buckets);
 				AppendGivers(sb);
 				AppendWorkScans(sb);
@@ -446,59 +439,6 @@ namespace YaOpt.Helpers
 				sb.AppendLine("[YaOpt-Probe]   -- kept: not-player " + posture[1] + ", drafted " +
 					posture[2] + ", mental " + posture[3] + ", hostiles " + posture[4] +
 					", fire " + posture[5]);
-			}
-		}
-
-		// The skip's premise is that an idle VerbTick body is two comparisons, so the saving is the
-		// dispatch, not the body. These numbers say whether that premise holds in this save: how much
-		// VerbsTick costs, how many verbs are scanned per call, how many of them are actually busy,
-		// and which owner types carry the calls. If active/call is near zero and us/call is already
-		// tiny, the optimisation is done and the remaining cost is the loop itself.
-		private static void AppendVerbTick(StringBuilder sb)
-		{
-			var ledger = _verbTicks;
-			if (ledger == null || ledger.Calls == 0)
-				return;
-
-			sb.AppendLine("[YaOpt-Probe] VERB TICK (VerbTracker.VerbsTick, every spawned pawn per tick + mod comp trackers):");
-			sb.AppendLine("[YaOpt-Probe]   gate: patched=" + PrepatcherState.VerbTickSkipPatched +
-				" active=" + PrepatcherState.VerbTickSkipActive +
-				"  trackers scan=" + ledger.ScanCalls + " walk=" + ledger.WalkCalls +
-				" inactive=" + ledger.InactiveCalls);
-			sb.AppendLine("[YaOpt-Probe]   " + "scope".PadRight(20) +
-				"   ms/win   calls   us/call   verbs/call  active/call");
-			AppendVerbRow(sb, "all", ledger.Self, ledger.Calls, ledger.Verbs, ledger.Active);
-			var skipped = ledger.Verbs > _verbTickBodies ? ledger.Verbs - _verbTickBodies : 0;
-			sb.AppendLine("[YaOpt-Probe]   -- VerbTick bodies run " + _verbTickBodies + " (" +
-				_verbTickDirectBodies + " outside a VerbsTick frame: turret comps / mods) for " +
-				ledger.Verbs + " scanned verbs (" + Share(_verbTickBodies, ledger.Verbs) +
-				" reach the body, " + Share(skipped, ledger.Verbs) +
-				" are skipped); max call " + Us(ledger.Max, 1) + " us");
-			AppendVerbOwners(sb);
-		}
-
-		private static void AppendVerbRow(StringBuilder sb, string name, long ticks, long calls,
-			long verbs, long active)
-		{
-			sb.AppendLine("[YaOpt-Probe]   " + name.PadRight(20) + " " + Ms(ticks).PadLeft(8) + " " +
-				calls.ToString().PadLeft(7) + " " + Us(ticks, calls).PadLeft(8) + " " +
-				(calls > 0 ? (verbs / (double)calls).ToString("F2") : "0").PadLeft(10) + " " +
-				(calls > 0 ? (active / (double)calls).ToString("F2") : "0").PadLeft(10));
-		}
-
-		private static void AppendVerbOwners(StringBuilder sb)
-		{
-			var table = _verbOwners;
-			if (table == null || table.Count == 0)
-				return;
-			var rows = new List<VerbOwnerLedger>(table.Values);
-			rows.Sort((a, b) => b.Self.CompareTo(a.Self));
-			var limit = rows.Count < 8 ? rows.Count : 8;
-			sb.AppendLine("[YaOpt-Probe]   by owner type (top " + limit + "):");
-			for (var i = 0; i < limit; i++)
-			{
-				var row = rows[i];
-				AppendVerbRow(sb, "  " + row.Name, row.Self, row.Calls, row.Verbs, row.Active);
 			}
 		}
 

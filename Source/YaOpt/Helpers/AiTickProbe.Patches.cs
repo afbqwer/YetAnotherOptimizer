@@ -1,4 +1,4 @@
-#if YAOPT_AI_PROBE
+﻿#if YAOPT_AI_PROBE
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -627,35 +627,6 @@ namespace YaOpt.Helpers
 		static void Postfix()
 		{
 			AiTickProbe.ExitMindStateTick();
-		}
-	}
-
-	// VerbTracker.VerbsTick is the method the skip option replaces. Measuring it is the only way to
-	// tell "the skip is not installed or disabled" from "the skip works and the body was already
-	// cheap". The owner type is recorded per call because MVCF and ability/hediff givers add their
-	// own trackers with very different verb counts.
-	[HarmonyPatch(typeof(VerbTracker), nameof(VerbTracker.VerbsTick))]
-	internal static class Probe_VerbTrackerTick
-	{
-		static void Prefix()
-		{
-			AiTickProbe.BeginVerbTick();
-		}
-
-		static void Postfix(VerbTracker __instance)
-		{
-			AiTickProbe.EndVerbTick(__instance);
-		}
-	}
-
-	// Counts the real dispatches that survive the skip. Prefix only: the frame around VerbsTick
-	// already owns the time, and a state parameter would add a boxed object to every call.
-	[HarmonyPatch(typeof(Verb), nameof(Verb.VerbTick))]
-	internal static class Probe_VerbTickBody
-	{
-		static void Prefix()
-		{
-			AiTickProbe.RecordVerbTickBody();
 		}
 	}
 
