@@ -48,6 +48,7 @@ using System.Diagnostics;
 using System.Text;
 using RimWorld;
 using Verse;
+using YaOpt.Prepatch;
 
 namespace YaOpt.Helpers
 {
@@ -178,8 +179,17 @@ namespace YaOpt.Helpers
 				var sb = new StringBuilder();
 				sb.AppendLine("[YaOpt-PreceptProbe] ===== window " + WindowTicks + " ticks =====");
 				var settings = YaOptGlobal.Settings;
+				var ideoPeers = PreceptTickCache.DescribeIdeoTickPeers();
 				sb.AppendLine("[YaOpt-PreceptProbe] CONFIG: OptIdeoCheck=" +
 					(settings?.OptIdeoCheck?.Enabled == true ? "on" : "off") +
+					"; ideoUsable=" + PrepatcherState.IdeoTickUsable +
+					"; ideoConflict=" + PrepatcherState.IdeoTickConflict +
+					"; ideoPeers=" + (ideoPeers.Length != 0 ? ideoPeers : "none") +
+					"; ritualSkip=" + (PrepatcherState.PreceptRitualSkipActive ? "on" : "off") +
+					" (basePreceptPatch=" + PrepatcherState.BasePreceptTickPatched +
+					", ritualPatch=" + PrepatcherState.PreceptRitualTickPatched +
+					", baseTriggerPatch=" + PrepatcherState.BaseTriggerTickPatched +
+					", dateTriggerPatch=" + PrepatcherState.DateTriggerTickPatched + ")" +
 					"; only declared Tick overrides are timed in either mode");
 
 				var frameMs = _frameTicks / PerMs;

@@ -88,6 +88,13 @@ namespace YaOpt.Settings
 		public string SettingId { get; set; } = string.Empty;
 
 		/// <summary>
+		/// Concise reason this option is enabled but inactive for the current session, such as a foreign
+		/// patch that closes one of its sub-paths. Empty means no runtime skip. The settings row shows
+		/// the same marker as a patch conflict and lists the reason in the tooltip.
+		/// </summary>
+		public string RuntimeSkipReason { get; set; } = string.Empty;
+
+		/// <summary>
 		/// True when the option is backed by a load-time Prepatcher free patch or an injected field,
 		/// so a change only takes effect after the game is restarted.
 		/// </summary>

@@ -60,6 +60,7 @@
 	<YaOpt.Setting.Note.Banned>被{0}禁用</YaOpt.Setting.Note.Banned>
 	<YaOpt.Setting.Note.DefaultOff>默认禁用（仍可手动开启）：</YaOpt.Setting.Note.DefaultOff>
 	<YaOpt.Setting.Note.ConflictItem>• {0}</YaOpt.Setting.Note.ConflictItem>
+	<YaOpt.Setting.Note.RuntimeSkip>• 本次会话已跳过：{0}</YaOpt.Setting.Note.RuntimeSkip>
 	<YaOpt.Setting.Note.FromMod>{0}（来自 {1}）</YaOpt.Setting.Note.FromMod>
 	<YaOpt.Setting.Note.Stability>【稳定性说明】</YaOpt.Setting.Note.Stability>
 	<YaOpt.Setting.Note.Compatibility>【Mod兼容性说明】</YaOpt.Setting.Note.Compatibility>

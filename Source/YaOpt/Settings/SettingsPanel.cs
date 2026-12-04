@@ -354,7 +354,10 @@ namespace YaOpt.Settings
 			// An inert beauty rewrite counts as skipped too: the checkbox is on, the patch is not.
 			var isBlocked = option == _settings.OptBeautyFastPath &&
 							!string.IsNullOrEmpty(BeautyFastPath.FailReason);
-			if (hasNoteS || hasNoteC || hasNoteMT || hasConflict || isSkipped || isBlocked || requiresRestart)
+			// A sub-path can be closed by a foreign patch while the option itself stays usable.
+			var hasRuntimeSkip = !string.IsNullOrEmpty(option.RuntimeSkipReason);
+			if (hasNoteS || hasNoteC || hasNoteMT || hasConflict || isSkipped || isBlocked ||
+				hasRuntimeSkip || requiresRestart)
 			{
 				var sb = new StringBuilder(label);
 				if (hasNoteS)
@@ -365,7 +368,7 @@ namespace YaOpt.Settings
 					sb.Append(" <color=#0044FF>[MT]</color>");
 				if (requiresRestart)
 					sb.Append(" <color=#00AAFF>[R]</color>");
-				if (hasConflict || isSkipped || isBlocked)
+				if (hasConflict || isSkipped || isBlocked || hasRuntimeSkip)
 					sb.Append(" <color=#FF9020>[!]</color>");
 				label = sb.ToString();
 			}
@@ -426,6 +429,13 @@ namespace YaOpt.Settings
 							.AppendLine("</color>");
 					}
 				}
+			}
+
+			if (!string.IsNullOrEmpty(option.RuntimeSkipReason))
+			{
+				sb.Append("<color=#FF9020>")
+					.Append("YaOpt.Setting.Note.RuntimeSkip".Translate(option.RuntimeSkipReason))
+					.AppendLine("</color>");
 			}
 
 			// Turns the option off in the player's eyes only when it really was skipped, not when

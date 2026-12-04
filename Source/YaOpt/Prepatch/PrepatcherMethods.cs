@@ -1,4 +1,4 @@
-﻿﻿using RimWorld;
+﻿﻿﻿﻿﻿﻿using RimWorld;
 using RimWorld.Planet;
 using System;
 using System.Collections.Generic;
@@ -349,8 +349,21 @@ namespace YaOpt.Prepatch
 				var precepts = ideo.precepts;
 				if (precepts != null)
 				{
+					// The base-precept filter can be closed by a foreign patch while the ritual skip
+					// stays valid: this loop keeps every precept call, and only skips a ritual body
+					// that is provably inert. See PreceptTickCache.CanSkipRitualTick.
+					var skipRitual = PreceptTickCache.RitualSkipEnabled();
+					var playerHasIdeo = skipRitual && PreceptTickCache.HasPlayerIdeo(ideo);
 					for (var i = 0; i < precepts.Count; i++)
-						precepts[i].Tick();
+					{
+						var precept = precepts[i];
+						if (skipRitual && precept is Precept_Ritual ritual &&
+							PreceptTickCache.CanSkipRitualTick(ritual, ideo, playerHasIdeo))
+						{
+							continue;
+						}
+						precept.Tick();
+					}
 				}
 			}
 

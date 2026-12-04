@@ -2233,7 +2233,9 @@ namespace YaOpt
 		/// Vanilla iterates through all precepts to make this determination, and calls <c>Tick</c> on every
 		/// precept every tick even though the base method is empty.
 		/// This optimization creates a cache of precepts that impose restrictions whenever precepts are
-		/// updated, and a per-ideo list of the precepts whose runtime type actually overrides <c>Tick</c>.
+		/// updated, a per-ideo list of the precepts whose runtime type actually overrides <c>Tick</c>, and a
+		/// per-ritual plan that skips a ritual tick when none of its obligation triggers can do observable
+		/// work for that Ideoligion.
 		/// </summary>
 		/// <seealso cref="Prepatch.PrepatcherMethods.IdeoTick"/>
 		/// <seealso cref="Helpers.PreceptTickCache"/>

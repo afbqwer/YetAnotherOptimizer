@@ -6,6 +6,7 @@ using RimWorld.Planet;
 using Verse;
 using Verse.AI;
 using Waylith.Injection;
+using YaOpt.Defines;
 using YaOpt.Helpers;
 
 namespace YaOpt.Prepatch
@@ -48,6 +49,42 @@ namespace YaOpt.Prepatch
 		/// startup, but tracked separately from the option so re-enabling it cannot bypass the conflict.
 		/// </summary>
 		internal static bool IdeoTickConflict;
+
+		/// <summary>
+		/// True when the per-ritual plan field is injected and its trigger-list version accessor works.
+		/// The ritual skip probes this once because an uninjected accessor would throw in the tick loop.
+		/// </summary>
+		internal static bool PreceptRitualSkipUsable;
+
+		/// <summary>
+		/// True when a provably inert <c>Precept_Ritual.Tick</c> may be skipped. Fixed after startup; the
+		/// option itself is still read on every tick through <see cref="PreceptTickCache.CanRun"/>.
+		/// </summary>
+		internal static bool PreceptRitualSkipActive;
+
+		/// <summary>
+		/// True when a foreign patch touches <c>Precept_Ritual.Tick</c>, so the whole-body skip is
+		/// disabled while the base precept skip stays active.
+		/// </summary>
+		internal static bool PreceptRitualTickPatched;
+
+		/// <summary>
+		/// True when a foreign patch touches the empty <c>RitualObligationTrigger.Tick</c>. Triggers that
+		/// do not declare their own override are then treated as tickable.
+		/// </summary>
+		internal static bool BaseTriggerTickPatched;
+
+		/// <summary>
+		/// True when a foreign patch touches <c>RitualObligationTrigger_Date.Tick</c>. Date triggers are
+		/// then treated as tickable because the patch may do more than add an obligation.
+		/// </summary>
+		internal static bool DateTriggerTickPatched;
+
+		/// <summary>
+		/// True when <c>Precept.Tick</c> is no longer an unpatched empty body. <c>Precept_Ritual.Tick</c>
+		/// calls it first, so the ritual skip is disabled independently of the base-precept filter.
+		/// </summary>
+		internal static bool BasePreceptTickPatched;
 
 		/// <summary>
 		/// True when the world-object replacement may take its fast path. Mirrors
@@ -239,6 +276,10 @@ namespace YaOpt.Prepatch
 
 		private static bool _warnedIdeoTickInactive;
 
+		private static string _lastRitualSkipReason = string.Empty;
+
+		private static string _lastIdeoTickPeers = string.Empty;
+
 		private static bool _warnedWorldObjectTickInactive;
 
 		internal static void MarkListerPatched()
@@ -353,6 +394,12 @@ namespace YaOpt.Prepatch
 				GeneTickActive = false;
 				IdeoTickUsable = false;
 				IdeoTickConflict = false;
+				PreceptRitualSkipUsable = false;
+				PreceptRitualSkipActive = false;
+				PreceptRitualTickPatched = false;
+				BaseTriggerTickPatched = false;
+				DateTriggerTickPatched = false;
+				BasePreceptTickPatched = false;
 				WorldObjectTickActive = false;
 				return;
 			}
@@ -565,7 +612,14 @@ namespace YaOpt.Prepatch
 			IdeoTickUsable = IdeoTickPatched &&
 				HasInjectedAccessorField(nameof(PrepatcherFields.PreceptTick), typeof(Ideo)) &&
 				PreceptTickCache.Resolve();
-			IdeoTickConflict = PreceptTickCache.FindConflict() != null;
+			var ideoTickConflicts = PreceptTickCache.FindConflict();
+			IdeoTickConflict = ideoTickConflicts != null;
+			if (ideoTickConflicts != null && ideoTickConflicts.Count != 0)
+			{
+				// Keep the settings marker authoritative even if the separate compatibility pass
+				// was skipped; PatchConflict deduplicates reasons and only logs new ones.
+				CompatibilityDefines.PatchConflict(nameof(YaOptSettings.OptIdeoCheck), ideoTickConflicts);
+			}
 			if (settings.OptIdeoCheck.Enabled && (!IdeoTickUsable || IdeoTickConflict) &&
 				!_warnedIdeoTickInactive)
 			{
@@ -573,6 +627,49 @@ namespace YaOpt.Prepatch
 				YaOptMod.Warning(IdeoTickUsable
 					? "Precept tick skipping is inactive because a foreign patch or a changed vanilla body conflicts with it; the vanilla loop stays in place."
 					: "Precept tick skipping is inactive: its load-time replacement, per-ideo stamp field or publicized precept list is unavailable.");
+			}
+
+			// A prefix or postfix on Ideo.IdeoTick is compatible with the body replacement: it runs around
+			// the replacement exactly as it ran around the original. Name it once so the player does not
+			// have to guess whether the other mod was dropped or is silently tolerated.
+			if (settings.OptIdeoCheck.Enabled)
+			{
+				var ideoTickPeers = PreceptTickCache.DescribeIdeoTickPeers();
+				if (ideoTickPeers.Length != 0 && ideoTickPeers != _lastIdeoTickPeers)
+				{
+					_lastIdeoTickPeers = ideoTickPeers;
+					YaOptMod.Log("OptIdeoCheck: kept compatible foreign patch(es) on Ideo.IdeoTick " +
+						"(they run around the body replacement, not a conflict): " + ideoTickPeers);
+				}
+			}
+
+			// The ritual skip is an independent sub-gate: a foreign patch on Precept_Ritual.Tick only
+			// disables this shortcut, never the base precept skip. Patches on the empty base trigger tick
+			// or on the date tick are classified per trigger instead of disabling the whole skip.
+			BasePreceptTickPatched = PreceptTickCache.HasBasePreceptTickConflict();
+			BaseTriggerTickPatched = PreceptTickCache.HasBaseTriggerTickConflict();
+			DateTriggerTickPatched = PreceptTickCache.HasDateTriggerTickConflict();
+			PreceptRitualTickPatched = PreceptTickCache.HasPreceptRitualTickConflict();
+			// Deliberately independent of IdeoTickUsable/IdeoTickConflict: a foreign patch on
+			// Ideo.IdeoTick closes the base-precept filter, not the ritual-only skip, which is also
+			// applied in the vanilla fallback loop. A patched base Precept.Tick does close it.
+			PreceptRitualSkipUsable = IdeoTickPatched &&
+				HasInjectedAccessorField(nameof(PrepatcherFields.PreceptRitualPlan), typeof(Precept_Ritual)) &&
+				PreceptTickCache.ResolveRitualSkip() && !BasePreceptTickPatched;
+			PreceptRitualSkipActive = PreceptRitualSkipUsable && !PreceptRitualTickPatched;
+
+			var ritualSkipReason = PreceptRitualSkipActive ? string.Empty : DescribeRitualSkipInactive();
+			if (settings.OptIdeoCheck.RuntimeSkipReason != ritualSkipReason)
+			{
+				settings.OptIdeoCheck.RuntimeSkipReason = ritualSkipReason;
+				YaOptGlobal.InvalidateMarkers();
+			}
+			if (settings.OptIdeoCheck.Enabled && ritualSkipReason.Length != 0 &&
+				ritualSkipReason != _lastRitualSkipReason)
+			{
+				_lastRitualSkipReason = ritualSkipReason;
+				YaOptMod.Warning("Conflict: OptIdeoCheck: no-op ritual tick skip inactive: " +
+					ritualSkipReason);
 			}
 
 			// The world-object replacement is permanent, so this only decides whether it takes the fast
@@ -584,6 +681,21 @@ namespace YaOpt.Prepatch
 				_warnedWorldObjectTickInactive = true;
 				YaOptMod.Warning("Empty world-object tick skipping is enabled but its load-time replacement, injected stamps, List version access or base comp loops are unavailable; the optimization stays inactive.");
 			}
+		}
+
+		/// <summary>
+		/// Concise cause for the no-op ritual tick skip being unavailable. Used for the settings row
+		/// marker and the log line, so the player can see which specific gate closed.
+		/// </summary>
+		private static string DescribeRitualSkipInactive()
+		{
+			if (!IdeoTickPatched)
+				return "Ideo.IdeoTick body replacement unavailable";
+			if (BasePreceptTickPatched)
+				return "Precept.Tick is patched or no longer empty";
+			if (PreceptRitualTickPatched)
+				return "Precept_Ritual.Tick is patched";
+			return "per-ritual plan field or empty base trigger tick unavailable";
 		}
 
 		/// <summary>

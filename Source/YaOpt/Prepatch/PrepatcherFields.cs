@@ -124,6 +124,14 @@ namespace YaOpt.Prepatch
 		public static extern ref PreceptTickCache.Stamp PreceptTick(this Ideo target);
 
 		/// <summary>
+		/// Per-ritual trigger classification used by the no-op ritual tick skip. A zero plan means "not
+		/// built yet", which is always rebuilt before the first decision. See
+		/// <see cref="YaOpt.Helpers.PreceptTickCache"/> for the invalidation rules.
+		/// </summary>
+		[PrepatcherField]
+		public static extern ref PreceptTickCache.RitualPlan PreceptRitualPlan(this Precept_Ritual target);
+
+		/// <summary>
 		/// Per-holder world-object snapshot. A zero stamp means "no snapshot yet", which is always rebuilt
 		/// before the first walk. See <see cref="YaOpt.Helpers.WorldObjectTickCache"/>.
 		/// </summary>

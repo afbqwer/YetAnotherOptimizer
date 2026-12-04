@@ -50,8 +50,11 @@ namespace YaOpt.Defines
 		{
 			CachedPatchConflicts.Remove(settingId);
 			CachedPatchConflictsBy.Remove(settingId);
-			CachedBannedOptimizations.Add(settingId);
+			var added = CachedBannedOptimizations.Add(settingId);
+			var changed = !CachedBannedBy.TryGetValue(settingId, out var previous) || previous != reason;
 			CachedBannedBy[settingId] = reason;
+			if (added || changed)
+				LogConflict(settingId, "banned: " + reason);
 			YaOptGlobal.InvalidateMarkers();
 		}
 
@@ -80,7 +83,9 @@ namespace YaOpt.Defines
 				return false;
 
 			var added = CachedPatchConflicts.Add(settingId);
-			AddConflictReason(settingId, reason);
+			var addedReason = AddConflictReason(settingId, reason);
+			if (added || addedReason)
+				LogConflict(settingId, reason);
 			YaOptMod.Instance?.Settings?.ApplyPatchConflictDefault(settingId);
 			YaOptGlobal.InvalidateMarkers();
 			return added;
@@ -98,17 +103,20 @@ namespace YaOpt.Defines
 				return false;
 
 			var added = CachedPatchConflicts.Add(settingId);
+			var addedReason = false;
 			for (var i = 0; i < reasons.Count; i++)
-				AddConflictReason(settingId, reasons[i]);
+				addedReason |= AddConflictReason(settingId, reasons[i]);
+			if (addedReason)
+				LogConflict(settingId, string.Join("; ", reasons));
 			YaOptMod.Instance?.Settings?.ApplyPatchConflictDefault(settingId);
 			YaOptGlobal.InvalidateMarkers();
 			return added;
 		}
 
-		private static void AddConflictReason(string settingId, string reason)
+		private static bool AddConflictReason(string settingId, string reason)
 		{
 			if (string.IsNullOrEmpty(reason))
-				return;
+				return false;
 
 			if (!CachedPatchConflictsBy.TryGetValue(settingId, out var list))
 			{
@@ -116,8 +124,15 @@ namespace YaOpt.Defines
 				CachedPatchConflictsBy[settingId] = list;
 			}
 
-			if (!list.Contains(reason))
-				list.Add(reason);
+			if (list.Contains(reason))
+				return false;
+			list.Add(reason);
+			return true;
+		}
+
+		private static void LogConflict(string settingId, string reason)
+		{
+			YaOptMod.Warning("Conflict: " + settingId + ": " + reason);
 		}
 
 		/// <summary>
