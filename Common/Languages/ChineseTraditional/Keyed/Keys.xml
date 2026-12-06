@@ -65,7 +65,7 @@
 	<YaOpt.Setting.Note.Stability>【穩定性說明】</YaOpt.Setting.Note.Stability>
 	<YaOpt.Setting.Note.Compatibility>【Mod相容性說明】</YaOpt.Setting.Note.Compatibility>
 	<YaOpt.Setting.Note.Multithread>【多執行緒】</YaOpt.Setting.Note.Multithread>
-	<YaOpt.Setting.Note.RestartRequired>【需重啟】此最佳化由 Prepatcher 在啟動時注入，變更後需重新啟動遊戲才會生效。</YaOpt.Setting.Note.RestartRequired>
+	<YaOpt.Setting.Note.RestartRequired>【需重啟】此最佳化在啟動時注入，變更後需重新啟動遊戲才會生效。</YaOpt.Setting.Note.RestartRequired>
 	<YaOpt.Setting.Note.FastListerRemove.Skipped>【已跳過】{0} 已經改寫了同一處程式碼，本最佳化在本次遊戲中不會生效，以對方的實作為準。</YaOpt.Setting.Note.FastListerRemove.Skipped>
 	<YaOpt.Setting.Note.FastListerRemove.SkippedUnknown>【已跳過】無法在原版方法中定位到移除呼叫，可能是其他 Mod 改寫所致，本最佳化在本次遊戲中不會生效。</YaOpt.Setting.Note.FastListerRemove.SkippedUnknown>
 	<YaOpt.Setting.Option.DebugOutput>偵錯輸出</YaOpt.Setting.Option.DebugOutput>

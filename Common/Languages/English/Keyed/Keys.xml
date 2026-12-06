@@ -65,7 +65,7 @@
 	<YaOpt.Setting.Note.Stability>[Stability Note]</YaOpt.Setting.Note.Stability>
 	<YaOpt.Setting.Note.Compatibility>[Mod Compatibility Note]</YaOpt.Setting.Note.Compatibility>
 	<YaOpt.Setting.Note.Multithread>[Multithread]</YaOpt.Setting.Note.Multithread>
-	<YaOpt.Setting.Note.RestartRequired>[Restart Required] This option is installed by a Prepatcher load-time patch, so changes only take effect after restarting the game.</YaOpt.Setting.Note.RestartRequired>
+	<YaOpt.Setting.Note.RestartRequired>[Restart Required] This option is installed by a load-time patch, so changes only take effect after restarting the game.</YaOpt.Setting.Note.RestartRequired>
 	<YaOpt.Setting.Note.FastListerRemove.Skipped>[Skipped] {0} has already rewritten the same code, so this optimization is not active in this session and the other implementation is used instead.</YaOpt.Setting.Note.FastListerRemove.Skipped>
 	<YaOpt.Setting.Note.FastListerRemove.SkippedUnknown>[Skipped] The removal call could not be located in the vanilla method, most likely because another mod rewrote it. This optimization is not active in this session.</YaOpt.Setting.Note.FastListerRemove.SkippedUnknown>
 	<YaOpt.Setting.Option.DebugOutput>Debug Output</YaOpt.Setting.Option.DebugOutput>

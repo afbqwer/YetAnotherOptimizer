@@ -65,7 +65,7 @@
 	<YaOpt.Setting.Note.Stability>【稳定性说明】</YaOpt.Setting.Note.Stability>
 	<YaOpt.Setting.Note.Compatibility>【Mod兼容性说明】</YaOpt.Setting.Note.Compatibility>
 	<YaOpt.Setting.Note.Multithread>【多线程】</YaOpt.Setting.Note.Multithread>
-	<YaOpt.Setting.Note.RestartRequired>【需重启】此优化由 Prepatcher 在启动时注入，更改后需重启游戏才会生效。</YaOpt.Setting.Note.RestartRequired>
+	<YaOpt.Setting.Note.RestartRequired>【需重启】此优化在启动时注入，更改后需重启游戏才会生效。</YaOpt.Setting.Note.RestartRequired>
 	<YaOpt.Setting.Note.FastListerRemove.Skipped>【已跳过】{0} 已经改写了同一处代码，本优化在本次游戏中不会生效，以对方的实现为准。</YaOpt.Setting.Note.FastListerRemove.Skipped>
 	<YaOpt.Setting.Note.FastListerRemove.SkippedUnknown>【已跳过】无法在原版方法中定位到移除调用，可能是其他 Mod 改写所致，本优化在本次游戏中不会生效。</YaOpt.Setting.Note.FastListerRemove.SkippedUnknown>
 	<YaOpt.Setting.Option.DebugOutput>调试输出</YaOpt.Setting.Option.DebugOutput>

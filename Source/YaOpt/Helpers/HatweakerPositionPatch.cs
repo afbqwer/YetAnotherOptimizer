@@ -39,7 +39,8 @@ namespace YaOpt.Helpers
 	/// <seealso cref="YaOptSettings.OptUnpatchHatweakerPositionSetter"/>
 	internal static class HatweakerPositionPatch
 	{
-		private const string PatchTypeName = "HarmonyPatchA5";
+		// Harmony reports the patch's DeclaringType.FullName, which includes the namespace.
+		private const string PatchTypeName = "HeadApparelTweaker.HarmonyPatchA5";
 
 		private const string PatchMethodName = "TranSetPosition";
 
