@@ -79,7 +79,7 @@
 	<YaOpt.Setting.Option.ToilRecursionGuard>Toil 循环防护</YaOpt.Setting.Option.ToilRecursionGuard>
 	<YaOpt.Setting.Option.ToilRecursionGuard.Desc>限制单个小人在一个 tick 内能推进的 toil 数量。原版会在当前栈帧上直接执行下一个 toil 的启动动作，而部分 toil 会立即完成（Instant toil，或目标格就是脚下所在格）。如果 toil 图反复跳回这种会立即完成的 toil，就会持续递归直到栈溢出；在 .NET 下栈溢出无法捕获，进程会直接退出。超出上限的推进会被推迟到下一个 tick；若连续 1 秒仍无法推进，则报错并结束该工作，避免小人永久卡死。正常工作流不会触及上限，因此不改变游戏行为。更改此选项后需要重启游戏来生效。</YaOpt.Setting.Option.ToilRecursionGuard.Desc>
 	<YaOpt.Setting.Option.DriverConditionCadence>工作条件检查节流</YaOpt.Setting.Option.DriverConditionCadence>
-	<YaOpt.Setting.Option.DriverConditionCadence.Desc>把工作驱动器的失败/结束条件从每 tick 求值改为每隔若干 tick 求值，这是 AI 执行侧的主要开销。驱动器主体仍每 tick 运行，因此 toil 计数、tickAction、mote 与 interval 行为不变。被征召、精神崩溃、战斗与进食等工作保持每 tick 检查；原版工作按小人更新率使用较短延迟，未知 Mod 工作使用最多 4 tick 的保守延迟。条件成立后任务会晚若干 tick（通常不超过半秒）结束。不支持多人模式。</YaOpt.Setting.Option.DriverConditionCadence.Desc>
+	<YaOpt.Setting.Option.DriverConditionCadence.Desc>把工作驱动器的失败/结束条件改为每隔若干 tick 检查一次，工作主体仍每 tick 运行。被征召、精神崩溃、战斗与进食保持每 tick 检查；任务结束最多延迟约半秒。不支持多人模式。</YaOpt.Setting.Option.DriverConditionCadence.Desc>
 	<YaOpt.Setting.Option.MaterialGetColor>材质颜色缓存</YaOpt.Setting.Option.MaterialGetColor>
 	<YaOpt.Setting.Option.MaterialGetColor.Desc>缓存材质颜色以减少频繁调用底层引擎函数带来的开销。当颜色发生变化时会自动更新缓存。</YaOpt.Setting.Option.MaterialGetColor.Desc>
 	<YaOpt.Setting.Option.GlowGridCombine>光照合并优化</YaOpt.Setting.Option.GlowGridCombine>
@@ -200,9 +200,9 @@
 	<YaOpt.Setting.Option.IdeoCheck>文化检查优化</YaOpt.Setting.Option.IdeoCheck>
 	<YaOpt.Setting.Option.IdeoCheck.Desc>游戏在检查文化是否允许做某事时，会遍历其下所有的戒律。此优化会在戒律每次更新时，为它创建缓存，记录那些涉及到禁令的戒律，然后在检查文化是否允许做某事时，只遍历那些有禁令的戒律。同时跳过未重写 Tick 的戒律每帧的空基类调用。</YaOpt.Setting.Option.IdeoCheck.Desc>
 	<YaOpt.Setting.Option.SkipIdleIdeoTick>无本地持有者的文化Tick跳过</YaOpt.Setting.Option.SkipIdleIdeoTick>
-	<YaOpt.Setting.Option.SkipIdleIdeoTick.Desc>当地图上没有任何小人持有某个文化时，它的每 tick 戒律更新没有本地消费者：义务触发器无法在玩家文化之外生效，角色也没有本地小人可作用。此优化每 250 tick 扫描一次地图上的小人，重建“本地持有者”表，并在文化于地图上没有持有者时跳过整轮戒律更新。玩家主文化始终更新；扫描失败时全部照常更新。持有者进入地图后，更新会在最多 250 tick 内恢复，这段时间内到期的更新会被推迟而不是立即执行。</YaOpt.Setting.Option.SkipIdleIdeoTick.Desc>
+	<YaOpt.Setting.Option.SkipIdleIdeoTick.Desc>地图上没有小人持有某个文化时，跳过它的每 tick 戒律更新。玩家主文化始终更新；持有者进入地图后最多 250 tick 恢复，期间到期的更新会被推迟。</YaOpt.Setting.Option.SkipIdleIdeoTick.Desc>
 	<YaOpt.Setting.Option.EmptyWorldObjectTick>空世界物体Tick跳过</YaOpt.Setting.Option.EmptyWorldObjectTick>
-	<YaOpt.Setting.Option.EmptyWorldObjectTick.Desc>世界物体Tick每帧都会复制整个世界物体列表，并对每个物体调用DoTick。大多数物体只会执行空的Comp循环。此优化会在列表未变化时复用上一帧的快照，并对类型与Comp都未重写任何Tick阶段、且不持有物品的物体完全跳过DoTick；任何有实际重写的物体仍走原版调用。</YaOpt.Setting.Option.EmptyWorldObjectTick.Desc>
+	<YaOpt.Setting.Option.EmptyWorldObjectTick.Desc>世界物体 Tick 时复用未变化列表的快照，并跳过既不重写任何 Tick 阶段、也不持有物品的世界物体。</YaOpt.Setting.Option.EmptyWorldObjectTick.Desc>
 	<YaOpt.Setting.Option.BedThrottle>床铺检查优化</YaOpt.Setting.Option.BedThrottle>
 	<YaOpt.Setting.Option.BedThrottle.Desc>优化卧床角色的床铺可用性检测，原版卧床角色每帧都会检测当前床铺是否可用，虽然很有必要，但却包含了一些运算量较大的计算，比如判断因病卧床的角色是否痊愈等。节流后每15帧（0.25秒）才会进行一次完整检测，其他14帧只会进行简单的快速检测，如判断床铺是否被毁。</YaOpt.Setting.Option.BedThrottle.Desc>
 	<YaOpt.Setting.Option.BedThrottle.Compatibility>与[WG] WOWGAG's Performance Patch的「床位可用性判定间隔」（Tick页签）重复，只生效一个。本项每15帧做一次完整检测、其余帧只做快速检测，比长时间不检测更安全。床铺意外不可用极罕见。</YaOpt.Setting.Option.BedThrottle.Compatibility>
@@ -254,12 +254,12 @@
 	<YaOpt.Setting.Option.FightTargetReuse.Desc>同一攻击者以相同参数再次索敌、且校验条件未改变时，只要上次选中的目标仍已生成、存活、处于敌对状态且在射程内，就直接复用它。原版每次调用都会重扫全部候选并重新计算视线，即使上次的选择仍然有效。出现新的或更好的目标时，最多会延迟一个间隔才切换，因此结果可能与原版不同。</YaOpt.Setting.Option.FightTargetReuse.Desc>
 	<YaOpt.Setting.Option.FightTargetReuse.Ticks>复用间隔：{0} 刻</YaOpt.Setting.Option.FightTargetReuse.Ticks>
 	<YaOpt.Setting.Option.GrowerScanThrottle>种植扫描节流</YaOpt.Setting.Option.GrowerScanThrottle>
-	<YaOpt.Setting.Option.GrowerScanThrottle.Desc>生长区或种植建筑在一次扫描确认没有工作后，会在短时间内被跳过，而不是被每个农民每次思考都重新检查一遍。收获窗口根据作物生长度推算，绝不会晚于成熟；下方的播种窗口则是独立的固定延迟。所有窗口上限为一游戏分钟，技能不足的农民无法延长窗口，强制工作会立即清除节流。较长的播种窗口会让补种成批进行，从而让下一批作物成熟相位对齐、收割更成批，但空位会保持更久。</YaOpt.Setting.Option.GrowerScanThrottle.Desc>
+	<YaOpt.Setting.Option.GrowerScanThrottle.Desc>生长区或种植建筑确认没有工作后，短时间内跳过重复扫描。收获窗口不会晚于成熟，播种窗口为独立的固定延迟，两者上限均为一游戏分钟。</YaOpt.Setting.Option.GrowerScanThrottle.Desc>
 	<YaOpt.Setting.Option.GrowerScanThrottle.SowTicks>播种窗口：{0} 刻</YaOpt.Setting.Option.GrowerScanThrottle.SowTicks>
 	<YaOpt.Setting.Option.VqeReactivateDroneGlobalSearch>VQE 无人机重启全局搜索</YaOpt.Setting.Option.VqeReactivateDroneGlobalSearch>
-	<YaOpt.Setting.Option.VqeReactivateDroneGlobalSearch.Desc>只改变 Vanilla Quests Expanded - Drone Factory 的重启无人机 giver 在自动工作扫描中的路径：直接使用 mod 自己的待机仓列表，而不是先搜索附近区域的所有人造建筑。强制与紧急优先任务保持原样，可达性、预留、禁止、阵营和重启标记检查仍正常执行。</YaOpt.Setting.Option.VqeReactivateDroneGlobalSearch.Desc>
+	<YaOpt.Setting.Option.VqeReactivateDroneGlobalSearch.Desc>只改变 VQE - Drone Factory 重启无人机 giver 的自动工作扫描路径，直接使用 mod 的待机仓列表，不再先搜索附近所有人造建筑。强制与紧急任务保持原样。</YaOpt.Setting.Option.VqeReactivateDroneGlobalSearch.Desc>
 	<YaOpt.Setting.Option.ExosuitGantryGlobalSearch>Exosuit 整备架全局搜索</YaOpt.Setting.Option.ExosuitGantryGlobalSearch>
-	<YaOpt.Setting.Option.ExosuitGantryGlobalSearch.Desc>只改变 Exosuit 的模块安装/卸载与整备架维修 giver 在自动工作扫描中的路径：直接使用 mod 自己的整备架列表，而不是先搜索附近区域的所有人造建筑。强制与紧急优先任务保持原样，模块请求、维修、弹药、可达性和预留检查仍正常执行。</YaOpt.Setting.Option.ExosuitGantryGlobalSearch.Desc>
+	<YaOpt.Setting.Option.ExosuitGantryGlobalSearch.Desc>只改变 Exosuit 模块安装/卸载与整备架维修 giver 的自动工作扫描路径，直接使用 mod 的整备架列表，不再先搜索附近所有人造建筑。强制与紧急任务保持原样。</YaOpt.Setting.Option.ExosuitGantryGlobalSearch.Desc>
 	<YaOpt.Setting.Option.TempTerrainPrune>临时地形剪枝</YaOpt.Setting.Option.TempTerrainPrune>
 	<YaOpt.Setting.Option.TempTerrainPrune.Desc>当地形不可结冰时，跳过该格的水面结冰处理。原版会先读取温度和房间，再检查地形是否可结冰；对大多数陆地格来说，此检查避免了这部分工作，可结冰的格子仍走原版逻辑。仅在关闭“临时地形合并”时显示。</YaOpt.Setting.Option.TempTerrainPrune.Desc>
 	<YaOpt.Setting.Option.TempTerrainMerge>临时地形合并</YaOpt.Setting.Option.TempTerrainMerge>
@@ -272,8 +272,8 @@
 	<YaOpt.Setting.Option.RegionProcessorPriorityDistFilter.Desc>带优先级的最近可达物品搜索中，先按距离平方过滤，再做可达性与优先级检查。超出最大距离的物品无论优先级多高都不会被选中，因此会跳过它的路径网格、禁止和优先级函数调用。验证器调用与搜索顺序不变；不使用“当前最优候选距离”剪枝，因为更高优先级可以从更远处胜出。</YaOpt.Setting.Option.RegionProcessorPriorityDistFilter.Desc>
 	<YaOpt.Setting.Option.RegionProcessorPriorityDistFilter.Compatibility>由调用方以委托传入的其它优先级函数无法静态检测。</YaOpt.Setting.Option.RegionProcessorPriorityDistFilter.Compatibility>
 	<YaOpt.Setting.Option.ClosestValidatorFirst>最近物品搜索先校验</YaOpt.Setting.Option.ClosestValidatorFirst>
-	<YaOpt.Setting.Option.ClosestValidatorFirst.Desc>全局最近可达物品搜索中，先运行验证器，再对通过验证的候选做可达性查询。原版顺序相反：每个候选都先付一次区域可达性遍历，随后才被验证器拒绝，而工作扫描的 jobOK 常低于千分之一；欢乐与觅食搜索单次会扫过数百个物品，这正是那些毫秒级尖峰的来源。候选集合、优先级比较、平局规则与选中结果均不变，通过验证的候选仍然只被校验一次。</YaOpt.Setting.Option.ClosestValidatorFirst.Desc>
-	<YaOpt.Setting.Option.ClosestValidatorFirst.Compatibility>依赖验证器无副作用，且其结果不依赖可达性。若其它 mod 的验证器会计数或使用随机数，请关闭此项。</YaOpt.Setting.Option.ClosestValidatorFirst.Compatibility>
+	<YaOpt.Setting.Option.ClosestValidatorFirst.Desc>最近可达物品搜索中先运行验证器，再对通过验证的候选做可达性检查。候选集合、优先级比较与选中结果均不变。</YaOpt.Setting.Option.ClosestValidatorFirst.Desc>
+	<YaOpt.Setting.Option.ClosestValidatorFirst.Compatibility>要求验证器无副作用且不依赖可达性；若其他 mod 的验证器会计数或使用随机数，请关闭此项。</YaOpt.Setting.Option.ClosestValidatorFirst.Compatibility>
 	<YaOpt.Setting.Option.EmptyCompTick>跳过空组件 Tick</YaOpt.Setting.Option.EmptyCompTick>
 	<YaOpt.Setting.Option.EmptyCompTick.Desc>只调用确实实现了该 tick 阶段的组件，不再对每个组件空转发一次。按物品缓存，每次 tick 校验一次。</YaOpt.Setting.Option.EmptyCompTick.Desc>
 	<YaOpt.Setting.Option.EmptyHediffCompTick>跳过空健康状态组件 Tick</YaOpt.Setting.Option.EmptyHediffCompTick>
@@ -283,7 +283,7 @@
 	<YaOpt.Setting.Option.VerbTickSkip>跳过空闲 Verb Tick</YaOpt.Setting.Option.VerbTickSkip>
 	<YaOpt.Setting.Option.VerbTickSkip.Desc>对既不在连发、也没有维持特效的 Verb 不再调用 VerbTick —— 小人没在战斗时，武器和身体部位几乎都属于这种情况。而这两个字段正是 VerbTick 自己判断的内容，所以直接读它们等价。仍处于连发中的 Verb 照常调用，因此被「身体忙碌」打断的近战攻击会在后续 tick 正常继续。</YaOpt.Setting.Option.VerbTickSkip.Desc>
 	<YaOpt.Setting.Option.VerbTickSkipAllMelee>跳过纯近战 Verb 整轮 Tick</YaOpt.Setting.Option.VerbTickSkipAllMelee>
-	<YaOpt.Setting.Option.VerbTickSkipAllMelee.Desc>一条 Verb 列表里全是原版近战动作时（小人的两个拳头、近战武器的一到两个招式，战斗中几乎都是这种配置），整轮 tick 直接跳过，不再逐个读取状态。原版近战是单发、且在同一次调用里打完，所以这些 Verb 在两次 tick 之间不可能处于连发状态，这个结论只需判定一次。只认 Verb_MeleeAttackDamage 与 Verb_MeleeApplyHediff 两个原版类，mod 子类照常逐个检查。需要同时开启「跳过空闲 Verb Tick」；默认关闭：若某次近战在 TryCastShot 里抛出异常，原版会每 tick 重试，跳过后该 Verb 会卡在连发状态。</YaOpt.Setting.Option.VerbTickSkipAllMelee.Desc>
+	<YaOpt.Setting.Option.VerbTickSkipAllMelee.Desc>当 Verb 列表全由原版近战动作组成时，整轮 Tick 直接跳过。需要同时开启「跳过空闲 Verb Tick」；默认关闭。</YaOpt.Setting.Option.VerbTickSkipAllMelee.Desc>
 	<YaOpt.Setting.Option.FastTickReads>快速读取游戏刻</YaOpt.Setting.Option.FastTickReads>
 	<YaOpt.Setting.Option.FastTickReads.Desc>从缓存字段读取当前游戏刻，不再每次都穿过 Find.TickManager.TicksGame 的两层属性访问。覆盖 GenTicks.TicksGame，以及驱动大部分每刻调度的哈希间隔检查。原版每一处写入计数的地方都会同步该缓存，关闭选项时被改写的读取方法会退回原版路径。</YaOpt.Setting.Option.FastTickReads.Desc>
 	<YaOpt.Setting.Option.FastTickReads.Compatibility>需要重启。若加载期的改写无法安装，本选项会报告为未生效，游戏仍走原版路径。</YaOpt.Setting.Option.FastTickReads.Compatibility>
@@ -406,8 +406,8 @@
 	<YaOpt.Setting.Option.HARNeedCondition>外星种族需求更新优化</YaOpt.Setting.Option.HARNeedCondition>
 	<YaOpt.Setting.Option.HARNeedCondition.Desc>Humanoid Alien Races（外星种族框架）在每次写入小人需求值的时候都会新建一个包含两个元素的 HashSet&lt;Type&gt;，每帧累计可达数十 KB 的垃圾分配。HAR 只是读取该参数，因此此优化改为复用同一个静态集合。行为完全一致。</YaOpt.Setting.Option.HARNeedCondition.Desc>
 	<YaOpt.Setting.Option.UnpatchHatweakerPositionSetter>移除 Head Apparel Tweaker 的落格补丁</YaOpt.Setting.Option.UnpatchHatweakerPositionSetter>
-	<YaOpt.Setting.Option.UnpatchHatweakerPositionSetter.Desc>Head Apparel Tweaker 往 Thing.Position 的 setter 里插了一段转译：pawn 每换一格都要跑 IsPositionChange —— 两次房间查询、两次格内物品扫描找床、Odyssey 下再来两次真空查询，然后才决定要不要调 SetAllGraphicsDirty。这段只为它自己的「按地点自动换装」渲染服务；不用那套系统的人，等于每一步都在为空转的判断付钱。本项在启动时把这条转译摘掉，setter 回到原版。代价是：pawn 走进室内或上床时，外观不再自动重画（其它会让图形失效的途径照旧）。只在该方法上仅有这一条转译时生效，否则打日志并保持原状。摘除在本次运行内不可逆，关掉本项需要重启。</YaOpt.Setting.Option.UnpatchHatweakerPositionSetter.Desc>
-	<YaOpt.Setting.Option.UnpatchHatweakerPositionSetter.Compatibility>不动 Thing.Position 上的其它任何补丁，包括本 mod 与其它 mod 的 prefix / postfix / finalizer。如果该方法上还有别的转译器，本项直接跳过 —— 转译器共用同一条指令流，互相依赖对方留下的锚点，单独抽掉一条可能让其余的失配。</YaOpt.Setting.Option.UnpatchHatweakerPositionSetter.Compatibility>
+	<YaOpt.Setting.Option.UnpatchHatweakerPositionSetter.Desc>启动时移除 Head Apparel Tweaker 对 Thing.Position setter 的转译，恢复原版 setter。代价是 pawn 进出室内或上床时外观不再自动重绘；关闭本项需重启。</YaOpt.Setting.Option.UnpatchHatweakerPositionSetter.Desc>
+	<YaOpt.Setting.Option.UnpatchHatweakerPositionSetter.Compatibility>仅在 Thing.Position 上只有这一条转译时生效；存在其它转译器时保持原状。</YaOpt.Setting.Option.UnpatchHatweakerPositionSetter.Compatibility>
 	<YaOpt.Setting.Option.ReBuildDoorsAndCornersGraphicInitCache>ReBuild 物品 Def 图形初始化缓存</YaOpt.Setting.Option.ReBuildDoorsAndCornersGraphicInitCache>
 	<YaOpt.Setting.Option.ReBuildDoorsAndCornersGraphicInitCache.Desc>在 ReBuild 初始化外观图形时缓存贴图目录枚举。其 Graphic_AppearancesMulti.Init 原本会在 ThingDef 初始化期间为每种材料外观重复向 ContentFinder 查询同一个目录。缓存只持续一次初始化调用，贴图顺序与选择结果保持不变。</YaOpt.Setting.Option.ReBuildDoorsAndCornersGraphicInitCache.Desc>
 	<YaOpt.Setting.Option.ReBuildDoorsAndCornersGraphicInitCache.Compatibility>仅在 ReBuild: Doors and Corners 已加载且 Init 方法匹配时生效。如果找不到预期的 ContentFinder 调用，则保留原始方法体。</YaOpt.Setting.Option.ReBuildDoorsAndCornersGraphicInitCache.Compatibility>
@@ -472,25 +472,25 @@
 	<YaOpt.Profiler.ExportDoneTruncated>已导出最新 {0}/{1} 帧（受体积上限限制）到 {2}</YaOpt.Profiler.ExportDoneTruncated>
 	<YaOpt.Profiler.ExportFailed>火焰图导出失败：{0}</YaOpt.Profiler.ExportFailed>
 	<YaOpt.Setting.Option.WaitAutoAttackShortCircuit>Wait 自动攻击短路</YaOpt.Setting.Option.WaitAutoAttackShortCircuit>
-	<YaOpt.Setting.Option.WaitAutoAttackShortCircuit.Desc>所有 pawn（含野生动物与敌对）等待时，若附近没有敌对目标（anyCloseHostilesRecently 为 false），且未被征召、未处于精神崩溃，则跳过 9 格自动攻击扫描；只有玩家阵营工具使用者才额外检查火焰。附近有敌人（或对应阵营有火）就回到原版路径。该标记每 100 tick 刷新一次，但被敌对近战命中时会立即置位，因此近战反击不会被刷新周期延误。</YaOpt.Setting.Option.WaitAutoAttackShortCircuit.Desc>
+	<YaOpt.Setting.Option.WaitAutoAttackShortCircuit.Desc>等待中的 pawn 在附近无敌人、未被征召且未精神崩溃时，跳过 9 格自动攻击扫描。玩家阵营使用者仍会检查火焰。</YaOpt.Setting.Option.WaitAutoAttackShortCircuit.Desc>
 	<YaOpt.Setting.Option.EnemyPresenceShortCircuit>敌情扫描半径判定</YaOpt.Setting.Option.EnemyPresenceShortCircuit>
-	<YaOpt.Setting.Option.EnemyPresenceShortCircuit.Desc>把所有原版 PawnUtility.EnemiesAreNearby 调用换成攻击目标缓存“按阵营敌对集合”的半径判定：包括每 100 tick 的 MindState 扫描（18/24 区域，45–50 格，保留滞回）、25 区域的工作过期检查、2 格战斗压力节点与猎杀无人机的 1.5 格判定。和平时期该集合为空，常规调用只是一次字典查找；无阵营 pawn 与狂暴/越狱/叛乱中的搜索者改为遍历完整目标集合并用原版 HostileTo 判定。没有该缓存的地图与直接调用 PawnUtility.EnemiesAreNearby 的模组仍走原版。墙与门不再阻挡判定，因此警觉度略高。</YaOpt.Setting.Option.EnemyPresenceShortCircuit.Desc>
+	<YaOpt.Setting.Option.EnemyPresenceShortCircuit.Desc>用攻击目标缓存的按阵营敌对集合做半径判定，替代原版 PawnUtility.EnemiesAreNearby 调用。墙与门不再阻挡判定，警觉度会略高。</YaOpt.Setting.Option.EnemyPresenceShortCircuit.Desc>
 	<YaOpt.Setting.Option.SkipMaintainPosture>和平期跳过保持姿势 job</YaOpt.Setting.Option.SkipMaintainPosture>
-	<YaOpt.Setting.Option.SkipMaintainPosture.Desc>玩家阵营 pawn 在非征召、非精神崩溃、附近无敌人且全图无火时，job 成功结束后不再插入 1 tick Wait_MaintainPosture，而是立即寻找下一个 job。战斗或有火时保留原版行为。</YaOpt.Setting.Option.SkipMaintainPosture.Desc>
+	<YaOpt.Setting.Option.SkipMaintainPosture.Desc>和平且未征召的玩家阵营 pawn 完成工作后，不再插入 1 tick 的 Wait_MaintainPosture，而是立即寻找下一个工作。战斗或有火时保持原版。</YaOpt.Setting.Option.SkipMaintainPosture.Desc>
 	<YaOpt.Setting.Option.MaintainPostureAnyFaction>保持姿势跳过不限阵营</YaOpt.Setting.Option.MaintainPostureAnyFaction>
-	<YaOpt.Setting.Option.MaintainPostureAnyFaction.Desc>把“和平期跳过保持姿势 job”扩展到非玩家阵营（动物、访客、敌人）。五道判定完全相同：征召、精神崩溃、附近敌人、全图有火时都仍保留原版 job，只去掉阵营这一道。动物模组若依赖这个 1 tick job 做动画占位，请关闭此项。</YaOpt.Setting.Option.MaintainPostureAnyFaction.Desc>
+	<YaOpt.Setting.Option.MaintainPostureAnyFaction.Desc>把「和平期跳过保持姿势 job」扩展到所有阵营（动物、访客、敌人）。动物模组若依赖该 job 做动画，请关闭此项。</YaOpt.Setting.Option.MaintainPostureAnyFaction.Desc>
 	<YaOpt.Setting.Option.LyingPatherSkip>躺卧 pawn 跳过 PatherTick</YaOpt.Setting.Option.LyingPatherSkip>
-	<YaOpt.Setting.Option.LyingPatherSkip.Desc>躺下（床上或地上，含睡眠中的殖民者与动物）且未移动的 pawn 不再每 tick 跑 PatherTick。此时该方法只剩三项工作：自身格子的碰撞解卡、缓存下一格的碰撞标记、清空 lastBlocker。碰撞解卡只对敌对 pawn 或「要求占位」的 job 生效，阻止重叠由移动方负责，探针在 400 万次调用里命中率是 0.0%；缓存标记只在移动状态下被读取。移动、到达与寻路进度不受影响。</YaOpt.Setting.Option.LyingPatherSkip.Desc>
+	<YaOpt.Setting.Option.LyingPatherSkip.Desc>躺下且未移动的 pawn 不再每 tick 运行 PatherTick。移动、到达与寻路进度不受影响。</YaOpt.Setting.Option.LyingPatherSkip.Desc>
 	<YaOpt.Setting.Option.IdlePatherSkip>站立 idle pawn 跳过 PatherTick</YaOpt.Setting.Option.IdlePatherSkip>
-	<YaOpt.Setting.Option.IdlePatherSkip.Desc>站立、未移动、且手上没有路径的 pawn 不再每 tick 跑 PatherTick。此时该方法只剩自身格子的碰撞解卡，而解卡的第一步是「这个 pawn 是否参与 pawn 碰撞」这一判定；判定为假时整个方法等价于空操作（lastBlocker 清空由本项自己完成）。本项自己做这一判定，为假就跳过其余部分 —— 探针在每窗口约 12 万次判定里测得只有 1.3% 为真。与「躺卧跳过」不同，它从不放弃解卡：敌人一进入视野，判定当 tick 就变真，解卡照旧执行。移动、到达与寻路进度不受影响。</YaOpt.Setting.Option.IdlePatherSkip.Desc>
+	<YaOpt.Setting.Option.IdlePatherSkip.Desc>站立、未移动且没有路径的 pawn 不再每 tick 运行 PatherTick。与躺卧跳过不同，敌人进入视野时当 tick 仍会执行碰撞解卡。</YaOpt.Setting.Option.IdlePatherSkip.Desc>
 	<YaOpt.Setting.Option.BedRestStatCache>床铺休息效率缓存</YaOpt.Setting.Option.BedRestStatCache>
-	<YaOpt.Setting.Option.BedRestStatCache.Desc>睡眠 pawn 每 tick 都要查一次床铺的休息效率。原版虽然给了 15 tick 的缓存窗口，但每次调用仍要走 Find.TickManager 加一次字典查找。该值是床的 statBases 与品质系数的函数，床生成后就不再变化（原版只挂了 StatPart_Quality），所以改成每张床各自缓存约 4 秒，把这整条查找换成一次字段比较。</YaOpt.Setting.Option.BedRestStatCache.Desc>
+	<YaOpt.Setting.Option.BedRestStatCache.Desc>每张床缓存休息效率约 4 秒，把睡眠 pawn 每 tick 的床铺属性查找简化为一次字段比较。</YaOpt.Setting.Option.BedRestStatCache.Desc>
 	<YaOpt.Setting.Option.SleepHediffCache>睡眠 Hediff 扫描缓存</YaOpt.Setting.Option.SleepHediffCache>
-	<YaOpt.Setting.Option.SleepHediffCache.Desc>缓存睡眠 pawn 判断是否该醒来时用到的死眠与阻止睡眠 hediff 查找。hediff 集合变化（含严重度阶段变化）时立即失效，结果与原版一致。</YaOpt.Setting.Option.SleepHediffCache.Desc>
+	<YaOpt.Setting.Option.SleepHediffCache.Desc>缓存睡眠 pawn 判断是否醒来时用到的死眠与阻止睡眠 hediff 结果，hediff 集合变化时立即失效。</YaOpt.Setting.Option.SleepHediffCache.Desc>
 	<YaOpt.Setting.Option.MakeDriverFactory>Job Driver 工厂</YaOpt.Setting.Option.MakeDriverFactory>
-	<YaOpt.Setting.Option.MakeDriverFactory.Desc>job 创建 driver 时用编译好的无参构造替代反射 Activator.CreateInstance。创建出的 driver 与随后赋值的字段完全相同。</YaOpt.Setting.Option.MakeDriverFactory.Desc>
+	<YaOpt.Setting.Option.MakeDriverFactory.Desc>用编译好的无参构造替代反射 Activator.CreateInstance 创建 job driver，结果完全相同。</YaOpt.Setting.Option.MakeDriverFactory.Desc>
 	<YaOpt.Setting.Option.WorkSpeedStatCache>工作速度属性缓存</YaOpt.Setting.Option.WorkSpeedStatCache>
-	<YaOpt.Setting.Option.WorkSpeedStatCache.Desc>在 interval 工作动作里把工作速度类属性缓存 60 tick。覆盖整个 PawnWork 分类，以及所有以 WorkSpeedGlobal 为系数的属性，因此 mod 新增的工作速度也能纳入。这些属性只随技能、能力、特质、基因、装备、意识形态状态与地面光照变化，因此变化最多晚一秒生效。</YaOpt.Setting.Option.WorkSpeedStatCache.Desc>
+	<YaOpt.Setting.Option.WorkSpeedStatCache.Desc>在 interval 工作动作中把工作速度类属性缓存 60 tick，涵盖整个 PawnWork 分类及所有受 WorkSpeedGlobal 影响的属性。变化最多晚一秒生效。</YaOpt.Setting.Option.WorkSpeedStatCache.Desc>
 	<YaOpt.Setting.Tab.Main>全部</YaOpt.Setting.Tab.Main>
 	<YaOpt.Setting.Tab.Fps>FPS</YaOpt.Setting.Tab.Fps>
 	<YaOpt.Setting.Tab.Tps>TPS</YaOpt.Setting.Tab.Tps>
