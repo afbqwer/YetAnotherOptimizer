@@ -18,6 +18,8 @@
 		<DefineConstants Condition="'$(YaOptAiProbe)' == 'true'">$(DefineConstants);YAOPT_AI_PROBE</DefineConstants>
 		<!-- Precept tick probe (Helpers/PreceptTickProbe.cs). Diagnostic only. -->
 		<DefineConstants Condition="'$(YaOptPreceptProbe)' == 'true'">$(DefineConstants);YAOPT_PRECEPT_PROBE</DefineConstants>
+		<!-- TickList.Tick probe (Helpers/TickListProbe.cs). Diagnostic only. -->
+		<DefineConstants Condition="'$(YaOptTickListProbe)' == 'true'">$(DefineConstants);YAOPT_TICKLIST_PROBE</DefineConstants>
 		<!-- Assembly-CSharp is publicized so non-public vanilla members are reachable at compile
 		     time. Publicizing only rewrites the copy the compiler sees; at runtime the original
 		     assembly is loaded, so access checks still apply. IgnoresAccessChecksTo is the

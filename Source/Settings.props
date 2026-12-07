@@ -19,5 +19,11 @@
          normal builds. Enable per build with -p:YaOptPreceptProbe=true, or set it in the gitignored
          UserSettings.props. It must never be on for a shipped assembly. -->
     <YaOptPreceptProbe Condition="'$(YaOptPreceptProbe)' == ''">false</YaOptPreceptProbe>
+
+    <!-- TickList.Tick probe (Helpers/TickListProbe.cs): register / deregister / main loop phases,
+         then the Destroyed check, DoTick and loop control inside the loop. Off in normal builds.
+         Enable per build with -p:YaOptTickListProbe=true, or set it in the gitignored
+         UserSettings.props. It must never be on for a shipped assembly. -->
+    <YaOptTickListProbe Condition="'$(YaOptTickListProbe)' == ''">false</YaOptTickListProbe>
   </PropertyGroup>
 </Project>
