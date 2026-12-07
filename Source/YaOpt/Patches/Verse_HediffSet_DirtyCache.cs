@@ -55,7 +55,13 @@ namespace YaOpt.Patches
 				return;
 
 			if (settings?.OptMoveSpeedStatCache.Enabled == true)
+			{
 				MoveSpeedFastPath.Invalidate(pawn);
+
+				// The glow part's gate scans the hediff list for the shambler hediff and asks for the
+				// sight capacity, so a hediff change is what can flip it.
+				MoveSpeedGlowGate.Invalidate(pawn);
+			}
 
 			if (settings?.OptStatCache.Enabled == true)
 			{
