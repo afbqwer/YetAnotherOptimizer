@@ -95,8 +95,20 @@ namespace YaOpt.Helpers
 		/// <summary>The toil runs a tick action or a pre-tick action every tick: keep the delay tiny.</summary>
 		private const int ActiveK = 4;
 
-		/// <summary>Nothing happens between ticks, so a longer interval costs only latency.</summary>
-		private const int IdleK = 8;
+		/// <summary>
+		/// Nothing happens between ticks, so a longer interval costs only latency.
+		/// </summary>
+		/// <remarks>
+		/// Must divide 60. This schedule is a plain arithmetic progression per driver, while other
+		/// mods sample on a fixed phase, most notably Achtung's wrapper around conditions that call
+		/// <c>ForbidUtility.IsForbidden</c>, which only consults the real condition when
+		/// <c>Gen.IsHashIntervalTick(actor, 60)</c> holds. The two are both alive only where the
+		/// progressions intersect: an intersection exists iff the phases agree modulo
+		/// <c>gcd(K, 60)</c>, and once it exists its period is <c>lcm(K, 60)</c>. With 4 the period is
+		/// exactly 60; with 8 it doubles to 120 and the forbidden check degrades from one second to
+		/// two. Keeping <c>K</c> a divisor of 60 makes the alignment exact instead of accidental.
+		/// </remarks>
+		private const int IdleK = 6;
 
 		/// <summary>
 		/// Never evaluate: the lists are empty, so the walk cannot end the job and the call is pure

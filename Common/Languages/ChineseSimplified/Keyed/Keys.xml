@@ -348,7 +348,7 @@
 	<YaOpt.Setting.Option.MoodThoughtDedup>情绪想法更新去重</YaOpt.Setting.Option.MoodThoughtDedup>
 	<YaOpt.Setting.Option.MoodThoughtDedup.Desc>同一 tick 内若第一次重建已经得到新鲜数据，则跳过第二次 situational 想法重建。只移除重复的同 tick 计算，不改变结果。</YaOpt.Setting.Option.MoodThoughtDedup.Desc>
 	<YaOpt.Setting.Option.MoveSpeedStatCache>移动速度属性缓存</YaOpt.Setting.Option.MoveSpeedStatCache>
-	<YaOpt.Setting.Option.MoveSpeedStatCache.Desc>在移动调用点为移动速度属性缓存20帧。原版每走一格都会重新求值一次移动速度，而它极少变化。启用后同一数值最多沿用20帧（约三分之一秒）。亡灵被排除，因为其速度随可见时间曲线变化。刚发生的装备、健康或光照变化最多需20帧才会反映到移动速度上。</YaOpt.Setting.Option.MoveSpeedStatCache.Desc>
+	<YaOpt.Setting.Option.MoveSpeedStatCache.Desc>把移动速度拆成两部分：与位置无关的部分（特质、疾病、信条、基因、装备、健康容量）按 pawn 缓存 120 tick，逐格变化的部分（光照、天气、亡灵可见度曲线）每次调用都实时计算。原版每走一格都会完整重算一遍，而真正随格子变的只有光照。换装、疾病增删或阶段变化会立即让缓存失效；其余项目变化极少，最多滞后 2 秒。亡灵被排除。</YaOpt.Setting.Option.MoveSpeedStatCache.Desc>
 	<YaOpt.Setting.Option.PsychicEntropyCache>精神熵属性缓存</YaOpt.Setting.Option.PsychicEntropyCache>
 	<YaOpt.Setting.Option.PsychicEntropyCache.Desc>在 MaxEntropy 和 MaxPotentialEntropy 读取处缓存精神熵上限 60 tick（约 1 秒），避免精神熵 Gizmo 和施法路径重复进行完整属性计算。默认关闭，因为装备、基因或 Hediff 的变化最多可能需要 60 tick 才会反映。</YaOpt.Setting.Option.PsychicEntropyCache.Desc>
 	<YaOpt.Setting.Option.CelestialSunGlowCache>太阳光照缓存</YaOpt.Setting.Option.CelestialSunGlowCache>

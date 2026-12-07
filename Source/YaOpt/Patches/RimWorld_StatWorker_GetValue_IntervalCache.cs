@@ -21,7 +21,7 @@ namespace YaOpt.Patches
 	/// options can be toggled without a restart.
 	/// </para>
 	/// </remarks>
-	/// <seealso cref="YaOptSettings.OptMoveSpeedStatCache"/>
+	/// <seealso cref="RimWorld_StatWorker_GetValue_MoveSpeedFastPath"/>
 	/// <seealso cref="YaOptSettings.OptImmunityStatCache"/>
 	/// <seealso cref="YaOptSettings.OptLearningStatCache"/>
 	/// <seealso cref="YaOptSettings.OptMentalBreakThresholdStatCache"/>
@@ -31,12 +31,6 @@ namespace YaOpt.Patches
 	[HarmonyPatch(nameof(StatWorker.GetValue), typeof(Thing), typeof(bool), typeof(int))]
 	internal static class RimWorld_StatWorker_GetValue_IntervalCache
 	{
-		/// <summary>
-		/// Short enough that a mid-walk leg break (Moving capacity drop) shows up within a third of a
-		/// second. MoveSpeed is the only stat that uses this window.
-		/// </summary>
-		private const int MoveSpeedInterval = 20;
-
 		/// <summary>
 		/// One second window for the work-speed stats. They change only with skills, capacities,
 		/// traits, genes, gear, ideology state and ground glow, and every consumer of them is a
@@ -75,8 +69,7 @@ namespace YaOpt.Patches
 			if (settings == null)
 				return false;
 
-			return settings.OptMoveSpeedStatCache.Enabled ||
-				   settings.OptImmunityStatCache.Enabled ||
+			return settings.OptImmunityStatCache.Enabled ||
 				   settings.OptLearningStatCache.Enabled ||
 				   settings.OptMentalBreakThresholdStatCache.Enabled ||
 				   settings.OptWorkSpeedStatCache.Enabled;
@@ -118,20 +111,10 @@ namespace YaOpt.Patches
 			if (cacheStaleAfterTicks != -1 || !IsSpawnedPawn(thing))
 				return;
 
-			if (___stat == StatDefOf.MoveSpeed)
-			{
-				if (!settings.OptMoveSpeedStatCache.Enabled)
-					return;
-
-				// StatPart_RevenantSpeed derives its factor from TicksGame - lastBecameVisibleTick, so a
-				// cached value would lag the visibility curve.
-				var pawn = (Pawn)thing;
-				if (ModsConfig.AnomalyActive && pawn.kindDef == PawnKindDefOf.Revenant)
-					return;
-
-				cacheStaleAfterTicks = MoveSpeedInterval;
-				return;
-			}
+			// MoveSpeed is not handled here any more. Vanilla's temporary cache stores the finalized
+			// value, so any interval long enough to hit would also freeze StatPart_Glow; the stat is
+			// served by RimWorld_StatWorker_GetValue_MoveSpeedFastPath instead, which caches only the
+			// position-independent accumulator and re-runs the parts every call.
 
 			if (___stat == StatDefOf.ImmunityGainSpeed)
 			{

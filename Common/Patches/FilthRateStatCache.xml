@@ -2,7 +2,7 @@
 <Patch>
 	<!--
 		FilthRate is not cacheable in vanilla, so StatWorker never creates its temporary cache
-		dictionary and the 60-tick interval set by MultiTargets_FilthRate is silently ignored.
+		dictionary and the 180-tick interval set by MultiTargets_FilthRate is silently ignored.
 		Turn cacheability on so the interval takes effect. The xpath predicate keeps this
 		idempotent if another mod already added the element.
 	-->

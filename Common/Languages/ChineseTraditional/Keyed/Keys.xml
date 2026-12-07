@@ -348,7 +348,7 @@
 	<YaOpt.Setting.Option.MoodThoughtDedup>情緒想法更新去重</YaOpt.Setting.Option.MoodThoughtDedup>
 	<YaOpt.Setting.Option.MoodThoughtDedup.Desc>同一 tick 內若第一次重建已經取得新鮮資料，則跳過第二次 situational 想法重建。只移除重複的同 tick 計算，不改變結果。</YaOpt.Setting.Option.MoodThoughtDedup.Desc>
 	<YaOpt.Setting.Option.MoveSpeedStatCache>移動速度屬性快取</YaOpt.Setting.Option.MoveSpeedStatCache>
-	<YaOpt.Setting.Option.MoveSpeedStatCache.Desc>在移動呼叫點為移動速度屬性快取20 tick。原版每走一格都會重新求值一次移動速度，而它極少變化。啟用後同一數值最多沿用20 tick（約三分之一秒）。亡靈被排除，因為其速度隨可見時間曲線變化。剛發生的裝備、健康或光照變化最多需20 tick 才會反映到移動速度上。</YaOpt.Setting.Option.MoveSpeedStatCache.Desc>
+	<YaOpt.Setting.Option.MoveSpeedStatCache.Desc>把移動速度拆成兩部分：與位置無關的部分（特質、疾病、信條、基因、裝備、健康容量）按 pawn 快取 120 tick，逐格變化的部分（光照、天氣、亡靈可見度曲線）每次呼叫都即時計算。原版每走一格都會完整重算一遍，而真正隨格子變的只有光照。換裝、疾病增刪或階段變化會立即讓快取失效；其餘項目變化極少，最多滯後 2 秒。亡靈被排除。</YaOpt.Setting.Option.MoveSpeedStatCache.Desc>
 	<YaOpt.Setting.Option.PsychicEntropyCache>Entropy屬性快取</YaOpt.Setting.Option.PsychicEntropyCache>
 	<YaOpt.Setting.Option.PsychicEntropyCache.Desc>在 MaxEntropy 和 MaxPotentialEntropy 讀取處快取Entropy上限 60 tick（約 1 秒），避免Entropy Gizmo 和施法路徑重複進行完整屬性計算。預設關閉，因為裝備、基因或 Hediff 的變化最多可能需要 60 tick 才會反映。</YaOpt.Setting.Option.PsychicEntropyCache.Desc>
 	<YaOpt.Setting.Option.CelestialSunGlowCache>太陽光照快取</YaOpt.Setting.Option.CelestialSunGlowCache>
