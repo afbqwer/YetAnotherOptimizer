@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Patch>
+	<!--
+		None of these three stats is cacheable in vanilla, so StatWorker never creates its temporary
+		cache dictionary and the 120-tick interval set by RimWorld_StatWorker_GetValue_IntervalCache
+		is silently ignored. Turn cacheability on so the interval takes effect. The xpath predicate
+		keeps each operation idempotent if another mod already added the element.
+
+		MaxNutrition is read from Need_Food.MaxLevel, which vanilla already asks for with a 15-tick
+		interval and invalidates in SetInitialLevel; PainShockThreshold from Pawn_HealthTracker.
+		InPainShock; EnergyShieldEnergyMax from CompShield.CompTick, which clamps the shield energy
+		against it every tick.
+	-->
+	<Operation Class="YaOpt.Patches.Xml.PatchOperationSettingGate">
+		<setting>OptStatCache</setting>
+		<match Class="PatchOperationAdd">
+			<xpath>/Defs/StatDef[defName="MaxNutrition" and not(cacheable)]</xpath>
+			<value>
+				<cacheable>true</cacheable>
+			</value>
+		</match>
+	</Operation>
+	<Operation Class="YaOpt.Patches.Xml.PatchOperationSettingGate">
+		<setting>OptStatCache</setting>
+		<match Class="PatchOperationAdd">
+			<xpath>/Defs/StatDef[defName="PainShockThreshold" and not(cacheable)]</xpath>
+			<value>
+				<cacheable>true</cacheable>
+			</value>
+		</match>
+	</Operation>
+	<Operation Class="YaOpt.Patches.Xml.PatchOperationSettingGate">
+		<setting>OptStatCache</setting>
+		<match Class="PatchOperationAdd">
+			<xpath>/Defs/StatDef[defName="EnergyShieldEnergyMax" and not(cacheable)]</xpath>
+			<value>
+				<cacheable>true</cacheable>
+			</value>
+		</match>
+	</Operation>
+</Patch>

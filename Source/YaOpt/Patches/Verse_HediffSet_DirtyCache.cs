@@ -1,4 +1,5 @@
 using HarmonyLib;
+using RimWorld;
 using Verse;
 using YaOpt.Helpers;
 using YaOpt.Prepatch;
@@ -6,8 +7,8 @@ using YaOpt.Prepatch;
 namespace YaOpt.Patches
 {
 	/// <summary>
-	/// Drops the cached sleep-related hediff answers and the cached move-speed accumulator after any
-	/// hediff change.
+	/// Drops the cached sleep-related hediff answers, the cached move-speed accumulator and the two
+	/// cached pawn stats after any hediff change.
 	/// </summary>
 	/// <remarks>
 	/// <para>
@@ -21,9 +22,16 @@ namespace YaOpt.Patches
 	/// injury crosses an integer boundary, so ordinary bleed-out drift inside one stage does not
 	/// invalidate anything - the accumulator's own interval covers that instead.
 	/// </para>
+	/// <para>
+	/// <c>PainShockThreshold</c> and <c>MaxNutrition</c> are served from <c>StatWorker</c>'s temporary
+	/// cache, which nothing invalidates by itself. A hediff stage is what moves both behind the
+	/// player's back - pain-shock offsets and body-size growth - so they are dropped here rather than
+	/// waiting out the interval.
+	/// </para>
 	/// </remarks>
 	/// <seealso cref="YaOptSettings.OptSleepHediffCache"/>
 	/// <seealso cref="YaOptSettings.OptMoveSpeedStatCache"/>
+	/// <seealso cref="YaOptSettings.OptStatCache"/>
 	/// <seealso cref="SleepWakeCache"/>
 	/// <seealso cref="MoveSpeedFastPath"/>
 	[HarmonyPatch(typeof(HediffSet), nameof(HediffSet.DirtyCache))]
@@ -33,7 +41,7 @@ namespace YaOpt.Patches
 		{
 			var settings = YaOptGlobal.Settings;
 			return PrepatcherState.SleepWakeActive ||
-				(settings != null && settings.OptMoveSpeedStatCache.Enabled);
+				(settings != null && (settings.OptMoveSpeedStatCache.Enabled || settings.OptStatCache.Enabled));
 		}
 
 		static void Postfix(HediffSet __instance)
@@ -41,8 +49,19 @@ namespace YaOpt.Patches
 			if (PrepatcherState.SleepWakeActive)
 				SleepWakeCache.Invalidate(__instance);
 
-			if (YaOptGlobal.Settings?.OptMoveSpeedStatCache.Enabled == true)
-				MoveSpeedFastPath.Invalidate(__instance.pawn);
+			var settings = YaOptGlobal.Settings;
+			var pawn = __instance.pawn;
+			if (pawn == null)
+				return;
+
+			if (settings?.OptMoveSpeedStatCache.Enabled == true)
+				MoveSpeedFastPath.Invalidate(pawn);
+
+			if (settings?.OptStatCache.Enabled == true)
+			{
+				StatDefOf.PainShockThreshold.Worker.ClearCacheForThing(pawn);
+				StatDefOf.MaxNutrition.Worker.ClearCacheForThing(pawn);
+			}
 		}
 	}
 }

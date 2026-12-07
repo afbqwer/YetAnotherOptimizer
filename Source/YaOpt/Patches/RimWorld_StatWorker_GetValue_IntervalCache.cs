@@ -63,6 +63,19 @@ namespace YaOpt.Patches
 		/// </summary>
 		private const int VanillaMentalBreakInterval = 5;
 
+		/// <summary>
+		/// MaxNutrition, PainShockThreshold and EnergyShieldEnergyMax. None of them is cacheable in
+		/// vanilla; the matching XML patch turns that on, and without it these intervals are ignored.
+		/// </summary>
+		/// <remarks>
+		/// All three are read on a schedule a player can only perceive through a bar or a downed
+		/// state, and all three move only with race, genes, traits, hediffs, or the apparel carrying
+		/// them. Two seconds is well under the time any of those takes to matter: a growing animal's
+		/// stomach bar, a gene that renegotiates the pain-shock threshold, or a shield belt whose
+		/// energy is clamped against its maximum on every comp tick.
+		/// </remarks>
+		private const int PawnStatInterval = 120;
+
 		static bool Prepare()
 		{
 			var settings = YaOptGlobal.Settings;
@@ -72,7 +85,8 @@ namespace YaOpt.Patches
 			return settings.OptImmunityStatCache.Enabled ||
 				   settings.OptLearningStatCache.Enabled ||
 				   settings.OptMentalBreakThresholdStatCache.Enabled ||
-				   settings.OptWorkSpeedStatCache.Enabled;
+				   settings.OptWorkSpeedStatCache.Enabled ||
+				   settings.OptStatCache.Enabled;
 		}
 
 		/// <remarks>
@@ -107,9 +121,41 @@ namespace YaOpt.Patches
 				return;
 			}
 
+			// MaxNutrition is asked for with an explicit interval by both of its callers (15 from
+			// Need_Food.MaxLevel, 0 from Pawn_NeedsTracker.SetInitialLevels), so it has to be caught
+			// before the "caller passed none" test below. The need clears its own entry in
+			// SetInitialLevel, which is the only point where the value can jump.
+			if (___stat == StatDefOf.MaxNutrition)
+			{
+				if (!settings.OptStatCache.Enabled || !IsSpawnedPawn(thing))
+					return;
+
+				cacheStaleAfterTicks = PawnStatInterval;
+				return;
+			}
+
+			// EnergyShieldEnergyMax is asked for by the apparel that carries the shield, not by a
+			// pawn, so it cannot use the spawned-pawn gate. CompShield.CompTick clamps the shield
+			// energy against it every tick, and the value only moves with the item's quality.
+			if (___stat == StatDefOf.EnergyShieldEnergyMax)
+			{
+				if (!settings.OptStatCache.Enabled || thing == null)
+					return;
+
+				cacheStaleAfterTicks = PawnStatInterval;
+				return;
+			}
+
 			// Every other case only fills in an interval the caller left unset.
 			if (cacheStaleAfterTicks != -1 || !IsSpawnedPawn(thing))
 				return;
+
+			if (___stat == StatDefOf.PainShockThreshold)
+			{
+				if (settings.OptStatCache.Enabled)
+					cacheStaleAfterTicks = PawnStatInterval;
+				return;
+			}
 
 			// MoveSpeed is not handled here any more. Vanilla's temporary cache stores the finalized
 			// value, so any interval long enough to hit would also freeze StatPart_Glow; the stat is
