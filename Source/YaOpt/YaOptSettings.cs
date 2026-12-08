@@ -1087,6 +1087,55 @@ namespace YaOpt
 		};
 
 		/// <summary>
+		/// Remembers how many body parts a pawn is missing, so the two hottest body-part queries stop
+		/// scanning the hediff list per part.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// <c>GetNotMissingParts</c> walks all 64 body parts and <c>PartIsMissing</c> scans the whole
+		/// hediff list for each of them. With no missing part both answers are decided by a count that
+		/// only changes when the hediff list does, and that count is dropped from
+		/// <c>HediffSet.DirtyCache</c> exactly like the vanilla caches.
+		/// </para>
+		/// <para>
+		/// The unfiltered result becomes <c>BodyDef.AllParts</c> itself instead of an iterator, so a mod
+		/// that mutated the sequence would now touch the shared list. Nothing in vanilla does.
+		/// </para>
+		/// </remarks>
+		/// <seealso cref="Patches.Verse_HediffSet_GetNotMissingParts"/>
+		/// <seealso cref="Patches.Verse_HediffSet_PartIsMissing"/>
+		/// <seealso cref="Patches.Verse_HediffSet_DirtyCache"/>
+		/// <seealso cref="Helpers.MissingPartsIndex"/>
+		public OptimizationOption OptMissingPartsIndex { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.MissingPartsIndex",
+			Desc = "YaOpt.Setting.Option.MissingPartsIndex.Desc",
+			Category = OptimizationCategory.Tps,
+			SubCategory = "Combat",
+			RequiresRestart = true
+		};
+
+		/// <summary>
+		/// Skips the terror-source stat lookup for observed things that can only answer zero.
+		/// </summary>
+		/// <remarks>
+		/// Vanilla's stat has two def-restricted parts and a zero base, so only sculptures, gibbet
+		/// cages and skullspikes can be positive. Everything else is answered from a def whitelist
+		/// built at load, so the value and the resulting thought are unchanged. Pawns keep their own
+		/// answer on a 600-tick timer, four times the interval at which their mood thoughts are
+		/// revisited, and minified things always take the vanilla path.
+		/// </remarks>
+		/// <seealso cref="Patches.RimWorld_TerrorUtility_TryCreateTerrorThought"/>
+		/// <seealso cref="Helpers.TerrorSourcePrefilter"/>
+		public OptimizationOption OptTerrorSourcePrefilter { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.TerrorSourcePrefilter",
+			Desc = "YaOpt.Setting.Option.TerrorSourcePrefilter.Desc",
+			Category = OptimizationCategory.Tps,
+			SubCategory = "Gameplay"
+		};
+
+		/// <summary>
 		/// Replaces the reflective <c>Activator.CreateInstance</c> in <see cref="Verse.AI.Job.MakeDriver"/>
 		/// with a compiled parameterless constructor.
 		/// </summary>
@@ -3431,6 +3480,26 @@ namespace YaOpt
 		{
 			Name = "YaOpt.Setting.Option.PathGridOutputUninit",
 			Desc = "YaOpt.Setting.Option.PathGridOutputUninit.Desc",
+			Category = OptimizationCategory.Tps,
+			SubCategory = "Pathfinding"
+		};
+
+		/// <summary>
+		/// Sizes the path-grid job in chunks per worker thread instead of chunks per thread index, so
+		/// the worker that finishes first does not have to run a second chunk on its own.
+		/// </summary>
+		/// <remarks>
+		/// <c>UnityData.GetIdealBatchCount</c> divides by <c>ThreadIndexCount + 1</c> while the pool
+		/// starts <c>ProcessorCount - 1</c> workers, so a grid pass takes about two chunk times. The
+		/// replacement divides by four chunks per worker, matching the runtime's own
+		/// <c>IdealBatchCount</c>. Only the <c>ScheduleGridJob</c> call site is rewritten; render
+		/// preparation has the opposite requirement and keeps its own value.
+		/// </remarks>
+		/// <seealso cref="Patches.Verse_PathFinder_ScheduleGridJob"/>
+		public OptimizationOption OptPathGridBatch { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.PathGridBatch",
+			Desc = "YaOpt.Setting.Option.PathGridBatch.Desc",
 			Category = OptimizationCategory.Tps,
 			SubCategory = "Pathfinding"
 		};

@@ -58,6 +58,8 @@ namespace YaOpt.Helpers
 			CheckEnemyPresenceShortCircuit();
 			CheckSkipMaintainPosture();
 			CheckSleepHediffCache();
+			CheckTerrorSourcePrefilter();
+			CheckMissingPartsIndex();
 			CheckMakeDriverFactory();
 			CheckWorkSpeedStatCache();
 			CheckRegionQueryFast();
@@ -451,6 +453,48 @@ namespace YaOpt.Helpers
 			Check(nameof(YaOptSettings.OptSleepHediffCache), includeAll: true,
 				AccessTools.Method(typeof(HediffSet), nameof(HediffSet.HasHediffBlocksSleeping)),
 				AccessTools.PropertyGetter(typeof(Pawn), nameof(Pawn.Deathresting)));
+		}
+
+		/// <summary>
+		/// The terror prefix returns false at <see cref="Priority.Low"/> for things that cannot have a
+		/// positive terror source, which skips the original body and every foreign transpiler or later
+		/// prefix on <c>TerrorUtility.TryCreateTerrorThought</c>. A mod that supplies the value from
+		/// somewhere other than the stat's def lists would be silently skipped.
+		/// </summary>
+		private static void CheckTerrorSourcePrefilter()
+		{
+			var reasons = new List<string>();
+			var target = AccessTools.Method(typeof(TerrorUtility), nameof(TerrorUtility.TryCreateTerrorThought));
+			if (target == null)
+				reasons.Add("目标方法缺失：" + nameof(YaOptSettings.OptTerrorSourcePrefilter));
+			else
+				PatchConflictGuard.CollectForeignSkippedByPrefix(target, Priority.Low, reasons);
+
+			if (reasons.Count > 0)
+				CompatibilityDefines.PatchConflict(nameof(YaOptSettings.OptTerrorSourcePrefilter), reasons);
+		}
+
+		/// <summary>
+		/// Both body-part prefixes return false at <see cref="Priority.Low"/> once no part is missing,
+		/// which skips the original scan and every foreign transpiler or later prefix on those methods.
+		/// </summary>
+		private static void CheckMissingPartsIndex()
+		{
+			var reasons = new List<string>();
+			var getNotMissingParts = AccessTools.Method(typeof(HediffSet),
+				nameof(HediffSet.GetNotMissingParts));
+			var partIsMissing = AccessTools.Method(typeof(HediffSet), nameof(HediffSet.PartIsMissing));
+			if (getNotMissingParts == null)
+				reasons.Add("目标方法缺失：" + nameof(YaOptSettings.OptMissingPartsIndex));
+			else
+				PatchConflictGuard.CollectForeignSkippedByPrefix(getNotMissingParts, Priority.Low, reasons);
+			if (partIsMissing == null)
+				reasons.Add("目标方法缺失：" + nameof(YaOptSettings.OptMissingPartsIndex));
+			else
+				PatchConflictGuard.CollectForeignSkippedByPrefix(partIsMissing, Priority.Low, reasons);
+
+			if (reasons.Count > 0)
+				CompatibilityDefines.PatchConflict(nameof(YaOptSettings.OptMissingPartsIndex), reasons);
 		}
 
 		/// <summary>

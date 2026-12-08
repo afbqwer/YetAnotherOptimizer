@@ -30,9 +30,11 @@ namespace YaOpt.Patches
 	/// </para>
 	/// </remarks>
 	/// <seealso cref="YaOptSettings.OptSleepHediffCache"/>
+	/// <seealso cref="YaOptSettings.OptMissingPartsIndex"/>
 	/// <seealso cref="YaOptSettings.OptMoveSpeedStatCache"/>
 	/// <seealso cref="YaOptSettings.OptStatCache"/>
 	/// <seealso cref="SleepWakeCache"/>
+	/// <seealso cref="MissingPartsIndex"/>
 	/// <seealso cref="MoveSpeedFastPath"/>
 	[HarmonyPatch(typeof(HediffSet), nameof(HediffSet.DirtyCache))]
 	internal static class Verse_HediffSet_DirtyCache
@@ -40,7 +42,7 @@ namespace YaOpt.Patches
 		static bool Prepare()
 		{
 			var settings = YaOptGlobal.Settings;
-			return PrepatcherState.SleepWakeActive ||
+			return PrepatcherState.SleepWakeActive || PrepatcherState.MissingPartsActive ||
 				(settings != null && (settings.OptMoveSpeedStatCache.Enabled || settings.OptStatCache.Enabled));
 		}
 
@@ -48,6 +50,13 @@ namespace YaOpt.Patches
 		{
 			if (PrepatcherState.SleepWakeActive)
 				SleepWakeCache.Invalidate(__instance);
+
+			// A hediff swap that keeps the list length unchanged is invisible to the stamp, and a
+			// missing part can move between parts with the same count. Invalidate unconditionally
+			// instead, before the pawn guard below: a hediff set without a pawn still answers
+			// PartIsMissing.
+			if (PrepatcherState.MissingPartsActive)
+				MissingPartsIndex.Invalidate(__instance);
 
 			var settings = YaOptGlobal.Settings;
 			var pawn = __instance.pawn;

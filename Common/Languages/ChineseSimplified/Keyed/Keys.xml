@@ -466,6 +466,8 @@
 	<YaOpt.Setting.Option.PathGatherFast.Desc>用逐格标记数组去重，而不是把每个格子哈希进集合。增量处理结果不变。</YaOpt.Setting.Option.PathGatherFast.Desc>
 	<YaOpt.Setting.Option.PathGridOutputUninit>网格缓冲区免清零</YaOpt.Setting.Option.PathGridOutputUninit>
 	<YaOpt.Setting.Option.PathGridOutputUninit.Desc>分配寻路网格缓冲区时不做整图清零；网格任务会写满每个格子，数值不变。每个新网格键省一次整图清零（350x350 地图约 0.5 MB）。</YaOpt.Setting.Option.PathGridOutputUninit.Desc>
+	<YaOpt.Setting.Option.PathGridBatch>按工作线程切分网格任务</YaOpt.Setting.Option.PathGridBatch>
+	<YaOpt.Setting.Option.PathGridBatch.Desc>把寻路网格任务切成"每个工作线程四块"，而不是"每个线程索引一块"。线程池的实际 worker 比线程索引少两个，原版会让一个 worker 单独跑第二块，一次全图网格要花近两倍时间。网格数值不变。</YaOpt.Setting.Option.PathGridBatch.Desc>
 	<YaOpt.Setting.Option.PathDoorsJobFast>门覆盖层快速调度</YaOpt.Setting.Option.PathDoorsJobFast>
 	<YaOpt.Setting.Option.PathDoorsJobFast.Desc>把门/pawn 覆盖层作为单个值类型任务调度（异步与同步路径），取代托管包装加一个释放任务。代价与阻挡结果不变。</YaOpt.Setting.Option.PathDoorsJobFast.Desc>
 	<YaOpt.Profiler.ExportButton>导出火焰图</YaOpt.Profiler.ExportButton>
@@ -490,6 +492,10 @@
 	<YaOpt.Setting.Option.BedRestStatCache.Desc>每张床缓存休息效率约 4 秒，把睡眠 pawn 每 tick 的床铺属性查找简化为一次字段比较。</YaOpt.Setting.Option.BedRestStatCache.Desc>
 	<YaOpt.Setting.Option.SleepHediffCache>睡眠 Hediff 扫描缓存</YaOpt.Setting.Option.SleepHediffCache>
 	<YaOpt.Setting.Option.SleepHediffCache.Desc>缓存睡眠 pawn 判断是否醒来时用到的死眠与阻止睡眠 hediff 结果，hediff 集合变化时立即失效。</YaOpt.Setting.Option.SleepHediffCache.Desc>
+	<YaOpt.Setting.Option.MissingPartsIndex>缺肢计数索引</YaOpt.Setting.Option.MissingPartsIndex>
+	<YaOpt.Setting.Option.MissingPartsIndex.Desc>每次 hediff 变化只数一次缺肢数，不再为 64 个部位逐个扫描 hediff 列表。近战动词表与所有部位查询都不再重复遍历部位。结果不变。</YaOpt.Setting.Option.MissingPartsIndex.Desc>
+	<YaOpt.Setting.Option.TerrorSourcePrefilter>恐惧源预筛</YaOpt.Setting.Option.TerrorSourcePrefilter>
+	<YaOpt.Setting.Option.TerrorSourcePrefilter.Desc>对定义上不可能为正的观察对象跳过恐惧源属性查询；pawn 的结果缓存 600 tick，是心智想法刷新间隔的四倍。包装物品始终走原版。</YaOpt.Setting.Option.TerrorSourcePrefilter.Desc>
 	<YaOpt.Setting.Option.MakeDriverFactory>Job Driver 工厂</YaOpt.Setting.Option.MakeDriverFactory>
 	<YaOpt.Setting.Option.MakeDriverFactory.Desc>用编译好的无参构造替代反射 Activator.CreateInstance 创建 job driver，结果完全相同。</YaOpt.Setting.Option.MakeDriverFactory.Desc>
 	<YaOpt.Setting.Option.WorkSpeedStatCache>工作速度属性缓存</YaOpt.Setting.Option.WorkSpeedStatCache>

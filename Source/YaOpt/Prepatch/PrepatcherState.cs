@@ -210,6 +210,13 @@ namespace YaOpt.Prepatch
 		internal static bool SleepWakeActive;
 
 		/// <summary>
+		/// True when the per-hediff-set missing-part index field is injected and the option is enabled.
+		/// The body-part patches check this in <c>Prepare</c>, because calling an uninjected
+		/// <c>extern</c> accessor would throw.
+		/// </summary>
+		internal static bool MissingPartsActive;
+
+		/// <summary>
 		/// True when the per-driver condition cadence field is injected and the option is enabled. The
 		/// cadence patches check this in <c>Prepare</c>, because calling an uninjected <c>extern</c>
 		/// accessor would throw.
@@ -264,6 +271,8 @@ namespace YaOpt.Prepatch
 		private static bool _warnedToilGuardInactive;
 
 		private static bool _warnedSleepWakeInactive;
+
+		private static bool _warnedMissingPartsInactive;
 
 		private static bool _warnedDriverConditionCadenceInactive;
 		private static bool _loggedDriverConditionCadence;
@@ -410,6 +419,7 @@ namespace YaOpt.Prepatch
 				ShamblerActive = false;
 				ToilGuardActive = false;
 				SleepWakeActive = false;
+				MissingPartsActive = false;
 				DriverConditionCadenceActive = false;
 				BedRestStatActive = false;
 				PreparedMaterialActive = false;
@@ -550,6 +560,15 @@ namespace YaOpt.Prepatch
 			{
 				_warnedSleepWakeInactive = true;
 				YaOptMod.Warning("The sleep hediff cache is enabled but stayed inactive: its per-hediff-set field was not injected.");
+			}
+
+			MissingPartsActive = settings.OptMissingPartsIndex.Enabled &&
+				HasInjectedAccessorField(nameof(PrepatcherFields.MissingPartState), typeof(HediffSet)) &&
+				HasInjectedField(typeof(HediffSet), typeof(MissingPartsIndex.State));
+			if (settings.OptMissingPartsIndex.Enabled && !MissingPartsActive && !_warnedMissingPartsInactive)
+			{
+				_warnedMissingPartsInactive = true;
+				YaOptMod.Warning("The missing-part index is enabled but stayed inactive: its per-hediff-set field was not injected.");
 			}
 
 			DriverConditionCadenceActive = settings.OptDriverConditionCadence.Enabled &&

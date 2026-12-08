@@ -29,6 +29,10 @@ namespace YaOpt.Helpers.Pathfinding
 			{
 				AccessTools.Method(typeof(PathFinder), nameof(PathFinder.GetOrCreateGridJobOutput))
 			});
+			changed |= Check(nameof(YaOptSettings.OptPathGridBatch), new MethodBase[]
+			{
+				AccessTools.Method(typeof(PathFinder), nameof(PathFinder.ScheduleGridJob))
+			});
 			changed |= Check(nameof(YaOptSettings.OptPathDoorsJobFast), new MethodBase[]
 			{
 				AccessTools.Method(typeof(PathFinder), nameof(PathFinder.ScheduleBatchedPathJobs)),

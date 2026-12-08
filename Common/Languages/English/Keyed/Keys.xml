@@ -466,6 +466,8 @@
 	<YaOpt.Setting.Option.PathGatherFast.Desc>Deduplicates expanded cell deltas with a per-cell stamp array instead of hashing every cell into a set. Delta results are unchanged.</YaOpt.Setting.Option.PathGatherFast.Desc>
 	<YaOpt.Setting.Option.PathGridOutputUninit>Uninitialized Grid Buffer</YaOpt.Setting.Option.PathGridOutputUninit>
 	<YaOpt.Setting.Option.PathGridOutputUninit.Desc>Allocates a path-grid buffer without zero-filling it; the grid job writes every cell, so values are unchanged. Saves a whole-map clear (~0.5 MB on a 350x350 map) for each new grid key.</YaOpt.Setting.Option.PathGridOutputUninit.Desc>
+	<YaOpt.Setting.Option.PathGridBatch>Worker-Sized Grid Chunks</YaOpt.Setting.Option.PathGridBatch>
+	<YaOpt.Setting.Option.PathGridBatch.Desc>Splits the path-grid job into four chunks per worker thread instead of one chunk per thread index. The pool starts two fewer workers than thread indices, so vanilla leaves one worker to run a second chunk alone and a grid pass takes about twice as long. Grid values are unchanged.</YaOpt.Setting.Option.PathGridBatch.Desc>
 	<YaOpt.Setting.Option.PathDoorsJobFast>Fast Door Overlay Job</YaOpt.Setting.Option.PathDoorsJobFast>
 	<YaOpt.Setting.Option.PathDoorsJobFast.Desc>Schedules the door/pawn overlay as one by-value job instead of a managed wrapper plus a dispose job, on both the batched and synchronous paths. Costs and blocking are unchanged.</YaOpt.Setting.Option.PathDoorsJobFast.Desc>
 	<YaOpt.Profiler.ExportButton>Export flame</YaOpt.Profiler.ExportButton>
@@ -490,6 +492,10 @@
 	<YaOpt.Setting.Option.BedRestStatCache.Desc>Caches each bed's rest effectiveness for about four seconds, reducing a sleeping pawn's per-tick lookup to one field comparison.</YaOpt.Setting.Option.BedRestStatCache.Desc>
 	<YaOpt.Setting.Option.SleepHediffCache>Sleep Hediff Scan Cache</YaOpt.Setting.Option.SleepHediffCache>
 	<YaOpt.Setting.Option.SleepHediffCache.Desc>Caches the deathrest and sleep-blocking hediff lookups used when a sleeping pawn checks whether to wake up. Dropped whenever the hediff set changes.</YaOpt.Setting.Option.SleepHediffCache.Desc>
+	<YaOpt.Setting.Option.MissingPartsIndex>Missing-Part Index</YaOpt.Setting.Option.MissingPartsIndex>
+	<YaOpt.Setting.Option.MissingPartsIndex.Desc>Counts missing body parts once per hediff change instead of scanning the hediff list for each of the 64 body parts. The melee verb list and every body-part query stop re-walking the parts. Values are unchanged.</YaOpt.Setting.Option.MissingPartsIndex.Desc>
+	<YaOpt.Setting.Option.TerrorSourcePrefilter>Terror Source Prefilter</YaOpt.Setting.Option.TerrorSourcePrefilter>
+	<YaOpt.Setting.Option.TerrorSourcePrefilter.Desc>Skips the terror-source stat lookup for observed things whose def can only answer zero, and reuses each pawn's answer for 600 ticks, four times the rate at which its mood thoughts are revisited. Minified things keep the vanilla path.</YaOpt.Setting.Option.TerrorSourcePrefilter.Desc>
 	<YaOpt.Setting.Option.MakeDriverFactory>Job Driver Factory</YaOpt.Setting.Option.MakeDriverFactory>
 	<YaOpt.Setting.Option.MakeDriverFactory.Desc>Uses a compiled parameterless constructor instead of reflective Activator.CreateInstance when a job creates its driver. The result is identical.</YaOpt.Setting.Option.MakeDriverFactory.Desc>
 	<YaOpt.Setting.Option.WorkSpeedStatCache>Work Speed Stat Cache</YaOpt.Setting.Option.WorkSpeedStatCache>

@@ -48,6 +48,14 @@ namespace YaOpt.Prepatch
 		public static extern ref SleepWakeCache.State SleepWakeState(this HediffSet target);
 
 		/// <summary>
+		/// Cached missing-part count and the hediff count it was derived from. A zero stamp is correct
+		/// for a hediff set that has no hediffs yet, so no initializer is needed. See
+		/// <see cref="MissingPartsIndex"/>.
+		/// </summary>
+		[PrepatcherField]
+		public static extern ref MissingPartsIndex.State MissingPartState(this HediffSet target);
+
+		/// <summary>
 		/// Per-driver bookkeeping for <see cref="ToilRecursionGuard"/>. All fields are counters for
 		/// the current tick, so a zero default is correct and no initializer is needed.
 		/// </summary>
