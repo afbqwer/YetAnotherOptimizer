@@ -24,7 +24,7 @@ namespace YaOpt.Patches
 	/// MoveSpeed is intercepted; every other stat with a glow part keeps the vanilla gate.
 	/// </para>
 	/// <para>
-	/// The prefix writes <c>__store</c> when it deliberately misses, and the postfix records what vanilla
+	/// The prefix writes <c>__state</c> when it deliberately misses, and the postfix records what vanilla
 	/// returned. Recording in the prefix instead would refresh the expiry on every hit and turn the
 	/// cache into a permanent answer.
 	/// </para>
@@ -40,9 +40,9 @@ namespace YaOpt.Patches
 			return settings != null && settings.OptMoveSpeedStatCache.Enabled;
 		}
 
-		static bool Prefix(StatPart_Glow __instance, Thing t, ref bool __result, out bool __store)
+		static bool Prefix(StatPart_Glow __instance, Thing t, ref bool __result, out bool __state)
 		{
-			__store = false;
+			__state = false;
 
 			if (!(t is Pawn pawn) || !pawn.Spawned)
 				return true;
@@ -57,13 +57,13 @@ namespace YaOpt.Patches
 			if (MoveSpeedGlowGate.TryGet(pawn, out __result))
 				return false;
 
-			__store = true;
+			__state = true;
 			return true;
 		}
 
-		static void Postfix(Thing t, bool __result, bool __store)
+		static void Postfix(Thing t, bool __result, bool __state)
 		{
-			if (__store && t is Pawn pawn)
+			if (__state && t is Pawn pawn)
 				MoveSpeedGlowGate.Store(pawn, __result);
 		}
 	}
