@@ -492,18 +492,40 @@ namespace YaOpt.Helpers
 		/// <summary>
 		/// The region fast path is a load-time body replacement: foreign prefixes and postfixes still
 		/// run around the replacement, but a transpiler written against the vanilla body no longer
-		/// matches it. <c>RegionAt</c> also stops calling <c>GetValidRegionAt</c> on the fast path, so
-		/// any foreign patch on that method can be bypassed.
+		/// matches it. The same applies to the dirty and rebuild bodies, which only received an
+		/// additive call before their existing instructions. <c>GetValidRegionAt</c> is stricter: the
+		/// room entry points return before it on the fast path, so any foreign patch on it — not just a
+		/// transpiler — is bypassed for those calls.
 		/// </summary>
 		private static void CheckRegionQueryFast()
 		{
 			var reasons = new List<string>();
-			var regionAt = AccessTools.Method(typeof(RegionAndRoomQuery),
-				nameof(RegionAndRoomQuery.RegionAt));
-			if (regionAt == null)
-				reasons.Add("目标方法缺失：" + nameof(YaOptSettings.OptRegionQueryFast));
-			else
-				PatchConflictGuard.CollectForeignTranspilers(regionAt, reasons);
+			var transpiled = new[]
+			{
+				AccessTools.Method(typeof(RegionAndRoomQuery), nameof(RegionAndRoomQuery.RegionAt)),
+				AccessTools.Method(typeof(RegionAndRoomQuery), "RoomAt",
+					new[] { typeof(IntVec3), typeof(Map), typeof(RegionType) }),
+				AccessTools.Method(typeof(RegionAndRoomQuery), "GetRoom",
+					new[] { typeof(Thing), typeof(RegionType) }),
+				AccessTools.Method(typeof(RegionAndRoomUpdater),
+					nameof(RegionAndRoomUpdater.TryRebuildDirtyRegionsAndRooms)),
+				AccessTools.Method(typeof(RegionDirtyer), "SetRegionDirty", new[]
+				{
+					typeof(Region), typeof(bool)
+				}),
+				AccessTools.Method(typeof(RegionDirtyer), "Notify_WalkabilityChanged", new[]
+				{
+					typeof(IntVec3), typeof(bool)
+				}),
+				AccessTools.Method(typeof(RegionDirtyer), "SetAllDirty"),
+			};
+			foreach (var target in transpiled)
+			{
+				if (target == null)
+					reasons.Add("目标方法缺失：" + nameof(YaOptSettings.OptRegionQueryFast));
+				else
+					PatchConflictGuard.CollectForeignTranspilers(target, reasons);
+			}
 
 			if (reasons.Count > 0)
 				CompatibilityDefines.PatchConflict(nameof(YaOptSettings.OptRegionQueryFast), reasons);

@@ -229,24 +229,83 @@ namespace YaOpt.Prepatch
 		}
 
 		/// <summary>
-		/// Replaces both region lookup bodies with the direct grid read. A load-time replacement is
+		/// Installs the maintained clean hint for the region grid: every entry point that can dirty the
+		/// grid clears it, and every exit of the rebuild sweep recomputes it from the state vanilla
+		/// reads. The hint turns the per-lookup rebuild probe into one field read.
+		/// </summary>
+		/// <remarks>
+		/// Kept separate from <see cref="PatchRegionQuery"/> so a failure here cannot take the body
+		/// replacements down with it. A missing hint is inert: the field keeps its default "dirty"
+		/// value, so the fast path stays closed and every lookup takes the vanilla probe.
+		/// </remarks>
+		[FreePatch]
+		private static void PatchRegionCleanHint(ModuleDefinition module)
+		{
+			var dirtyer = module.GetType("Verse", "RegionDirtyer") ??
+						  throw new MissingTypeException("Verse.RegionDirtyer");
+			var updater = module.GetType("Verse", "RegionAndRoomUpdater") ??
+						  throw new MissingTypeException("Verse.RegionAndRoomUpdater");
+
+			// Resolve the complete target set before touching any body.
+			var setRegionDirty = FindInstanceMethod(dirtyer, "SetRegionDirty",
+				"Verse.Region", "System.Boolean");
+			var walkability = FindInstanceMethod(dirtyer, "Notify_WalkabilityChanged",
+				"Verse.IntVec3", "System.Boolean");
+			var setAllDirty = FindInstanceMethod(dirtyer, "SetAllDirty");
+			var rebuild = FindInstanceMethod(updater, "TryRebuildDirtyRegionsAndRooms");
+			if (!HasReturn(rebuild))
+				throw new MissingMethodException(updater.FullName, "TryRebuildDirtyRegionsAndRooms");
+
+			var markDirty = Import(module, typeof(RegionQueryFast), nameof(RegionQueryFast.MarkDirty),
+				typeof(RegionDirtyer));
+			var markClean = Import(module, typeof(RegionQueryFast),
+				nameof(RegionQueryFast.MarkCleanIfClean), typeof(RegionAndRoomUpdater));
+
+			PrependCall(setRegionDirty, markDirty);
+			PrependCall(walkability, markDirty);
+			PrependCall(setAllDirty, markDirty);
+			InsertCallBeforeReturns(rebuild, markClean);
+
+			PrepatcherState.MarkRegionCleanHintPatched();
+		}
+
+		/// <summary>
+		/// Replaces the four room lookup bodies with the direct grid read. A load-time replacement is
 		/// used instead of a Harmony prefix because the prefix wrapper alone costs more per call than
 		/// the rebuild bookkeeping it removes, while the replacement stays inlineable at call sites.
 		/// </summary>
+		/// <remarks>
+		/// <c>RoomAt</c> and <c>GetRoom(Thing)</c> are the two entry points every caller compiles
+		/// against, so flattening them here covers every call site — including call sites inside other
+		/// mods — without transpiling each caller.
+		/// </remarks>
 		[FreePatch]
 		private static void PatchRegionQuery(ModuleDefinition module)
 		{
 			var query = module.GetType("Verse", "RegionAndRoomQuery") ??
 						throw new MissingTypeException("Verse.RegionAndRoomQuery");
-			Replace(module, FindStaticMethod(query, nameof(RegionAndRoomQuery.RegionAt),
-					"Verse.IntVec3", "Verse.Map", "Verse.RegionType"),
-				Import(module, typeof(PrepatcherMethods), nameof(PrepatcherMethods.RegionAt),
-					typeof(IntVec3), typeof(Map), typeof(RegionType)));
-
 			var grid = module.GetType("Verse", "RegionGrid") ??
 					   throw new MissingTypeException("Verse.RegionGrid");
-			Replace(module, FindInstanceMethod(grid, nameof(RegionGrid.GetValidRegionAt),
-					"Verse.IntVec3"),
+
+			// Resolve the complete target set before replacing anything.
+			var regionAt = FindStaticMethod(query, nameof(RegionAndRoomQuery.RegionAt),
+				"Verse.IntVec3", "Verse.Map", "Verse.RegionType");
+			var roomAt = FindStaticMethod(query, "RoomAt",
+				"Verse.IntVec3", "Verse.Map", "Verse.RegionType");
+			var getRoom = FindStaticMethod(query, "GetRoom", "Verse.Thing", "Verse.RegionType");
+			var validRegionAt = FindInstanceMethod(grid, nameof(RegionGrid.GetValidRegionAt),
+				"Verse.IntVec3");
+
+			Replace(module, regionAt,
+				Import(module, typeof(PrepatcherMethods), nameof(PrepatcherMethods.RegionAt),
+					typeof(IntVec3), typeof(Map), typeof(RegionType)));
+			Replace(module, roomAt,
+				Import(module, typeof(PrepatcherMethods), nameof(PrepatcherMethods.RoomAt),
+					typeof(IntVec3), typeof(Map), typeof(RegionType)));
+			Replace(module, getRoom,
+				Import(module, typeof(PrepatcherMethods), nameof(PrepatcherMethods.GetRoom),
+					typeof(Thing), typeof(RegionType)));
+			Replace(module, validRegionAt,
 				Import(module, typeof(PrepatcherMethods), nameof(PrepatcherMethods.GetValidRegionAt),
 					typeof(RegionGrid), typeof(IntVec3)));
 
@@ -539,6 +598,87 @@ namespace YaOpt.Prepatch
 		private static bool HasReturn(MethodDefinition method)
 		{
 			return method.Body.Instructions.Any(instruction => instruction.OpCode == OpCodes.Ret);
+		}
+
+		/// <summary>
+		/// Inserts "helper(this);" before the original first instruction. Every edge that targeted the
+		/// original entry is retargeted onto the inserted call, so no branch can skip it.
+		/// </summary>
+		private static void PrependCall(MethodDefinition method, MethodReference helper)
+		{
+			var body = method.Body;
+			var original = body.Instructions[0];
+			if (body.ExceptionHandlers.Any(handler => handler.TryEnd == original ||
+													 handler.HandlerEnd == original))
+			{
+				// Inserting there would pull the call inside an exception handler.
+				throw new MissingMethodException(method.FullName, "insertable entry");
+			}
+
+			InsertBeforeRetargeting(method, original, Instruction.Create(OpCodes.Ldarg_0));
+			InsertBeforeRetargeting(method, original, Instruction.Create(OpCodes.Call, helper));
+			body.MaxStackSize = Math.Max(body.MaxStackSize, 1);
+		}
+
+		/// <summary>
+		/// Inserts "helper(this);" before every return of a void instance method. The helper
+		/// recomputes its answer from the state vanilla reads, so it stays correct on early and
+		/// reentrant returns instead of assuming the normal exit was reached.
+		/// </summary>
+		/// <remarks>
+		/// Every target is validated before the first instruction is inserted: a return that is also
+		/// an exception-handler boundary is rejected instead of being wrapped, so a failure leaves the
+		/// method untouched and the free patch reports itself as not installed.
+		/// </remarks>
+		private static void InsertCallBeforeReturns(MethodDefinition method, MethodReference helper)
+		{
+			var body = method.Body;
+			var returns = body.Instructions
+				.Where(instruction => instruction.OpCode == OpCodes.Ret).ToArray();
+			if (returns.Length == 0)
+				throw new MissingMethodException(method.FullName, "ret");
+			foreach (var ret in returns)
+			{
+				if (body.ExceptionHandlers.Any(handler => handler.TryStart == ret ||
+														 handler.TryEnd == ret ||
+														 handler.HandlerStart == ret ||
+														 handler.HandlerEnd == ret))
+				{
+					throw new MissingMethodException(method.FullName, "insertable ret");
+				}
+			}
+
+			foreach (var ret in returns)
+			{
+				InsertBeforeRetargeting(method, ret, Instruction.Create(OpCodes.Ldarg_0));
+				InsertBeforeRetargeting(method, ret, Instruction.Create(OpCodes.Call, helper));
+			}
+			body.MaxStackSize = Math.Max(body.MaxStackSize, 1);
+		}
+
+		/// <summary>
+		/// Inserts <paramref name="instruction"/> before <paramref name="target"/> and retargets every
+		/// branch and switch edge that pointed at the target, so the inserted sequence cannot be
+		/// skipped by an existing jump.
+		/// </summary>
+		private static void InsertBeforeRetargeting(MethodDefinition method, Instruction target,
+			Instruction instruction)
+		{
+			var body = method.Body;
+			body.GetILProcessor().InsertBefore(target, instruction);
+			foreach (var existing in body.Instructions)
+			{
+				if (existing.Operand == target)
+					existing.Operand = instruction;
+				else if (existing.Operand is Instruction[] targets)
+				{
+					for (var i = 0; i < targets.Length; i++)
+					{
+						if (targets[i] == target)
+							targets[i] = instruction;
+					}
+				}
+			}
 		}
 
 		/// <summary>

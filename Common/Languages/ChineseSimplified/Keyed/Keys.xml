@@ -265,7 +265,7 @@
 	<YaOpt.Setting.Option.TempTerrainMerge>临时地形合并</YaOpt.Setting.Option.TempTerrainMerge>
 	<YaOpt.Setting.Option.TempTerrainMerge.Desc>把每格的结冰与融化处理合并为一次：温度只读取一次，房间查询推迟到对应随机判定成功之后，径向扫描先检查地形再查询房间。随机序列、结冰概率与最终生成的冰面均保持不变。</YaOpt.Setting.Option.TempTerrainMerge.Desc>
 	<YaOpt.Setting.Option.RegionQueryFast>区域查询快速路径</YaOpt.Setting.Option.RegionQueryFast>
-	<YaOpt.Setting.Option.RegionQueryFast.Desc>当区域网格没有待重建内容时，直接读取区域数组，省去每次区域/房间查询的重建检查和重复边界检查。区域为脏、更新器禁用、网格已释放或越界时仍走原版逻辑（包括日志）。不缓存任何结果，因此无需失效处理。</YaOpt.Setting.Option.RegionQueryFast.Desc>
+	<YaOpt.Setting.Option.RegionQueryFast.Desc>区域网格被判定为“已发布且无待重建内容”时直接读取区域数组：RoomAt 与 GetRoom 两个入口压平为一次查表，重建检查由一个随区域变脏、随重建退出维护的字段代替，不再逐次走脏单元集合。区域为脏、更新器未初始化或禁用、网格已释放或越界时仍走原版逻辑（包括日志）。不缓存查询结果，因此无需失效处理。</YaOpt.Setting.Option.RegionQueryFast.Desc>
 	<YaOpt.Setting.Option.RegionProcessorDistFilter>最近物品搜索优先算距离</YaOpt.Setting.Option.RegionProcessorDistFilter>
 	<YaOpt.Setting.Option.RegionProcessorDistFilter.Desc>无优先级的最近可达物品搜索中，先按距离平方过滤，再做可达性检查。超出最大距离、或不可能优于当前最优候选的物品会在路径网格与禁止检查之前被跳过。验证器调用与搜索顺序不变；带优先级的搜索由单独的选项控制。</YaOpt.Setting.Option.RegionProcessorDistFilter.Desc>
 	<YaOpt.Setting.Option.RegionProcessorPriorityDistFilter>带优先级搜索优先算距离</YaOpt.Setting.Option.RegionProcessorPriorityDistFilter>

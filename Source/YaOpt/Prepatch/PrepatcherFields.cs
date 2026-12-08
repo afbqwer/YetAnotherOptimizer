@@ -146,6 +146,14 @@ namespace YaOpt.Prepatch
 		[PrepatcherField]
 		public static extern ref WorldObjectTickCache.ObjectStamp WorldObjectTick(this WorldObject target);
 
+		/// <summary>
+		/// Maintained freshness hint for a map's region grid. Zero means "not known to be clean",
+		/// which is the correct answer for a grid that was never published, so no value initializer is
+		/// needed. See <see cref="RegionQueryFast"/> for the write set and the invariants.
+		/// </summary>
+		[PrepatcherField]
+		public static extern ref RegionCleanState RegionState(this RegionGrid target);
+
 		public static ListerBuildingsCache.State CreateListerState()
 		{
 			return new ListerBuildingsCache.State();

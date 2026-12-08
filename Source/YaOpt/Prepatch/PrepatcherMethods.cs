@@ -469,6 +469,56 @@ namespace YaOpt.Prepatch
 		}
 
 		/// <summary>
+		/// Replacement body for <c>RegionAndRoomQuery.RoomAt</c>. Same answer as
+		/// <c>DistrictAt(c, map, mask)?.Room</c> — the bounds check stays silent like <c>RegionAt</c> —
+		/// but the cell is read through the flattened grid lookup instead of
+		/// <c>RoomAt</c> -> <c>DistrictAt</c> -> <c>RegionAt</c> -> <c>GetValidRegionAt</c>.
+		/// </summary>
+		/// <remarks>
+		/// The fallback goes straight to <c>GetValidRegionAt</c>: the caller is already known to be
+		/// in bounds, and that body keeps the disposed, disabled-updater and logging paths intact.
+		/// </remarks>
+		public static Room RoomAt(IntVec3 c, Map map, RegionType allowedRegionTypes)
+		{
+			if (!c.InBounds(map))
+				return null;
+
+			if (PrepatcherState.RegionQueryFastActive &&
+				RegionQueryFast.TryGetCleanRegion(map, c, out var region))
+			{
+				return RegionQueryFast.RoomFromRegion(region, allowedRegionTypes);
+			}
+
+			return RegionQueryFast.RoomFromRegion(map.regionGrid.GetValidRegionAt(c), allowedRegionTypes);
+		}
+
+		/// <summary>
+		/// Replacement body for <c>RegionAndRoomQuery.GetRoom(Thing, RegionType)</c>. A spawned thing
+		/// answers from its own position, which is exactly what <c>SpawnedParentOrMe</c> returns for
+		/// it, so the holder walk only runs for things that are not on a map.
+		/// </summary>
+		public static Room GetRoom(Thing thing, RegionType allowedRegionTypes)
+		{
+			if (PrepatcherState.RegionQueryFastActive && thing.Spawned)
+			{
+				IntVec3 c = thing.Position;
+				Map map = thing.Map;
+				if (c.InBounds(map) &&
+					RegionQueryFast.TryGetCleanRegion(map, c, out var region))
+				{
+					return RegionQueryFast.RoomFromRegion(region, allowedRegionTypes);
+				}
+			}
+
+			Thing holder = thing.SpawnedParentOrMe;
+			if (holder == null)
+				return null;
+
+			District district = RegionAndRoomQuery.DistrictAt(holder.Position, holder.Map, allowedRegionTypes);
+			return district != null ? district.Room : null;
+		}
+
+		/// <summary>
 		/// Replacement body for <c>Pawn.IsShambler</c>. The cached answer is a single injected field
 		/// read; the vanilla hediff scan stays as the fallback when the cache is off or the field was
 		/// not injected.

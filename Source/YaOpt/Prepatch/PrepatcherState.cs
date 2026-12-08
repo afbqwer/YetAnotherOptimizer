@@ -254,6 +254,13 @@ namespace YaOpt.Prepatch
 		/// </summary>
 		internal static bool RegionQueryFastActive;
 
+		/// <summary>
+		/// Set when the region grid receives its maintained clean hint: the dirty writers and the
+		/// rebuild-exit recompute were installed. The hint field itself is checked separately, because
+		/// an uninjected accessor throws.
+		/// </summary>
+		internal static bool RegionCleanHintPatched;
+
 		private static bool _warnedToilGuardInactive;
 
 		private static bool _warnedSleepWakeInactive;
@@ -280,6 +287,8 @@ namespace YaOpt.Prepatch
 		private static bool _warnedAllMeleeVerbSkipInactive;
 
 		private static bool _warnedThingSpawnedInactive;
+
+		private static bool _warnedRegionQueryInactive;
 
 		private static bool _warnedWorldPawnFastInactive;
 
@@ -328,6 +337,11 @@ namespace YaOpt.Prepatch
 		internal static void MarkRegionQueryPatched()
 		{
 			RegionQueryPatched = true;
+		}
+
+		internal static void MarkRegionCleanHintPatched()
+		{
+			RegionCleanHintPatched = true;
 		}
 
 		internal static void MarkShamblerPatched()
@@ -403,6 +417,7 @@ namespace YaOpt.Prepatch
 				ThingCompTickActive = false;
 				HediffCompTickActive = false;
 				RegionQueryFastActive = false;
+				RegionQueryFast.HintActive = false;
 				TickReadsActive = false;
 				TickCache.Active = false;
 				VerbTickSkipActive = false;
@@ -438,7 +453,24 @@ namespace YaOpt.Prepatch
 
 			SocialOpinionActive = SocialOpinionPatched && settings.OptSocialOpinionFastPath.Enabled;
 
-			RegionQueryFastActive = RegionQueryPatched && settings.OptRegionQueryFast.Enabled;
+			// The clean hint is a maintained field: each lookup reads one bool instead of walking
+			// map -> dirtyer -> HashSet.Count and then entering the rebuild sweep. Both halves have to
+			// be in place — the writers keep it honest within a frame, the rebuild exit recomputes it
+			// from the real predicate — so a missing half simply leaves the fast path closed.
+			RegionQueryFast.HintActive = RegionCleanHintPatched &&
+				HasInjectedAccessorField(nameof(PrepatcherFields.RegionState), typeof(RegionGrid));
+			RegionQueryFastActive = RegionQueryPatched &&
+				RegionQueryFast.HintActive &&
+				settings.OptRegionQueryFast.Enabled;
+			if (settings.OptRegionQueryFast.Enabled && !RegionQueryFastActive &&
+				!_warnedRegionQueryInactive)
+			{
+				_warnedRegionQueryInactive = true;
+				YaOptMod.Warning("The region query fast path is enabled but stayed inactive: " +
+					(RegionQueryPatched
+						? "the maintained clean hint (per-grid field or its writers) was not installed."
+						: "its load-time body replacements could not be installed."));
+			}
 
 			// The prepended IL stays installed; that gate only chooses between the short path and the
 			// vanilla-equivalent fallback, so it can be flipped without a reload. WorldPawnFast.Active is

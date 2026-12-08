@@ -2728,16 +2728,21 @@ namespace YaOpt
 		};
 
 		/// <summary>
-		/// Reads the region grid directly when no rebuild is pending, skipping the per-call rebuild
-		/// bookkeeping in <c>RegionAt</c> and <c>GetValidRegionAt</c>.
+		/// Reads the region grid directly when the grid is known to be clean, flattening the
+		/// <c>RoomAt</c>/<c>GetRoom</c> entry points onto one lookup and replacing the per-call rebuild
+		/// probe with a maintained hint.
 		/// </summary>
 		/// <remarks>
-		/// The fast path only applies when <c>AnythingToRebuild</c> is false, which is exactly the
-		/// state in which vanilla's rebuild call returns without doing anything. Dirty grids, an
-		/// uninitialized updater, a disposed grid and out-of-bounds cells keep the vanilla path,
-		/// including its logging. No result is cached, so no invalidation is needed.
+		/// The fast path only applies when the maintained clean hint says the grid is published, which
+		/// is exactly the state in which vanilla's rebuild call returns without doing anything. The
+		/// hint is cleared by every region dirty entry point and recomputed at every rebuild exit, so
+		/// a missed writer can only serve one frame of stale rooms. Dirty grids, an uninitialized or
+		/// disabled updater, a disposed grid and out-of-bounds cells keep the vanilla path, including
+		/// its logging. No result is cached, so no invalidation is needed.
 		/// </remarks>
 		/// <seealso cref="Prepatch.PrepatcherMethods.RegionAt"/>
+		/// <seealso cref="Prepatch.PrepatcherMethods.RoomAt"/>
+		/// <seealso cref="Prepatch.PrepatcherMethods.GetRoom"/>
 		/// <seealso cref="Prepatch.PrepatcherMethods.GetValidRegionAt"/>
 		/// <seealso cref="Helpers.RegionQueryFast"/>
 		public OptimizationOption OptRegionQueryFast { get; } = new OptimizationOption
