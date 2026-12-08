@@ -11,7 +11,9 @@ namespace YaOpt.Helpers
 	/// <remarks>
 	/// A prefix that returns false skips every prefix ordered after it, so caching over a method that
 	/// another mod patches can silently disable that mod's logic. Only transpilers and boolean prefixes
-	/// at or below normal priority count as conflicts; instrumentation postfixes coexist.
+	/// at or below normal priority count as conflicts; instrumentation postfixes coexist. When a call is
+	/// skipped outright instead of short-circuited by a prefix of ours, ordering no longer applies and
+	/// any boolean prefix counts; see <see cref="CollectForeignTranspilersAndSkippingPrefixes"/>.
 	/// </remarks>
 	internal static class PatchConflictGuard
 	{
@@ -153,6 +155,54 @@ namespace YaOpt.Helpers
 				{
 					results.Add(Describe(patch.owner, "transpiler", target));
 				}
+			}
+		}
+
+		/// <summary>
+		/// Appends every foreign transpiler and every foreign prefix that returns bool and touches
+		/// <paramref name="target"/>. Used where a call is either rewritten or not made at all: a
+		/// transpiler edits the instructions we replace, and a prefix that can skip the original also
+		/// loses our added call, or loses its hook entirely when the call is bypassed.
+		/// </summary>
+		/// <remarks>
+		/// No priority filter, unlike <see cref="CollectForeignPrefixOrTranspilers"/>. That filter exists
+		/// because a prefix of ours skips only the prefixes ordered after it. Here nothing of ours runs
+		/// inside the method: the body is already replaced, or the call is never made, so a skip-capable
+		/// prefix loses its effect at any priority.
+		/// </remarks>
+		internal static void CollectForeignTranspilersAndSkippingPrefixes(MethodBase target,
+			List<string> results, Func<MethodBase, Patch, bool> compatiblePatch = null)
+		{
+			if (target == null || YaOptMod.Instance == null)
+				return;
+
+			var info = Harmony.GetPatchInfo(target);
+			if (info == null)
+				return;
+
+			var mod = YaOptMod.Instance;
+			var harmonyId = mod.Harmony.Id;
+			var earlyId = mod.EarlyHarmony.Id;
+
+			foreach (var patch in info.Transpilers)
+			{
+				if (patch.owner != harmonyId && patch.owner != earlyId &&
+					(compatiblePatch == null || !compatiblePatch(target, patch)))
+				{
+					results.Add(Describe(patch.owner, "transpiler", target));
+				}
+			}
+
+			foreach (var patch in info.Prefixes)
+			{
+				if (patch.owner == harmonyId || patch.owner == earlyId)
+					continue;
+				if (patch.PatchMethod.ReturnType != typeof(bool))
+					continue;
+				if (compatiblePatch != null && compatiblePatch(target, patch))
+					continue;
+
+				results.Add(Describe(patch.owner, "prefix", target));
 			}
 		}
 

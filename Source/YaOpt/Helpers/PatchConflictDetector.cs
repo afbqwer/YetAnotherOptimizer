@@ -490,23 +490,36 @@ namespace YaOpt.Helpers
 		}
 
 		/// <summary>
-		/// The region fast path is a load-time body replacement: foreign prefixes and postfixes still
-		/// run around the replacement, but a transpiler written against the vanilla body no longer
-		/// matches it. The same applies to the dirty and rebuild bodies, which only received an
-		/// additive call before their existing instructions. <c>GetValidRegionAt</c> is stricter: the
-		/// room entry points return before it on the fast path, so any foreign patch on it — not just a
-		/// transpiler — is bypassed for those calls.
+		/// The region fast path loses two kinds of foreign patch. It replaces the bodies of
+		/// <c>RegionAt</c>, <c>RoomAt</c>, <c>GetRoom</c> and <c>GetValidRegionAt</c>, so a transpiler
+		/// written against the vanilla instructions has nothing to match, and it prepends a call to the
+		/// dirty and rebuild bodies, where a prefix that skips the original skips the added call too.
+		/// The flattened entry points also stop calling <c>DistrictAt</c>, <c>GetDistrict</c>,
+		/// <c>RegionAt</c> and <c>GetValidRegionAt</c> on the fast path, so a skip-capable prefix or a
+		/// transpiler on them never runs for those lookups.
 		/// </summary>
+		/// <remarks>
+		/// Only transpilers and prefixes that return bool are reported. A void prefix or a postfix still
+		/// runs wherever the method is still called, and where it is bypassed it only loses its
+		/// instrumentation, not a decision.
+		/// </remarks>
 		private static void CheckRegionQueryFast()
 		{
 			var reasons = new List<string>();
-			var transpiled = new[]
+			var affected = new[]
 			{
-				AccessTools.Method(typeof(RegionAndRoomQuery), nameof(RegionAndRoomQuery.RegionAt)),
+				AccessTools.Method(typeof(RegionAndRoomQuery), nameof(RegionAndRoomQuery.RegionAt),
+					new[] { typeof(IntVec3), typeof(Map), typeof(RegionType) }),
+				AccessTools.Method(typeof(RegionAndRoomQuery), nameof(RegionAndRoomQuery.DistrictAt),
+					new[] { typeof(IntVec3), typeof(Map), typeof(RegionType) }),
 				AccessTools.Method(typeof(RegionAndRoomQuery), "RoomAt",
 					new[] { typeof(IntVec3), typeof(Map), typeof(RegionType) }),
+				AccessTools.Method(typeof(RegionAndRoomQuery), "GetDistrict",
+					new[] { typeof(Thing), typeof(RegionType) }),
 				AccessTools.Method(typeof(RegionAndRoomQuery), "GetRoom",
 					new[] { typeof(Thing), typeof(RegionType) }),
+				AccessTools.Method(typeof(RegionGrid), nameof(RegionGrid.GetValidRegionAt),
+					new[] { typeof(IntVec3) }),
 				AccessTools.Method(typeof(RegionAndRoomUpdater),
 					nameof(RegionAndRoomUpdater.TryRebuildDirtyRegionsAndRooms)),
 				AccessTools.Method(typeof(RegionDirtyer), "SetRegionDirty", new[]
@@ -519,19 +532,16 @@ namespace YaOpt.Helpers
 				}),
 				AccessTools.Method(typeof(RegionDirtyer), "SetAllDirty"),
 			};
-			foreach (var target in transpiled)
+			foreach (var target in affected)
 			{
 				if (target == null)
 					reasons.Add("目标方法缺失：" + nameof(YaOptSettings.OptRegionQueryFast));
 				else
-					PatchConflictGuard.CollectForeignTranspilers(target, reasons);
+					PatchConflictGuard.CollectForeignTranspilersAndSkippingPrefixes(target, reasons);
 			}
 
 			if (reasons.Count > 0)
 				CompatibilityDefines.PatchConflict(nameof(YaOptSettings.OptRegionQueryFast), reasons);
-
-			Check(nameof(YaOptSettings.OptRegionQueryFast), includeAll: true,
-				AccessTools.Method(typeof(RegionGrid), nameof(RegionGrid.GetValidRegionAt)));
 		}
 
 		/// <summary>
