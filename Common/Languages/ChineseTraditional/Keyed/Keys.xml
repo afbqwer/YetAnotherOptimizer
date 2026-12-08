@@ -295,6 +295,9 @@
 	<YaOpt.Setting.Option.FastWorldPawn.Compatibility>前插檢查是載入期的 IL 編輯且不會撤銷；關閉選項時所有角色都會落回原方法體。</YaOpt.Setting.Option.FastWorldPawn.Compatibility>
 	<YaOpt.Setting.Option.CameraUpdateRate>更新速率計算最佳化</YaOpt.Setting.Option.CameraUpdateRate>
 	<YaOpt.Setting.Option.CameraUpdateRate.Desc>遊戲會在每一幀計算物體在螢幕上的可見性，並調低螢幕外物體的更新速率，然而這個計算過於精細了，以至於它本身就有一定的開銷。此最佳化微調了可見性判斷，稍微放寬了判定標準，減少了更新速率計算的開銷，代價是在一些特定條件下可能有少量接近螢幕邊緣但不可見的物體也被誤判為可見，讓系統增加它們的更新速率導致執行開銷。但在大部分情況下，這個最佳化是值得的。</YaOpt.Setting.Option.CameraUpdateRate.Desc>
+	<YaOpt.Setting.Option.ProjectileFullUpdate>投射物全速率更新</YaOpt.Setting.Option.ProjectileFullUpdate>
+	<YaOpt.Setting.Option.ProjectileFullUpdate.Desc>遊戲對螢幕外的一切都按 15 tick 一檔更新，投射物也繼承了這一檔，但 Projectile.TickInterval 並不是按大 delta 寫的：它只在檔位邊界結算 ticksToImpact，命中因此落到飛行本該結束之後的下一個邊界；它在移動 Position 之前就做自由攔截判定，於是攔截發生時 Impact 讀到的仍是這一檔開始時的格子，爆炸類投射物正好拿這個格子當爆心；它還把整檔的每個格子都按同一 tick 的世界狀態判定，本該走出彈道的單位照樣會擋槍。離屏時這三條都會被放大到 15 tick 的飛行距離，對榴彈或火箭來說就是發射者腳下。此選項讓投射物每 tick 推進一次，等同於螢幕內一直以來的行為；代價是每顆每 tick 一次網格遷移加一次單格查詢。</YaOpt.Setting.Option.ProjectileFullUpdate.Desc>
+	<YaOpt.Setting.Option.ProjectileFullUpdate.Compatibility>需要重新啟動。覆蓋全部原版投射物子類。如果另有 mod 自己覆寫了 Projectile.UpdateRateTicks 或重寫了 Projectile.TickInterval，它保持自己的行為。</YaOpt.Setting.Option.ProjectileFullUpdate.Compatibility>
 	<YaOpt.Setting.Option.GetMapPawns>地圖角色檢索最佳化</YaOpt.Setting.Option.GetMapPawns>
 	<YaOpt.Setting.Option.GetMapPawns.Desc>最佳化了遊戲中檢索地圖上角色的程式碼，消除了一些重複計算。此外還對照料嬰兒的工作判定做了一定的節流，原版在檢索飢餓的嬰兒時除了會搜索待在地圖上的嬰兒外，還會檢查載人容器（如空投艙），這一步驟佔了運算大頭，因此最佳化後每三次判定才會做一次全圖容器搜索，另外兩次只會檢查容器外的嬰兒。</YaOpt.Setting.Option.GetMapPawns.Desc>
 	<YaOpt.Setting.Option.AttackTargetFinder>索敵最佳化</YaOpt.Setting.Option.AttackTargetFinder>

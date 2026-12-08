@@ -2478,6 +2478,33 @@ namespace YaOpt
 			SubCategory = "Gameplay"
 		};
 
+		/// <summary>
+		/// Steps projectiles one tick at a time even while they are off screen.
+		/// </summary>
+		/// <remarks>
+		/// <c>Projectile.UpdateRateTicks</c> answers 1 in view and 15 otherwise, and
+		/// <c>Projectile.TickInterval</c> does not tolerate the larger delta: it resolves
+		/// <c>ticksToImpact</c> only at interval boundaries, it runs the free intercept test before
+		/// <c>Position</c> is moved, and it samples every cell of the interval against the world state
+		/// of that single tick. An off-screen intercept therefore resolves up to 15 ticks late and at
+		/// the cell the interval started from, which an explosive projectile then uses as its blast
+		/// centre. Projectiles are few, the added per-tick work is one grid move plus one cell probe,
+		/// and the in-view path already pays both, so the full rate costs close to nothing.
+		/// </remarks>
+		/// <seealso cref="Patches.Verse_Projectile_UpdateRateTicks"/>
+		public OptimizationOption OptProjectileFullUpdate { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.ProjectileFullUpdate",
+			Desc = "YaOpt.Setting.Option.ProjectileFullUpdate.Desc",
+			NoteCompatibility = "YaOpt.Setting.Option.ProjectileFullUpdate.Compatibility",
+			RequiresRestart = true,
+			Category = OptimizationCategory.Misc,
+			SubCategory = "Combat",
+			// A correctness fix rather than a speed trade: "disable everything" must not bring the
+			// late impact and the misplaced blast back.
+			Flags = OptimizationFlags.IgnoreDisableAll
+		};
+
 		/// <seealso cref="Patches.RimWorld_GenHostility_HostileTo"/>
 		/// <seealso cref="Patches.Verse_AI_AttackTargetFinder_BestAttackTarget"/>
 		/// <seealso cref="Patches.Verse_AI_AttackTargetFinder_FriendlyFireConeTargetScoreOffset"/>
