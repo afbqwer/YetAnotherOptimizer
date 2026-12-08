@@ -2632,6 +2632,27 @@ namespace YaOpt
 		};
 
 		/// <summary>
+		/// Caches Humanoid Alien Races' alien-slave-kind answer per race and pawn kind.
+		/// </summary>
+		/// <remarks>
+		/// HAR's infix rescans every <c>RaceSettings</c> def and allocates a
+		/// <c>Predicate&lt;PawnKindEntry&gt;</c> closure on every call, while the answer only depends on
+		/// the pawn's race and kind. <see cref="Pawn.ThreatDisabled"/> asks that question once per
+		/// candidate in every target search, so during a raid the scan runs millions of times for the
+		/// same few answers. The first lookup of a new pair still runs HAR's own code.
+		/// </remarks>
+		/// <seealso cref="Patches.Compatibility.HumanoidAlienRaces.AlienRace_HarmonyPatches_GetTraderCaravanRoleInfix"/>
+		/// <seealso cref="Helpers.HarTraderRoleCache"/>
+		public OptimizationOption OptHARThreatRoleCache { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.HARThreatRoleCache",
+			Desc = "YaOpt.Setting.Option.HARThreatRoleCache.Desc",
+			RequiredMod = "erdelf.HumanoidAlienRaces",
+			Category = OptimizationCategory.Tps,
+			SubCategory = "ModIntegration"
+		};
+
+		/// <summary>
 		/// Caches ReBuild: Doors and Corners' appearance-texture folder enumeration per graphic initialization.
 		/// </summary>
 		/// <seealso cref="Patches.Compatibility.ReBuildDoorsAndCorners.ReBuildDoorsAndCorners_Graphic_AppearancesMulti_Init"/>

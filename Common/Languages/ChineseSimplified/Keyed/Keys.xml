@@ -408,6 +408,8 @@
 	<YaOpt.Setting.Option.ConnectivityUpdate.Desc>优化当地图连通性更新（如建墙、拆墙）时的性能。原版代码使用了一个巨大的去重池并在循环内反复清空，造成了显著的性能开销。此优化将其替换为更小的去重池并将清空操作正确外置，从而提升了性能。</YaOpt.Setting.Option.ConnectivityUpdate.Desc>
 	<YaOpt.Setting.Option.HARNeedCondition>外星种族需求更新优化</YaOpt.Setting.Option.HARNeedCondition>
 	<YaOpt.Setting.Option.HARNeedCondition.Desc>Humanoid Alien Races（外星种族框架）在每次写入小人需求值的时候都会新建一个包含两个元素的 HashSet&lt;Type&gt;，每帧累计可达数十 KB 的垃圾分配。HAR 只是读取该参数，因此此优化改为复用同一个静态集合。行为完全一致。</YaOpt.Setting.Option.HARNeedCondition.Desc>
+	<YaOpt.Setting.Option.HARThreatRoleCache>外星种族商队角色缓存</YaOpt.Setting.Option.HARThreatRoleCache>
+	<YaOpt.Setting.Option.HARThreatRoleCache.Desc>Humanoid Alien Races 在判断某个 kind 是否为“外星奴隶 kind”时，每次都会重新扫描全部 RaceSettings 定义并分配一个闭包，而这个答案只取决于小人的种族与 kind。Pawn.ThreatDisabled 在每次索敌时都要对每个候选目标询问一次，使该扫描在战斗中变成每帧开销。此优化按种族与 kind 缓存 HAR 自己的判定结果；新的组合第一次仍会执行 HAR 的原始代码，因此判定规则始终以 HAR 为准。</YaOpt.Setting.Option.HARThreatRoleCache.Desc>
 	<YaOpt.Setting.Option.UnpatchHatweakerPositionSetter>移除 Head Apparel Tweaker 的落格补丁</YaOpt.Setting.Option.UnpatchHatweakerPositionSetter>
 	<YaOpt.Setting.Option.UnpatchHatweakerPositionSetter.Desc>启动时移除 Head Apparel Tweaker 对 Thing.Position setter 的转译，恢复原版 setter。代价是 pawn 进出室内或上床时外观不再自动重绘；关闭本项需重启。</YaOpt.Setting.Option.UnpatchHatweakerPositionSetter.Desc>
 	<YaOpt.Setting.Option.UnpatchHatweakerPositionSetter.Compatibility>仅在 Thing.Position 上只有这一条转译时生效；存在其它转译器时保持原状。</YaOpt.Setting.Option.UnpatchHatweakerPositionSetter.Compatibility>
