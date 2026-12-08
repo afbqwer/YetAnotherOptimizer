@@ -272,6 +272,42 @@ namespace YaOpt
 		};
 
 		/// <summary>
+		/// Answers <c>Sample.IsAmbient</c> once per sound def instead of once per sample per frame.
+		/// </summary>
+		/// <remarks>
+		/// The property walks every sub-sound of the parent def and every mapping inside it, looking for
+		/// an ambient-volume source, and <c>ContextVolumeMultiplier</c> asks it on every sample every
+		/// frame. It is a pure function of the def, so the walk becomes one dictionary lookup. The
+		/// registry is dropped whenever the game's caches are cleared.
+		/// </remarks>
+		/// <seealso cref="Patches.Verse_Sound_Sample_ContextVolumeMultiplier"/>
+		public OptimizationOption OptSoundAmbientCache { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.SoundAmbientCache",
+			Desc = "YaOpt.Setting.Option.SoundAmbientCache.Desc",
+			Category = OptimizationCategory.Fps,
+			SubCategory = "Audio"
+		};
+
+		/// <summary>
+		/// Keeps <c>Sample.Update</c> from rewriting a pitch that cannot have changed.
+		/// </summary>
+		/// <remarks>
+		/// The pitch of a sample is <c>resolvedPitch * pitchFactor</c>, multiplied by the tick-rate
+		/// multiplier only for tempo-affected sub-sounds, unless a parameter mapping targets pitch. For
+		/// everything else the value written on the sample's first frame stays correct, so the per-frame
+		/// native write is dropped. Volume, muting and the pause block are copied from vanilla unchanged.
+		/// </remarks>
+		/// <seealso cref="Patches.Verse_Sound_Sample_Update"/>
+		public OptimizationOption OptSoundSampleUpdate { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.SoundSampleUpdate",
+			Desc = "YaOpt.Setting.Option.SoundSampleUpdate.Desc",
+			Category = OptimizationCategory.Fps,
+			SubCategory = "Audio"
+		};
+
+		/// <summary>
 		/// Optimizes <see cref="ColoredText.Resolve(TaggedString)"/> and <see cref="ColoredText.StripTags(string)"/>.
 		/// Replaces <see cref="string.IndexOf(string)"/> (culture-sensitive) with <see cref="string.IndexOf(string, StringComparison)"/>
 		/// using <see cref="StringComparison.Ordinal"/> to avoid unnecessary overhead during text tagging.
@@ -281,6 +317,61 @@ namespace YaOpt
 		{
 			Name = "YaOpt.Setting.Option.ColoredText",
 			Desc = "YaOpt.Setting.Option.ColoredText.Desc",
+			Category = OptimizationCategory.Fps,
+			SubCategory = "Interface"
+		};
+
+		/// <summary>
+		/// Stops the portrait animation pass from re-rendering every frame while the game is paused.
+		/// </summary>
+		/// <remarks>
+		/// The pass re-dirties portraits whose pawn reports a recent damage flash, and that report is
+		/// measured in game ticks. Pausing freezes the tick counter, so a pawn hurt shortly before the
+		/// pause keeps its portrait dirty on every frame, and each of those frames costs a full portrait
+		/// camera render. With the interval at zero the pass is skipped while paused; a non-zero interval
+		/// keeps the flash animating at that cadence instead.
+		/// </remarks>
+		/// <seealso cref="Patches.RimWorld_PortraitsCache_PortraitsCacheUpdate"/>
+		public OptimizationOption OptPortraitPauseGuard { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.PortraitPauseGuard",
+			Desc = "YaOpt.Setting.Option.PortraitPauseGuard.Desc",
+			Category = OptimizationCategory.Fps,
+			SubCategory = "Interface",
+			FuncPostDraw = SettingsPanel.PortraitPauseGuardPostDraw,
+			FuncReset = SettingDefaults.PortraitPauseGuard.Reset,
+			FuncExposeData = (settings) =>
+			{
+				var interval = settings.PortraitPauseRefreshMs;
+				Scribe_Values.Look(ref interval, "OptPortraitPauseGuard_RefreshMs",
+					SettingDefaults.PortraitPauseGuard.RefreshMs);
+				settings.PortraitPauseRefreshMs = interval;
+			}
+		};
+
+		/// <summary>
+		/// The minimum real-time interval between portrait animation passes while paused, in milliseconds.
+		/// Zero freezes them.
+		/// </summary>
+		public int PortraitPauseRefreshMs
+		{
+			get => _portraitPauseRefreshMs;
+			set => _portraitPauseRefreshMs = math.clamp(value, 0, 250);
+		}
+
+		/// <summary>
+		/// Collapses repeated <c>PortraitsCache.SetDirty</c> calls for one pawn inside one frame.
+		/// </summary>
+		/// <remarks>
+		/// Each call walks every cached portrait parameter set to set a flag that is already set, so a
+		/// mod that dirties a pawn from a per-frame path pays that walk per frame for no effect. The
+		/// first call in a frame is untouched.
+		/// </remarks>
+		/// <seealso cref="Patches.RimWorld_PortraitsCache_SetDirty"/>
+		public OptimizationOption OptPortraitSetDirtyDedup { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.PortraitSetDirtyDedup",
+			Desc = "YaOpt.Setting.Option.PortraitSetDirtyDedup.Desc",
 			Category = OptimizationCategory.Fps,
 			SubCategory = "Interface"
 		};
@@ -415,6 +506,64 @@ namespace YaOpt
 		}
 
 		/// <summary>
+		/// Stops <c>OverlayDrawer.Disable</c> from creating an overlay handle it is about to no-op on.
+		/// </summary>
+		/// <remarks>
+		/// Enable and Disable share <c>GetOverlaysHandle</c>, which adds an entry on first use. Every
+		/// forbiddable item calls Disable during post-spawn setup, before it ever enables anything, so a
+		/// large stockpile leaves one empty entry per item for the overlay pass to walk and fog-test on
+		/// every frame.
+		/// </remarks>
+		/// <seealso cref="Patches.RimWorld_OverlayDrawer_Disable"/>
+		public OptimizationOption OptOverlayEmptyHandle { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.OverlayEmptyHandle",
+			Desc = "YaOpt.Setting.Option.OverlayEmptyHandle.Desc",
+			Category = OptimizationCategory.Fps,
+			SubCategory = "Graphics"
+		};
+
+		/// <summary>
+		/// Culls thing overlays outside the visible rect and skips the pass when zoomed out too far.
+		/// </summary>
+		/// <remarks>
+		/// Vanilla submits every non-fogged overlay on the map and never looks at the camera, so the
+		/// per-overlay matrix, faded-material and batch lookups scale with the map instead of with the
+		/// screen. The visible rect is cached once per frame and the per-thing test only runs above a
+		/// handle-count floor, where it costs less than the submissions it removes. The zoom limit turns
+		/// the whole pass off at zoom levels where an icon covers less than a pixel, because there the
+		/// rect covers the map and culling can find nothing.
+		/// </remarks>
+		/// <seealso cref="Helpers.OverlayCull"/>
+		/// <seealso cref="Patches.RimWorld_OverlayDrawer_DrawAllOverlays"/>
+		/// <seealso cref="Patches.RimWorld_OverlayDrawer_DrawOverlay"/>
+		public OptimizationOption OptOverlayCull { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.OverlayCull",
+			Desc = "YaOpt.Setting.Option.OverlayCull.Desc",
+			Category = OptimizationCategory.Fps,
+			SubCategory = "Graphics",
+			FuncPostDraw = SettingsPanel.OverlayCullPostDraw,
+			FuncReset = SettingDefaults.OverlayCull.Reset,
+			FuncExposeData = (settings) =>
+			{
+				var limit = settings.OverlayZoomLimit;
+				Scribe_Values.Look(ref limit, "OptOverlayCull_ZoomLimit", SettingDefaults.OverlayCull.ZoomLimit);
+				settings.OverlayZoomLimit = limit;
+			}
+		};
+
+		/// <summary>
+		/// Maximum zoom-out at which overlays are still drawn. 0 draws them at every zoom level, 1 stops
+		/// at the furthest level, 2 also stops one level earlier.
+		/// </summary>
+		public int OverlayZoomLimit
+		{
+			get => _overlayZoomLimit;
+			set => _overlayZoomLimit = math.clamp(value, 0, 2);
+		}
+
+		/// <summary>
 		/// Skips the per-frame sort of the mesh submission list when it is already ordered.
 		/// </summary>
 		/// <remarks>
@@ -508,6 +657,12 @@ namespace YaOpt
 
 		[Unsaved]
 		private int _mapMeshUpdateInterval = SettingDefaults.MapMeshUpdateThrottle.Interval;
+
+		[Unsaved]
+		private int _overlayZoomLimit = SettingDefaults.OverlayCull.ZoomLimit;
+
+		[Unsaved]
+		private int _portraitPauseRefreshMs = SettingDefaults.PortraitPauseGuard.RefreshMs;
 
 		/// <summary>
 		/// Fixes a bug where <see cref="PawnRenderNodeProperties.Worker"/>

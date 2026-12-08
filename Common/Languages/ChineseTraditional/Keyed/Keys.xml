@@ -494,6 +494,23 @@
 	<YaOpt.Setting.Option.MakeDriverFactory.Desc>用編譯好的無參建構子取代反射 Activator.CreateInstance 建立 job driver，結果完全相同。</YaOpt.Setting.Option.MakeDriverFactory.Desc>
 	<YaOpt.Setting.Option.WorkSpeedStatCache>工作速度屬性快取</YaOpt.Setting.Option.WorkSpeedStatCache>
 	<YaOpt.Setting.Option.WorkSpeedStatCache.Desc>在 interval 工作動作中把工作速度類屬性快取 60 tick，涵蓋整個 PawnWork 分類及所有受 WorkSpeedGlobal 影響的屬性。變化最多晚一秒生效。</YaOpt.Setting.Option.WorkSpeedStatCache.Desc>
+	<YaOpt.Setting.Option.OverlayEmptyHandle>覆蓋層句柄清理</YaOpt.Setting.Option.OverlayEmptyHandle>
+	<YaOpt.Setting.Option.OverlayEmptyHandle.Desc>OverlayDrawer.Disable 即使呼叫方沒有需要移除的覆蓋層，也會為物品建立一個句柄項目，而每個可禁用物品在生成時都會呼叫它一次。大型倉庫因此會留下數千個空項目，覆蓋層每幀都要走訪它們並做一次霧檢測。跳過這次註定空轉的查詢不會改變任何畫面表現。</YaOpt.Setting.Option.OverlayEmptyHandle.Desc>
+	<YaOpt.Setting.Option.OverlayCull>覆蓋層裁剪</YaOpt.Setting.Option.OverlayCull>
+	<YaOpt.Setting.Option.OverlayCull.Desc>原版會提交地圖上每一個非霧覆蓋層，完全不看相機，因此每個覆蓋層的矩陣、淡入材質與批次查詢開銷隨地圖規模成長，而不是隨螢幕內容成長。此最佳化會裁掉視野矩形之外的覆蓋層，並在圖示小於一個像素的縮放檔位直接跳過整輪繪製。句柄數低於 256 時不啟用裁剪，因為此時逐項判斷比省下的提交更貴。</YaOpt.Setting.Option.OverlayCull.Desc>
+	<YaOpt.Setting.Option.OverlayCull.ZoomLimit>繪製至縮放檔位: {0}</YaOpt.Setting.Option.OverlayCull.ZoomLimit>
+	<YaOpt.Setting.Option.OverlayCull.ZoomLimit.Off>全部檔位</YaOpt.Setting.Option.OverlayCull.ZoomLimit.Off>
+	<YaOpt.Setting.Option.OverlayCull.ZoomLimit.Furthest>跳過最遠檔</YaOpt.Setting.Option.OverlayCull.ZoomLimit.Furthest>
+	<YaOpt.Setting.Option.OverlayCull.ZoomLimit.Far>跳過遠檔與最遠檔</YaOpt.Setting.Option.OverlayCull.ZoomLimit.Far>
+	<YaOpt.Setting.Option.SoundAmbientCache>環境音量快取</YaOpt.Setting.Option.SoundAmbientCache>
+	<YaOpt.Setting.Option.SoundAmbientCache.Desc>Sample.IsAmbient 會走訪該音效定義的每一個子音效與每一條參數對應，而每個存活的取樣每幀都會問一次。它的答案只取決於定義，因此只需計算一次，並在遊戲清理快取時一併丟棄。</YaOpt.Setting.Option.SoundAmbientCache.Desc>
+	<YaOpt.Setting.Option.SoundSampleUpdate>音效音高寫入跳過</YaOpt.Setting.Option.SoundSampleUpdate>
+	<YaOpt.Setting.Option.SoundSampleUpdate.Desc>每個取樣每幀都會把音高寫進音源，但除非該子音效跟隨遊戲速率或存在音高對應，這個值是恆定的。此最佳化會跳過這些恆定取樣的重複寫入；音量、靜音與暫停行為與原版完全一致。若其他 mod 已經修改了 Sample.Update，該補丁會自動放棄。</YaOpt.Setting.Option.SoundSampleUpdate.Desc>
+	<YaOpt.Setting.Option.PortraitPauseGuard>暫停時頭像重繪保護</YaOpt.Setting.Option.PortraitPauseGuard>
+	<YaOpt.Setting.Option.PortraitPauseGuard.Desc>頭像動畫處理會重繪「最近受傷」的小人肖像，而「最近」是按遊戲刻計算的。暫停會凍結刻數，因此暫停前剛受傷的小人會在暫停期間每幀都被重繪一次，直到遊戲繼續執行。間隔為 0 時暫停期間完全跳過該處理；設定更大值則讓受傷閃光按該頻率繼續播放。</YaOpt.Setting.Option.PortraitPauseGuard.Desc>
+	<YaOpt.Setting.Option.PortraitPauseGuard.RefreshMs>暫停重繪間隔: {0} 毫秒</YaOpt.Setting.Option.PortraitPauseGuard.RefreshMs>
+	<YaOpt.Setting.Option.PortraitSetDirtyDedup>頭像髒標記去重</YaOpt.Setting.Option.PortraitSetDirtyDedup>
+	<YaOpt.Setting.Option.PortraitSetDirtyDedup.Desc>PortraitsCache.SetDirty 會走訪該小人的全部快取參數集。同一幀內重複呼叫只是在重寫已經置位的標記，而在每幀路徑裡標髒小人的 mod 正是這樣做的。重複呼叫會被折疊，每幀的第一次呼叫不受影響。</YaOpt.Setting.Option.PortraitSetDirtyDedup.Desc>
 	<YaOpt.Setting.Tab.Main>全部</YaOpt.Setting.Tab.Main>
 	<YaOpt.Setting.Tab.Fps>FPS</YaOpt.Setting.Tab.Fps>
 	<YaOpt.Setting.Tab.Tps>TPS</YaOpt.Setting.Tab.Tps>

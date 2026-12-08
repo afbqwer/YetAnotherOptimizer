@@ -632,6 +632,53 @@ namespace YaOpt.Settings
 			}
 		}
 
+		public static void OverlayCullPostDraw(SettingsPanel panel, Listing_Standard listing,
+			OptimizationOption option)
+		{
+			if (!option.Enabled)
+				return;
+
+			listing.Indent();
+			listing.Gap(1);
+			// Three stops, so round instead of truncating: truncation makes the middle stop swallow
+			// most of the track.
+			var level = Mathf.RoundToInt(listing.SliderLabeled(
+				"YaOpt.Setting.Option.OverlayCull.ZoomLimit".Translate(
+					ZoomLimitName(panel._settings.OverlayZoomLimit)),
+				panel._settings.OverlayZoomLimit, 0, 2));
+			panel._settings.OverlayZoomLimit = level;
+			listing.Outdent();
+		}
+
+		private static string ZoomLimitName(int level)
+		{
+			switch (level)
+			{
+				case 1:
+					return "YaOpt.Setting.Option.OverlayCull.ZoomLimit.Furthest".Translate();
+				case 2:
+					return "YaOpt.Setting.Option.OverlayCull.ZoomLimit.Far".Translate();
+				default:
+					return "YaOpt.Setting.Option.OverlayCull.ZoomLimit.Off".Translate();
+			}
+		}
+
+		public static void PortraitPauseGuardPostDraw(SettingsPanel panel, Listing_Standard listing,
+			OptimizationOption option)
+		{
+			if (!option.Enabled)
+				return;
+
+			listing.Indent();
+			listing.Gap(1);
+			var result = (int)listing.SliderLabeled(
+				"YaOpt.Setting.Option.PortraitPauseGuard.RefreshMs".Translate(
+					panel._settings.PortraitPauseRefreshMs),
+				panel._settings.PortraitPauseRefreshMs, 0, 250);
+			panel._settings.PortraitPauseRefreshMs = result / 50 * 50;
+			listing.Outdent();
+		}
+
 		public static void FightTargetReusePostDraw(SettingsPanel panel,
 			Listing_Standard listing, OptimizationOption option)
 		{

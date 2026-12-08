@@ -494,6 +494,23 @@
 	<YaOpt.Setting.Option.MakeDriverFactory.Desc>Uses a compiled parameterless constructor instead of reflective Activator.CreateInstance when a job creates its driver. The result is identical.</YaOpt.Setting.Option.MakeDriverFactory.Desc>
 	<YaOpt.Setting.Option.WorkSpeedStatCache>Work Speed Stat Cache</YaOpt.Setting.Option.WorkSpeedStatCache>
 	<YaOpt.Setting.Option.WorkSpeedStatCache.Desc>Caches work-speed stats for 60 ticks at interval work actions, covering the whole PawnWork category and every stat that factors in WorkSpeedGlobal. A change can take up to one second to apply.</YaOpt.Setting.Option.WorkSpeedStatCache.Desc>
+	<YaOpt.Setting.Option.OverlayEmptyHandle>Overlay Handle Cleanup</YaOpt.Setting.Option.OverlayEmptyHandle>
+	<YaOpt.Setting.Option.OverlayEmptyHandle.Desc>OverlayDrawer.Disable creates an overlay handle even when the caller has nothing to disable, and every forbiddable item calls it during post-spawn setup. On a large stockpile that leaves thousands of empty handles for the per-frame overlay pass to walk and fog-test. Skipping the lookup that only removes nothing changes nothing on screen.</YaOpt.Setting.Option.OverlayEmptyHandle.Desc>
+	<YaOpt.Setting.Option.OverlayCull>Overlay Culling</YaOpt.Setting.Option.OverlayCull>
+	<YaOpt.Setting.Option.OverlayCull.Desc>Vanilla submits every non-fogged overlay on the map without looking at the camera, so the per-overlay matrix, faded-material and batch lookups scale with the map instead of with what is on screen. This culls overlays whose cell is outside the visible rect, and can skip the pass entirely at the zoom levels where an icon covers less than a pixel. Culling only starts above 256 handles, where the test costs less than the submissions it removes.</YaOpt.Setting.Option.OverlayCull.Desc>
+	<YaOpt.Setting.Option.OverlayCull.ZoomLimit>Draw Up To Zoom: {0}</YaOpt.Setting.Option.OverlayCull.ZoomLimit>
+	<YaOpt.Setting.Option.OverlayCull.ZoomLimit.Off>every level</YaOpt.Setting.Option.OverlayCull.ZoomLimit.Off>
+	<YaOpt.Setting.Option.OverlayCull.ZoomLimit.Furthest>furthest level skipped</YaOpt.Setting.Option.OverlayCull.ZoomLimit.Furthest>
+	<YaOpt.Setting.Option.OverlayCull.ZoomLimit.Far>far and furthest skipped</YaOpt.Setting.Option.OverlayCull.ZoomLimit.Far>
+	<YaOpt.Setting.Option.SoundAmbientCache>Ambient Volume Cache</YaOpt.Setting.Option.SoundAmbientCache>
+	<YaOpt.Setting.Option.SoundAmbientCache.Desc>Sample.IsAmbient walks every sub-sound and every parameter mapping of the def, and is asked for every live sample on every frame. The answer depends only on the def, so it is computed once and dropped whenever the game clears its caches.</YaOpt.Setting.Option.SoundAmbientCache.Desc>
+	<YaOpt.Setting.Option.SoundSampleUpdate>Sound Pitch Write Skipping</YaOpt.Setting.Option.SoundSampleUpdate>
+	<YaOpt.Setting.Option.SoundSampleUpdate.Desc>Every sample writes its pitch to the audio source each frame, although the value stays constant unless the sub-sound follows the tick rate or has a pitch mapping. The rewrite is skipped for those constant samples; volume, muting and pausing behave exactly as vanilla. The patch declines automatically when another mod already patches Sample.Update.</YaOpt.Setting.Option.SoundSampleUpdate.Desc>
+	<YaOpt.Setting.Option.PortraitPauseGuard>Paused Portrait Repaint Guard</YaOpt.Setting.Option.PortraitPauseGuard>
+	<YaOpt.Setting.Option.PortraitPauseGuard.Desc>The portrait animation pass re-renders portraits of pawns that were damaged recently, and "recently" is counted in game ticks. A pause freezes that counter, so a pawn hurt just before the pause is re-rendered on every frame until the game resumes. At an interval of 0 the pass is skipped while paused; a larger value keeps the damage flash animating at that cadence.</YaOpt.Setting.Option.PortraitPauseGuard.Desc>
+	<YaOpt.Setting.Option.PortraitPauseGuard.RefreshMs>Pause Repaint Interval: {0} ms</YaOpt.Setting.Option.PortraitPauseGuard.RefreshMs>
+	<YaOpt.Setting.Option.PortraitSetDirtyDedup>Portrait Dirty Deduplication</YaOpt.Setting.Option.PortraitSetDirtyDedup>
+	<YaOpt.Setting.Option.PortraitSetDirtyDedup.Desc>PortraitsCache.SetDirty walks every cached parameter set of the pawn. Repeating the call inside one frame only rewrites flags that are already set, which is what mods that dirty a pawn from a per-frame path do; the repeats are collapsed, and the first call of each frame is untouched.</YaOpt.Setting.Option.PortraitSetDirtyDedup.Desc>
 	<YaOpt.Setting.Tab.Main>All</YaOpt.Setting.Tab.Main>
 	<YaOpt.Setting.Tab.Fps>FPS</YaOpt.Setting.Tab.Fps>
 	<YaOpt.Setting.Tab.Tps>TPS</YaOpt.Setting.Tab.Tps>

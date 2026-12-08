@@ -30,6 +30,34 @@ namespace YaOpt.Settings
 		}
 
 		/// <summary>
+		/// <see cref="YaOptSettings.OptOverlayCull"/>. The limit is the furthest zoom level: overlays are
+		/// drawn at every level except the one where a cell is smaller than a few pixels.
+		/// </summary>
+		internal static class OverlayCull
+		{
+			internal const int ZoomLimit = 1;
+
+			internal static void Reset(YaOptSettings settings)
+			{
+				settings.OverlayZoomLimit = ZoomLimit;
+			}
+		}
+
+		/// <summary>
+		/// <see cref="YaOptSettings.OptPortraitPauseGuard"/>. Zero freezes portrait animation while
+		/// paused, which is what a paused game shows anyway.
+		/// </summary>
+		internal static class PortraitPauseGuard
+		{
+			internal const int RefreshMs = 0;
+
+			internal static void Reset(YaOptSettings settings)
+			{
+				settings.PortraitPauseRefreshMs = RefreshMs;
+			}
+		}
+
+		/// <summary>
 		/// <see cref="YaOptSettings.OptIdleThrottle"/>. The two dynamic switches pick a range
 		/// from the colonist count; with them off the minimum of each range is used.
 		/// </summary>
