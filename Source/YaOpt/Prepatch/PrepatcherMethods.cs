@@ -66,6 +66,62 @@ namespace YaOpt.Prepatch
 			return tick % period == 0;
 		}
 
+		/// <summary>
+		/// Replacement body for <c>Gen.HashOffset(this Thing)</c>: the ID's hash, read from the cache.
+		/// </summary>
+		/// <remarks>
+		/// Only <c>Thing.UpdateRateTickOffset</c> uses this overload, and the normal ticker no longer asks for
+		/// it once <see cref="ThingTickDue"/> is installed, so this is mostly a safety net for mod callers and
+		/// for the case where the ticker rewrite declined. Answering from the cache keeps the value identical.
+		/// </remarks>
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
+		public static int ThingHashOffset(Thing thing)
+		{
+			if (!ThingPhaseGate.Active)
+				return Gen.HashCombineInt(thing.thingIDNumber, 169495093);
+			return thing.PhaseCache().Hash;
+		}
+
+		/// <summary>
+		/// Replacement body for <c>Gen.HashOffsetTicks(this Thing)</c>, which every <c>IsHashIntervalTick</c>
+		/// overload on a thing goes through, plus <c>IsNestedHashIntervalTick</c>.
+		/// </summary>
+		/// <remarks>
+		/// Replacing the body instead of the 233 call sites is what makes this worth doing: the callers keep
+		/// their own constant divisors, which the JIT already turns into a multiply, and only the hash
+		/// disappears. <c>Find.TickManager.TicksGame</c> is read unguarded exactly as vanilla does; every
+		/// caller reaches this during simulation, where the tick manager exists.
+		/// </remarks>
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
+		public static int ThingHashOffsetTicks(Thing thing)
+		{
+			var tick = Find.TickManager.TicksGame;
+			if (!ThingPhaseGate.Active)
+				return tick + Gen.HashCombineInt(thing.thingIDNumber, 169495093);
+			return tick + thing.PhaseCache().Hash;
+		}
+
+		/// <summary>
+		/// Replacement for the second half of the normal ticker's interval condition.
+		/// </summary>
+		/// <remarks>
+		/// Kept to one branch plus the call into <see cref="ThingPhaseCache.IsDue"/> so it inlines into
+		/// <c>Thing.DoTick</c>; the option-off path is a separate non-inlined method for that reason.
+		/// </remarks>
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
+		public static bool ThingTickDue(Thing thing, int num)
+		{
+			if (!ThingPhaseGate.Active)
+				return ThingTickDueVanilla(thing, num);
+			return ThingPhaseCache.IsDue(thing, num);
+		}
+
+		[MethodImpl(MethodImplOptions.NoInlining)]
+		private static bool ThingTickDueVanilla(Thing thing, int num)
+		{
+			return thing.tickDelta >= num || GenTicks.IsTickInterval(thing.UpdateRateTickOffset, num);
+		}
+
 		public static List<Building> AllBuildingsColonistOfDef(ListerBuildings lister, ThingDef def)
 		{
 			if (PrepatcherState.ListerBuildingsActive)

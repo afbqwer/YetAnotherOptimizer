@@ -109,6 +109,40 @@ namespace YaOpt.Prepatch
 			PrepatcherState.MarkTickIntervalPatched();
 		}
 
+		/// <summary>
+		/// Replaces the two <c>Gen</c> extensions that answer a thing's tick phase with a cached read.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// Both are pure functions of <c>thingIDNumber</c>, and between them they are the only route the game
+		/// takes: <c>HashOffsetTicks</c> feeds every <c>IsHashIntervalTick</c> overload on a thing and
+		/// <c>IsNestedHashIntervalTick</c>, while <c>HashOffset</c> feeds <c>UpdateRateTickOffset</c>. Replacing
+		/// the bodies covers all 233 call sites and any mod caller at load time, without a Harmony patch per
+		/// call site and without touching the callers' own constant divisors.
+		/// </para>
+		/// <para>
+		/// The cache is refreshed from the only two places that write <c>thingIDNumber</c> -
+		/// <c>ThingIDMaker.GiveIDTo</c> on creation and <c>Thing.set_ThingID</c> on load - which are cold
+		/// enough to hang off ordinary Harmony postfixes.
+		/// </para>
+		/// </remarks>
+		[FreePatch]
+		private static void PatchThingPhase(ModuleDefinition module)
+		{
+			var type = module.GetType("Verse", "Gen") ??
+					   throw new MissingTypeException("Verse.Gen");
+
+			var offset = FindStaticMethod(type, nameof(Gen.HashOffset), "Verse.Thing");
+			var offsetTicks = FindStaticMethod(type, nameof(Gen.HashOffsetTicks), "Verse.Thing");
+
+			Replace(module, offset, Import(module, typeof(PrepatcherMethods),
+				nameof(PrepatcherMethods.ThingHashOffset), typeof(Thing)));
+			Replace(module, offsetTicks, Import(module, typeof(PrepatcherMethods),
+				nameof(PrepatcherMethods.ThingHashOffsetTicks), typeof(Thing)));
+
+			PrepatcherState.MarkThingPhasePatched();
+		}
+
 		[FreePatch]
 		private static void PatchRefuelSearchSet(ModuleDefinition module)
 		{

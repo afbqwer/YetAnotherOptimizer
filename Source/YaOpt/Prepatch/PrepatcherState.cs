@@ -153,6 +153,9 @@ namespace YaOpt.Prepatch
 		/// <summary>Set when the <c>GenTicks.IsTickInterval</c> body was replaced at load time.</summary>
 		internal static bool TickIntervalPatched;
 
+		/// <summary>Set when both thing-phase extension bodies were replaced at load time.</summary>
+		internal static bool ThingPhasePatched;
+
 		/// <summary>Set when the world-pawn shortcuts were prepended at load time.</summary>
 		internal static bool WorldPawnFastPatched;
 
@@ -296,6 +299,8 @@ namespace YaOpt.Prepatch
 
 		private static bool _warnedTickIntervalInactive;
 
+		private static bool _warnedThingPhaseInactive;
+
 		private static bool _warnedRegionQueryInactive;
 
 		private static bool _warnedWorldPawnFastInactive;
@@ -375,6 +380,11 @@ namespace YaOpt.Prepatch
 		internal static void MarkTickIntervalPatched()
 		{
 			TickIntervalPatched = true;
+		}
+
+		internal static void MarkThingPhasePatched()
+		{
+			ThingPhasePatched = true;
 		}
 
 		internal static void MarkWorldPawnFastPatched()
@@ -504,6 +514,12 @@ namespace YaOpt.Prepatch
 				_warnedWorldPawnFastInactive = true;
 				YaOptMod.Warning(
 					"The fast world-pawn checks are enabled but stayed inactive: their load-time IL prepend could not be installed.");
+			}
+			if (settings.OptFastThingPhase.Enabled && !ThingPhasePatched && !_warnedThingPhaseInactive)
+			{
+				_warnedThingPhaseInactive = true;
+				YaOptMod.Warning(
+					"The cached thing tick phase is enabled but stayed inactive: its load-time body replacements could not be installed.");
 			}
 
 			// The audit lives in the injected plan field, so both the accessor and the raw field paths behind

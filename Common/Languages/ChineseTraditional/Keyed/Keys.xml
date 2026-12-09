@@ -251,6 +251,9 @@
 	<YaOpt.Setting.Option.FastTickInterval>間隔判定免除法</YaOpt.Setting.Option.FastTickInterval>
 	<YaOpt.Setting.Option.FastTickInterval.Desc>Normal ticker 每 tick 都要判斷當前 tick 是否落在自己的間隔上，而間隔是執行期變數，所以每個物體每 tick 都要跑一次硬體除法。改為在載入期替換 GenTicks.IsTickInterval 本體：真實會出現的兩個間隔（未繪製的 15、繪製中的縮放加一）走字面除數，其餘保留原版運算式。每次呼叫約省 15%，但覆蓋所有呼叫方，包括 WorldObject.DoTick 與其他 mod 的直接呼叫；全區間特化與執行期求餘技巧都已實測更慢。</YaOpt.Setting.Option.FastTickInterval.Desc>
 	<YaOpt.Setting.Option.FastTickInterval.Compatibility>當其他 mod 以 transpiler 修改 GenTicks.IsTickInterval 時自動關閉，因為替換體內已經沒有它要匹配的原版指令；前綴與後綴仍會正常包裹替換體。</YaOpt.Setting.Option.FastTickInterval.Compatibility>
+	<YaOpt.Setting.Option.FastThingPhase>物相快取與倒計數間隔</YaOpt.Setting.Option.FastThingPhase>
+	<YaOpt.Setting.Option.FastThingPhase.Desc>每個物體的 tick 相位只由 thingIDNumber 決定，原版卻每 tick 重算：DoTick 在 num 次裡有 num-1 次要算 UpdateRateTickOffset 的雜湊，233 個 IsHashIntervalTick 呼叫點再各算一次。改為在 Thing 上注入欄位，發 ID 與讀檔兩處寫好；DoTick 裡求餘那一半換成倒計數，首次觸發與原版同 tick、之後每 num 拍一次，頻率不變但相位可能差一個週期以內。</YaOpt.Setting.Option.FastThingPhase.Desc>
+	<YaOpt.Setting.Option.FastThingPhase.Compatibility>當其他 mod 以 transpiler 修改這兩個 Gen 方法時自動關閉；DoTick 上的改寫只替換條件那 8 條指令，形狀不符即保留原版。</YaOpt.Setting.Option.FastThingPhase.Compatibility>
 	<YaOpt.Setting.Option.GenTypesLockFree>直接密封類型檢查</YaOpt.Setting.Option.GenTypesLockFree>
 	<YaOpt.Setting.Option.GenTypesLockFree.Desc>直接讀取 Type.IsSealed，移除原版的全域鎖和快取查詢。ThingWithComps.GetComp 在組件類型未命中時使用該結果，若 T 為密封類型便跳過掃描。</YaOpt.Setting.Option.GenTypesLockFree.Desc>
 	<YaOpt.Setting.Option.InfoLogNoStack>資訊日誌不抓取堆疊</YaOpt.Setting.Option.InfoLogNoStack>

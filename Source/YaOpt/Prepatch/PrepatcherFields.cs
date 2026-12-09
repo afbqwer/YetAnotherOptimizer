@@ -106,6 +106,15 @@ namespace YaOpt.Prepatch
 		public static extern ref CorpseRenderState CorpseRender(this PawnRenderTree target);
 
 		/// <summary>
+		/// Cached tick phase for a thing: the hash offset its ID produces, and the normal-ticker countdown.
+		/// A zero hash means "not computed yet" and a zero countdown means "not seeded", which are both the
+		/// correct state for a thing that has not been given an ID or has not ticked yet. See
+		/// <see cref="YaOpt.Helpers.ThingPhaseCache"/> for the invalidation rules.
+		/// </summary>
+		[PrepatcherField]
+		public static extern ref ThingPhaseCache.State PhaseCache(this Thing target);
+
+		/// <summary>
 		/// Comp tick plan stamp. A zero value means "no plan yet", which is also the correct answer for a
 		/// thing that has not ticked since it was created, so no initializer is needed. See
 		/// <see cref="YaOpt.Helpers.ThingCompTickCache"/> for why the list reference and version are enough.

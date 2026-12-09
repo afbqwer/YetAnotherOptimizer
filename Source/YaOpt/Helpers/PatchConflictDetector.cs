@@ -83,6 +83,7 @@ namespace YaOpt.Helpers
 			CheckFastSpawned();
 			CheckFastWorldPawn();
 			CheckFastTickInterval();
+			CheckFastThingPhase();
 
 			// Some of the checks above lower an option's default after PrepatcherState.Refresh has already
 			// computed the load-time gates. Re-run it so a conflict detected here also closes the gate in
@@ -99,6 +100,7 @@ namespace YaOpt.Helpers
 			GeneTickGate.Lock();
 			WorldObjectCompTickGate.Lock();
 			TickIntervalGate.Lock();
+			ThingPhaseGate.Lock();
 		}
 
 		/// <summary>
@@ -118,6 +120,35 @@ namespace YaOpt.Helpers
 
 			if (reasons.Count > 0)
 				CompatibilityDefines.PatchConflict(nameof(YaOptSettings.OptFastTickInterval), reasons);
+		}
+
+		/// <summary>
+		/// The two <c>Gen</c> extensions that answer a thing's tick phase are replaced at load time, so a
+		/// foreign transpiler written against their vanilla bodies has nothing left to match.
+		/// </summary>
+		/// <remarks>
+		/// <c>Thing.DoTick</c> is rewritten as well, but its rewrite matches the surrounding instructions
+		/// defensively and leaves the method untouched when the shape differs, so a foreign transpiler there
+		/// is reported by that patch itself rather than disabling the whole option here.
+		/// </remarks>
+		private static void CheckFastThingPhase()
+		{
+			var reasons = new List<string>();
+			var offset = AccessTools.Method(typeof(Gen), nameof(Gen.HashOffset), new[] { typeof(Thing) });
+			var offsetTicks = AccessTools.Method(typeof(Gen), nameof(Gen.HashOffsetTicks),
+				new[] { typeof(Thing) });
+			if (offset == null || offsetTicks == null)
+			{
+				reasons.Add("目标方法缺失：" + nameof(YaOptSettings.OptFastThingPhase));
+			}
+			else
+			{
+				PatchConflictGuard.CollectForeignTranspilers(offset, reasons);
+				PatchConflictGuard.CollectForeignTranspilers(offsetTicks, reasons);
+			}
+
+			if (reasons.Count > 0)
+				CompatibilityDefines.PatchConflict(nameof(YaOptSettings.OptFastThingPhase), reasons);
 		}
 
 		/// <summary>

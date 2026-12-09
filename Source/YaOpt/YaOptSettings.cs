@@ -2819,6 +2819,43 @@ namespace YaOpt
 		};
 
 		/// <summary>
+		/// Caches each thing's tick phase in an injected field and turns the normal ticker's interval test
+		/// into a countdown.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// <c>Gen.HashOffsetTicks</c> adds <c>thingIDNumber.HashOffset()</c> to the current tick for every
+		/// <c>IsHashIntervalTick</c> question, and <c>Thing.DoTick</c> asks for the same hash through
+		/// <c>UpdateRateTickOffset</c> on <c>num - 1</c> of every <c>num</c> calls. The value depends on
+		/// nothing but the ID, so it is computed once when the ID is assigned and read back afterwards.
+		/// </para>
+		/// <para>
+		/// The offset term inside <c>Thing.DoTick</c> can only decide the first fire, because every fire after
+		/// that is periodic either way. Replacing it with a countdown seeded from the earlier of the two
+		/// halves keeps the first fire identical and the period at <c>num</c>, and drops the divide, the hash
+		/// and both <c>TicksGame</c> null checks. Vanilla may insert one short realigning cycle when a
+		/// restored <c>tickDelta</c> fires before the ID's phase does, so the two schedules can sit up to
+		/// <c>num - 1</c> ticks apart in phase; the interval rate is unchanged.
+		/// </para>
+		/// <para>
+		/// Measured on Zen 4: the hash costs 0.8-1.2 ns and a cached read 0.4-0.5 ns, while the countdown
+		/// costs about 0.2 ns against 1.7 ns for the vanilla expression. At 15k normal things that is roughly
+		/// 10 us per tick, under 0.1% of a 60 Hz frame. Both bodies fall back to vanilla when this is off,
+		/// and a foreign transpiler on either replacement target switches it off before the gate settles.
+		/// </para>
+		/// </remarks>
+		/// <seealso cref="Prepatch.ThingPhaseGate"/>
+		public OptimizationOption OptFastThingPhase { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.FastThingPhase",
+			Desc = "YaOpt.Setting.Option.FastThingPhase.Desc",
+			NoteCompatibility = "YaOpt.Setting.Option.FastThingPhase.Compatibility",
+			Category = OptimizationCategory.Tps,
+			SubCategory = "ThingsAndRooms",
+			Default = true
+		};
+
+		/// <summary>
 		/// Removes the global lock from <see cref="GenTypes.IsSealedWithCache"/>.
 		/// </summary>
 		/// <seealso cref="Patches.Verse_GenTypes_IsSealedWithCache"/>
