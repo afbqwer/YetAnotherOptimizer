@@ -9,12 +9,22 @@ using Verse;
 namespace YaOpt.Patches
 {
 	/// <summary>
-	/// Caches comfortable temperature stat lookups with 20-tick intervals.
+	/// Caches comfortable temperature stat lookups with a 120-tick interval.
 	/// </summary>
+	/// <remarks>
+	/// The window can be this long because both things that move the value behind the caller's back are
+	/// invalidated by event: apparel by
+	/// <see cref="RimWorld_Pawn_ApparelTracker_Notify_ApparelChanged"/> and hediffs by
+	/// <see cref="Verse_HediffSet_DirtyCache"/>, each of which drops the entry on the spot. What is left
+	/// is race and genes, which never change at runtime.
+	/// </remarks>
 	/// <seealso cref="YaOptSettings.OptStatCache"/>
 	[HarmonyPatch]
 	internal static class MultiTargets_ComfortableTemperature
 	{
+		/// <summary>Replaces the interval vanilla passes at these call sites.</summary>
+		private const int ComfortTemperatureInterval = 120;
+
 		static IEnumerable<MethodBase> TargetMethods()
 		{
 			yield return AccessTools.Method(typeof(GenTemperature),
@@ -46,7 +56,7 @@ namespace YaOpt.Patches
 				if (instruction.opcode == OpCodes.Call && Equals(instruction.operand, getStatValue) &&
 					IsDefaultInterval(list[i - 1]))
 				{
-					list[i - 1] = new CodeInstruction(OpCodes.Ldc_I4, 20);
+					list[i - 1] = new CodeInstruction(OpCodes.Ldc_I4, ComfortTemperatureInterval);
 					replacements++;
 				}
 			}

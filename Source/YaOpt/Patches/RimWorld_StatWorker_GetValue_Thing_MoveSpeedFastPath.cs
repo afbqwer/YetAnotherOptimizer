@@ -11,10 +11,12 @@ namespace YaOpt.Patches
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// This overload only exists to consult <c>temporaryStatCache</c>, and the XML patch behind
-	/// <c>OptMoveSpeedStatCache</c> turns <c>cacheable</c> on so that the dictionary is created at all.
-	/// Once the value comes from <see cref="MoveSpeedFastPath"/> instead, that dictionary is written
-	/// on every call and never read, which is exactly the cost the option was added to remove.
+	/// This overload only exists to consult <c>temporaryStatCache</c>, and the value now comes from
+	/// <see cref="MoveSpeedFastPath"/> instead, so the dictionary has no reader left. MoveSpeed is
+	/// therefore left <c>cacheable = false</c>: with cacheability on, the fallback calls that still reach
+	/// vanilla - an unspawned pawn or a revenant - would pay a <c>ContainsKey</c>, an indexer read and an
+	/// indexer write for an entry that nothing can ever read back, because no caller supplies an interval
+	/// for this stat.
 	/// </para>
 	/// <para>
 	/// The prefix runs first so the interval cache never even adjusts the argument it now has no use

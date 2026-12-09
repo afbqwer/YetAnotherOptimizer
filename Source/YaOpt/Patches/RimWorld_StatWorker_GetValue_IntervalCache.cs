@@ -13,18 +13,21 @@ namespace YaOpt.Patches
 	/// <para>
 	/// These used to be separate patch classes on the same method, so every
 	/// <see cref="StatWorker.GetValue"/> call paid one Harmony wrapper and one option lookup per
-	/// stat. The dispatch below is a handful of reference comparisons, and the stat references are
-	/// mutually exclusive, so one prefix does exactly the same work as the separate classes did.
+	/// stat. The dispatch is a single array read into <see cref="StatIntervalTable"/>, built once per
+	/// patch pass.
 	/// </para>
 	/// <para>
-	/// Each option is still checked per call: the patch installs when any option is on, and the
-	/// options can be toggled without a restart.
+	/// The options are decided at the patch pass and the table is rebuilt in <see cref="Prepare"/> at
+	/// that same moment, so the per-stat answer can never disagree with the set of patches that is
+	/// actually installed. Nothing on the hot path reads a live setting.
 	/// </para>
 	/// </remarks>
 	/// <seealso cref="RimWorld_StatWorker_GetValue_MoveSpeedFastPath"/>
+	/// <seealso cref="StatIntervalTable"/>
 	/// <seealso cref="YaOptSettings.OptImmunityStatCache"/>
 	/// <seealso cref="YaOptSettings.OptLearningStatCache"/>
 	/// <seealso cref="YaOptSettings.OptMentalBreakThresholdStatCache"/>
+	/// <seealso cref="YaOptSettings.OptStatCache"/>
 	/// <seealso cref="YaOptSettings.OptWorkSpeedStatCache"/>
 	/// <seealso cref="Xml.PatchOperationSettingGate"/>
 	[HarmonyPatch(typeof(StatWorker))]
@@ -32,59 +35,35 @@ namespace YaOpt.Patches
 	internal static class RimWorld_StatWorker_GetValue_IntervalCache
 	{
 		/// <summary>
-		/// One second window for the work-speed stats. They change only with skills, capacities,
-		/// traits, genes, gear, ideology state and ground glow, and every consumer of them is a
-		/// per-tick work increment, so a change can take up to one second to affect the work rate.
-		/// </summary>
-		/// <remarks>
-		/// The window is not longer than this because <c>StatPart_Glow</c> rides on
-		/// <see cref="RimWorld.StatDefOf.WorkSpeedGlobal"/>: walking into shade or turning a lamp on
-		/// is a step change, and one second is the point where a player can still read the work rate
-		/// moving as the light changes.
-		/// </remarks>
-		private const int WorkSpeedInterval = 60;
-
-		/// <summary>
-		/// ImmunityGainSpeed depends on food, rest, bed, resting and age; one second of staleness
-		/// keeps the health-interval scan cheap without noticeably delaying immunity gain.
-		/// </summary>
-		private const int ImmunityInterval = 60;
-
-		/// <summary>
-		/// GlobalLearningFactor only changes with genes, hediffs, traits, apparel, equipment or ideo
-		/// state. The colonist bar reads mental-break thresholds every frame while both stats change
-		/// rarely, so two seconds of staleness is invisible in that UI.
-		/// </summary>
-		private const int LearningInterval = 120;
-		private const int MentalBreakInterval = 120;
-
-		/// <summary>
 		/// The interval vanilla itself passes for <see cref="StatDefOf.MentalBreakThreshold"/>.
 		/// </summary>
 		private const int VanillaMentalBreakInterval = 5;
 
 		/// <summary>
-		/// MaxNutrition, PainShockThreshold and EnergyShieldEnergyMax. None of them is cacheable in
-		/// vanilla; the matching XML patch turns that on, and without it these intervals are ignored.
+		/// The interval vanilla itself passes for <see cref="StatDefOf.MaxNutrition"/> from
+		/// <c>Need_Food.MaxLevel</c>. <c>Pawn_NeedsTracker.SetInitialLevels</c> asks for the same stat
+		/// with 0, which means "recompute", and is deliberately left alone.
 		/// </summary>
-		/// <remarks>
-		/// All three are read on a schedule a player can only perceive through a bar or a downed
-		/// state, and all three move only with race, genes, traits, hediffs, or the apparel carrying
-		/// them. Two seconds is well under the time any of those takes to matter: a growing animal's
-		/// stomach bar, a gene that renegotiates the pain-shock threshold, or a shield belt whose
-		/// energy is clamped against its maximum on every comp tick.
-		/// </remarks>
-		private const int PawnStatInterval = 120;
+		private const int VanillaMaxNutritionInterval = 15;
 
 		static bool Prepare()
 		{
 			var settings = YaOptGlobal.Settings;
 
-			return settings.OptImmunityStatCache.Enabled ||
-				   settings.OptLearningStatCache.Enabled ||
-				   settings.OptMentalBreakThresholdStatCache.Enabled ||
-				   settings.OptWorkSpeedStatCache.Enabled ||
-				   settings.OptStatCache.Enabled;
+			if (settings.OptImmunityStatCache.Enabled ||
+				settings.OptLearningStatCache.Enabled ||
+				settings.OptMentalBreakThresholdStatCache.Enabled ||
+				settings.OptWorkSpeedStatCache.Enabled ||
+				settings.OptStatCache.Enabled)
+			{
+				// Every per-stat decision - window, gate, cacheability - is made here instead of on the
+				// hot path. The settings are settled by now, which is what makes a plain field read legal.
+				StatIntervalTable.Rebuild();
+				return true;
+			}
+
+			StatIntervalTable.Clear();
+			return false;
 		}
 
 		/// <remarks>
@@ -97,106 +76,90 @@ namespace YaOpt.Patches
 		/// that deliberately overwrites the argument still runs after it and wins. Running last would
 		/// silently override another mod's choice.
 		/// </para>
+		/// <para>
+		/// The order below is the dispatch: the hot path is "the caller passed no interval and the stat
+		/// is not ours", which must cost one array read and must not touch <c>thing</c>, because it is
+		/// also the path every MoveSpeed, Beauty and MarketValue read takes.
+		/// </para>
 		/// </remarks>
 		[HarmonyPriority(Priority.First)]
 		static void Prefix(StatDef ___stat, Thing thing, ref int cacheStaleAfterTicks)
 		{
-			var settings = YaOptGlobal.Settings;
 			if (___stat == null)
 				return;
 
-			// Mental break threshold is cacheable in vanilla already; only the interval moves, so its
-			// guard is the vanilla 5 rather than the "caller passed none" sentinel.
-			if (___stat == StatDefOf.MentalBreakThreshold)
+			// Vanilla passes an explicit interval at four call sites only: MentalBreaker's three
+			// threshold getters use 5, Need_Food.MaxLevel uses 15. Split them off first so the hot
+			// path below never pays for the comparisons that identify them.
+			if (cacheStaleAfterTicks != -1)
 			{
-				if (cacheStaleAfterTicks != VanillaMentalBreakInterval ||
-					!settings.OptMentalBreakThresholdStatCache.Applied)
+				OverrideExplicitInterval(___stat, thing, ref cacheStaleAfterTicks);
+				return;
+			}
+
+			var table = StatIntervalTable.Entries;
+			if (table == null)
+				return;
+
+			var index = ___stat.index;
+			if (index >= table.Length)
+				return;
+
+			// One element rejects every stat this patch does not serve, including its gate: a zero
+			// interval means the stat is not ours, so nothing below runs for it.
+			var entry = table[index];
+			var interval = entry & 0xFF;
+			if (interval == 0)
+				return;
+
+			if ((entry >> 8) == StatIntervalTable.GateSpawnedPawn && !IsSpawnedPawn(thing))
+				return;
+
+			cacheStaleAfterTicks = interval;
+		}
+
+		/// <summary>
+		/// Replaces the window of the two stats vanilla calls with an explicit interval, and only at
+		/// vanilla's own value, so a caller that picked its own window keeps it.
+		/// </summary>
+		/// <remarks>
+		/// This path runs for a handful of calls per second at most, so it can afford the name
+		/// comparisons that the main path must not have.
+		/// </remarks>
+		private static void OverrideExplicitInterval(StatDef stat, Thing thing,
+			ref int cacheStaleAfterTicks)
+		{
+			if (stat == StatDefOf.MentalBreakThreshold)
+			{
+				if (cacheStaleAfterTicks != VanillaMentalBreakInterval)
 					return;
-				if (!IsSpawnedPawn(thing))
+			}
+			else if (stat == StatDefOf.MaxNutrition)
+			{
+				if (cacheStaleAfterTicks != VanillaMaxNutritionInterval)
 					return;
-
-				cacheStaleAfterTicks = MentalBreakInterval;
+			}
+			else
+			{
 				return;
 			}
 
-			// MaxNutrition is asked for with an explicit interval by both of its callers (15 from
-			// Need_Food.MaxLevel, 0 from Pawn_NeedsTracker.SetInitialLevels), so it has to be caught
-			// before the "caller passed none" test below. The need clears its own entry in
-			// SetInitialLevel, which is the only point where the value can jump.
-			if (___stat == StatDefOf.MaxNutrition)
-			{
-				if (!settings.OptStatCache.Applied || !IsSpawnedPawn(thing))
-					return;
-
-				cacheStaleAfterTicks = PawnStatInterval;
-				return;
-			}
-
-			// EnergyShieldEnergyMax is asked for by the apparel that carries the shield, not by a
-			// pawn, so it cannot use the spawned-pawn gate. CompShield.CompTick clamps the shield
-			// energy against it every tick, and the value only moves with the item's quality.
-			if (___stat == StatDefOf.EnergyShieldEnergyMax)
-			{
-				if (!settings.OptStatCache.Applied || thing == null)
-					return;
-
-				cacheStaleAfterTicks = PawnStatInterval;
-				return;
-			}
-
-			// Every other case only fills in an interval the caller left unset.
-			if (cacheStaleAfterTicks != -1 || !IsSpawnedPawn(thing))
+			var table = StatIntervalTable.Entries;
+			if (table == null)
 				return;
 
-			if (___stat == StatDefOf.PainShockThreshold)
-			{
-				if (settings.OptStatCache.Applied)
-					cacheStaleAfterTicks = PawnStatInterval;
+			var index = stat.index;
+			if (index >= table.Length)
 				return;
-			}
 
-			// MoveSpeed is not handled here any more. Vanilla's temporary cache stores the finalized
-			// value, so any interval long enough to hit would also freeze StatPart_Glow; the stat is
-			// served by RimWorld_StatWorker_GetValue_MoveSpeedFastPath instead, which caches only the
-			// position-independent accumulator and re-runs the parts every call.
-
-			if (___stat == StatDefOf.ImmunityGainSpeed)
-			{
-				if (settings.OptImmunityStatCache.Applied)
-					cacheStaleAfterTicks = ImmunityInterval;
+			var entry = table[index];
+			if (entry == 0)
 				return;
-			}
 
-			if (___stat == StatDefOf.GlobalLearningFactor && settings.OptLearningStatCache.Applied)
-				cacheStaleAfterTicks = LearningInterval;
+			if ((entry >> 8) == StatIntervalTable.GateSpawnedPawn && !IsSpawnedPawn(thing))
+				return;
 
-			// Read once: both work-speed branches test the same option, and the second branch used to pay
-			// a second full Enabled evaluation.
-			var workSpeedCached = settings.OptWorkSpeedStatCache.Applied;
-
-			// Research, plant work and bills evaluate these stats on every interval tick. Global
-			// work speed also appears as a factor inside the recipe-specific speed stats, so caching
-			// it removes that nested evaluation without touching the outer recipe stat.
-			if (workSpeedCached &&
-				(___stat == StatDefOf.ResearchSpeed ||
-				 ___stat == StatDefOf.PlantWorkSpeed ||
-				 ___stat == StatDefOf.WorkSpeedGlobal))
-			{
-				cacheStaleAfterTicks = WorkSpeedInterval;
-			}
-
-			// Everything else that is work-speed by shape rather than by name: the rest of the
-			// PawnWork category (ConstructionSpeed, MiningSpeed, GeneralLaborSpeed, ...), the
-			// recipe-specific stats that factor in WorkSpeedGlobal, and any stat a mod adds to
-			// either group. The three names above stay hard-coded so a classifier miss cannot
-			// regress the original three, and EnsureCacheable is what makes the interval take
-			// effect at all — vanilla marks none of these cacheable.
-			if (workSpeedCached &&
-				WorkSpeedStatClassifier.IsWorkSpeedStat(___stat))
-			{
-				WorkSpeedStatClassifier.EnsureCacheable(___stat);
-				cacheStaleAfterTicks = WorkSpeedInterval;
-			}
+			cacheStaleAfterTicks = entry & 0xFF;
 		}
 
 		private static bool IsSpawnedPawn(Thing thing)

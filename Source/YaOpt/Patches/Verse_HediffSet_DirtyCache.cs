@@ -7,8 +7,8 @@ using YaOpt.Prepatch;
 namespace YaOpt.Patches
 {
 	/// <summary>
-	/// Drops the cached sleep-related hediff answers, the cached move-speed accumulator and the two
-	/// cached pawn stats after any hediff change.
+	/// Drops the cached sleep-related hediff answers, the cached move-speed accumulator and the cached
+	/// pawn stats after any hediff change.
 	/// </summary>
 	/// <remarks>
 	/// <para>
@@ -23,10 +23,10 @@ namespace YaOpt.Patches
 	/// invalidate anything - the accumulator's own interval covers that instead.
 	/// </para>
 	/// <para>
-	/// <c>PainShockThreshold</c> and <c>MaxNutrition</c> are served from <c>StatWorker</c>'s temporary
-	/// cache, which nothing invalidates by itself. A hediff stage is what moves both behind the
-	/// player's back - pain-shock offsets and body-size growth - so they are dropped here rather than
-	/// waiting out the interval.
+	/// <c>PainShockThreshold</c>, <c>MaxNutrition</c> and the two comfortable-temperature stats are
+	/// served from <c>StatWorker</c>'s temporary cache, which nothing invalidates by itself. A hediff
+	/// stage is what moves all four behind the player's back - pain-shock offsets, body-size growth and
+	/// temperature offsets - so they are dropped here rather than waiting out the interval.
 	/// </para>
 	/// </remarks>
 	/// <seealso cref="YaOptSettings.OptSleepHediffCache"/>
@@ -77,6 +77,8 @@ namespace YaOpt.Patches
 			{
 				StatDefOf.PainShockThreshold.Worker.ClearCacheForThing(pawn);
 				StatDefOf.MaxNutrition.Worker.ClearCacheForThing(pawn);
+				StatDefOf.ComfyTemperatureMin.Worker.ClearCacheForThing(pawn);
+				StatDefOf.ComfyTemperatureMax.Worker.ClearCacheForThing(pawn);
 			}
 		}
 	}

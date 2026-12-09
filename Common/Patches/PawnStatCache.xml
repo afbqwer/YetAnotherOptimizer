@@ -2,24 +2,19 @@
 <Patch>
 	<!--
 		None of these three stats is cacheable in vanilla, so StatWorker never creates its temporary
-		cache dictionary and the 120-tick interval set by RimWorld_StatWorker_GetValue_IntervalCache
-		is silently ignored. Turn cacheability on so the interval takes effect. The xpath predicate
-		keeps each operation idempotent if another mod already added the element.
+		cache dictionary and the 120-tick interval supplied at the call site is silently ignored.
+		Turn cacheability on so the interval takes effect. The xpath predicate keeps each operation
+		idempotent if another mod already added the element.
 
-		MaxNutrition is read from Need_Food.MaxLevel, which vanilla already asks for with a 15-tick
-		interval and invalidates in SetInitialLevel; PainShockThreshold from Pawn_HealthTracker.
-		InPainShock; EnergyShieldEnergyMax from CompShield.CompTick, which clamps the shield energy
-		against it every tick.
+		PainShockThreshold is read from Pawn_HealthTracker.InPainShock, where
+		Verse_Pawn_HealthTracker_InPainShock supplies the interval. EnergyShieldEnergyMax and
+		EnergyShieldRechargeRate come from StatIntervalTable and are read from CompShield.CompTick,
+		which adds the recharge rate and then clamps the energy against the cap on every tick an active
+		shield runs.
+
+		MaxNutrition is deliberately not listed: it is already cacheable in vanilla, so the operation
+		that used to sit here never matched anything.
 	-->
-	<Operation Class="YaOpt.Patches.Xml.PatchOperationSettingGate">
-		<setting>OptStatCache</setting>
-		<match Class="PatchOperationAdd">
-			<xpath>/Defs/StatDef[defName="MaxNutrition" and not(cacheable)]</xpath>
-			<value>
-				<cacheable>true</cacheable>
-			</value>
-		</match>
-	</Operation>
 	<Operation Class="YaOpt.Patches.Xml.PatchOperationSettingGate">
 		<setting>OptStatCache</setting>
 		<match Class="PatchOperationAdd">
@@ -33,6 +28,15 @@
 		<setting>OptStatCache</setting>
 		<match Class="PatchOperationAdd">
 			<xpath>/Defs/StatDef[defName="EnergyShieldEnergyMax" and not(cacheable)]</xpath>
+			<value>
+				<cacheable>true</cacheable>
+			</value>
+		</match>
+	</Operation>
+	<Operation Class="YaOpt.Patches.Xml.PatchOperationSettingGate">
+		<setting>OptStatCache</setting>
+		<match Class="PatchOperationAdd">
+			<xpath>/Defs/StatDef[defName="EnergyShieldRechargeRate" and not(cacheable)]</xpath>
 			<value>
 				<cacheable>true</cacheable>
 			</value>

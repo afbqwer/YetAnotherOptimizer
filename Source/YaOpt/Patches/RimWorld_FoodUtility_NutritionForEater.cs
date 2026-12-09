@@ -9,21 +9,29 @@ namespace YaOpt.Patches
 	/// <summary>
 	/// Routes the <see cref="StatDefOf.Nutrition"/> lookup in
 	/// <see cref="FoodUtility.NutritionForEater"/> through the vanilla temporary stat cache with a
-	/// 20-tick interval.
+	/// 240-tick interval.
 	/// </summary>
 	/// <remarks>
 	/// Every AI food search calls <see cref="FoodUtility.NutritionForEater"/> for each candidate
 	/// food, and vanilla re-evaluates the full Nutrition stat pipeline every time. Nutrition is
 	/// already cacheable in vanilla, so no XML patch is needed. The second lookup in the method is
 	/// Biotech's <see cref="StatDefOf.RawNutritionFactor"/> on the eater; that one is anchored away
-	/// and left untouched. A dynamic nutrition change may take up to 20 ticks to affect food choice.
+	/// and left untouched.
+	/// </para>
+	/// <para>
+	/// The window is much longer than the other stat caches because nutrition per thing is constant in
+	/// vanilla: statBases, stuff and quality are all fixed at spawn, and rotting does not reduce it.
+	/// Only a mod <see cref="StatPart"/> can move the value after that, and four seconds of lag on a
+	/// food-choice weight is invisible. A miss costs both a full evaluation and a dictionary write, so
+	/// the window is set to cover a whole search wave rather than a single pawn's think.
+	/// </para>
 	/// </remarks>
 	/// <seealso cref="YaOptSettings.OptNutritionStatCache"/>
 	[HarmonyPatch(typeof(FoodUtility))]
 	[HarmonyPatch(nameof(FoodUtility.NutritionForEater), typeof(Pawn), typeof(Thing))]
 	internal static class RimWorld_FoodUtility_NutritionForEater
 	{
-		private const int CacheInterval = 20;
+		private const int CacheInterval = 240;
 
 		static bool Prepare()
 		{

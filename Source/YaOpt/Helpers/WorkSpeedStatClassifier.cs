@@ -26,8 +26,7 @@ namespace YaOpt.Helpers
 	/// </para>
 	/// <para>
 	/// Immutable stats are excluded. <c>StatWorker</c> already caches those permanently in
-	/// <c>immutableStatCache</c>, and <see cref="StatWorker.SetCacheability"/> would hand them a
-	/// second, never-read dictionary.
+	/// <c>immutableStatCache</c>, and the temporary dictionary would never be read.
 	/// </para>
 	/// <para>
 	/// Custom <c>workerClass</c> stats are deliberately not excluded: a mod that adds a work stat
@@ -89,36 +88,6 @@ namespace YaOpt.Helpers
 			var result = Classify(stat);
 			verdicts[index] = result ? WorkSpeed : NotWorkSpeed;
 			return result;
-		}
-
-		/// <summary>
-		/// Turns on the temporary cache for a stat the interval prefix is about to use.
-		/// </summary>
-		/// <remarks>
-		/// <c>StatWorker</c> only allocates <c>temporaryStatCache</c> when <c>stat.cacheable</c> is
-		/// set, so a cacheable-less stat silently ignores the interval. Vanilla marks only 16 stats
-		/// cacheable and none of them are work stats, hence the runtime flip here. The XML patch
-		/// covers the three vanilla names at load time; this covers everything the classifier
-		/// accepts, including stats a mod adds after that patch ran.
-		/// <para>
-		/// Turning the option off does not undo this. The stat keeps its dictionary and vanilla keeps
-		/// writing to it on every read — the same one-write-per-call cost the XML-gated stats already
-		/// have — but nothing reads it back, because the interval prefix stops supplying a window.
-		/// That is a few hundred nanoseconds per call until defs reload, which is cheaper than
-		/// tracking every stat this class opened.
-		/// </para>
-		/// </remarks>
-		internal static void EnsureCacheable(StatDef stat)
-		{
-			if (stat.cacheable)
-				return;
-
-			stat.cacheable = true;
-
-			// Passing the real immutability keeps the permanent cache intact for stats that have
-			// one; Classify already rejects those, so in practice this rebuilds the temporary
-			// dictionary only.
-			stat.Worker.SetCacheability(stat.immutable);
 		}
 
 		private static byte[] Allocate(int index)

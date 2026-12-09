@@ -326,15 +326,15 @@
 	<YaOpt.Setting.Option.MeditationTick.Desc>將冥想時的邏輯幀更新頻率降低為每100幀一次，每次更新提供100倍效果。冥想更新相當消耗效能，特別是部落靈能者每幀都會掃描全圖靈草。註：此最佳化會對遊玩產生輕微影響，角色退出冥想時會損失未結算的冥想收益（平均每次提前中斷冥想時損失50幀/0.83秒的冥想收益）。</YaOpt.Setting.Option.MeditationTick.Desc>
 	<YaOpt.Setting.Option.MeditationTick.Compatibility>兼容Vanilla Psycasts Expanded；與其他大幅修改冥想機制的Mod可能衝突。與Performance Esmolas的「Meditation Throttle」重複，同時安裝時優先使用它的實作。</YaOpt.Setting.Option.MeditationTick.Compatibility>
 	<YaOpt.Setting.Option.StatCache>更多屬性快取</YaOpt.Setting.Option.StatCache>
-	<YaOpt.Setting.Option.StatCache.Desc>將角色的舒適溫度和污垢率加入原版的屬性快取系統。舒適溫度改為每20幀更新一次（裝備變動時強制重新整理），污垢率每60幀更新一次。這能減少頻繁存取這些高開銷屬性時的效能損耗。</YaOpt.Setting.Option.StatCache.Desc>
+	<YaOpt.Setting.Option.StatCache.Desc>將舒適溫度、污垢率、痛覺休克閾值、最大營養值、護盾能量上限和護盾充能速率加入原版的屬性快取系統：除污垢率為180 tick 外，其餘均為120 tick。舒適溫度在裝備或 Hediff 變化時立即捨棄快取；六項中有四項透過 XML 補丁開啟可快取。屬性面板永遠讀取即時值。不支援多人模式。</YaOpt.Setting.Option.StatCache.Desc>
 	<YaOpt.Setting.Option.LearningStatCache>學習係數屬性快取</YaOpt.Setting.Option.LearningStatCache>
-	<YaOpt.Setting.Option.LearningStatCache.Desc>將 GlobalLearningFactor 快取120 tick，使每次 Learn 不再重複執行完整屬性管線。基因、Hediff、特質、服裝、裝備或 Ideo 變化最多需要120 tick（約兩秒）才會影響學習速度。</YaOpt.Setting.Option.LearningStatCache.Desc>
+	<YaOpt.Setting.Option.LearningStatCache.Desc>將 GlobalLearningFactor 快取120 tick，使每次 Learn 不再重複執行完整屬性管線。基因、Hediff、特質、服裝、裝備或 Ideo 變化最多需要120 tick（約兩秒）才會影響學習速度。不支援多人模式。</YaOpt.Setting.Option.LearningStatCache.Desc>
 	<YaOpt.Setting.Option.ImmunityStatCache>免疫獲取速度屬性快取</YaOpt.Setting.Option.ImmunityStatCache>
-	<YaOpt.Setting.Option.ImmunityStatCache.Desc>將 ImmunityGainSpeed 快取60 tick。每條免疫記錄在每個健康間隔都會重新求值一次該屬性，儘管它很少變化。食物、休息、床、休息狀態或年齡變化最多需要60 tick（約一秒）才會反映到免疫獲取速度上。</YaOpt.Setting.Option.ImmunityStatCache.Desc>
+	<YaOpt.Setting.Option.ImmunityStatCache.Desc>將 ImmunityGainSpeed 快取60 tick。每條免疫記錄在每個健康間隔都會重新求值一次該屬性，儘管它很少變化。食物、休息、床、休息狀態或年齡變化最多需要60 tick（約一秒）才會反映到免疫獲取速度上。不支援多人模式。</YaOpt.Setting.Option.ImmunityStatCache.Desc>
 	<YaOpt.Setting.Option.MentalBreakThresholdStatCache>精神崩潰閾值屬性快取</YaOpt.Setting.Option.MentalBreakThresholdStatCache>
-	<YaOpt.Setting.Option.MentalBreakThresholdStatCache.Desc>將原版 MentalBreakThreshold 的快取從5 tick延長到120 tick。殖民者欄每幀都會讀取該屬性，儘管它極少變化。特質、基因或 Hediff 變化最多需要120 tick（約兩秒）才會反映到精神崩潰閾值和殖民者欄情緒警告上。</YaOpt.Setting.Option.MentalBreakThresholdStatCache.Desc>
+	<YaOpt.Setting.Option.MentalBreakThresholdStatCache.Desc>將原版 MentalBreakThreshold 的快取從5 tick延長到120 tick。殖民者欄每幀都會讀取該屬性，儘管它極少變化。特質、基因或 Hediff 變化最多需要120 tick（約兩秒）才會反映到精神崩潰閾值和殖民者欄情緒警告上。不支援多人模式。</YaOpt.Setting.Option.MentalBreakThresholdStatCache.Desc>
 	<YaOpt.Setting.Option.NutritionStatCache>食物營養值屬性快取</YaOpt.Setting.Option.NutritionStatCache>
-	<YaOpt.Setting.Option.NutritionStatCache.Desc>在 FoodUtility.NutritionForEater 內將 Nutrition 屬性快取20 tick，所有 AI 尋食都會經過這裡。原版會為每個殖民者的每次掃描重新求值每個候選食物的營養值。進食者的 RawNutritionFactor 仍然每次單獨求值。模組對營養值的動態修改最多需要20 tick 才會影響尋食結果。</YaOpt.Setting.Option.NutritionStatCache.Desc>
+	<YaOpt.Setting.Option.NutritionStatCache.Desc>在 FoodUtility.NutritionForEater 內將 Nutrition 屬性快取240 tick，所有 AI 尋食都會經過這裡。原版會為每個殖民者的每次掃描重新求值每個候選食物的營養值，而每次未命中都要付一次完整求值加一次快取寫入，所以視窗按一整輪尋食設定而不是按單一 pawn 的思考間隔。原版中每件物品的營養值在生成時就固定（基礎屬性、材質、品質），腐爛也不會改變它，因此只有加入 StatPart 的模組才可能讓它變化，那種情況下尋食結果最多延遲約四秒。進食者的 RawNutritionFactor 仍然每次單獨求值。</YaOpt.Setting.Option.NutritionStatCache.Desc>
 	<YaOpt.Setting.Option.EnumHasFlagBitTest>食物類型標誌位測試</YaOpt.Setting.Option.EnumHasFlagBitTest>
 	<YaOpt.Setting.Option.EnumHasFlagBitTest.Desc>Enum.HasFlag 的形參是裝箱的 Enum，每次呼叫會配置兩個 24 位元組物件（值一個、標誌一個）。最佳化後的 JIT 會把它摺疊成普通位元測試並消掉兩次裝箱，但停在 tier 0 的程式碼——包括被其他模組 transpile 改寫的方法體——會一直配置。本項把 ThingDef 的食物類型標誌位呼叫替換為完全等價的 (flags &amp; flag) == flag，不改變任何行為。</YaOpt.Setting.Option.EnumHasFlagBitTest.Desc>
 	<YaOpt.Setting.Option.FoodPlantSearchBfs>快速覓食植物</YaOpt.Setting.Option.FoodPlantSearchBfs>
@@ -498,7 +498,7 @@
 	<YaOpt.Setting.Option.MakeDriverFactory>Job Driver 工廠</YaOpt.Setting.Option.MakeDriverFactory>
 	<YaOpt.Setting.Option.MakeDriverFactory.Desc>用編譯好的無參建構子取代反射 Activator.CreateInstance 建立 job driver，結果完全相同。</YaOpt.Setting.Option.MakeDriverFactory.Desc>
 	<YaOpt.Setting.Option.WorkSpeedStatCache>工作速度屬性快取</YaOpt.Setting.Option.WorkSpeedStatCache>
-	<YaOpt.Setting.Option.WorkSpeedStatCache.Desc>在 interval 工作動作中把工作速度類屬性快取 60 tick，涵蓋整個 PawnWork 分類及所有受 WorkSpeedGlobal 影響的屬性。變化最多晚一秒生效。</YaOpt.Setting.Option.WorkSpeedStatCache.Desc>
+	<YaOpt.Setting.Option.WorkSpeedStatCache.Desc>在 interval 工作動作中把工作速度類屬性快取 60 tick，涵蓋整個 PawnWork 分類及所有受 WorkSpeedGlobal 影響的屬性。這個視窗是上限而非顯示延遲：沒有命中新鮮快取值的動作最多晚一秒看到變化，屬性面板永遠讀取即時值。不支援多人模式。</YaOpt.Setting.Option.WorkSpeedStatCache.Desc>
 	<YaOpt.Setting.Option.OverlayEmptyHandle>覆蓋層句柄清理</YaOpt.Setting.Option.OverlayEmptyHandle>
 	<YaOpt.Setting.Option.OverlayEmptyHandle.Desc>OverlayDrawer.Disable 即使呼叫方沒有需要移除的覆蓋層，也會為物品建立一個句柄項目，而每個可禁用物品在生成時都會呼叫它一次。大型倉庫因此會留下數千個空項目，覆蓋層每幀都要走訪它們並做一次霧檢測。跳過這次註定空轉的查詢不會改變任何畫面表現。</YaOpt.Setting.Option.OverlayEmptyHandle.Desc>
 	<YaOpt.Setting.Option.OverlayCull>覆蓋層裁剪</YaOpt.Setting.Option.OverlayCull>

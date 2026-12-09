@@ -1162,11 +1162,18 @@ namespace YaOpt
 		/// </summary>
 		/// <remarks>
 		/// Work actions evaluate their work-speed stat as a per-tick increment
-		/// (<c>workLeft -= speed * 1.7f * delta</c>), so a job that runs for a whole day pays a full
+		/// (<c>workLeft -= speed * delta</c>), so a job that runs for a whole day pays a full
 		/// <c>StatWorker</c> evaluation every tick. Those stats change only with skills, capacities,
 		/// traits, genes, equipment and ideology state, so a 60-tick window is invisible in play. The
 		/// same window also collapses the nested <c>WorkSpeedGlobal</c> evaluation that every
 		/// recipe-specific speed stat performs.
+		/// <para>
+		/// The window is a ceiling, not a delay on the display: the stat sheet evaluates through the
+		/// <c>StatRequest</c> overload, which this cache does not touch, so what a player reads there
+		/// is always live while the work rate may trail it by up to one second. Ground glow is the
+		/// only term of that size in vanilla; a modded work stat whose <c>StatPart</c> reads state
+		/// that changes faster than that would trail by the same window.
+		/// </para>
 		/// </remarks>
 		/// <seealso cref="Patches.RimWorld_StatWorker_GetValue_IntervalCache"/>
 		/// <seealso cref="Helpers.WorkSpeedStatClassifier"/>
@@ -1176,7 +1183,8 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.WorkSpeedStatCache",
 			Desc = "YaOpt.Setting.Option.WorkSpeedStatCache.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "StatsAndCaches"
+			SubCategory = "StatsAndCaches",
+			Flags = OptimizationFlags.MultiplayerIncompatible
 		};
 
 		/// <summary>
@@ -1353,18 +1361,32 @@ namespace YaOpt
 		/// <summary>
 		/// Extends the vanilla stat caching system to include <see cref="StatDefOf.ComfyTemperatureMin"/>,
 		/// <see cref="StatDefOf.ComfyTemperatureMax"/>, and <see cref="StatDefOf.FilthRate"/>.
-		/// Comfortable Temperature is updated every 20 ticks (and invalidated on apparel changes).
-		/// Filth Rate is updated every 60 ticks.
+		/// Comfortable Temperature is updated every 120 ticks (and invalidated on apparel and hediff
+		/// changes). Filth Rate is updated every 180 ticks.
 		/// </summary>
+		/// <remarks>
+		/// This option also supplies the interval for <see cref="StatDefOf.MaxNutrition"/>,
+		/// <see cref="StatDefOf.EnergyShieldEnergyMax"/> and <see cref="StatDefOf.EnergyShieldRechargeRate"/>
+		/// through <see cref="Helpers.StatIntervalTable"/>, and for
+		/// <see cref="StatDefOf.PainShockThreshold"/> at its single call site. The shield pair is read
+		/// once per active shield per tick from <c>CompShield.CompTick</c> and neither is cacheable in
+		/// vanilla, so that entry is what pays for the window. It is multiplayer-incompatible because the
+		/// temporary cache is filled by whichever caller reads the stat first, and a UI read on one
+		/// client would then hand that client a different value for the rest of the window.
+		/// </remarks>
 		/// <seealso cref="Patches.MultiTargets_ComfortableTemperature"/>
 		/// <seealso cref="Patches.MultiTargets_FilthRate"/>
 		/// <seealso cref="Patches.RimWorld_Pawn_ApparelTracker_Notify_ApparelChanged"/>
+		/// <seealso cref="Patches.RimWorld_StatWorker_GetValue_IntervalCache"/>
+		/// <seealso cref="Patches.Verse_HediffSet_DirtyCache"/>
+		/// <seealso cref="Patches.Verse_Pawn_HealthTracker_InPainShock"/>
 		public OptimizationOption OptStatCache { get; } = new OptimizationOption
 		{
 			Name = "YaOpt.Setting.Option.StatCache",
 			Desc = "YaOpt.Setting.Option.StatCache.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "StatsAndCaches"
+			SubCategory = "StatsAndCaches",
+			Flags = OptimizationFlags.MultiplayerIncompatible
 		};
 
 		/// <summary>
@@ -1385,6 +1407,7 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.LearningStatCache.Desc",
 			Category = OptimizationCategory.Tps,
 			SubCategory = "StatsAndCaches",
+			Flags = OptimizationFlags.MultiplayerIncompatible,
 		};
 
 		/// <summary>
@@ -1404,6 +1427,7 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.ImmunityStatCache.Desc",
 			Category = OptimizationCategory.Tps,
 			SubCategory = "StatsAndCaches",
+			Flags = OptimizationFlags.MultiplayerIncompatible,
 		};
 
 		/// <summary>
@@ -1421,6 +1445,7 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.MentalBreakThresholdStatCache.Desc",
 			Category = OptimizationCategory.Fps,
 			SubCategory = "StatsAndCaches",
+			Flags = OptimizationFlags.MultiplayerIncompatible,
 		};
 
 		/// <summary>
@@ -1986,19 +2011,29 @@ namespace YaOpt
 		};
 
 		/// <summary>
-		/// Caches <see cref="StatDefOf.MoveSpeed"/> for 20 ticks at the <see cref="Pawn.TicksPerMove"/>
-		/// call site. Vanilla evaluates MoveSpeed once per cell walked and never reads the temporary
-		/// stat cache for it (<c>cacheStaleAfterTicks</c> defaults to -1); MoveSpeed is also not
-		/// <c>cacheable</c>, so the dictionary is never created. An XML patch turns cacheability on and
-		/// this option switches the call site to a 20-tick interval.
+		/// Caches the pawn-state half of <see cref="StatDefOf.MoveSpeed"/> for 120 ticks and re-derives the
+		/// half that changes per cell on every call.
 		/// </summary>
 		/// <remarks>
-		/// Kept separate from <see cref="OptStatCache"/> on purpose: this one changes movement timing
-		/// (up to 20 ticks of staleness), whereas OptStatCache only touches temperature and filth.
-		/// Revenants are excluded because StatPart_RevenantSpeed reads the current tick.
+		/// <para>
+		/// Vanilla evaluates the whole stat once per cell walked - <see cref="Pawn.TicksPerMove"/> is read
+		/// from <c>EnterCell</c> - even though only the ground glow, the roof and weather factor and the
+		/// revenant curve vary between two cells. <see cref="Helpers.MoveSpeedFastPath"/> keeps the result
+		/// of <c>GetValueUnfinalized</c> per pawn and still runs <c>FinalizeValue</c> on every call, so no
+		/// stat part is frozen and the number is exactly vanilla's.
+		/// </para>
+		/// <para>
+		/// MoveSpeed stays <c>cacheable = false</c> on purpose: no reader supplies an interval for it, so a
+		/// temporary cache would only ever be written by the fallback calls - an unspawned pawn or a
+		/// revenant - and never read back. This option therefore does not use
+		/// <see cref="Helpers.StatIntervalTable"/> at all, and it stays separate from
+		/// <see cref="OptStatCache"/> because it changes movement timing while that one only touches
+		/// temperature, filth and the shield stats.
+		/// </para>
 		/// </remarks>
-		/// <seealso cref="Patches.RimWorld_StatWorker_GetValue_IntervalCache"/>
-		/// <seealso cref="Patches.Xml.PatchOperationSettingGate"/>
+		/// <seealso cref="Patches.RimWorld_StatWorker_GetValue_MoveSpeedFastPath"/>
+		/// <seealso cref="Patches.RimWorld_StatWorker_GetValue_Thing_MoveSpeedFastPath"/>
+		/// <seealso cref="Patches.RimWorld_StatPart_Glow_ActiveFor"/>
 		public OptimizationOption OptMoveSpeedStatCache { get; } = new OptimizationOption
 		{
 			Name = "YaOpt.Setting.Option.MoveSpeedStatCache",

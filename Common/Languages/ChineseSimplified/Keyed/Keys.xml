@@ -326,15 +326,15 @@
 	<YaOpt.Setting.Option.MeditationTick.Desc>将冥想时的逻辑帧更新频率降低为每100帧一次，每次更新提供100倍效果。冥想更新相当消耗性能，特别是部落灵能者每帧都会扫描全图灵草。注：此优化会对游玩产生轻微影响，角色退出冥想时会损失未结算的冥想收益（平均每次提前中断冥想时损失50帧/0.83秒的冥想收益）。</YaOpt.Setting.Option.MeditationTick.Desc>
 	<YaOpt.Setting.Option.MeditationTick.Compatibility>兼容Vanilla Psycasts Expanded；与其他大幅修改冥想机制的Mod可能冲突。与Performance Esmolas的「Meditation Throttle」重复，同时安装时优先使用它的实现。</YaOpt.Setting.Option.MeditationTick.Compatibility>
 	<YaOpt.Setting.Option.StatCache>更多属性缓存</YaOpt.Setting.Option.StatCache>
-	<YaOpt.Setting.Option.StatCache.Desc>将角色的舒适温度和污垢率加入原版的属性缓存系统。舒适温度改为每20帧更新一次（装备变动时强制刷新），污垢率每60帧更新一次。这能减少频繁访问这些高开销属性时的性能损耗。</YaOpt.Setting.Option.StatCache.Desc>
+	<YaOpt.Setting.Option.StatCache.Desc>将舒适温度、污垢率、痛觉休克阈值、最大营养值、护盾能量上限和护盾充能速率加入原版的属性缓存系统：除污垢率为180 tick 外，其余均为120 tick。舒适温度在装备或 Hediff 变化时立即丢弃缓存；六项中有四项通过 XML 补丁开启可缓存。属性面板始终读取实时值。不支持多人模式。</YaOpt.Setting.Option.StatCache.Desc>
 	<YaOpt.Setting.Option.LearningStatCache>学习系数属性缓存</YaOpt.Setting.Option.LearningStatCache>
-	<YaOpt.Setting.Option.LearningStatCache.Desc>将 GlobalLearningFactor 缓存120 tick，使每次 Learn 不再重复执行完整属性管线。基因、Hediff、特质、服装、装备或 Ideo 变化最多需要120 tick（约两秒）才会影响学习速度。</YaOpt.Setting.Option.LearningStatCache.Desc>
+	<YaOpt.Setting.Option.LearningStatCache.Desc>将 GlobalLearningFactor 缓存120 tick，使每次 Learn 不再重复执行完整属性管线。基因、Hediff、特质、服装、装备或 Ideo 变化最多需要120 tick（约两秒）才会影响学习速度。不支持多人模式。</YaOpt.Setting.Option.LearningStatCache.Desc>
 	<YaOpt.Setting.Option.ImmunityStatCache>免疫获取速度属性缓存</YaOpt.Setting.Option.ImmunityStatCache>
-	<YaOpt.Setting.Option.ImmunityStatCache.Desc>将 ImmunityGainSpeed 缓存60 tick。每条免疫记录在每个健康间隔都会重新求值一次该属性，尽管它很少变化。食物、休息、床、休息状态或年龄变化最多需要60 tick（约一秒）才会反映到免疫获取速度上。</YaOpt.Setting.Option.ImmunityStatCache.Desc>
+	<YaOpt.Setting.Option.ImmunityStatCache.Desc>将 ImmunityGainSpeed 缓存60 tick。每条免疫记录在每个健康间隔都会重新求值一次该属性，尽管它很少变化。食物、休息、床、休息状态或年龄变化最多需要60 tick（约一秒）才会反映到免疫获取速度上。不支持多人模式。</YaOpt.Setting.Option.ImmunityStatCache.Desc>
 	<YaOpt.Setting.Option.MentalBreakThresholdStatCache>精神崩溃阈值属性缓存</YaOpt.Setting.Option.MentalBreakThresholdStatCache>
-	<YaOpt.Setting.Option.MentalBreakThresholdStatCache.Desc>将原版 MentalBreakThreshold 的缓存从5 tick延长到120 tick。殖民者栏每帧都会读取该属性，尽管它极少变化。特质、基因或 Hediff 变化最多需要120 tick（约两秒）才会反映到精神崩溃阈值和殖民者栏情绪警告上。</YaOpt.Setting.Option.MentalBreakThresholdStatCache.Desc>
+	<YaOpt.Setting.Option.MentalBreakThresholdStatCache.Desc>将原版 MentalBreakThreshold 的缓存从5 tick延长到120 tick。殖民者栏每帧都会读取该属性，尽管它极少变化。特质、基因或 Hediff 变化最多需要120 tick（约两秒）才会反映到精神崩溃阈值和殖民者栏情绪警告上。不支持多人模式。</YaOpt.Setting.Option.MentalBreakThresholdStatCache.Desc>
 	<YaOpt.Setting.Option.NutritionStatCache>食物营养值属性缓存</YaOpt.Setting.Option.NutritionStatCache>
-	<YaOpt.Setting.Option.NutritionStatCache.Desc>在 FoodUtility.NutritionForEater 内将 Nutrition 属性缓存20 tick，所有 AI 寻食都会经过这里。原版会为每个殖民者的每次扫描重新求值每个候选食物的营养值。进食者的 RawNutritionFactor 仍然每次单独求值。模组对营养值的动态修改最多需要20 tick 才会影响寻食结果。</YaOpt.Setting.Option.NutritionStatCache.Desc>
+	<YaOpt.Setting.Option.NutritionStatCache.Desc>在 FoodUtility.NutritionForEater 内将 Nutrition 属性缓存240 tick，所有 AI 寻食都会经过这里。原版会为每个殖民者的每次扫描重新求值每个候选食物的营养值，而每次未命中都要付一次完整求值加一次缓存写入，所以窗口按一整轮寻食设定而不是按单个 pawn 的思考间隔。原版中每件物品的营养值在生成时就固定（基础属性、材质、品质），腐烂也不会改变它，因此只有添加了 StatPart 的模组才可能让它变化，那种情况下寻食结果最多滞后约四秒。进食者的 RawNutritionFactor 仍然每次单独求值。</YaOpt.Setting.Option.NutritionStatCache.Desc>
 	<YaOpt.Setting.Option.EnumHasFlagBitTest>食物类型标志位测试</YaOpt.Setting.Option.EnumHasFlagBitTest>
 	<YaOpt.Setting.Option.EnumHasFlagBitTest.Desc>Enum.HasFlag 的形参是装箱的 Enum，每次调用会分配两个 24 字节对象（值一个、标志一个）。优化后的 JIT 会把它折叠成普通位测试并消掉两次装箱，但停在 tier 0 的代码——包括被其他模组 transpile 改写的方法体——会一直分配。本项把 ThingDef 的食物类型标志位调用替换为完全等价的 (flags &amp; flag) == flag，不改变任何行为。</YaOpt.Setting.Option.EnumHasFlagBitTest.Desc>
 	<YaOpt.Setting.Option.FoodPlantSearchBfs>快速觅食植物</YaOpt.Setting.Option.FoodPlantSearchBfs>
@@ -498,7 +498,7 @@
 	<YaOpt.Setting.Option.MakeDriverFactory>Job Driver 工厂</YaOpt.Setting.Option.MakeDriverFactory>
 	<YaOpt.Setting.Option.MakeDriverFactory.Desc>用编译好的无参构造替代反射 Activator.CreateInstance 创建 job driver，结果完全相同。</YaOpt.Setting.Option.MakeDriverFactory.Desc>
 	<YaOpt.Setting.Option.WorkSpeedStatCache>工作速度属性缓存</YaOpt.Setting.Option.WorkSpeedStatCache>
-	<YaOpt.Setting.Option.WorkSpeedStatCache.Desc>在 interval 工作动作中把工作速度类属性缓存 60 tick，涵盖整个 PawnWork 分类及所有受 WorkSpeedGlobal 影响的属性。变化最多晚一秒生效。</YaOpt.Setting.Option.WorkSpeedStatCache.Desc>
+	<YaOpt.Setting.Option.WorkSpeedStatCache.Desc>在 interval 工作动作中把工作速度类属性缓存 60 tick，涵盖整个 PawnWork 分类及所有受 WorkSpeedGlobal 影响的属性。这个窗口是上限而不是显示延迟：没有命中新鲜缓存的动作最多晚一秒看到变化，属性面板始终读取实时值。不支持多人模式。</YaOpt.Setting.Option.WorkSpeedStatCache.Desc>
 	<YaOpt.Setting.Option.OverlayEmptyHandle>覆盖层句柄清理</YaOpt.Setting.Option.OverlayEmptyHandle>
 	<YaOpt.Setting.Option.OverlayEmptyHandle.Desc>OverlayDrawer.Disable 即使调用方没有需要移除的覆盖层，也会为物品建一个句柄表项，而每个可禁用物品在生成时都会调用它一次。大仓库里因此会留下成千上万个空表项，覆盖层每帧都要遍历它们并做一次雾检测。跳过这次注定空转的查询不会改变任何画面表现。</YaOpt.Setting.Option.OverlayEmptyHandle.Desc>
 	<YaOpt.Setting.Option.OverlayCull>覆盖层裁剪</YaOpt.Setting.Option.OverlayCull>
