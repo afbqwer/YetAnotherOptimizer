@@ -154,6 +154,14 @@ namespace YaOpt.Prepatch
 		internal static bool TickIntervalPatched;
 
 		/// <summary>
+		/// Set when <c>Current.set_Game</c> was replaced and the three non-thing <c>Gen.HashOffsetTicks</c>
+		/// overloads were pointed at <see cref="TickCache"/>. The thing overload is covered by
+		/// <see cref="ThingPhasePatched"/> but reads the same cache, so without this flag every one of those
+		/// bodies falls back to <c>GenTicks.TicksGame</c> inside the cache: correct, just not faster.
+		/// </summary>
+		internal static bool TickCachePatched;
+
+		/// <summary>
 		/// Set when both thing-phase extension bodies were replaced at load time. It says nothing about the
 		/// <c>Thing.DoTick</c> countdown, which is an ordinary Harmony transpiler over a different target and
 		/// has its own flag in <see cref="ThingTickDueApplied"/>.
@@ -314,6 +322,8 @@ namespace YaOpt.Prepatch
 
 		private static bool _warnedThingTickDueInactive;
 
+		private static bool _warnedTickCacheInactive;
+
 		private static bool _warnedRegionQueryInactive;
 
 		private static bool _warnedWorldPawnFastInactive;
@@ -393,6 +403,11 @@ namespace YaOpt.Prepatch
 		internal static void MarkTickIntervalPatched()
 		{
 			TickIntervalPatched = true;
+		}
+
+		internal static void MarkTickCachePatched()
+		{
+			TickCachePatched = true;
 		}
 
 		internal static void MarkThingPhasePatched()
@@ -521,6 +536,15 @@ namespace YaOpt.Prepatch
 				_warnedTickIntervalInactive = true;
 				YaOptMod.Warning(
 					"The fast tick interval is enabled but stayed inactive: its load-time body replacement could not be installed.");
+			}
+			// No setting to check: this one is always on. The readers still answer correctly through the
+			// cache's own vanilla fallback, but every hash-interval check pays the property hops again.
+			if (!TickCachePatched && !_warnedTickCacheInactive)
+			{
+				_warnedTickCacheInactive = true;
+				YaOptMod.Warning(
+					"The tick manager could not be published: Current.set_Game or one of the hash-offset bodies " +
+					"was not found, so hash-interval checks keep reading the counter through its properties.");
 			}
 			if (settings.OptFastWorldPawn.Enabled && !WorldPawnFastActive && !_warnedWorldPawnFastInactive)
 			{

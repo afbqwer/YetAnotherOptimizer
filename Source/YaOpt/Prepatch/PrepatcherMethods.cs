@@ -40,6 +40,11 @@ namespace YaOpt.Prepatch
 		/// </summary>
 		/// <remarks>
 		/// <para>
+		/// The tick comes from <see cref="TickCache"/> rather than the <c>GenTicks</c> property. The value is
+		/// the same one that property would return, and the cache falls back to it when it is cold, so this
+		/// half changes nothing about the answer.
+		/// </para>
+		/// <para>
 		/// The normal ticker produces exactly two periods - 15 for everything that is not being drawn, and
 		/// the current zoom plus one for what is - with 1 falling out as always true. Giving the JIT a
 		/// literal divisor turns the divide into a multiply-high, and that is the whole gain; measured on
@@ -56,7 +61,7 @@ namespace YaOpt.Prepatch
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		public static bool IsTickInterval(int offset, int period)
 		{
-			var tick = GenTicks.TicksGame + offset;
+			var tick = TickCache.TicksGame + offset;
 			if (!TickIntervalGate.Active)
 				return tick % period == 0;
 			if (period == 15)
@@ -90,16 +95,74 @@ namespace YaOpt.Prepatch
 		/// <remarks>
 		/// Replacing the body instead of the 233 call sites is what makes this worth doing: the callers keep
 		/// their own constant divisors, which the JIT already turns into a multiply, and only the hash
-		/// disappears. <c>Find.TickManager.TicksGame</c> is read unguarded exactly as vanilla does; every
-		/// caller reaches this during simulation, where the tick manager exists.
+		/// disappears. The tick comes from <see cref="TickCache"/>, which is where most of what is left of
+		/// this body's cost went: one field load instead of the two property hops vanilla takes.
 		/// </remarks>
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		public static int ThingHashOffsetTicks(Thing thing)
 		{
-			var tick = Find.TickManager.TicksGame;
+			var tick = TickCache.TicksGame;
 			if (!ThingPhaseGate.Active)
 				return tick + Gen.HashCombineInt(thing.thingIDNumber, ThingPhaseCache.HashConstant);
 			return tick + thing.PhaseCache().Hash;
+		}
+
+		/// <summary>
+		/// Replacement body for <c>Gen.HashOffsetTicks(this Map)</c>, the route both
+		/// <c>IsHashIntervalTick(this Map, ...)</c> overloads take.
+		/// </summary>
+		/// <remarks>
+		/// A map has no cached phase, so the only thing shortened is the tick read; the hash stays the vanilla
+		/// extension call, which the JIT turns into the same constant combine.
+		/// </remarks>
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
+		public static int MapHashOffsetTicks(Map map)
+		{
+			return TickCache.TicksGame + map.uniqueID.HashOffset();
+		}
+
+		/// <summary>
+		/// Replacement body for <c>Gen.HashOffsetTicks(this WorldObject)</c>, shared by both
+		/// <c>IsHashIntervalTick</c> overloads on a world object.
+		/// </summary>
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
+		public static int WorldObjectHashOffsetTicks(WorldObject worldObject)
+		{
+			return TickCache.TicksGame + worldObject.ID.HashOffset();
+		}
+
+		/// <summary>
+		/// Replacement body for <c>Gen.HashOffsetTicks(this Faction)</c>.
+		/// </summary>
+		/// <remarks>
+		/// Vanilla keys this overload on <c>randomKey</c> rather than on the faction's load id, so the
+		/// replacement has to as well.
+		/// </remarks>
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
+		public static int FactionHashOffsetTicks(Faction faction)
+		{
+			return TickCache.TicksGame + faction.randomKey.HashOffset();
+		}
+
+		/// <summary>
+		/// Replacement body for <c>GenTicks.IsTickInterval(int period)</c>, the overload without an offset.
+		/// </summary>
+		/// <remarks>
+		/// Specializes the same two periods the offset overload does, for the same reason: a literal divisor
+		/// becomes a multiply-high. Everything else keeps the vanilla expression, including how a zero period
+		/// throws.
+		/// </remarks>
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
+		public static bool IsTickInterval(int period)
+		{
+			var tick = TickCache.TicksGame;
+			if (!TickIntervalGate.Active)
+				return tick % period == 0;
+			if (period == 15)
+				return tick % 15 == 0;
+			if (period == 1)
+				return true;
+			return tick % period == 0;
 		}
 
 		/// <summary>

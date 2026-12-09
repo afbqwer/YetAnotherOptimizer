@@ -112,10 +112,149 @@ namespace YaOpt.Prepatch
 			var method = FindStaticMethod(type, nameof(GenTicks.IsTickInterval),
 				"System.Int32", "System.Int32");
 
+			RequireBody(method,
+				"call System.Int32 Verse.GenTicks::get_TicksGame()",
+				"ldarg.0",
+				"add",
+				"ldarg.1",
+				"rem",
+				"ldc.i4.0",
+				"ceq",
+				"ret");
+
 			Replace(module, method, Import(module, typeof(PrepatcherMethods),
 				nameof(PrepatcherMethods.IsTickInterval), typeof(int), typeof(int)));
 
 			PrepatcherState.MarkTickIntervalPatched();
+		}
+
+		/// <summary>
+		/// Publishes the loaded game's tick manager and points the hash-offset getters at it.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// <c>Gen.HashOffsetTicks</c> is what every <c>IsHashIntervalTick</c> overload calls, and vanilla
+		/// reaches the counter through <c>Current.Game</c> and <c>Find.TickManager</c> on each of those
+		/// calls. Replacing the bodies rather than the call sites keeps the hundreds of callers on their own
+		/// constant divisors, and reading the published manager removes two property hops and a null test
+		/// from a path that runs once per thing per tick.
+		/// </para>
+		/// <para>
+		/// Nothing here is gated by a setting, and nothing needs to be: the replaced bodies answer exactly
+		/// what vanilla answers, and <c>TickCache.TicksGame</c> falls back to <c>GenTicks.TicksGame</c> when
+		/// the manager was never published. That fallback is also what makes the shape safe this time. The
+		/// retired FastTickReads prepended a runtime gate and kept the vanilla tail, which pushed the getters
+		/// past the inline budget; these bodies only get shorter.
+		/// </para>
+		/// <para>
+		/// Every target and every body it depends on is resolved and shape-checked before the first
+		/// replacement, so a missing anchor or a changed vanilla body leaves all of them vanilla instead of
+		/// half of the chain reading a cold cache.
+		/// </para>
+		/// </remarks>
+		[FreePatch]
+		private static void PatchTickReads(ModuleDefinition module)
+		{
+			var current = module.GetType("Verse", "Current") ??
+						  throw new MissingTypeException("Verse.Current");
+			var find = module.GetType("Verse", "Find") ??
+					   throw new MissingTypeException("Verse.Find");
+			var tickManager = module.GetType("Verse", "TickManager") ??
+							  throw new MissingTypeException("Verse.TickManager");
+			var gen = module.GetType("Verse", "Gen") ??
+					  throw new MissingTypeException("Verse.Gen");
+			var genTicks = module.GetType("Verse", "GenTicks") ??
+						   throw new MissingTypeException("Verse.GenTicks");
+
+			var getGame = FindStaticMethod(current, "get_Game");
+			var setGame = FindStaticMethod(current, "set_Game", "Verse.Game");
+			// Property accessors, not the property names: the metadata member is `get_X`, and `nameof` on a
+			// property answers `X`. Spelling them out keeps a wrong name a compile-time string, not a throw.
+			var getTickManager = FindStaticMethod(find, "get_TickManager");
+			var managerTicksGame = FindInstanceMethod(tickManager, "get_TicksGame");
+			var genTicksGame = FindStaticMethod(genTicks, "get_TicksGame");
+			var hashMap = FindStaticMethod(gen, nameof(Gen.HashOffsetTicks), "Verse.Map");
+			var hashWorldObject = FindStaticMethod(gen, nameof(Gen.HashOffsetTicks),
+				"RimWorld.Planet.WorldObject");
+			var hashFaction = FindStaticMethod(gen, nameof(Gen.HashOffsetTicks), "RimWorld.Faction");
+			var tickInterval = FindStaticMethod(genTicks, nameof(GenTicks.IsTickInterval), "System.Int32");
+
+			// The cache is only equivalent to vanilla while this whole chain says what it says today:
+			// Current.Game is a plain field, its setter is the only writer, the manager hangs off the game,
+			// and the counter is a plain field. Any of these changing has to leave the readers vanilla,
+			// because a mismatched counter is silent: hash phases just land on different ticks.
+			RequireBody(getGame,
+				"ldsfld Verse.Game Verse.Current::gameInt",
+				"ret");
+			RequireBody(setGame,
+				"ldarg.0",
+				"stsfld Verse.Game Verse.Current::gameInt",
+				"ret");
+			RequireBody(getTickManager,
+				"call Verse.Game Verse.Current::get_Game()",
+				"ldfld Verse.TickManager Verse.Game::tickManager",
+				"ret");
+			RequireBody(managerTicksGame,
+				"ldarg.0",
+				"ldfld System.Int32 Verse.TickManager::ticksGameInt",
+				"ret");
+			RequireBody(genTicksGame,
+				"call Verse.Game Verse.Current::get_Game()",
+				"brfalse.s *",
+				"call Verse.TickManager Verse.Find::get_TickManager()",
+				"brfalse.s *",
+				"call Verse.TickManager Verse.Find::get_TickManager()",
+				"callvirt System.Int32 Verse.TickManager::get_TicksGame()",
+				"ret",
+				"ldc.i4.0",
+				"ret");
+			RequireBody(hashMap,
+				"call Verse.TickManager Verse.Find::get_TickManager()",
+				"callvirt System.Int32 Verse.TickManager::get_TicksGame()",
+				"ldarg.0",
+				"ldfld System.Int32 Verse.Map::uniqueID",
+				"call System.Int32 Verse.Gen::HashOffset(System.Int32)",
+				"add",
+				"ret");
+			RequireBody(hashWorldObject,
+				"call Verse.TickManager Verse.Find::get_TickManager()",
+				"callvirt System.Int32 Verse.TickManager::get_TicksGame()",
+				"ldarg.0",
+				"ldfld System.Int32 RimWorld.Planet.WorldObject::ID",
+				"call System.Int32 Verse.Gen::HashOffset(System.Int32)",
+				"add",
+				"ret");
+			RequireBody(hashFaction,
+				"call Verse.TickManager Verse.Find::get_TickManager()",
+				"callvirt System.Int32 Verse.TickManager::get_TicksGame()",
+				"ldarg.0",
+				"ldfld System.Int32 RimWorld.Faction::randomKey",
+				"call System.Int32 Verse.Gen::HashOffset(System.Int32)",
+				"add",
+				"ret");
+			RequireBody(tickInterval,
+				"call System.Int32 Verse.GenTicks::get_TicksGame()",
+				"ldarg.0",
+				"rem",
+				"ldc.i4.0",
+				"ceq",
+				"ret");
+
+			// The setter is the only writer of the published manager, and vanilla clears the game through it
+			// when returning to the menu, which is what keeps a stale manager from answering for the menu.
+			Replace(module, setGame, Import(module, typeof(TickCache),
+				nameof(TickCache.SetGame), typeof(Game)));
+
+			Replace(module, hashMap, Import(module, typeof(PrepatcherMethods),
+				nameof(PrepatcherMethods.MapHashOffsetTicks), typeof(Map)));
+			Replace(module, hashWorldObject, Import(module, typeof(PrepatcherMethods),
+				nameof(PrepatcherMethods.WorldObjectHashOffsetTicks), typeof(WorldObject)));
+			Replace(module, hashFaction, Import(module, typeof(PrepatcherMethods),
+				nameof(PrepatcherMethods.FactionHashOffsetTicks), typeof(Faction)));
+			Replace(module, tickInterval, Import(module, typeof(PrepatcherMethods),
+				nameof(PrepatcherMethods.IsTickInterval), typeof(int)));
+
+			PrepatcherState.MarkTickCachePatched();
 		}
 
 		/// <summary>
@@ -143,6 +282,29 @@ namespace YaOpt.Prepatch
 
 			var offset = FindStaticMethod(type, nameof(Gen.HashOffset), "Verse.Thing");
 			var offsetTicks = FindStaticMethod(type, nameof(Gen.HashOffsetTicks), "Verse.Thing");
+			var offsetInt = FindStaticMethod(type, nameof(Gen.HashOffset), "System.Int32");
+
+			// The bodies being copied, plus the salt this assembly hard-codes. A changed vanilla body leaves
+			// the method alone: a wrong phase is silent, where a wrong result would not be.
+			RequireBody(offsetInt,
+				"ldarg.0",
+				"ldc.i4 169495093",
+				// Cecil spells the parameter list without a space after the comma.
+				"call System.Int32 Verse.Gen::HashCombineInt(System.Int32,System.Int32)",
+				"ret");
+			RequireBody(offset,
+				"ldarg.0",
+				"ldfld System.Int32 Verse.Thing::thingIDNumber",
+				"call System.Int32 Verse.Gen::HashOffset(System.Int32)",
+				"ret");
+			RequireBody(offsetTicks,
+				"call Verse.TickManager Verse.Find::get_TickManager()",
+				"callvirt System.Int32 Verse.TickManager::get_TicksGame()",
+				"ldarg.0",
+				"ldfld System.Int32 Verse.Thing::thingIDNumber",
+				"call System.Int32 Verse.Gen::HashOffset(System.Int32)",
+				"add",
+				"ret");
 
 			Replace(module, offset, Import(module, typeof(PrepatcherMethods),
 				nameof(PrepatcherMethods.ThingHashOffset), typeof(Thing)));
@@ -585,6 +747,56 @@ namespace YaOpt.Prepatch
 		}
 
 		/// <summary>
+		/// Rejects a body that is not exactly the instruction sequence the replacement was written against.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// A replacement copies vanilla's logic into this assembly, so it cannot notice a changed vanilla body
+		/// the way a transpiler notices a missing anchor: the signature still matches and the old logic would
+		/// be installed on top of the new one. Checking the instructions first turns that silent divergence
+		/// into a skipped optimization, which for these bodies only costs the speedup.
+		/// </para>
+		/// <para>
+		/// An expectation ending in <c>*</c> accepts any operand, which is how branch targets are matched:
+		/// those are offsets into the method being written, not something a caller can spell out.
+		/// </para>
+		/// </remarks>
+		private static void RequireBody(MethodDefinition method, params string[] expected)
+		{
+			var body = method.Body;
+			if (body.Instructions.Count != expected.Length || body.ExceptionHandlers.Count != 0)
+				throw new MissingMethodException(method.FullName, "body shape");
+
+			for (var i = 0; i < expected.Length; i++)
+			{
+				var actual = body.Instructions[i];
+				if (Describe(actual) == expected[i])
+					continue;
+				if (expected[i].EndsWith(" *", StringComparison.Ordinal) &&
+					actual.OpCode.Name == expected[i].Substring(0, expected[i].Length - 2))
+					continue;
+				throw new MissingMethodException(method.FullName, "body shape");
+			}
+		}
+
+		private static string Describe(Instruction instruction)
+		{
+			switch (instruction.Operand)
+			{
+				case null:
+					return instruction.OpCode.Name;
+				case Instruction target:
+					return instruction.OpCode.Name + " " + target.Offset.ToString("x4");
+				case MethodReference method:
+					return instruction.OpCode.Name + " " + method.FullName;
+				case FieldReference field:
+					return instruction.OpCode.Name + " " + field.FullName;
+				default:
+					return instruction.OpCode.Name + " " + instruction.Operand;
+			}
+		}
+
+		/// <summary>
 		/// Inserts "helper(this);" before the original first instruction. Every edge that targeted the
 		/// original entry is retargeted onto the inserted call, so no branch can skip it.
 		/// </summary>
@@ -714,7 +926,10 @@ namespace YaOpt.Prepatch
 				if (match)
 					return method;
 			}
-			throw new MissingMethodException(type.FullName, name);
+			// The name is a hand-written string on many call sites, so the message carries the parameter list:
+			// a property read as `get_X` instead of `X` (or the reverse) is the usual mistake.
+			throw new MissingMethodException(
+				$"Method '{type.FullName}::{name}({string.Join(", ", parameterTypes)})' not found.");
 		}
 
 		private static MethodDefinition FindStaticMethod(TypeDefinition type, string name,
@@ -738,7 +953,8 @@ namespace YaOpt.Prepatch
 				if (match)
 					return method;
 			}
-			throw new MissingMethodException(type.FullName, name);
+			throw new MissingMethodException(
+				$"Method '{type.FullName}::{name}({string.Join(", ", parameterTypes)})' not found.");
 		}
 
 		private static void Replace(ModuleDefinition module, MethodDefinition method,
