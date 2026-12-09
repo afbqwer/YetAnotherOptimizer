@@ -73,6 +73,12 @@ namespace YaOpt.Helpers
 		private static readonly Dictionary<HediffDef, bool> DefPartEffects =
 			new Dictionary<HediffDef, bool>();
 
+		/// <summary>The optional per-life-stage <c>body</c> field, by life-stage type. Null value = none.</summary>
+		private static readonly Dictionary<Type, FieldInfo> LifeStageBodyFields =
+			new Dictionary<Type, FieldInfo>();
+
+		private static bool LifeStageFailureLogged;
+
 		/// <summary>
 		/// Per-hediff-set index state, injected by the Prepatcher. Reference fields stay null until the
 		/// set actually needs them, so a healthy pawn carries only the scalars.
@@ -81,6 +87,12 @@ namespace YaOpt.Helpers
 		{
 			/// <summary>Hediff count this generation was built from, or -1 while rebuilding.</summary>
 			public int Stamp;
+
+			/// <summary>
+			/// The body this generation was indexed against, as the game sees it. Null until the first
+			/// successful rebuild, which makes every reader fall back.
+			/// </summary>
+			public BodyDef Body;
 
 			/// <summary>Number of entries in the body's <c>AllParts</c> list.</summary>
 			public int PartCount;
@@ -115,17 +127,18 @@ namespace YaOpt.Helpers
 		}
 
 		/// <summary>
-		/// Resolves a body part to its zero-based index in this set's body. False means the caller must
-		/// fall back to vanilla: null part, another body, an unnumbered part, or a stale entry.
+		/// Resolves a body part to its zero-based index in this set's body. False means the caller must fall
+		/// back to vanilla: null part, another body, an unnumbered part, or a stale entry. The body comes
+		/// from <paramref name="state"/> rather than from the pawn, so a reader can never index one body's
+		/// arrays with a part of another.
 		/// </summary>
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
-		public static bool TryGetPartIndex(HediffSet set, ref State state, BodyPartRecord part,
-			out int index)
+		public static bool TryGetPartIndex(ref State state, BodyPartRecord part, out int index)
 		{
 			index = -1;
 			if (part == null)
 				return false;
-			var body = set.pawn?.def?.race?.body;
+			var body = state.Body;
 			if (body == null || part.body != body)
 				return false;
 			var raw = part.PartIndex();
@@ -169,7 +182,7 @@ namespace YaOpt.Helpers
 		public static Hediff_MissingPart GetFirstMissingPart(HediffSet set, BodyPartRecord part)
 		{
 			ref var state = ref set.MissingPartState();
-			if (IsUsable(set, ref state) && TryGetPartIndex(set, ref state, part, out var index) &&
+			if (IsUsable(set, ref state) && TryGetPartIndex(ref state, part, out var index) &&
 				!HasBit(state.MissingBits, index))
 			{
 				return null;
@@ -198,9 +211,10 @@ namespace YaOpt.Helpers
 			// Reader-visible fallback window: nothing below is valid until the final stamp write.
 			state.Stamp = InProgress;
 
-			var body = set.pawn?.def?.race?.body;
+			var body = ResolveBody(set.pawn);
 			if (body == null || body.AllParts == null || body.AllParts.Count == 0)
 			{
+				state.Body = null;
 				state.MissingBits = null;
 				state.InjuryBits = null;
 				state.AddedParts = null;
@@ -313,8 +327,82 @@ namespace YaOpt.Helpers
 			state.DuplicateAddedPart = duplicateAddedPart;
 			state.DynamicPartStage = dynamicPartStage;
 			state.PartCount = partCount;
+			state.Body = body;
 			state.Unusable = unusable;
 			state.Stamp = hediffs.Count;
+		}
+
+		/// <summary>
+		/// The body the game actually uses for <paramref name="pawn"/>. <c>Pawn.def.race.body</c> is not
+		/// enough: a mod may replace <c>Pawn.RaceProps</c>, and a race may give its current life stage its
+		/// own body. Both only rewrite Assembly-CSharp call sites, so a patch of our own would keep seeing
+		/// the def body while the game walks a different tree. Resolving the same value here keeps every
+		/// reader on one body; null means "no usable body" and turns the whole set back to vanilla.
+		/// </summary>
+		private static BodyDef ResolveBody(Pawn pawn)
+		{
+			if (pawn == null)
+				return null;
+
+			var body = pawn.RaceProps?.body;
+			var lifeStage = LifeStageOf(pawn);
+			if (lifeStage != null)
+			{
+				var field = LifeStageBodyField(lifeStage.GetType());
+				if (field != null && field.GetValue(lifeStage) is BodyDef stageBody)
+					body = stageBody;
+			}
+
+			return body;
+		}
+
+		/// <summary>
+		/// The life stage the game is using right now, or null when the pawn has no age tracker yet (a
+		/// hediff set built mid-generation) or the race's stage list cannot answer. Vanilla tolerates the
+		/// second case until something else reads the age tracker; a rebuild runs inside
+		/// <c>DirtyCache</c>, which also runs while a save loads, so it must not be the first caller to
+		/// turn a bad def into an exception. The caller then keeps the def body.
+		/// </summary>
+		private static LifeStageAge LifeStageOf(Pawn pawn)
+		{
+			var tracker = pawn.ageTracker;
+			if (tracker == null)
+				return null;
+
+			try
+			{
+				return tracker.CurLifeStageRace;
+			}
+			catch (Exception)
+			{
+				if (!LifeStageFailureLogged)
+				{
+					LifeStageFailureLogged = true;
+					YaOptMod.Warning("Life stage lookup failed while resolving the missing-parts body; " +
+						"falling back to the def body for this and later pawns of the same race. Pawn: " +
+						pawn.def?.defName);
+				}
+
+				return null;
+			}
+		}
+
+		/// <summary>
+		/// Cached per life-stage type: the optional <c>body</c> field a life stage may declare to swap the
+		/// body (HAR's <c>LifeStageAgeAlien</c> is the only vanilla-shaped instance, and its
+		/// <c>ReplacedBody</c> reads exactly this field). The field name is the contract, the type is not, so
+		/// a mod renaming its patch method cannot silently leave us on the wrong body.
+		/// </summary>
+		private static FieldInfo LifeStageBodyField(Type type)
+		{
+			if (LifeStageBodyFields.TryGetValue(type, out var field))
+				return field;
+
+			field = type.GetField("body", BindingFlags.Instance | BindingFlags.Public);
+			if (field != null && field.FieldType != typeof(BodyDef))
+				field = null;
+			LifeStageBodyFields[type] = field;
+			return field;
 		}
 
 		/// <summary>

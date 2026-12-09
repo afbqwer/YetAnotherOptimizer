@@ -525,7 +525,8 @@ namespace YaOpt.Helpers
 			var reasons = new List<string>();
 			const string Setting = nameof(YaOptSettings.OptMissingPartsIndex);
 
-			CheckSkipped(AccessTools.Method(typeof(HediffSet), nameof(HediffSet.GetNotMissingParts)));
+			CheckSkipped(AccessTools.Method(typeof(HediffSet), nameof(HediffSet.GetNotMissingParts)),
+				IsCompatibleBodyReferenceTranspiler);
 			CheckSkipped(AccessTools.Method(typeof(HediffSet), nameof(HediffSet.PartIsMissing)));
 			CheckSkipped(AccessTools.Method(typeof(HediffSet), nameof(HediffSet.HasDirectlyAddedPartFor)));
 			CheckSkipped(AccessTools.Method(typeof(HediffSet), nameof(HediffSet.GetDirectlyAddedPartFor)));
@@ -553,13 +554,29 @@ namespace YaOpt.Helpers
 			if (reasons.Count > 0)
 				CompatibilityDefines.PatchConflict(Setting, reasons);
 
-			void CheckSkipped(MethodBase target)
+			void CheckSkipped(MethodBase target,
+				System.Func<MethodBase, Patch, bool> compatiblePatch = null)
 			{
 				if (target == null)
 					reasons.Add("目标方法缺失：" + Setting);
 				else
-					PatchConflictGuard.CollectForeignSkippedByPrefix(target, Priority.Low, reasons);
+					PatchConflictGuard.CollectForeignSkippedByPrefix(target, Priority.Low, reasons,
+						compatiblePatch);
 			}
+		}
+
+		/// <summary>
+		/// HAR rewrites <c>pawn.def.race.body</c> to the current life-stage body in every Assembly-CSharp
+		/// method and accessor that reads that field, including the body of
+		/// <c>HediffSet.GetNotMissingParts</c>. The index resolves the same body into its state, so a skip
+		/// that drops that rewrite still enumerates the body the game walks; any other transpiler on the
+		/// same method stays a conflict.
+		/// </summary>
+		private static bool IsCompatibleBodyReferenceTranspiler(MethodBase target, Patch patch)
+		{
+			var method = patch?.PatchMethod;
+			return method != null && method.Name == "BodyReferenceTranspiler" &&
+				method.DeclaringType?.FullName == "AlienRace.HarmonyPatches";
 		}
 
 		/// <summary>

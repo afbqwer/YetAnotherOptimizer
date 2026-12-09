@@ -58,7 +58,7 @@ namespace YaOpt.Patches
 				return true;
 			if (state.DuplicateAddedPart || state.DynamicPartStage)
 				return true;
-			if (!MissingPartsIndex.TryGetPartIndex(diffSet, ref state, part, out var index))
+			if (!MissingPartsIndex.TryGetPartIndex(ref state, part, out var index))
 				return true;
 
 			if (state.PartEfficiencyOffset != null && state.PartEfficiencyOffset[index] != 0f)
@@ -75,7 +75,7 @@ namespace YaOpt.Patches
 			{
 				// An unnumbered or foreign part cannot be answered from the index; hand the whole call
 				// back to vanilla rather than guess.
-				if (!MissingPartsIndex.TryGetPartIndex(diffSet, ref state, parent, out var parentIndex))
+				if (!MissingPartsIndex.TryGetPartIndex(ref state, parent, out var parentIndex))
 					return true;
 
 				var addedPart = addedParts != null ? addedParts[parentIndex] : null;

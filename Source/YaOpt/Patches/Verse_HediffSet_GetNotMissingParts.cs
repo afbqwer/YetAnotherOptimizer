@@ -33,6 +33,14 @@ namespace YaOpt.Patches
 	/// iterating a body-part list while changing the hediff set is already outside what the original
 	/// supports.
 	/// </para>
+	/// <para>
+	/// The list is the one the index was built against, not <c>pawn.def.race.body</c>: a race can have a
+	/// body per life stage and a mod can replace <c>Pawn.RaceProps</c>, and both only rewrite
+	/// Assembly-CSharp call sites. A mod that swaps the body <b>without</b> reaching <c>DirtyCache</c>
+	/// leaves the index on the previous body until the set is rebuilt; that window returns what the
+	/// unsuppressed vanilla path would have returned, and every per-part reader rejects the foreign parts
+	/// through <see cref="MissingPartsIndex.TryGetPartIndex"/> in the meantime.
+	/// </para>
 	/// </remarks>
 	/// <seealso cref="YaOptSettings.OptMissingPartsIndex"/>
 	[HarmonyPatch(typeof(HediffSet), nameof(HediffSet.GetNotMissingParts))]
@@ -45,8 +53,9 @@ namespace YaOpt.Patches
 				PrepatcherState.MissingPartsActive;
 		}
 
-		// Low priority so a foreign prefix gets the first say; a skip here also skips the body and
-		// every foreign transpiler, which PatchConflictDetector reports.
+		// Low priority so a foreign prefix gets the first say; a skip here also skips the body and every
+		// foreign transpiler, which PatchConflictDetector reports - except HAR's body rewrite, which the
+		// index now reproduces in its own body resolution.
 		[HarmonyPriority(Priority.Low)]
 		static bool Prefix(HediffSet __instance, BodyPartHeight height, BodyPartDepth depth,
 			BodyPartTagDef tag, BodyPartRecord partParent, ref IEnumerable<BodyPartRecord> __result)
@@ -59,9 +68,11 @@ namespace YaOpt.Patches
 			if (!MissingPartsIndex.IsUsable(__instance, ref state) || state.MissingCount != 0)
 				return true;
 
-			// Vanilla dereferences the same chain without a null check; falling back keeps its
-			// exception point and type unchanged.
-			var allParts = __instance.pawn?.def?.race?.body?.AllParts;
+			// The body comes from the index, not from the def: a race may swap the body per life stage
+			// (HAR) or replace Pawn.RaceProps outright (Muse), and both only rewrite Assembly-CSharp.
+			// Vanilla dereferences the same chain without a null check; falling back keeps its exception
+			// point and type unchanged.
+			var allParts = state.Body?.AllParts;
 			if (allParts == null)
 				return true;
 

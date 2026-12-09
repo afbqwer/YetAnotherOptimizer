@@ -43,7 +43,7 @@ namespace YaOpt.Patches
 
 			for (var current = part; current != null; current = current.parent)
 			{
-				if (!MissingPartsIndex.TryGetPartIndex(__instance, ref state, current, out var index))
+				if (!MissingPartsIndex.TryGetPartIndex(ref state, current, out var index))
 					return true;
 				if (state.AddedParts[index] != null)
 				{

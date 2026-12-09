@@ -36,7 +36,7 @@ namespace YaOpt.Patches
 				return false;
 			}
 
-			if (!MissingPartsIndex.TryGetPartIndex(__instance, ref state, part, out var index))
+			if (!MissingPartsIndex.TryGetPartIndex(ref state, part, out var index))
 				return true;
 
 			__result = state.AddedParts[index];

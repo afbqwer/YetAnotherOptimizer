@@ -36,7 +36,7 @@ namespace YaOpt.Patches
 		{
 			ref var state = ref __instance.MissingPartState();
 			if (!MissingPartsIndex.IsUsable(__instance, ref state) ||
-				!MissingPartsIndex.TryGetPartIndex(__instance, ref state, part, out var index))
+				!MissingPartsIndex.TryGetPartIndex(ref state, part, out var index))
 				return true;
 
 			__result = MissingPartsIndex.HasBit(state.MissingBits, index);
