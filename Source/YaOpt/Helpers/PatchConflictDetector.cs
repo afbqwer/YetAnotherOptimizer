@@ -30,6 +30,8 @@ namespace YaOpt.Helpers
 		private const string CommonSenseHarmonyId = "net.avilmask.rimworld.mod.CommonSense";
 		private const string AchtungHarmonyId = "net.pardeike.rimworld.mods.achtung";
 
+		private static readonly HashSet<string> WarnedDropOnlyPatches = new HashSet<string>();
+
 		private static readonly MethodInfo WaitAutoAttackTarget =
 			AccessTools.Method(typeof(JobDriver_Wait), nameof(JobDriver_Wait.CheckForAutoAttack));
 
@@ -535,14 +537,18 @@ namespace YaOpt.Helpers
 
 			// The missing-part lookup is rewritten at its call site rather than on the callee. The callee's
 			// two closed instances share one native body, so a patch on either of them answers for both -
-			// and answers null for the added-part caller. What can take the rewritten call away instead is a
-			// foreign transpiler on the method, or a prefix that skips its body.
+			// and answers null for the added-part caller.
+			//
+			// A foreign transpiler on the host method, or a prefix that skips its body, cannot corrupt the
+			// rewrite: it replaces one call operand and unpatches itself when that call is not there, so the
+			// worst case is the vanilla scan. Logged instead of banned - a conflict here would switch the
+			// whole index off for every pawn because one mod touches one method.
 			var cacheMissingParts =
 				AccessTools.Method(typeof(HediffSet), "CacheMissingPartsCommonAncestors");
 			if (cacheMissingParts == null)
 				reasons.Add("目标方法缺失：" + Setting);
 			else
-				PatchConflictGuard.CollectForeignTranspilersAndSkippingPrefixes(cacheMissingParts, reasons);
+				WarnDropOnlyPatches(cacheMissingParts, Setting);
 
 			if (reasons.Count > 0)
 				CompatibilityDefines.PatchConflict(Setting, reasons);
@@ -553,6 +559,23 @@ namespace YaOpt.Helpers
 					reasons.Add("目标方法缺失：" + Setting);
 				else
 					PatchConflictGuard.CollectForeignSkippedByPrefix(target, Priority.Low, reasons);
+			}
+		}
+
+		/// <summary>
+		/// Logs, once per session, the foreign patches that can take a call-site rewrite away. They are not
+		/// conflicts: the rewrite is fail-safe, so losing it costs the speedup and nothing else.
+		/// </summary>
+		private static void WarnDropOnlyPatches(MethodBase target, string settingId)
+		{
+			var patches = new List<string>();
+			PatchConflictGuard.CollectForeignTranspilersAndSkippingPrefixes(target, patches);
+			for (var i = 0; i < patches.Count; i++)
+			{
+				var line = patches[i] + " - " + settingId + " stays enabled, the call-site rewrite may be dropped";
+				if (!WarnedDropOnlyPatches.Add(line))
+					continue;
+				YaOptMod.Warning(line);
 			}
 		}
 
