@@ -45,9 +45,9 @@ namespace YaOpt.Helpers
 		/// Whether a patch may serve results for <paramref name="option" /> right now.
 		/// </summary>
 		/// <remarks>
-		/// Callers run on getters that are hit during normal gameplay, so this must stay free of
-		/// string lookups: the option state is the only input, and reading it is a handful of field
-		/// and flag checks.
+		/// Only <c>Prepare()</c> calls this. The runtime getters read
+		/// <see cref="OptimizationOption._applied" /> directly, so the property chain here is paid once
+		/// per patch pass instead of once per lookup.
 		/// </remarks>
 		internal static bool CanUse(OptimizationOption option)
 		{

@@ -85,15 +85,14 @@ namespace YaOpt.Helpers
 		/// </summary>
 		/// <remarks>
 		/// Everything that is not the fixed alert scan falls through to vanilla: a null alert (vanilla
-		/// reports it and removes it), a forced removal, the option being off, a non-main thread call,
-		/// and critical alerts. The alert's own <c>GetReport()</c> still runs through the original
-		/// method, so other Harmony patches on it keep working.
+		/// reports it and removes it), a forced removal, a non-main thread call, and critical alerts.
+		/// The alert's own <c>GetReport()</c> still runs through the original method, so other Harmony
+		/// patches on it keep working. The install is gated on <c>OptAlertThrottle.Enabled</c>, so this
+		/// body does not test the option.
 		/// </remarks>
 		public static void Run(AlertsReadout readout, Alert alert, bool forceRemove)
 		{
-			if (alert == null || forceRemove ||
-				YaOptGlobal.Settings.OptAlertThrottle._applied != true ||
-				!YaOptGlobal.IsInMainThread)
+			if (alert == null || forceRemove || !YaOptGlobal.IsInMainThread)
 			{
 				readout.CheckAddOrRemoveAlert(alert, forceRemove);
 				return;

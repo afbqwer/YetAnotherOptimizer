@@ -27,8 +27,7 @@ namespace YaOpt.Patches
 
 		static void Prefix(Pawn pawn, out bool __state)
 		{
-			__state = YaOptGlobal.Settings.OptPawnGearSessionCache._applied == true
-				&& PawnGearSessionCaches.BeginWeaponSession(pawn);
+			__state = PawnGearSessionCaches.BeginWeaponSession(pawn);
 		}
 
 		static void Finalizer(bool __state)

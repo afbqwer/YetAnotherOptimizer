@@ -24,10 +24,10 @@ namespace YaOpt.Patches
 			return settings.OptMoveSpeedStatCache.Enabled;
 		}
 
+		// No option check here: Prepare() gated the install on the same option this would read.
 		static void Postfix(Pawn_EquipmentTracker __instance)
 		{
-			if (YaOptGlobal.Settings.OptMoveSpeedStatCache._applied == true)
-				MoveSpeedFastPath.Invalidate(__instance.pawn);
+			MoveSpeedFastPath.Invalidate(__instance.pawn);
 		}
 	}
 
@@ -46,8 +46,7 @@ namespace YaOpt.Patches
 
 		static void Postfix(Pawn_EquipmentTracker __instance)
 		{
-			if (YaOptGlobal.Settings.OptMoveSpeedStatCache._applied == true)
-				MoveSpeedFastPath.Invalidate(__instance.pawn);
+			MoveSpeedFastPath.Invalidate(__instance.pawn);
 		}
 	}
 }

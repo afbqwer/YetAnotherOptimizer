@@ -41,13 +41,8 @@ namespace YaOpt.Patches
 			if (___stat != StatDefOf.MoveSpeed)
 				return true;
 
-			// Shape before options, for the same reason as the StatRequest overload: a non-pawn thing can
-			// never reach the accumulator.
+			// A non-pawn thing can never reach the accumulator.
 			if (!(thing is Pawn pawn))
-				return true;
-
-			var settings = YaOptGlobal.Settings;
-			if (!settings.OptMoveSpeedStatCache._applied)
 				return true;
 
 			if (!MoveSpeedFastPath.TryCompute(pawn, applyPostProcess, out var value))

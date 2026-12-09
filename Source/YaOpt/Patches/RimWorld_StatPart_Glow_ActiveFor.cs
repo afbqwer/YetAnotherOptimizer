@@ -52,16 +52,12 @@ namespace YaOpt.Patches
 
 			// Hand back the cheapest rejection vanilla has, before this prefix spends anything on the gate:
 			// a humanlikeOnly part on a non-humanlike pawn is a single field read in vanilla (`ActiveFor`),
-			// while the gate here costs a settings chain plus a weak-table lookup. Animals and mechanoids
-			// take this path on every MoveSpeed rebuild, so it must stay at vanilla's price.
+			// while the gate here costs a weak-table lookup. Animals and mechanoids take this path on
+			// every MoveSpeed rebuild, so it must stay at vanilla's price.
 			if (__instance.humanlikeOnly && !pawn.RaceProps.Humanlike)
 				return true;
 
 			if (!pawn.Spawned)
-				return true;
-
-			var settings = YaOptGlobal.Settings;
-			if (!settings.OptMoveSpeedStatCache._applied)
 				return true;
 
 			if (MoveSpeedGlowGate.TryGet(pawn, out __result))
