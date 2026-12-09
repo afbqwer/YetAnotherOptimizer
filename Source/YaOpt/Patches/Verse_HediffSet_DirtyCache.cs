@@ -64,7 +64,7 @@ namespace YaOpt.Patches
 
 			var settings = YaOptGlobal.Settings;
 
-			if (settings.OptMoveSpeedStatCache._applied == true)
+			if (settings.OptMoveSpeedStatCache.Applied == true)
 			{
 				MoveSpeedFastPath.Invalidate(pawn);
 
@@ -73,7 +73,7 @@ namespace YaOpt.Patches
 				MoveSpeedGlowGate.Invalidate(pawn);
 			}
 
-			if (settings.OptStatCache._applied == true)
+			if (settings.OptStatCache.Applied == true)
 			{
 				StatDefOf.PainShockThreshold.Worker.ClearCacheForThing(pawn);
 				StatDefOf.MaxNutrition.Worker.ClearCacheForThing(pawn);

@@ -26,19 +26,19 @@ namespace YaOpt.Helpers
 	{
 		private static readonly List<GraphicData> _enabled = new List<GraphicData>();
 
-		private static bool _applied;
+		private static bool _instancingOn;
 
 		private static bool _probeMismatchLogged;
 
 		public static void Sync()
 		{
-			if (YaOptGlobal.Settings.OptFleckAutoInstancing._applied != true)
+			if (YaOptGlobal.Settings.OptFleckAutoInstancing.Applied != true)
 			{
 				Revert();
 				return;
 			}
 
-			if (_applied)
+			if (_instancingOn)
 				return;
 
 			// Materializing a Graphic loads textures and shaders, so it is main-thread only.
@@ -89,7 +89,7 @@ namespace YaOpt.Helpers
 					return;
 				}
 
-				_applied = true;
+				_instancingOn = true;
 				YaOptMod.Debug($"[FleckInstancing] enabled instancing on {count} fleck graphic(s)" +
 							   (names.Length > 0 ? $": {names}" : string.Empty) +
 							   (mismatches > 0 ? $"; {mismatches} def(s) marked instanced without instance slots" : string.Empty));
@@ -112,7 +112,7 @@ namespace YaOpt.Helpers
 			}
 
 			_enabled.Clear();
-			_applied = false;
+			_instancingOn = false;
 		}
 
 		private static int Evaluate(FleckDef def, GraphicData graphicData, HashSet<Shader> proven,

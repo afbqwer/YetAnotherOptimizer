@@ -24,7 +24,7 @@ namespace YaOpt.Helpers
 		{
 			// The warm only fills the vanilla GenWorker cache that OptPRNRWorker's transpiler relies
 			// on. With the option off, vanilla's lazy GenWorker.Get is used instead.
-			if (!YaOptGlobal.Settings.OptPRNRWorker._applied)
+			if (!YaOptGlobal.Settings.OptPRNRWorker.Applied)
 				return;
 
 			var count = 0;

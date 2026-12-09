@@ -46,7 +46,7 @@ namespace YaOpt.Patches.Compatibility.ReBuildDoorsAndCorners
 
 		static void Prefix()
 		{
-			_folderCache = YaOptGlobal.Settings.OptReBuildDoorsAndCornersGraphicInitCache._applied
+			_folderCache = YaOptGlobal.Settings.OptReBuildDoorsAndCornersGraphicInitCache.Applied
 				? new Dictionary<string, List<Texture2D>>(StringComparer.Ordinal)
 				: null;
 		}
@@ -71,7 +71,7 @@ namespace YaOpt.Patches.Compatibility.ReBuildDoorsAndCorners
 		{
 			var cache = _folderCache;
 			if (cache == null || folderPath == null ||
-				!YaOptGlobal.Settings.OptReBuildDoorsAndCornersGraphicInitCache._applied)
+				!YaOptGlobal.Settings.OptReBuildDoorsAndCornersGraphicInitCache.Applied)
 			{
 				return ContentFinder<Texture2D>.GetAllInFolder(folderPath);
 			}

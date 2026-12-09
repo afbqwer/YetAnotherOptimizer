@@ -73,7 +73,7 @@ namespace YaOpt.Helpers
 		/// <summary>
 		/// True when the rewrite should run right now.
 		/// </summary>
-		internal static bool Active => _ready && YaOptGlobal.Settings.OptPawnGearRebuild._applied == true;
+		internal static bool Active => _ready && YaOptGlobal.Settings.OptPawnGearRebuild.Applied == true;
 
 		/// <summary>
 		/// True when the rewrite may wear the constructed set directly instead of calling the vanilla

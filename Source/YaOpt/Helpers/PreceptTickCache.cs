@@ -161,7 +161,7 @@ namespace YaOpt.Helpers
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// <c>_applied</c> is not just the cheap form of the switch: it is the only form that is correct
+		/// <c>Applied</c> is not just the cheap form of the switch: it is the only form that is correct
 		/// here. This method is reached from the Prepatcher replacement of <c>Ideo.IdeoTick</c>, so there
 		/// is no Harmony <c>Prepare()</c> deciding whether the call exists - the ban, <c>RequiredMod</c>
 		/// and multiplayer checks <c>Enabled</c> performs have no other place to be applied. Reading
@@ -176,7 +176,7 @@ namespace YaOpt.Helpers
 		public static bool CanRun()
 		{
 			return PrepatcherState.IdeoTickUsable && !PrepatcherState.IdeoTickConflict &&
-				YaOptGlobal.Settings.OptIdeoCheck._applied;
+				YaOptGlobal.Settings.OptIdeoCheck.Applied;
 		}
 
 		/// <summary>
@@ -221,14 +221,14 @@ namespace YaOpt.Helpers
 		/// True when the ritual-only skip may run. Unlike <see cref="CanRun"/>, this does not depend on
 		/// the base-precept filter or on <c>Ideo.IdeoTick</c> being conflict-free: the skip is also
 		/// applied in the vanilla fallback loop. The switch is read the same way and for the same reason -
-		/// as the <c>_applied</c> field, which is the cheap form and the only one that carries the ban,
+		/// as the <c>Applied</c> property, which is the cheap form and the only one that carries the ban,
 		/// <c>RequiredMod</c> and multiplayer checks this Prepatcher-replaced body has no <c>Prepare()</c>
 		/// to apply.
 		/// </summary>
 		internal static bool RitualSkipEnabled()
 		{
 			return PrepatcherState.PreceptRitualSkipActive &&
-				YaOptGlobal.Settings.OptIdeoCheck._applied;
+				YaOptGlobal.Settings.OptIdeoCheck.Applied;
 		}
 
 		/// <summary>

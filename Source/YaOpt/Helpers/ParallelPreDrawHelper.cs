@@ -144,7 +144,7 @@ namespace YaOpt.Helpers
 
 			if (!DebugViewSettings.singleThreadedDrawing)
 			{
-				if (YaOptGlobal.Settings.OptParallelMaterialUpdate._applied)
+				if (YaOptGlobal.Settings.OptParallelMaterialUpdate.Applied)
 					PrepareMaterialState();
 
 				var details = _earlyDetails;
@@ -311,7 +311,7 @@ namespace YaOpt.Helpers
 
 			if (!DebugViewSettings.singleThreadedDrawing)
 			{
-				if (YaOptGlobal.Settings.OptParallelMaterialUpdate._applied)
+				if (YaOptGlobal.Settings.OptParallelMaterialUpdate.Applied)
 					PrepareMaterialState();
 
 				var drawThings = manager.drawThings;
@@ -470,7 +470,7 @@ namespace YaOpt.Helpers
 		/// </summary>
 		/// <remarks>
 		/// Gated on <see cref="PrepatcherState.PreparedMaterialActive"/> rather than on
-		/// <c>OptParallelMaterialUpdate._applied</c>, which <see cref="StartPreDrawJob"/> uses. The two are
+		/// <c>OptParallelMaterialUpdate.Applied</c>, which <see cref="StartPreDrawJob"/> uses. The two are
 		/// not interchangeable: the flag folds in the injected-field check that this method needs before it
 		/// can touch <c>PreparedMaterial()</c>, and both are refreshed in the same patch pass, so a pass
 		/// that leaves one true leaves the other true as well. Both only ever close the path, and the

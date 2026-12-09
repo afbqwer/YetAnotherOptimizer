@@ -131,7 +131,7 @@ namespace YaOpt
 		}
 
 		/// <summary>
-		/// Recomputes <see cref="OptimizationOption._applied"/> for every option. Sole writer of that field.
+		/// Recomputes <see cref="OptimizationOption.Applied"/> for every option. Sole writer of that property.
 		/// </summary>
 		/// <remarks>
 		/// Called once at startup and at the end of every patch pass, immediately before the install pass
@@ -149,7 +149,7 @@ namespace YaOpt
 			for (var i = 0; i < options.Count; i++)
 			{
 				var option = options[i];
-				option._applied = option.Enabled;
+				option.Applied = option.Enabled;
 			}
 		}
 

@@ -46,7 +46,7 @@ namespace YaOpt.Helpers
 		/// </summary>
 		/// <remarks>
 		/// Only <c>Prepare()</c> calls this. The runtime getters read
-		/// <see cref="OptimizationOption._applied" /> directly, so the property chain here is paid once
+		/// <see cref="OptimizationOption.Applied" /> directly, so the property chain here is paid once
 		/// per patch pass instead of once per lookup.
 		/// </remarks>
 		internal static bool CanUse(OptimizationOption option)

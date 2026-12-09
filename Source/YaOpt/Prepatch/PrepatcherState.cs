@@ -70,7 +70,7 @@ namespace YaOpt.Prepatch
 		/// <summary>
 		/// True when a provably inert <c>Precept_Ritual.Tick</c> may be skipped. Fixed after startup; the
 		/// player's switch is still read on every tick through <see cref="PreceptTickCache.CanRun"/>, as
-		/// the <c>_applied</c> field rather than the <c>Enabled</c> property.
+		/// the <c>Applied</c> field rather than the <c>Enabled</c> property.
 		/// </summary>
 		internal static bool PreceptRitualSkipActive;
 

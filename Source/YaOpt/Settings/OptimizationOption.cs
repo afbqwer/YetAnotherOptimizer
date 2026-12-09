@@ -14,21 +14,22 @@ namespace YaOpt.Settings
 		/// <remarks>
 		/// <para>
 		/// Refreshed by <see cref="YaOptGlobal.CaptureAppliedOptions"/> at every patch pass. A patch that
-		/// gates its body at runtime must read this field, not <see cref="Enabled"/>: the options can be
-		/// edited while the game runs, but nothing re-applies the patches until the next save load, so a
-		/// live read would answer differently from the patches that are actually installed.
+		/// gates its body at runtime must read this, not <see cref="Enabled"/>: the options can be edited
+		/// while the game runs, but nothing re-applies the patches until the next save load, so a live read
+		/// would answer differently from the patches that are actually installed. Read it as the past
+		/// tense - "was enabled when the patches were built" - never as a live switch.
 		/// </para>
 		/// <para>
 		/// This is not a second source of truth. The patch set itself is decided from <see cref="Enabled"/>
-		/// at the same moment this field is written, so the two can only change together.
+		/// at the same moment this value is written, so the two can only change together.
 		/// </para>
 		/// <para>
 		/// Starts false and stays false until <see cref="YaOptGlobal.CaptureAppliedOptions"/> runs, which is
 		/// the only writer. Every patched body is installed after the settings exist, so no reader ever
-		/// sees this field in that state.
+		/// sees it in that state.
 		/// </para>
 		/// </remarks>
-		internal bool _applied;
+		internal bool Applied { get; set; }
 
 		/// <summary>
 		/// Settings-row label and the height it was measured to, kept so that scrolling the page neither

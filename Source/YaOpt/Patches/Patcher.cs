@@ -126,7 +126,7 @@ namespace YaOpt.Patches
 				// evaluation order is not something we control.
 				ListerThingsHelper.EvaluateFastRemoveAvailability();
 
-				// Sole writer of _applied, placed after every decision that runs before the install pass
+				// Sole writer of Applied, placed after every decision that runs before the install pass
 				// (bans, conflict defaults, the host checks above) so a patched body gates on the value its
 				// Prepare() is decided from. It cannot move later: Prepare() runs inside TryPatchAll and
 				// already reads the option. What this placement buys is that the window below holds no

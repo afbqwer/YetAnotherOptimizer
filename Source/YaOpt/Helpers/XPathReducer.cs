@@ -130,11 +130,11 @@ namespace YaOpt.Helpers
 
 			// Non-null here, and this is the earliest place that relies on it: the XML pass is scheduled
 			// by LoadedModManager.LoadAllActiveMods after CreateModClasses(), i.e. after YaOptMod's
-			// constructor assigned the settings. The _applied values are filled by that same constructor,
+			// constructor assigned the settings. The Applied values are filled by that same constructor,
 			// so they already answer for the patch set this XML will be combined under.
 			var settings = YaOptGlobal.Settings;
-			var fastSimple = settings.OptFastPatchOperation._applied;
-			var fastPredicates = settings.OptFastDefPredicateXPath._applied;
+			var fastSimple = settings.OptFastPatchOperation.Applied;
+			var fastPredicates = settings.OptFastDefPredicateXPath.Applied;
 
 			// Descendant steps ("//") are evaluated by a document-order walk instead of the forward
 			// child-step path below. A native XPath descendant scan over the unified document costs
