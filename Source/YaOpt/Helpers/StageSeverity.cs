@@ -28,8 +28,13 @@ namespace YaOpt.Helpers
 	/// <seealso cref="Patches.Verse_HediffDef_StageAtSeverity"/>
 	public static class StageSeverity
 	{
-		/// <summary>The minimum stage count worth a binary search; below it the linear scan is cheaper.</summary>
-		private const int MinimumStages = 4;
+		/// <summary>
+		/// The minimum stage count worth a binary search. Reaching the table costs a call, a static flag
+		/// read, a field read and a null check, which measures about six vanilla iterations (each one is a
+		/// list read, a field read and a compare, so roughly a quarter of a nanosecond). Break-even is
+		/// therefore just under seven stages; eight leaves a margin.
+		/// </summary>
+		private const int MinimumStages = 8;
 
 		/// <summary>
 		/// Injected per-<see cref="HediffDef"/> table. <see cref="Min"/> stays null when the def is not
@@ -103,8 +108,17 @@ namespace YaOpt.Helpers
 
 		private static int UpperBound(float[] min, float severity)
 		{
+			var last = min.Length - 1;
+
+			// A severity inside the top stage is the one case where the vanilla reverse scan answers on
+			// its first comparison, so the search would lose the whole call overhead there. One compare
+			// removes that band for every table size. NaN fails the compare and keeps the search, which
+			// then answers 0 like the scan.
+			if (severity >= min[last])
+				return last;
+
 			var low = 0;
-			var high = min.Length - 1;
+			var high = last;
 			var result = 0;
 			while (low <= high)
 			{

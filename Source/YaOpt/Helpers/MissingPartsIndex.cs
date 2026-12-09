@@ -47,7 +47,31 @@ namespace YaOpt.Helpers
 	{
 		private const int InProgress = -1;
 
-		private static readonly Dictionary<Type, bool> CurStageOverrides = new Dictionary<Type, bool>();
+		private const BindingFlags PropertyFlags = BindingFlags.Instance | BindingFlags.Public |
+			BindingFlags.NonPublic;
+
+		/// <summary>How a hediff type replaces the stage lookup. Cached per type, reflection runs once.</summary>
+		private enum CurStageKind : byte
+		{
+			/// <summary>Neither <c>CurStage</c> nor <c>CurStageIndex</c> is overridden.</summary>
+			None,
+
+			/// <summary>Only <c>CurStageIndex</c> is overridden, so every stage still comes from the def.</summary>
+			IndexOnly,
+
+			/// <summary><c>CurStage</c> is overridden, so the stage can come from anywhere.</summary>
+			Any
+		}
+
+		private static readonly Dictionary<Type, CurStageKind> CurStageKinds =
+			new Dictionary<Type, CurStageKind>();
+
+		/// <summary>
+		/// Whether any stage of a def can move <c>partEfficiencyOffset</c> or <c>partIgnoreMissingHP</c>.
+		/// Keyed by def, so a def hot reload leaves only unreachable entries behind, never a wrong answer.
+		/// </summary>
+		private static readonly Dictionary<HediffDef, bool> DefPartEffects =
+			new Dictionary<HediffDef, bool>();
 
 		/// <summary>
 		/// Per-hediff-set index state, injected by the Prepatcher. Reference fields stay null until the
@@ -73,7 +97,10 @@ namespace YaOpt.Helpers
 			/// <summary>Two added parts share one part; the per-part accumulation needs vanilla.</summary>
 			public bool DuplicateAddedPart;
 
-			/// <summary>A part hediff overrides <c>CurStage</c>/<c>CurStageIndex</c> at runtime.</summary>
+			/// <summary>
+			/// A hediff can produce a part-affecting stage that the rebuild may not have seen, so the
+			/// per-part stage aggregate must not be used.
+			/// </summary>
 			public bool DynamicPartStage;
 
 			/// <summary>The index cannot represent this set; every reader must run vanilla.</summary>
@@ -252,8 +279,18 @@ namespace YaOpt.Helpers
 					}
 				}
 
-				if (OverridesCurStage(hediff.GetType()))
-					dynamicPartStage = true;
+				// A stale aggregate only matters when the hediff can reach a stage that touches a part.
+				// CurStage overrides can return a stage from anywhere; an index-only override always
+				// indexes def.stages, so the def decides.
+				switch (ClassifyCurStage(hediff.GetType()))
+				{
+					case CurStageKind.Any:
+						dynamicPartStage = true;
+						break;
+					case CurStageKind.IndexOnly:
+						dynamicPartStage |= DefHasPartEffects(hediff.def);
+						break;
+				}
 
 				var stage = hediff.CurStage;
 				if (stage != null && (stage.partEfficiencyOffset != 0f || stage.partIgnoreMissingHP))
@@ -323,20 +360,69 @@ namespace YaOpt.Helpers
 		}
 
 		/// <summary>
-		/// True when the hediff's runtime type overrides <c>CurStage</c> or <c>CurStageIndex</c>. Such a
-		/// type can change the stage answer without a <c>DirtyCache</c>, so the stage aggregate must not
-		/// be used for it. Cached per type; the reflection runs once per type per session.
+		/// How <paramref name="type"/> replaces the stage lookup, cached per type. Only an index-only
+		/// override still draws every stage from <c>def.stages</c>, which is what makes a def-level check
+		/// sound; a <c>CurStage</c> override can return a stage the def never declared, so it has to stay
+		/// dynamic whatever the def says.
 		/// </summary>
-		private static bool OverridesCurStage(Type type)
+		private static CurStageKind ClassifyCurStage(Type type)
 		{
-			if (CurStageOverrides.TryGetValue(type, out var result))
+			if (CurStageKinds.TryGetValue(type, out var kind))
+				return kind;
+			kind = ComputeCurStageKind(type);
+			CurStageKinds[type] = kind;
+			return kind;
+		}
+
+		private static CurStageKind ComputeCurStageKind(Type type)
+		{
+			try
+			{
+				// No DeclaredOnly: a type that inherits the getter from a mod base class still replaces
+				// the lookup. Verse.Hediff's own declaration is the "not overridden" baseline.
+				var getter = type.GetMethod("get_CurStage", PropertyFlags);
+				if (getter != null && getter.DeclaringType != typeof(Hediff))
+					return CurStageKind.Any;
+				getter = type.GetMethod("get_CurStageIndex", PropertyFlags);
+				if (getter != null && getter.DeclaringType != typeof(Hediff))
+					return CurStageKind.IndexOnly;
+				return CurStageKind.None;
+			}
+			catch (AmbiguousMatchException)
+			{
+				// A property that both hides and shadows leaves the lookup undecidable; stay dynamic.
+				return CurStageKind.Any;
+			}
+		}
+
+		/// <summary>
+		/// True when any stage of <paramref name="def"/> carries a part efficiency offset or the
+		/// ignore-missing-hp flag. A def with none can never contribute to the per-part aggregate, so a
+		/// stale aggregate is harmless for it.
+		/// </summary>
+		private static bool DefHasPartEffects(HediffDef def)
+		{
+			if (def == null)
+				return true;
+			if (DefPartEffects.TryGetValue(def, out var result))
 				return result;
 
-			const BindingFlags Flags = BindingFlags.Instance | BindingFlags.Public |
-				BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
-			result = type.GetMethod("get_CurStage", Flags) != null ||
-				type.GetMethod("get_CurStageIndex", Flags) != null;
-			CurStageOverrides[type] = result;
+			result = false;
+			var stages = def.stages;
+			if (stages != null)
+			{
+				for (var i = 0; i < stages.Count; i++)
+				{
+					var stage = stages[i];
+					if (stage != null && (stage.partEfficiencyOffset != 0f || stage.partIgnoreMissingHP))
+					{
+						result = true;
+						break;
+					}
+				}
+			}
+
+			DefPartEffects[def] = result;
 			return result;
 		}
 	}
