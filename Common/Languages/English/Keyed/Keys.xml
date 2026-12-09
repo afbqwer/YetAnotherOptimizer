@@ -499,6 +499,8 @@
 	<YaOpt.Setting.Option.IsSolidFastPath.Desc>Answers whether a body part is solid with one pass over the hediff list when it contains no added part, instead of rescanning the list once per ancestor. A pawn with any added part keeps the vanilla path.</YaOpt.Setting.Option.IsSolidFastPath.Desc>
 	<YaOpt.Setting.Option.PartEfficiencyFastPath>Part Efficiency Fast Path</YaOpt.Setting.Option.PartEfficiencyFastPath>
 	<YaOpt.Setting.Option.PartEfficiencyFastPath.Desc>Skips the per-hediff stage scan in part-efficiency calculation when no hediff on the part has a stage efficiency effect. Parts with such an effect, a duplicated added part, or a modded dynamic stage keep the vanilla scan.</YaOpt.Setting.Option.PartEfficiencyFastPath.Desc>
+	<YaOpt.Setting.Option.StageAtSeverityBinary>Stage Lookup Binary Search</YaOpt.Setting.Option.StageAtSeverityBinary>
+	<YaOpt.Setting.Option.StageAtSeverityBinary.Desc>Precomputes each hediff def's stage thresholds and uses a binary search instead of scanning the stage list backwards. Defs without stages or with non-increasing thresholds keep the vanilla lookup.</YaOpt.Setting.Option.StageAtSeverityBinary.Desc>
 	<YaOpt.Setting.Option.TerrorSourcePrefilter>Terror Source Prefilter</YaOpt.Setting.Option.TerrorSourcePrefilter>
 	<YaOpt.Setting.Option.TerrorSourcePrefilter.Desc>Skips the terror-source stat lookup for observed things whose def can only answer zero, and reuses each pawn's answer for 600 ticks, four times the rate at which its mood thoughts are revisited. Minified things keep the vanilla path.</YaOpt.Setting.Option.TerrorSourcePrefilter.Desc>
 	<YaOpt.Setting.Option.MakeDriverFactory>Job Driver Factory</YaOpt.Setting.Option.MakeDriverFactory>

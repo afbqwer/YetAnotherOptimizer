@@ -52,6 +52,12 @@ namespace YaOpt.Patches
 			start = StartupTiming.Now();
 			CompatibilityChecker.Check(false);
 			StartupTiming.Report("CompatibilityChecker.Check (patching)", start);
+
+			// Defs are loaded and the option gates are settled; build the stage tables on the main thread
+			// before anything can call StageAtSeverity from a render worker.
+			start = StartupTiming.Now();
+			StageSeverity.Prewarm();
+			StartupTiming.Report("StageSeverity.Prewarm", start);
 		}
 
 		/// <summary>

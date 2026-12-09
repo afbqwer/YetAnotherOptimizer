@@ -63,6 +63,13 @@ namespace YaOpt.Prepatch
 		public static extern ref int PartIndex(this BodyPartRecord target);
 
 		/// <summary>
+		/// Precomputed stage thresholds for <see cref="StageSeverity"/>. A zero value means "not built",
+		/// which is the correct state before the post-load prewarm runs, so no initializer is needed.
+		/// </summary>
+		[PrepatcherField]
+		public static extern ref StageSeverity.Table StageSeverityTable(this HediffDef target);
+
+		/// <summary>
 		/// Per-driver bookkeeping for <see cref="ToilRecursionGuard"/>. All fields are counters for
 		/// the current tick, so a zero default is correct and no initializer is needed.
 		/// </summary>

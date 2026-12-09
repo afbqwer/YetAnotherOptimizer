@@ -499,6 +499,8 @@
 	<YaOpt.Setting.Option.IsSolidFastPath.Desc>hediff 列表里没有任何人造部件时，只扫一遍就回答部位是否为实体，不再为每个祖先部位重复扫描。装了假肢的 pawn 仍走原版逻辑。</YaOpt.Setting.Option.IsSolidFastPath.Desc>
 	<YaOpt.Setting.Option.PartEfficiencyFastPath>部位效率快路径</YaOpt.Setting.Option.PartEfficiencyFastPath>
 	<YaOpt.Setting.Option.PartEfficiencyFastPath.Desc>该部位上的 hediff 没有任何 stage 效率效果时，跳过部位效率计算里的逐 hediff stage 扫描。有 stage 效果、同部位重复人造部件或 mod 动态 stage 的部位仍走原版扫描。</YaOpt.Setting.Option.PartEfficiencyFastPath.Desc>
+	<YaOpt.Setting.Option.StageAtSeverityBinary>阶段查找二分</YaOpt.Setting.Option.StageAtSeverityBinary>
+	<YaOpt.Setting.Option.StageAtSeverityBinary.Desc>预计算每个 hediff def 的 stage 阈值，用二分代替反向扫描 stage 列表。无 stage 或阈值不递增的 def 仍走原版查找。</YaOpt.Setting.Option.StageAtSeverityBinary.Desc>
 	<YaOpt.Setting.Option.TerrorSourcePrefilter>恐惧源预筛</YaOpt.Setting.Option.TerrorSourcePrefilter>
 	<YaOpt.Setting.Option.TerrorSourcePrefilter.Desc>对定义上不可能为正的观察对象跳过恐惧源属性查询；pawn 的结果缓存 600 tick，是心智想法刷新间隔的四倍。包装物品始终走原版。</YaOpt.Setting.Option.TerrorSourcePrefilter.Desc>
 	<YaOpt.Setting.Option.MakeDriverFactory>Job Driver 工厂</YaOpt.Setting.Option.MakeDriverFactory>

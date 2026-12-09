@@ -63,6 +63,7 @@ namespace YaOpt.Helpers
 			CheckBleedRateTendedFirst();
 			CheckIsSolidFastPath();
 			CheckPartEfficiencyFastPath();
+			CheckStageAtSeverity();
 			CheckMakeDriverFactory();
 			CheckWorkSpeedStatCache();
 			CheckRegionQueryFast();
@@ -580,6 +581,24 @@ namespace YaOpt.Helpers
 
 			if (reasons.Count > 0)
 				CompatibilityDefines.PatchConflict(nameof(YaOptSettings.OptPartEfficiencyFastPath), reasons);
+		}
+
+		/// <summary>
+		/// The stage-lookup optimization rewrites the loop region. Another transpiler on the same method can
+		/// change the shape, so only transpilers are reported; prefixes and postfixes run around the
+		/// rebuilt body and are harmless.
+		/// </summary>
+		private static void CheckStageAtSeverity()
+		{
+			var reasons = new List<string>();
+			var target = AccessTools.Method(typeof(HediffDef), nameof(HediffDef.StageAtSeverity));
+			if (target == null)
+				reasons.Add("目标方法缺失：" + nameof(YaOptSettings.OptStageAtSeverityBinary));
+			else
+				PatchConflictGuard.CollectForeignTranspilers(target, reasons);
+
+			if (reasons.Count > 0)
+				CompatibilityDefines.PatchConflict(nameof(YaOptSettings.OptStageAtSeverityBinary), reasons);
 		}
 
 		/// <summary>

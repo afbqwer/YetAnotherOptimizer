@@ -1191,6 +1191,32 @@ namespace YaOpt
 		};
 
 		/// <summary>
+		/// Answers <c>HediffDef.StageAtSeverity</c> with a binary search over precomputed thresholds.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// Vanilla scans the stage list backwards from the last stage. The thresholds are a def-level
+		/// constant, so they are turned into a strictly increasing array once after defs load and answered
+		/// with a binary search.
+		/// </para>
+		/// <para>
+		/// A def whose thresholds are not strictly increasing (Core's <c>AlcoholAddiction</c>, for example)
+		/// keeps a null table and runs the vanilla loop. Defs without stages keep the original
+		/// <c>stages == null</c> early return untouched.
+		/// </para>
+		/// </remarks>
+		/// <seealso cref="Patches.Verse_HediffDef_StageAtSeverity"/>
+		/// <seealso cref="Helpers.StageSeverity"/>
+		public OptimizationOption OptStageAtSeverityBinary { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.StageAtSeverityBinary",
+			Desc = "YaOpt.Setting.Option.StageAtSeverityBinary.Desc",
+			Category = OptimizationCategory.Tps,
+			SubCategory = "Combat",
+			RequiresRestart = true
+		};
+
+		/// <summary>
 		/// Skips the terror-source stat lookup for observed things that can only answer zero.
 		/// </summary>
 		/// <remarks>

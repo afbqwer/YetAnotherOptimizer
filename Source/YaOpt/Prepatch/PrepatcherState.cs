@@ -205,6 +205,12 @@ namespace YaOpt.Prepatch
 		internal static bool MissingPartsActive;
 
 		/// <summary>
+		/// True when the per-<see cref="HediffDef"/> stage table was injected and the binary-search option is
+		/// enabled. The table is built after defs load; until then every read falls back to the vanilla scan.
+		/// </summary>
+		internal static bool StageSeverityActive;
+
+		/// <summary>
 		/// True when the per-driver condition cadence field is injected and the option is enabled. The
 		/// cadence patches check this in <c>Prepare</c>, because calling an uninjected <c>extern</c>
 		/// accessor would throw.
@@ -261,6 +267,8 @@ namespace YaOpt.Prepatch
 		private static bool _warnedSleepWakeInactive;
 
 		private static bool _warnedMissingPartsInactive;
+
+		private static bool _warnedStageSeverityInactive;
 
 		private static bool _warnedDriverConditionCadenceInactive;
 		private static bool _loggedDriverConditionCadence;
@@ -401,6 +409,7 @@ namespace YaOpt.Prepatch
 				ToilGuardActive = false;
 				SleepWakeActive = false;
 				MissingPartsActive = false;
+				StageSeverityActive = false;
 				DriverConditionCadenceActive = false;
 				BedRestStatActive = false;
 				PreparedMaterialActive = false;
@@ -532,6 +541,15 @@ namespace YaOpt.Prepatch
 			{
 				_warnedMissingPartsInactive = true;
 				YaOptMod.Warning("The missing-part index is enabled but stayed inactive: its per-hediff-set field or the per-part index field was not injected.");
+			}
+
+			StageSeverityActive = settings.OptStageAtSeverityBinary.Enabled &&
+				HasInjectedAccessorField(nameof(PrepatcherFields.StageSeverityTable), typeof(HediffDef));
+			if (settings.OptStageAtSeverityBinary.Enabled && !StageSeverityActive &&
+				!_warnedStageSeverityInactive)
+			{
+				_warnedStageSeverityInactive = true;
+				YaOptMod.Warning("The stage-lookup binary search is enabled but stayed inactive: its per-def field was not injected.");
 			}
 
 			DriverConditionCadenceActive = settings.OptDriverConditionCadence.Enabled &&
