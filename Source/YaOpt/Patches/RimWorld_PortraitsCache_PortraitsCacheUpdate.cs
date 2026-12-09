@@ -42,7 +42,7 @@ namespace YaOpt.Patches
 		static bool Prepare()
 		{
 			var settings = YaOptGlobal.Settings;
-			if (settings == null || !settings.OptPortraitPauseGuard.Enabled)
+			if (!settings.OptPortraitPauseGuard.Enabled)
 				return false;
 
 			var target = AccessTools.Method(typeof(PortraitsCache), nameof(PortraitsCache.PortraitsCacheUpdate));
@@ -74,7 +74,7 @@ namespace YaOpt.Patches
 				return true;
 
 			var now = Time.realtimeSinceStartup;
-			var intervalMs = YaOptGlobal.Settings?.PortraitPauseRefreshMs ?? 0;
+			var intervalMs = YaOptGlobal.Settings.PortraitPauseRefreshMs;
 			if (intervalMs > 0 && now - _lastAnimatedRefresh >= intervalMs / 1000f)
 			{
 				_lastAnimatedRefresh = now;

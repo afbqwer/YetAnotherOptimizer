@@ -92,7 +92,7 @@ namespace YaOpt.Helpers
 		public static void Run(AlertsReadout readout, Alert alert, bool forceRemove)
 		{
 			if (alert == null || forceRemove ||
-				YaOptGlobal.Settings?.OptAlertThrottle._applied != true ||
+				YaOptGlobal.Settings.OptAlertThrottle._applied != true ||
 				!YaOptGlobal.IsInMainThread)
 			{
 				readout.CheckAddOrRemoveAlert(alert, forceRemove);

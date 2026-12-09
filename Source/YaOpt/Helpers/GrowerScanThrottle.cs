@@ -232,7 +232,7 @@ namespace YaOpt.Helpers
 		{
 			if (IsSowGiver(giver))
 			{
-				var ticks = YaOptGlobal.Settings?.GrowerSowThrottleTicks ?? 0;
+				var ticks = YaOptGlobal.Settings.GrowerSowThrottleTicks;
 				return Mathf.Clamp(ticks, 0, MaxWindowTicks);
 			}
 			return HarvestWindow(settable);

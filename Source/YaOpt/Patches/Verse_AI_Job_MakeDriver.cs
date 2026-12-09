@@ -25,7 +25,7 @@ namespace YaOpt.Patches
 	{
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptMakeDriverFactory.Enabled == true;
+			return YaOptGlobal.Settings.OptMakeDriverFactory.Enabled == true;
 		}
 
 		[HarmonyPriority(Priority.Low)]

@@ -29,7 +29,7 @@ namespace YaOpt.Patches
 	{
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptThingSetMakerCanGenerateFastPath.Enabled == true;
+			return YaOptGlobal.Settings.OptThingSetMakerCanGenerateFastPath.Enabled == true;
 		}
 
 		static bool Prefix(ThingSetMaker_MarketValue __instance, ThingSetMakerParams parms, ref bool __result)

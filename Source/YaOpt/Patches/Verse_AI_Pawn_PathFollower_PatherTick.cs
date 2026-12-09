@@ -26,7 +26,7 @@ namespace YaOpt.Patches
 	{
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptLyingPatherSkip.Enabled == true;
+			return YaOptGlobal.Settings.OptLyingPatherSkip.Enabled == true;
 		}
 
 		[HarmonyPriority(Priority.Low)]
@@ -61,7 +61,7 @@ namespace YaOpt.Patches
 	{
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptIdlePatherSkip.Enabled == true;
+			return YaOptGlobal.Settings.OptIdlePatherSkip.Enabled == true;
 		}
 
 		[HarmonyPriority(Priority.Low)]

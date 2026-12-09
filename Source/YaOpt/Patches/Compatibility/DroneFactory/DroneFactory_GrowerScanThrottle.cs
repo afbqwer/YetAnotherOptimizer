@@ -30,7 +30,7 @@ namespace YaOpt.Patches.Compatibility.DroneFactory
 
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptGrowerScanThrottle.Enabled == true && TargetMethod() != null;
+			return YaOptGlobal.Settings.OptGrowerScanThrottle.Enabled == true && TargetMethod() != null;
 		}
 
 		static void Prefix()
@@ -63,7 +63,7 @@ namespace YaOpt.Patches.Compatibility.DroneFactory
 
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptGrowerScanThrottle.Enabled == true && TargetMethod() != null;
+			return YaOptGlobal.Settings.OptGrowerScanThrottle.Enabled == true && TargetMethod() != null;
 		}
 
 		static bool Prefix(WorkGiver __instance, IPlantToGrowSettable settable, ref bool __result)
@@ -94,7 +94,7 @@ namespace YaOpt.Patches.Compatibility.DroneFactory
 
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptGrowerScanThrottle.Enabled == true && TargetMethod() != null;
+			return YaOptGlobal.Settings.OptGrowerScanThrottle.Enabled == true && TargetMethod() != null;
 		}
 
 		static void Postfix(WorkGiver __instance, Pawn pawn, IntVec3 c, bool __result)
@@ -121,7 +121,7 @@ namespace YaOpt.Patches.Compatibility.DroneFactory
 
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptGrowerScanThrottle.Enabled == true && TargetMethod() != null;
+			return YaOptGlobal.Settings.OptGrowerScanThrottle.Enabled == true && TargetMethod() != null;
 		}
 
 		static void Postfix(WorkGiver __instance, Pawn pawn, IntVec3 c, Job __result)

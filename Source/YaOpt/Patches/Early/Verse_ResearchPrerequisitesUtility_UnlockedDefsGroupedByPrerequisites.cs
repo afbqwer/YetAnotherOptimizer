@@ -24,7 +24,7 @@ namespace YaOpt.Patches.Early
 		private static bool Prefix(ResearchProjectDef rd,
 			ref List<Pair<UnlockedHeader, List<Def>>> __result)
 		{
-			if (YaOptGlobal.Settings?.OptDefLookupCache._applied != true ||
+			if (YaOptGlobal.Settings.OptDefLookupCache._applied != true ||
 				DefLookupIndex.GroupsPatched)
 			{
 				return true;

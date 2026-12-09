@@ -21,7 +21,7 @@ namespace YaOpt.Patches
 	{
 		static bool Prepare()
 		{
-			if (YaOptGlobal.Settings?.OptGenerationDefCache.Enabled != true)
+			if (YaOptGlobal.Settings.OptGenerationDefCache.Enabled != true)
 				return false;
 
 			var target = AccessTools.Method(typeof(GenStuff), nameof(GenStuff.AllowedStuffsFor));

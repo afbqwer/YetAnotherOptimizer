@@ -33,7 +33,7 @@ namespace YaOpt.Patches
 		static bool Prepare()
 		{
 			var settings = YaOptGlobal.Settings;
-			if (settings == null || !settings.OptOverlayCull.Enabled)
+			if (!settings.OptOverlayCull.Enabled)
 				return false;
 
 			var target = AccessTools.Method(typeof(OverlayDrawer), nameof(OverlayDrawer.DrawOverlay));

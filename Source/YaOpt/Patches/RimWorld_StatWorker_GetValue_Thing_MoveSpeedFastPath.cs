@@ -32,7 +32,7 @@ namespace YaOpt.Patches
 		static bool Prepare()
 		{
 			var settings = YaOptGlobal.Settings;
-			return settings != null && settings.OptMoveSpeedStatCache.Enabled;
+			return settings.OptMoveSpeedStatCache.Enabled;
 		}
 
 		[HarmonyPriority(Priority.First)]
@@ -47,7 +47,7 @@ namespace YaOpt.Patches
 				return true;
 
 			var settings = YaOptGlobal.Settings;
-			if (settings == null || !settings.OptMoveSpeedStatCache._applied)
+			if (!settings.OptMoveSpeedStatCache._applied)
 				return true;
 
 			if (!MoveSpeedFastPath.TryCompute(pawn, applyPostProcess, out var value))

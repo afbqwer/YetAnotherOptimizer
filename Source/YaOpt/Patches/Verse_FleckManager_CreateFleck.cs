@@ -20,7 +20,7 @@ namespace YaOpt.Patches
 	{
 		static bool Prepare()
 		{
-			if (YaOptGlobal.Settings?.OptFleckCreateInPlace.Enabled != true)
+			if (YaOptGlobal.Settings.OptFleckCreateInPlace.Enabled != true)
 				return false;
 
 			// A foreign patch on this method or on a system's CreateFleck would be bypassed. That case is

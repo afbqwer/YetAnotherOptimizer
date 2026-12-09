@@ -40,7 +40,7 @@ namespace YaOpt.Patches
 
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptFoodPlantSearchBfs.Enabled == true;
+			return YaOptGlobal.Settings.OptFoodPlantSearchBfs.Enabled == true;
 		}
 
 		static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)

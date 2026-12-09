@@ -28,7 +28,7 @@ namespace YaOpt.Patches.Compatibility.HumanoidAlienRaces
 
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptPawnTraitsHarFastPath.Enabled == true
+			return YaOptGlobal.Settings.OptPawnTraitsHarFastPath.Enabled == true
 				&& HarTraitCandidates.Ready;
 		}
 

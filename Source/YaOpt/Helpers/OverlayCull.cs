@@ -96,7 +96,7 @@ namespace YaOpt.Helpers
 
 		private static bool SkippedByZoom(CameraDriver driver)
 		{
-			switch (YaOptGlobal.Settings?.OverlayZoomLimit ?? 0)
+			switch (YaOptGlobal.Settings.OverlayZoomLimit)
 			{
 				case 1:
 					return driver.CurrentZoom >= CameraZoomRange.Furthest;

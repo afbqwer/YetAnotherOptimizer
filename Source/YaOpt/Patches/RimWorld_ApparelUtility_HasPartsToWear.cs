@@ -22,7 +22,7 @@ namespace YaOpt.Patches
 	{
 		static bool Prepare()
 		{
-			if (YaOptGlobal.Settings?.OptPawnGearSessionCache.Enabled != true || PawnGearRebuildCompat.Ready)
+			if (YaOptGlobal.Settings.OptPawnGearSessionCache.Enabled != true || PawnGearRebuildCompat.Ready)
 				return false;
 
 			return AccessTools.Method(typeof(ApparelUtility), nameof(ApparelUtility.HasPartsToWear)) != null;

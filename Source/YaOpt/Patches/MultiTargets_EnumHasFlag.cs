@@ -56,7 +56,7 @@ namespace YaOpt.Patches
 
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptEnumHasFlagBitTest.Enabled == true;
+			return YaOptGlobal.Settings.OptEnumHasFlagBitTest.Enabled == true;
 		}
 
 		static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)

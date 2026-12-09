@@ -24,7 +24,7 @@ namespace YaOpt.Patches.Compatibility.MorePlants
 
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptGrowerScanThrottle.Enabled == true && CountTargets() > 0;
+			return YaOptGlobal.Settings.OptGrowerScanThrottle.Enabled == true && CountTargets() > 0;
 		}
 
 		static IEnumerable<MethodBase> TargetMethods()
@@ -77,7 +77,7 @@ namespace YaOpt.Patches.Compatibility.MorePlants
 
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptGrowerScanThrottle.Enabled == true && CountTargets() > 0;
+			return YaOptGlobal.Settings.OptGrowerScanThrottle.Enabled == true && CountTargets() > 0;
 		}
 
 		static IEnumerable<MethodBase> TargetMethods()

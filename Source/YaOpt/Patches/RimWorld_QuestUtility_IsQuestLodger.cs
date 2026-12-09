@@ -13,7 +13,7 @@ namespace YaOpt.Patches
 	{
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptQuestLodgerFastPath.Enabled == true;
+			return YaOptGlobal.Settings.OptQuestLodgerFastPath.Enabled == true;
 		}
 
 		static bool Prefix(Pawn p, ref bool __result)

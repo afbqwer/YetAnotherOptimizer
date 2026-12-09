@@ -37,7 +37,7 @@ namespace YaOpt.Patches
 		static bool Prepare()
 		{
 			var settings = YaOptGlobal.Settings;
-			if (settings == null || !settings.OptIdeoCheck.Enabled)
+			if (!settings.OptIdeoCheck.Enabled)
 				return false;
 
 			var tick = AccessTools.Method(typeof(RitualObligationTrigger_Date),

@@ -38,7 +38,7 @@ namespace YaOpt.Patches
 
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptPrioritySorterSnapshot.Enabled == true;
+			return YaOptGlobal.Settings.OptPrioritySorterSnapshot.Enabled == true;
 		}
 
 		// Run after foreign prefixes so an external short-circuit still wins.

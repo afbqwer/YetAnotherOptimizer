@@ -19,7 +19,7 @@ namespace YaOpt.Patches
 	{
 		static bool Prepare()
 		{
-			if (YaOptGlobal.Settings?.OptSoundOneShotManager.Enabled != true)
+			if (YaOptGlobal.Settings.OptSoundOneShotManager.Enabled != true)
 				return false;
 
 			return AccessTools.Method(typeof(SampleOneShotManager),

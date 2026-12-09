@@ -25,7 +25,7 @@ namespace YaOpt.Patches
 		static bool Prepare()
 		{
 			TerrainBeautyCache.Invalidate();
-			return YaOptGlobal.Settings?.OptTerrainBeautyCache.Enabled == true;
+			return YaOptGlobal.Settings.OptTerrainBeautyCache.Enabled == true;
 		}
 
 		static bool Prefix(StatDef ___stat, BuildableDef def, ThingDef stuffDef, ref float __result)

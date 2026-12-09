@@ -47,7 +47,7 @@ namespace YaOpt.Patches.Compatibility.DroneFactory
 
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptVqeReactivateDroneGlobalSearch.Enabled == true &&
+			return YaOptGlobal.Settings.OptVqeReactivateDroneGlobalSearch.Enabled == true &&
 				Resolve() != null;
 		}
 

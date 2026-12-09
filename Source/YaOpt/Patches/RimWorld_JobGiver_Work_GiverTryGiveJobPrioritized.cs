@@ -22,7 +22,7 @@ namespace YaOpt.Patches
 	{
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptGrowerScanThrottle.Enabled == true;
+			return YaOptGlobal.Settings.OptGrowerScanThrottle.Enabled == true;
 		}
 
 		static void Postfix(Pawn pawn, WorkGiver giver, IntVec3 cell, Job __result)

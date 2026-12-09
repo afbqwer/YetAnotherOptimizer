@@ -17,7 +17,7 @@ namespace YaOpt.Patches
 	{
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptTeetotalerFastPath.Enabled == true;
+			return YaOptGlobal.Settings.OptTeetotalerFastPath.Enabled == true;
 		}
 
 		static bool Prefix(Pawn pawn, ref bool __result)

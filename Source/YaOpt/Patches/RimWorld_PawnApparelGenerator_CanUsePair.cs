@@ -24,7 +24,7 @@ namespace YaOpt.Patches
 
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptPawnApparelPairCache.Enabled == true
+			return YaOptGlobal.Settings.OptPawnApparelPairCache.Enabled == true
 				&& AccessTools.Method(typeof(PawnApparelGenerator), MethodName) != null;
 		}
 

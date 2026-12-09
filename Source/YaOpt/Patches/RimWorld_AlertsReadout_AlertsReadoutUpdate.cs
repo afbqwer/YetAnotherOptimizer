@@ -39,7 +39,7 @@ namespace YaOpt.Patches
 
 		private static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptAlertThrottle.Enabled == true;
+			return YaOptGlobal.Settings.OptAlertThrottle.Enabled == true;
 		}
 
 		private static IEnumerable<CodeInstruction> Transpiler(

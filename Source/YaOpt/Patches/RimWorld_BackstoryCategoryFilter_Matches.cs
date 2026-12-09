@@ -22,7 +22,7 @@ namespace YaOpt.Patches
 	{
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptPawnBackstoryMatchCache.Enabled == true;
+			return YaOptGlobal.Settings.OptPawnBackstoryMatchCache.Enabled == true;
 		}
 
 		static bool Prefix(BackstoryCategoryFilter __instance, BackstoryDef backstory, ref bool __result)

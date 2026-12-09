@@ -23,7 +23,7 @@ namespace YaOpt.Patches
 	{
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptFleckFastDraw.Enabled == true;
+			return YaOptGlobal.Settings.OptFleckFastDraw.Enabled == true;
 		}
 
 		static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)

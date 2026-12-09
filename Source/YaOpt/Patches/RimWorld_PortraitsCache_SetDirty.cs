@@ -31,7 +31,7 @@ namespace YaOpt.Patches
 		static bool Prepare()
 		{
 			var settings = YaOptGlobal.Settings;
-			if (settings == null || !settings.OptPortraitSetDirtyDedup.Enabled)
+			if (!settings.OptPortraitSetDirtyDedup.Enabled)
 				return false;
 
 			var target = AccessTools.Method(typeof(PortraitsCache), nameof(PortraitsCache.SetDirty));

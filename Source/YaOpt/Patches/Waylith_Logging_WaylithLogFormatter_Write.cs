@@ -36,7 +36,7 @@ namespace YaOpt.Patches
 
 		private static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptInfoLogNoStack.Enabled == true && Resolve();
+			return YaOptGlobal.Settings.OptInfoLogNoStack.Enabled == true && Resolve();
 		}
 
 		private static MethodBase TargetMethod()

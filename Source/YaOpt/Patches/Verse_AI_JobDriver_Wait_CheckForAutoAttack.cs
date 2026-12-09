@@ -18,7 +18,7 @@ namespace YaOpt.Patches
 	{
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptWaitAutoAttackShortCircuit.Enabled == true;
+			return YaOptGlobal.Settings.OptWaitAutoAttackShortCircuit.Enabled == true;
 		}
 
 		[HarmonyPriority(Priority.Low)]

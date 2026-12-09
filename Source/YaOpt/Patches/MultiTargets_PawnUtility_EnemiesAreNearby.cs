@@ -36,7 +36,7 @@ namespace YaOpt.Patches
 	{
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptEnemyPresenceShortCircuit.Enabled == true;
+			return YaOptGlobal.Settings.OptEnemyPresenceShortCircuit.Enabled == true;
 		}
 
 		static IEnumerable<MethodBase> TargetMethods()

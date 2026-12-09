@@ -208,7 +208,7 @@ namespace YaOpt.Patches
 		static bool Prepare()
 		{
 			ThingDefBaseStatCache.Invalidate();
-			return YaOptGlobal.Settings?.OptThingDefBaseStatCache.Enabled == true;
+			return YaOptGlobal.Settings.OptThingDefBaseStatCache.Enabled == true;
 		}
 
 		static bool Prefix(ThingDef __instance, ref float __result)
@@ -236,7 +236,7 @@ namespace YaOpt.Patches
 		static bool Prepare()
 		{
 			ThingDefBaseStatCache.Invalidate();
-			return YaOptGlobal.Settings?.OptThingDefBaseStatCache.Enabled == true;
+			return YaOptGlobal.Settings.OptThingDefBaseStatCache.Enabled == true;
 		}
 
 		static bool Prefix(ThingDef __instance, ref float __result)
@@ -264,7 +264,7 @@ namespace YaOpt.Patches
 		static bool Prepare()
 		{
 			ThingDefBaseStatCache.Invalidate();
-			return YaOptGlobal.Settings?.OptThingDefBaseStatCache.Enabled == true;
+			return YaOptGlobal.Settings.OptThingDefBaseStatCache.Enabled == true;
 		}
 
 		static bool Prefix(ThingDef __instance, ref int __result)

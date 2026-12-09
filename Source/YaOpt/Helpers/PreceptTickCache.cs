@@ -163,7 +163,7 @@ namespace YaOpt.Helpers
 		public static bool CanRun()
 		{
 			return PrepatcherState.IdeoTickUsable && !PrepatcherState.IdeoTickConflict &&
-				YaOptGlobal.Settings?.OptIdeoCheck.Enabled == true;
+				YaOptGlobal.Settings.OptIdeoCheck.Enabled == true;
 		}
 
 		/// <summary>
@@ -213,7 +213,7 @@ namespace YaOpt.Helpers
 		internal static bool RitualSkipEnabled()
 		{
 			return PrepatcherState.PreceptRitualSkipActive &&
-				YaOptGlobal.Settings?.OptIdeoCheck.Enabled == true;
+				YaOptGlobal.Settings.OptIdeoCheck.Enabled == true;
 		}
 
 		/// <summary>

@@ -33,7 +33,7 @@ namespace YaOpt.Patches
 		static bool Prepare()
 		{
 			return RoomContentCache.IsSupported
-				&& YaOptGlobal.Settings?.OptRoomThingsCache.Enabled == true;
+				&& YaOptGlobal.Settings.OptRoomThingsCache.Enabled == true;
 		}
 
 		static bool Prefix(Room __instance, ref List<Thing> __result)

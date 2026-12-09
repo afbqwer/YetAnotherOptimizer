@@ -79,8 +79,6 @@ namespace YaOpt.Patches
 		static bool Prepare()
 		{
 			var settings = YaOptGlobal.Settings;
-			if (settings == null)
-				return false;
 
 			return settings.OptImmunityStatCache.Enabled ||
 				   settings.OptLearningStatCache.Enabled ||
@@ -104,7 +102,7 @@ namespace YaOpt.Patches
 		static void Prefix(StatDef ___stat, Thing thing, ref int cacheStaleAfterTicks)
 		{
 			var settings = YaOptGlobal.Settings;
-			if (settings == null || ___stat == null)
+			if (___stat == null)
 				return;
 
 			// Mental break threshold is cacheable in vanilla already; only the interval moves, so its

@@ -20,7 +20,7 @@ namespace YaOpt.Patches
 	{
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptPawnTraitsHarFastPath.Enabled == true
+			return YaOptGlobal.Settings.OptPawnTraitsHarFastPath.Enabled == true
 				&& HarTraitCandidates.Ready;
 		}
 

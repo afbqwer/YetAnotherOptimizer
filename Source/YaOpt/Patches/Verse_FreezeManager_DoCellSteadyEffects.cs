@@ -21,7 +21,7 @@ namespace YaOpt.Patches
 		static bool Prepare()
 		{
 			return ModsConfig.OdysseyActive &&
-				YaOptGlobal.Settings?.OptTempTerrainMerge.Enabled == true;
+				YaOptGlobal.Settings.OptTempTerrainMerge.Enabled == true;
 		}
 
 		[HarmonyPriority(Priority.VeryLow)]

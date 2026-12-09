@@ -31,7 +31,7 @@ namespace YaOpt.Patches
 
 		static bool Prepare()
 		{
-			if (YaOptGlobal.Settings?.OptThingSetMakerSampleCache.Enabled != true)
+			if (YaOptGlobal.Settings.OptThingSetMakerSampleCache.Enabled != true)
 				return false;
 
 			// The cache replays a call that was skipped: any foreign patch would either be applied twice

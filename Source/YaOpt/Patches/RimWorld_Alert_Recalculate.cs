@@ -25,7 +25,7 @@ namespace YaOpt.Patches
 
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptAlertGlobalThrottle.Enabled == true;
+			return YaOptGlobal.Settings.OptAlertGlobalThrottle.Enabled == true;
 		}
 
 		static bool Prefix(Alert __instance, ref RecalculationState __state)
@@ -37,7 +37,7 @@ namespace YaOpt.Patches
 			// Critical alerts keep the vanilla cadence, and the cost-based scheduler in
 			// AlertsReadoutUpdate already owns the main scan when it is enabled.
 			if (__instance.Priority == AlertPriority.Critical ||
-				YaOptGlobal.Settings?.OptAlertThrottle._applied == true)
+				YaOptGlobal.Settings.OptAlertThrottle._applied == true)
 				return true;
 
 			var state = States.GetOrCreateValue(__instance);

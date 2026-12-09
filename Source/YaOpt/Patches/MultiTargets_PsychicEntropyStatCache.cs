@@ -28,7 +28,7 @@ namespace YaOpt.Patches
 
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptPsychicEntropyCache.Enabled == true;
+			return YaOptGlobal.Settings.OptPsychicEntropyCache.Enabled == true;
 		}
 
 		static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase method)

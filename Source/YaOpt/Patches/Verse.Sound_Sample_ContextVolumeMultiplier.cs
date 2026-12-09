@@ -34,7 +34,7 @@ namespace YaOpt.Patches
 		static bool Prepare()
 		{
 			var settings = YaOptGlobal.Settings;
-			if (settings == null || !settings.OptSoundAmbientCache.Enabled)
+			if (!settings.OptSoundAmbientCache.Enabled)
 				return false;
 
 			var target = AccessTools.PropertyGetter(typeof(Sample), "ContextVolumeMultiplier");

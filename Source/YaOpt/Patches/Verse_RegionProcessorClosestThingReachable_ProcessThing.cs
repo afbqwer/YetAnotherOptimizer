@@ -52,8 +52,8 @@ namespace YaOpt.Patches
 		{
 			var target = TargetMethod();
 			var settings = YaOptGlobal.Settings;
-			var filterUnprioritized = settings?.OptRegionProcessorDistFilter.Enabled == true;
-			var filterPrioritized = settings?.OptRegionProcessorPriorityDistFilter.Enabled == true;
+			var filterUnprioritized = settings.OptRegionProcessorDistFilter.Enabled == true;
+			var filterPrioritized = settings.OptRegionProcessorPriorityDistFilter.Enabled == true;
 			RegionProcessorDistanceFilter.Configure(filterUnprioritized, filterPrioritized);
 			return target != null && (filterUnprioritized || filterPrioritized);
 		}

@@ -36,7 +36,7 @@ namespace YaOpt.Patches
 
 		static bool Prepare()
 		{
-			if (YaOptGlobal.Settings?.OptClosestValidatorFirst.Enabled != true)
+			if (YaOptGlobal.Settings.OptClosestValidatorFirst.Enabled != true)
 				return false;
 			if (TargetMethod() == null)
 			{

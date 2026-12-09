@@ -21,7 +21,7 @@ namespace YaOpt.Patches
 		static bool Prepare()
 		{
 			DrugJobGiverPriorityCache.Clear();
-			return YaOptGlobal.Settings?.OptDrugPolicyCache.Enabled == true;
+			return YaOptGlobal.Settings.OptDrugPolicyCache.Enabled == true;
 		}
 
 		[HarmonyPriority(Priority.VeryLow)]

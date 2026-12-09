@@ -31,7 +31,7 @@ namespace YaOpt.Patches
 	{
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptRoomStatsThrottle.Enabled == true;
+			return YaOptGlobal.Settings.OptRoomStatsThrottle.Enabled == true;
 		}
 
 		static bool Prefix(Room __instance, ref RoomRoleDef __result)
@@ -57,7 +57,7 @@ namespace YaOpt.Patches
 	{
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptRoomStatsThrottle.Enabled == true;
+			return YaOptGlobal.Settings.OptRoomStatsThrottle.Enabled == true;
 		}
 
 		static bool Prefix(Room __instance, RoomStatDef roomStat, ref float __result)
@@ -89,7 +89,7 @@ namespace YaOpt.Patches
 	{
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptRoomStatsThrottle.Enabled == true;
+			return YaOptGlobal.Settings.OptRoomStatsThrottle.Enabled == true;
 		}
 
 		static void Prefix(Room __instance, out bool __state)

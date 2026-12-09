@@ -27,7 +27,7 @@ namespace YaOpt.Patches
 	{
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptPawnGenerationFailureGuard.Enabled == true
+			return YaOptGlobal.Settings.OptPawnGenerationFailureGuard.Enabled == true
 				&& AccessTools.Method(typeof(PawnTechHediffsGenerator),
 					nameof(PawnTechHediffsGenerator.GenerateTechHediffsFor)) != null;
 		}

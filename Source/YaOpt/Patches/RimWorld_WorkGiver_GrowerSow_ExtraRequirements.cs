@@ -16,7 +16,7 @@ namespace YaOpt.Patches
 	{
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptGrowerScanThrottle.Enabled == true;
+			return YaOptGlobal.Settings.OptGrowerScanThrottle.Enabled == true;
 		}
 
 		static bool Prefix(WorkGiver_GrowerSow __instance, IPlantToGrowSettable settable, ref bool __result)

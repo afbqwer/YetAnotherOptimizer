@@ -29,7 +29,7 @@ namespace YaOpt.Patches
 		static bool Prepare()
 		{
 			var settings = YaOptGlobal.Settings;
-			return settings != null && settings.OptMissingPartsIndex.Enabled &&
+			return settings.OptMissingPartsIndex.Enabled &&
 				PrepatcherState.MissingPartsActive;
 		}
 

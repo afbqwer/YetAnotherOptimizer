@@ -22,7 +22,7 @@ namespace YaOpt.Patches
 	{
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptWaitAutoAttackShortCircuit.Enabled == true;
+			return YaOptGlobal.Settings.OptWaitAutoAttackShortCircuit.Enabled == true;
 		}
 
 		static void Postfix(Pawn_MindState __instance, DamageInfo dinfo)

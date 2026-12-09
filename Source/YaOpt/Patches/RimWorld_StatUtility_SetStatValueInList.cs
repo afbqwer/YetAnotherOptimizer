@@ -13,7 +13,7 @@ namespace YaOpt.Patches
 	{
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptFrameWorkToBuildCache.Enabled == true;
+			return YaOptGlobal.Settings.OptFrameWorkToBuildCache.Enabled == true;
 		}
 
 		static void Postfix()

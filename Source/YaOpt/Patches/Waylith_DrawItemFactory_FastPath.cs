@@ -60,7 +60,7 @@ namespace YaOpt.Patches
 
 		static void Patch(Harmony harmony)
 		{
-			if (YaOptGlobal.Settings?.OptMapDrawItemFastPath.Enabled != true)
+			if (YaOptGlobal.Settings.OptMapDrawItemFastPath.Enabled != true)
 				return;
 
 			var factoryType = AccessTools.TypeByName("Waylith.Rendering.DrawItemFactory");

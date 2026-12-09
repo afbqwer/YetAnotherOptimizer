@@ -15,7 +15,7 @@ namespace YaOpt.Patches
 	{
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptGrowerScanThrottle.Enabled == true;
+			return YaOptGlobal.Settings.OptGrowerScanThrottle.Enabled == true;
 		}
 
 		static void Prefix()

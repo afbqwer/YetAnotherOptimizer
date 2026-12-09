@@ -181,7 +181,7 @@ namespace YaOpt.Patches
 	{
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptLocalDateCache.Enabled == true;
+			return YaOptGlobal.Settings.OptLocalDateCache.Enabled == true;
 		}
 
 		static bool Prefix(Map map, ref int __result)
@@ -204,7 +204,7 @@ namespace YaOpt.Patches
 	{
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptLocalDateCache.Enabled == true;
+			return YaOptGlobal.Settings.OptLocalDateCache.Enabled == true;
 		}
 
 		static bool Prefix(Map map, ref int __result)
@@ -227,7 +227,7 @@ namespace YaOpt.Patches
 	{
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptLocalDateCache.Enabled == true;
+			return YaOptGlobal.Settings.OptLocalDateCache.Enabled == true;
 		}
 
 		static bool Prefix(Map map, ref float __result)
@@ -250,7 +250,7 @@ namespace YaOpt.Patches
 	{
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptLocalDateCache.Enabled == true;
+			return YaOptGlobal.Settings.OptLocalDateCache.Enabled == true;
 		}
 
 		static bool Prefix(Map map, ref Season __result)
@@ -295,7 +295,7 @@ namespace YaOpt.Patches
 	{
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptLocalDateCache.Enabled == true;
+			return YaOptGlobal.Settings.OptLocalDateCache.Enabled == true;
 		}
 
 		static bool Prefix(Thing thing, ref int __result)
@@ -317,7 +317,7 @@ namespace YaOpt.Patches
 	{
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptLocalDateCache.Enabled == true;
+			return YaOptGlobal.Settings.OptLocalDateCache.Enabled == true;
 		}
 
 		static bool Prefix(Thing thing, ref int __result)
@@ -339,7 +339,7 @@ namespace YaOpt.Patches
 	{
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptLocalDateCache.Enabled == true;
+			return YaOptGlobal.Settings.OptLocalDateCache.Enabled == true;
 		}
 
 		static bool Prefix(Thing thing, ref float __result)

@@ -37,7 +37,7 @@ namespace YaOpt.Patches
 		static bool Prepare()
 		{
 			var settings = YaOptGlobal.Settings;
-			return settings != null && settings.OptMoveSpeedStatCache.Enabled;
+			return settings.OptMoveSpeedStatCache.Enabled;
 		}
 
 		static bool Prefix(StatPart_Glow __instance, Thing t, ref bool __result, out bool __state)
@@ -61,7 +61,7 @@ namespace YaOpt.Patches
 				return true;
 
 			var settings = YaOptGlobal.Settings;
-			if (settings == null || !settings.OptMoveSpeedStatCache._applied)
+			if (!settings.OptMoveSpeedStatCache._applied)
 				return true;
 
 			if (MoveSpeedGlowGate.TryGet(pawn, out __result))

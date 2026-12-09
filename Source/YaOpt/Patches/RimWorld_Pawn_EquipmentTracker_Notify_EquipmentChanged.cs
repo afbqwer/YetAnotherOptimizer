@@ -21,12 +21,12 @@ namespace YaOpt.Patches
 		static bool Prepare()
 		{
 			var settings = YaOptGlobal.Settings;
-			return settings != null && settings.OptMoveSpeedStatCache.Enabled;
+			return settings.OptMoveSpeedStatCache.Enabled;
 		}
 
 		static void Postfix(Pawn_EquipmentTracker __instance)
 		{
-			if (YaOptGlobal.Settings?.OptMoveSpeedStatCache._applied == true)
+			if (YaOptGlobal.Settings.OptMoveSpeedStatCache._applied == true)
 				MoveSpeedFastPath.Invalidate(__instance.pawn);
 		}
 	}
@@ -41,12 +41,12 @@ namespace YaOpt.Patches
 		static bool Prepare()
 		{
 			var settings = YaOptGlobal.Settings;
-			return settings != null && settings.OptMoveSpeedStatCache.Enabled;
+			return settings.OptMoveSpeedStatCache.Enabled;
 		}
 
 		static void Postfix(Pawn_EquipmentTracker __instance)
 		{
-			if (YaOptGlobal.Settings?.OptMoveSpeedStatCache._applied == true)
+			if (YaOptGlobal.Settings.OptMoveSpeedStatCache._applied == true)
 				MoveSpeedFastPath.Invalidate(__instance.pawn);
 		}
 	}

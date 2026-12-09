@@ -20,7 +20,7 @@ namespace YaOpt.Patches
 	{
 		static bool Prepare()
 		{
-			if (YaOptGlobal.Settings?.OptFleckTickLoop.Enabled != true)
+			if (YaOptGlobal.Settings.OptFleckTickLoop.Enabled != true)
 				return false;
 
 			// We replace the loop that calls Ticks directly, so a foreign patch on the manager method or

@@ -59,7 +59,7 @@ namespace YaOpt.Patches.Compatibility.Exosuit
 
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptExosuitGantryGlobalSearch.Enabled == true &&
+			return YaOptGlobal.Settings.OptExosuitGantryGlobalSearch.Enabled == true &&
 				ResolveTargets().Count > 0;
 		}
 

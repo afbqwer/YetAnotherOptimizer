@@ -16,7 +16,7 @@ namespace YaOpt.Patches
 	{
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptGrowerScanThrottle.Enabled == true;
+			return YaOptGlobal.Settings.OptGrowerScanThrottle.Enabled == true;
 		}
 
 		static void Postfix(Pawn_JobTracker __instance, WorkGiver giver, IntVec3 cell, bool __result)

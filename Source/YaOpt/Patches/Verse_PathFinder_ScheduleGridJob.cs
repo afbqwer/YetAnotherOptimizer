@@ -38,7 +38,7 @@ namespace YaOpt.Patches
 		static bool Prepare()
 		{
 			var settings = YaOptGlobal.Settings;
-			return settings != null && settings.OptPathGridBatch.Enabled;
+			return settings.OptPathGridBatch.Enabled;
 		}
 
 		/// <summary>

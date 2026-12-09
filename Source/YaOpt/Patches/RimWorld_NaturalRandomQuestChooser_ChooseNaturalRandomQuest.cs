@@ -30,7 +30,7 @@ namespace YaOpt.Patches
 
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptQuestSelectionFastPath.Enabled == true;
+			return YaOptGlobal.Settings.OptQuestSelectionFastPath.Enabled == true;
 		}
 
 		static bool Prefix(float points, IIncidentTarget target, ref QuestScriptDef __result)
@@ -56,7 +56,7 @@ namespace YaOpt.Patches
 				return false;
 			}
 
-			if (YaOptGlobal.Settings?.OptQuestAncientComplexFallback._applied == true
+			if (YaOptGlobal.Settings.OptQuestAncientComplexFallback._applied == true
 				&& QuestSelectionUtility.TryGetAncientComplexFallback(points, target, out chosen))
 			{
 				__result = chosen;

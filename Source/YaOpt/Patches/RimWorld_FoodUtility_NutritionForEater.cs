@@ -27,7 +27,7 @@ namespace YaOpt.Patches
 
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptNutritionStatCache.Enabled == true;
+			return YaOptGlobal.Settings.OptNutritionStatCache.Enabled == true;
 		}
 
 		static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)

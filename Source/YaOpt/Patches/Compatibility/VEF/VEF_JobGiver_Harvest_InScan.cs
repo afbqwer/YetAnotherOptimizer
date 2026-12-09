@@ -27,7 +27,7 @@ namespace YaOpt.Patches.Compatibility.VEF
 
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptGrowerScanThrottle.Enabled == true && TargetMethod() != null;
+			return YaOptGlobal.Settings.OptGrowerScanThrottle.Enabled == true && TargetMethod() != null;
 		}
 
 		static void Prefix()

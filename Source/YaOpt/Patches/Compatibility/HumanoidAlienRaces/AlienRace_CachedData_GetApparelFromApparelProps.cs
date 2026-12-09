@@ -30,7 +30,7 @@ namespace YaOpt.Patches.Compatibility.HumanoidAlienRaces
 
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptPawnGearHarFastPath.Enabled == true && Target != null;
+			return YaOptGlobal.Settings.OptPawnGearHarFastPath.Enabled == true && Target != null;
 		}
 
 		private static MethodBase Resolve()

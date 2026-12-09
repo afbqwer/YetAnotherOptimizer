@@ -28,7 +28,7 @@ namespace YaOpt.Patches
 		static bool Prepare()
 		{
 			var settings = YaOptGlobal.Settings;
-			if (settings?.OptSkipMaintainPosture.Enabled != true)
+			if (settings.OptSkipMaintainPosture.Enabled != true)
 				return false;
 			MaintainPostureSkip.Configure(settings.OptMaintainPostureAnyFaction.Enabled);
 			return true;

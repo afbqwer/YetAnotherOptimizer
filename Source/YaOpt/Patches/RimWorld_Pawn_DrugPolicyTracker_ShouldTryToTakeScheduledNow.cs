@@ -23,7 +23,7 @@ namespace YaOpt.Patches
 		static bool Prepare()
 		{
 			DrugScheduledEvalCache.Clear();
-			return YaOptGlobal.Settings?.OptDrugScheduleCache.Enabled == true;
+			return YaOptGlobal.Settings.OptDrugScheduleCache.Enabled == true;
 		}
 
 		// Run after foreign prefixes so an external short-circuit still wins.

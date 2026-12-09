@@ -20,7 +20,7 @@ namespace YaOpt.Patches
 	{
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptThingSetMakerStatCache.Enabled == true;
+			return YaOptGlobal.Settings.OptThingSetMakerStatCache.Enabled == true;
 		}
 
 		static void Prefix(ref Func<ThingStuffPairWithQuality, float> getMinValue,

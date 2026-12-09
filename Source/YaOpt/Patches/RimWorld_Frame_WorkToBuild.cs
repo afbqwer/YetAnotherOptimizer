@@ -142,7 +142,7 @@ namespace YaOpt.Patches
 		static bool Prepare()
 		{
 			FrameWorkToBuildCache.Invalidate();
-			return YaOptGlobal.Settings?.OptFrameWorkToBuildCache.Enabled == true;
+			return YaOptGlobal.Settings.OptFrameWorkToBuildCache.Enabled == true;
 		}
 
 		static bool Prefix(Frame __instance, ref float __result)

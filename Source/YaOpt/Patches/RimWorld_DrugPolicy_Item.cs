@@ -32,7 +32,7 @@ namespace YaOpt.Patches
 		static bool Prepare()
 		{
 			DrugPolicyIndexCache.Clear();
-			return YaOptGlobal.Settings?.OptDrugPolicyCache.Enabled == true && Target != null;
+			return YaOptGlobal.Settings.OptDrugPolicyCache.Enabled == true && Target != null;
 		}
 
 		// Run after foreign prefixes: when another mod short-circuits the getter its result must win,

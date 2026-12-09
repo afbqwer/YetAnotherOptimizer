@@ -21,13 +21,13 @@ namespace YaOpt.Patches
 	{
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptPawnGearSessionCache.Enabled == true
+			return YaOptGlobal.Settings.OptPawnGearSessionCache.Enabled == true
 				&& !PawnGearRebuildCompat.Ready;
 		}
 
 		static void Prefix(Pawn pawn, out bool __state)
 		{
-			__state = YaOptGlobal.Settings?.OptPawnGearSessionCache._applied == true
+			__state = YaOptGlobal.Settings.OptPawnGearSessionCache._applied == true
 				&& PawnGearSessionCaches.BeginApparelSession(pawn);
 		}
 

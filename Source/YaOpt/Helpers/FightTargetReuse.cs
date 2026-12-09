@@ -60,7 +60,7 @@ namespace YaOpt.Helpers
 		{
 			get
 			{
-				var ticks = YaOptGlobal.Settings?.FightTargetReuseTicks ?? 60;
+				var ticks = YaOptGlobal.Settings.FightTargetReuseTicks;
 				if (ticks < 1)
 					ticks = 1;
 

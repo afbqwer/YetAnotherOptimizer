@@ -26,7 +26,7 @@ namespace YaOpt.Patches
 			var pawn = __instance.pawn;
 			var settings = YaOptGlobal.Settings;
 
-			if (settings?.OptStatCache._applied == true)
+			if (settings.OptStatCache._applied == true)
 			{
 				StatDefOf.ComfyTemperatureMin.Worker.ClearCacheForThing(pawn);
 				StatDefOf.ComfyTemperatureMax.Worker.ClearCacheForThing(pawn);
@@ -34,7 +34,7 @@ namespace YaOpt.Patches
 
 			// Worn apparel contributes MoveSpeed offsets through StatOffsetFromGear, so a jacket swap
 			// has to land on the next tick rather than on the next refill.
-			if (settings?.OptMoveSpeedStatCache._applied == true)
+			if (settings.OptMoveSpeedStatCache._applied == true)
 				MoveSpeedFastPath.Invalidate(pawn);
 		}
 	}

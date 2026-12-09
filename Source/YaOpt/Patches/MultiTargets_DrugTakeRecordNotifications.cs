@@ -28,7 +28,7 @@ namespace YaOpt.Patches
 
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptDrugScheduleCache.Enabled == true;
+			return YaOptGlobal.Settings.OptDrugScheduleCache.Enabled == true;
 		}
 
 		static void Postfix(Pawn_DrugPolicyTracker __instance)

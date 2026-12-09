@@ -40,7 +40,7 @@ namespace YaOpt.Patches
 		static bool Prepare()
 		{
 			var settings = YaOptGlobal.Settings;
-			if (settings == null || !settings.OptSoundSampleUpdate.Enabled)
+			if (!settings.OptSoundSampleUpdate.Enabled)
 				return false;
 
 			var target = AccessTools.Method(typeof(Sample), nameof(Sample.Update));

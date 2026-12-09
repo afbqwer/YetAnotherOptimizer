@@ -34,7 +34,7 @@ namespace YaOpt.Patches
 		static bool Prepare()
 		{
 			var settings = YaOptGlobal.Settings;
-			if (settings == null || !settings.OptTerrorSourcePrefilter.Enabled)
+			if (!settings.OptTerrorSourcePrefilter.Enabled)
 				return false;
 			if (!ModsConfig.IdeologyActive)
 				return false;

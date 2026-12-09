@@ -72,7 +72,7 @@ namespace YaOpt.Patches
 		static bool Prepare()
 		{
 			CelestialSunGlowCache.Clear();
-			return YaOptGlobal.Settings?.OptCelestialSunGlowCache.Enabled == true;
+			return YaOptGlobal.Settings.OptCelestialSunGlowCache.Enabled == true;
 		}
 
 		static bool Prefix(Map map, ref float __result)

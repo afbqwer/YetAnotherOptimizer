@@ -31,7 +31,7 @@ namespace YaOpt.Patches
 		static bool Prepare()
 		{
 			var settings = YaOptGlobal.Settings;
-			return settings != null && settings.OptMoveSpeedStatCache.Enabled;
+			return settings.OptMoveSpeedStatCache.Enabled;
 		}
 
 		static bool Prefix(StatDef ___stat, StatRequest req, bool applyPostProcess, ref float __result)
@@ -47,7 +47,7 @@ namespace YaOpt.Patches
 			// The gate is the value the installed patch set was built from; editing the option while the
 			// game runs only takes effect on the next patch pass, exactly like the patch itself.
 			var settings = YaOptGlobal.Settings;
-			if (settings == null || !settings.OptMoveSpeedStatCache._applied)
+			if (!settings.OptMoveSpeedStatCache._applied)
 				return true;
 
 			if (!MoveSpeedFastPath.TryCompute(pawn, applyPostProcess, out var value))

@@ -30,7 +30,7 @@ namespace YaOpt.Patches
 		static bool Prepare()
 		{
 			BeautyFastPath.Invalidate();
-			return YaOptGlobal.Settings?.OptBeautyFastPath.Enabled == true;
+			return YaOptGlobal.Settings.OptBeautyFastPath.Enabled == true;
 		}
 
 		static bool Prefix(IntVec3 root, Map map, ref float __result)

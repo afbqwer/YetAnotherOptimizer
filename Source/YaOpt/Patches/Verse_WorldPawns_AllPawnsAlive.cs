@@ -151,7 +151,7 @@ namespace YaOpt.Patches
 		static bool Prepare()
 		{
 			return WorldPawnsListCache.IsSupported
-				&& YaOptGlobal.Settings?.OptWorldPawnsListCache.Enabled == true;
+				&& YaOptGlobal.Settings.OptWorldPawnsListCache.Enabled == true;
 		}
 
 		static bool Prefix(WorldPawns __instance, ref List<Pawn> __result)
@@ -173,7 +173,7 @@ namespace YaOpt.Patches
 		static bool Prepare()
 		{
 			return WorldPawnsListCache.IsSupported
-				&& YaOptGlobal.Settings?.OptWorldPawnsListCache.Enabled == true;
+				&& YaOptGlobal.Settings.OptWorldPawnsListCache.Enabled == true;
 		}
 
 		static bool Prefix(WorldPawns __instance, ref List<Pawn> __result)

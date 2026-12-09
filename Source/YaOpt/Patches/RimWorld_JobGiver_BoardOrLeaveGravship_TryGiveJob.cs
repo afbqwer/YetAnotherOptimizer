@@ -16,7 +16,7 @@ namespace YaOpt.Patches
 	{
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptGravshipJobFastExit.Enabled == true;
+			return YaOptGlobal.Settings.OptGravshipJobFastExit.Enabled == true;
 		}
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]

@@ -23,7 +23,7 @@ namespace YaOpt.Patches
 	{
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptMoodThoughtDedup.Enabled == true
+			return YaOptGlobal.Settings.OptMoodThoughtDedup.Enabled == true
 				&& AccessTools.Method(typeof(SituationalThoughtHandler), "UpdateAllMoodThoughts") != null
 				&& AccessTools.Field(typeof(SituationalThoughtHandler), "thoughtsDirty") != null;
 		}

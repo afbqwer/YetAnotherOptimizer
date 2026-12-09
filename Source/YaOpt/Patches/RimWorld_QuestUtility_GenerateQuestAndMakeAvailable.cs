@@ -41,7 +41,7 @@ namespace YaOpt.Patches
 
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings?.OptQuestPointsNormalize.Enabled == true;
+			return YaOptGlobal.Settings.OptQuestPointsNormalize.Enabled == true;
 		}
 
 		static void Prefix(object[] __args)
