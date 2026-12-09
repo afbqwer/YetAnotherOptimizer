@@ -81,6 +81,8 @@ Root
 - `[HarmonyPatch]` is standard; `[ManualPatch]` is for custom patch selection; `[EarlyPatch]` marks early patches.
 - Patch classes are `internal static`. Name files `Namespace_Type_Method.cs`, or use `MultiTargets_` for multi-target patches.
 - Current Harmony IDs are `YetAnotherOptimizer` and `YetAnotherOptimizer.Early`.
+- `Prepare()` installs from `Enabled`. A body that runs later reads `OptimizationOption.Applied`, which is that value as of the last patch pass and does not follow live edits; reading `Enabled` in a running body answers differently from the patches that are actually installed.
+- Do not test in the body what `Prepare()` already tested: a runtime gate on the option `Prepare()` required is always true, so delete it. A gate stays only when the install condition is broader than the gate (one prefix serving several options) or when it tests a different option on purpose, as a coordination signal. Prepatcher replacement bodies have no `Prepare()`, and are the one case where `Applied` is the only gate.
 
 ### 3.4 Transpiler Error Handling
 
@@ -131,7 +133,7 @@ The project compiles against a publicized `Assembly-CSharp` (`Krafs.Publicizer`)
 
 1. Register an `OptimizationOption` property in `YaOptSettings.cs` and add translation keys.
 2. Implement the patch under `Source/YaOpt/Patches/` and any helper under `Helpers/`.
-3. Gate the patch on the option and preserve vanilla behavior when the patch cannot be applied.
+3. Gate the install on the option in `Prepare()` and preserve vanilla behavior when the patch cannot be applied. Add a runtime `Applied` gate only when the install condition is broader than that option (§3.3).
 4. Build, then test in RimWorld with a new save and an existing save.
 
 ## 6. Threading Model
