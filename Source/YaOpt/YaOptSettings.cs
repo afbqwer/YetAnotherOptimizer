@@ -2729,6 +2729,34 @@ namespace YaOpt
 		};
 
 		/// <summary>
+		/// Skips <see cref="Thing.DoTick"/> for a contained thing whose tick body is empty.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// <c>ThingOwner.DoTick</c> calls <c>DoTick</c> on every entry unconditionally. A spawned pawn owns
+		/// four containers - inventory, carry tracker, equipment and apparel - so each pawn pays 15-25 calls
+		/// per tick, and nearly all of those entries are <c>TickerType.Never</c> and not a holder. Vanilla
+		/// still runs the destroyed check, the <c>cached</c> initialisation, the ticker type dispatch and the
+		/// holder check on each of them before returning.
+		/// </para>
+		/// <para>
+		/// Only the call is skipped: a destroyed entry still reaches the caller's contents removal, and a
+		/// holder still reaches its contents. Declines when a mod patches <c>Thing.DoTick</c>, because the
+		/// skip would silence that patch for every stored item.
+		/// </para>
+		/// </remarks>
+		/// <seealso cref="Patches.Verse_ThingOwner_DoTick"/>
+		public OptimizationOption OptSkipEmptyContainedTick { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.EmptyContainedTick",
+			Desc = "YaOpt.Setting.Option.EmptyContainedTick.Desc",
+			NoteCompatibility = "YaOpt.Setting.Option.EmptyContainedTick.Compatibility",
+			Category = OptimizationCategory.Tps,
+			SubCategory = "ThingsAndRooms",
+			Default = true
+		};
+
+		/// <summary>
 		/// Removes the global lock from <see cref="GenTypes.IsSealedWithCache"/>.
 		/// </summary>
 		/// <seealso cref="Patches.Verse_GenTypes_IsSealedWithCache"/>

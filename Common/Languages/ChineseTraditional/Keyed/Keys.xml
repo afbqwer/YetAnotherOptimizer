@@ -242,6 +242,9 @@
 	<YaOpt.Setting.Option.FastListerRemove.Compatibility>與[WG] WOWGAG's Performance Patch的「加快物品清單移除」（Tick標籤頁）重複。本項的索引查找快於對方的清單末尾掃描，建議關掉對方那項並重新啟動以啟用本項。</YaOpt.Setting.Option.FastListerRemove.Compatibility>
 	<YaOpt.Setting.Option.FastSpawnedThingsRemove>已生成物體快速移除</YaOpt.Setting.Option.FastSpawnedThingsRemove>
 	<YaOpt.Setting.Option.FastSpawnedThingsRemove.Desc>為地圖的已生成物體容器建立索引，使 DeSpawn 時的移除從「線性查找 + 列表搬移」變為 O(1) 的字典查找與交換移除。索引按需構建，若檢測到索引與列表不一致會自動回退原版邏輯。</YaOpt.Setting.Option.FastSpawnedThingsRemove.Desc>
+	<YaOpt.Setting.Option.EmptyContainedTick>空轉容器物品跳過</YaOpt.Setting.Option.EmptyContainedTick>
+	<YaOpt.Setting.Option.EmptyContainedTick.Desc>容器走訪時不再對「無事可做」的物品呼叫 DoTick：該物品是 Never ticker、本身不是容器、且未銷毀。殖民者的背包、搬運、裝備與衣著每 tick 都要走訪，其中絕大多數是普通物品，原版只是跑一遍檢查後返回。已銷毀的物品仍會被移除，容器仍會 tick 自己的內容。</YaOpt.Setting.Option.EmptyContainedTick.Desc>
+	<YaOpt.Setting.Option.EmptyContainedTick.Compatibility>當其他 mod 修改了 Thing.DoTick 時自動關閉，因為跳過會讓該補丁對容器內物品失效。</YaOpt.Setting.Option.EmptyContainedTick.Compatibility>
 	<YaOpt.Setting.Option.GenTypesLockFree>直接密封類型檢查</YaOpt.Setting.Option.GenTypesLockFree>
 	<YaOpt.Setting.Option.GenTypesLockFree.Desc>直接讀取 Type.IsSealed，移除原版的全域鎖和快取查詢。ThingWithComps.GetComp 在組件類型未命中時使用該結果，若 T 為密封類型便跳過掃描。</YaOpt.Setting.Option.GenTypesLockFree.Desc>
 	<YaOpt.Setting.Option.InfoLogNoStack>資訊日誌不抓取堆疊</YaOpt.Setting.Option.InfoLogNoStack>
