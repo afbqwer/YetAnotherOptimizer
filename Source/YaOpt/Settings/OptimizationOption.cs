@@ -6,6 +6,11 @@ namespace YaOpt.Settings
 {
 	public class OptimizationOption
 	{
+		/// <summary>
+		/// The stored value, saved under <see cref="SettingId"/> and compared by
+		/// <see cref="YaOptGlobal.AnyOptionChanged"/>. Behavior never reads it directly: <see
+		/// cref="Enabled"/> narrows it and <see cref="Applied"/> snapshots that result.
+		/// </summary>
 		internal bool _enabled = true;
 
 		/// <summary>
@@ -49,6 +54,22 @@ namespace YaOpt.Settings
 
 		public bool IsLockedOff => (Flags & OptimizationFlags.LockedOff) != 0;
 
+		/// <summary>
+		/// Whether the option is in force right now: <see cref="_enabled"/> narrowed by everything that can
+		/// forbid it - <see cref="IsLockedOff"/>, multiplayer, a missing <see cref="RequiredMod"/> and the
+		/// ban set.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// This is what a patch pass installs from and what the settings row shows. It is not what a running
+		/// patch body may gate on; that is <see cref="Applied"/>. Beside the timing, the ban-set lookup makes
+		/// this too expensive for a per-tick gate.
+		/// </para>
+		/// <para>
+		/// The setter writes only the stored value. None of the four conditions above can be set from here,
+		/// and a setter call on a locked-off option is ignored.
+		/// </para>
+		/// </remarks>
 		public bool Enabled
 		{
 			get
