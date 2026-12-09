@@ -240,6 +240,7 @@ namespace YaOpt.Helpers
 				AppendBudget(sb, buckets, frameMs);
 				AppendLedger(sb, buckets);
 				AppendSearches(sb);
+				AppendGlobalSearches(sb, buckets);
 				AppendNodeTable(sb, _threadNodes, "THINK NODES (TryIssueJobPackage)", PatchedIssueNodes);
 				AppendNodeTable(sb, _threadPriorities, "THINK PRIORITY (GetPriority)", PatchedPriorityNodes);
 				AppendWorstTickNodes(sb);
@@ -260,6 +261,7 @@ namespace YaOpt.Helpers
 				AppendComponents(sb, buckets);
 				AppendProbeV2(sb, buckets);
 				AppendGivers(sb);
+				AppendJoy(sb);
 				AppendWorkScans(sb);
 				AppendJobs(sb, driver);
 				AppendJobTable(sb, "TOP END CHECKS", "share of all end check time", _threadEndChecks, 10);
@@ -530,6 +532,8 @@ namespace YaOpt.Helpers
 					// Split of StartJob, printed by AppendJobConstruction.
 					i == (int)AiProbeBucket.MakeDriver || i == (int)AiProbeBucket.SetupToils ||
 					i == (int)AiProbeBucket.PreToilReservations ||
+					// Split by JoyGiverDef in AppendJoy.
+					i == (int)AiProbeBucket.JoyAttempt ||
 					// Pather frames have their own table; here they would read as decision rows.
 					(i >= (int)AiProbeBucket.PatherTick &&
 					 i <= (int)AiProbeBucket.PatherMoveSpeed))
@@ -591,6 +595,43 @@ namespace YaOpt.Helpers
 					(total > 0 ? (row.Self * 100.0 / total).ToString("F1").PadLeft(7) + "%" : "      -"));
 			}
 			AppendSearchCallers(sb, calls);
+		}
+
+		// The other search primitive. ClosestThingReachable walks 30 regions first and falls back to
+		// the whole map; ClosestThing_Global_Reachable always walks the caller's IEnumerable, and it
+		// is what JobGiver_Haul, the AllowUnreachable work scanners and three joy givers call. The
+		// regional table could not see any of it, so a giver whose target search went global looked
+		// like a giver with expensive logic.
+		private static void AppendGlobalSearches(StringBuilder sb, Ledger[] buckets)
+		{
+			var bucket = buckets[(int)AiProbeBucket.GlobalSearch];
+			if (bucket.Calls == 0)
+				return;
+			sb.AppendLine("[YaOpt-Probe] GLOBAL SEARCH (ClosestThing_Global_Reachable, " + bucket.Calls +
+				" calls): " + Ms(bucket.Inclusive) + " ms incl, " + Ms(bucket.Self) + " ms self, " +
+				Us(bucket.Inclusive, bucket.Calls) + " us/call, max " + Us(bucket.Max, 1) + " us");
+			var table = _nodeSearch;
+			var calls = _nodeSearchCalls;
+			if (table == null || calls == null)
+				return;
+			var rows = new List<int>();
+			for (var i = 0; i < table.Length; i++)
+			{
+				if (calls[i] != 0)
+					rows.Add(i);
+			}
+			if (rows.Count == 0)
+				return;
+			rows.Sort((a, b) => table[b].CompareTo(table[a]));
+			sb.AppendLine("[YaOpt-Probe]   -- issued by think node --");
+			for (var i = 0; i < rows.Count && i < 8; i++)
+			{
+				var index = rows[i];
+				var name = index < _nodeNames.Count ? _nodeNames[index] : "node" + index;
+				sb.AppendLine("[YaOpt-Probe]   " + name.PadRight(40) + " " + Ms(table[index]).PadLeft(8) +
+					" ms  " + calls[index].ToString().PadLeft(6) + " calls  " +
+					Us(table[index], calls[index]) + " us/call");
+			}
 		}
 
 		// The group table says what was searched for, not who searched. 94% of the searches in the
@@ -1101,6 +1142,64 @@ namespace YaOpt.Helpers
 		private static long Total(int index, GiverLedger[] givers)
 		{
 			return givers[index].Self + givers[index].Search + givers[index].Enum;
+		}
+
+		// Joy, split by giver def, which is the table that did not exist. JobGiver_GetJoy has a
+		// think-node row, but that row is the whole retry loop: vanilla draws a giver by weight, asks
+		// it, zeroes its weight and draws again. So "9 ms per call" is compatible with one expensive
+		// giver and with five cheap ones in a row, and those need opposite fixes -- the first is a
+		// search rewrite, the second is a retry cap or a cheaper rejection path.
+		//
+		// Inclusive and self are printed side by side on purpose. A giver whose inclusive is far above
+		// its self did not spend the time in its own logic, it spent it in GenClosest; the search
+		// frames already priced that, and the gap is the part that is still unaccounted for.
+		private static void AppendJoy(StringBuilder sb)
+		{
+			var rows = _threadJoy;
+			var defs = DefDatabase<JoyGiverDef>.AllDefsListForReading;
+			if (rows == null || defs.Count == 0)
+				return;
+			var calls = 0L;
+			var self = 0L;
+			var inclusive = 0L;
+			for (var i = 0; i < rows.Length && i < defs.Count; i++)
+			{
+				calls += rows[i].Calls;
+				self += rows[i].Self;
+				inclusive += rows[i].Inclusive;
+			}
+			if (calls == 0)
+				return;
+			// The four vanilla types that own this loop. Their think-node call count is the only
+			// denominator that turns "N attempts" into "attempts per call", which is the number that
+			// decides whether the fix is a cheaper giver or fewer draws.
+			var getJoyCalls = NodeCalls(typeof(JobGiver_GetJoy)) +
+				NodeCalls(typeof(JobGiver_IdleJoy)) +
+				NodeCalls(typeof(JobGiver_GetJoyInBed)) +
+				NodeCalls(typeof(JobGiver_GetJoyInGatheringArea));
+			sb.AppendLine("[YaOpt-Probe] JOY (per JoyGiverDef attempt, " + calls + " attempts, " +
+				Ms(inclusive) + " ms incl / " + Ms(self) + " ms self, " +
+				(getJoyCalls > 0
+					? "avg " + (calls / (double)getJoyCalls).ToString("F2") + " attempts per GetJoy call"
+					: "GetJoy call count unavailable") +
+				", " + PatchedJoyAttempts + " attempt methods patched):");
+			sb.AppendLine("[YaOpt-Probe]   " + "joy giver".PadRight(34) + "   calls   incl ms   self ms" +
+				"   us/call      max");
+			var order = new List<int>();
+			for (var i = 0; i < rows.Length && i < defs.Count; i++)
+			{
+				if (rows[i].Calls != 0)
+					order.Add(i);
+			}
+			order.Sort((a, b) => rows[b].Inclusive.CompareTo(rows[a].Inclusive));
+			for (var i = 0; i < order.Count && i < 12; i++)
+			{
+				var row = rows[order[i]];
+				sb.AppendLine("[YaOpt-Probe]   " + defs[order[i]].defName.PadRight(34) + " " +
+					row.Calls.ToString().PadLeft(7) + " " + Ms(row.Inclusive).PadLeft(9) + " " +
+					Ms(row.Self).PadLeft(9) + " " + Us(row.Inclusive, row.Calls).PadLeft(9) + " " +
+					Us(row.Max, 1).PadLeft(8));
+			}
 		}
 
 		// TOP GIVERS keyed by WorkGiverDef splits one worktype across its givers (Firefighter alone

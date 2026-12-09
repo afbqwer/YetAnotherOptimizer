@@ -206,6 +206,102 @@ namespace YaOpt.Helpers
 		}
 	}
 
+	// GenClosest.ClosestThing_Global_Reachable, the other half of the search space. ClosestThingReachable
+	// has a frame and this one did not, so a joy giver that gave up because "no reachable chair on this
+	// map" and one that gave up because a validator rejected 400 candidates were both charged to the
+	// giver, and the two need opposite fixes. It always walks the caller's IEnumerable, so it is the
+	// expensive half whenever it appears.
+	[HarmonyPatch(typeof(GenClosest), nameof(GenClosest.ClosestThing_Global_Reachable))]
+	internal static class Probe_ClosestThingGlobalReachable
+	{
+		static void Prefix(out AiTickProbe.Frame __state)
+		{
+			AiTickProbe.Begin(out __state);
+			// Captured here because End restores the node stack before the postfix runs. SavedNode is
+			// the "node that was open when this frame opened" slot, which is exactly this, and this
+			// frame is never passed to EndNode so its other meaning (base-call dedup) is unused here.
+			__state.SavedNode = AiTickProbe.OpenNode;
+		}
+
+		static void Postfix(AiTickProbe.Frame __state)
+		{
+			// Same reason as the regional patch: a prefix ahead of ours can return false, and the
+			// postfix still runs with the default frame. Closing a frame that never opened would
+			// decrement the enclosing depth and hand a bogus child interval to the parent.
+			if (!AiTickProbe.IsOpen(__state))
+				return;
+			var inclusive = AiTickProbe.End(AiProbeBucket.GlobalSearch, __state);
+			AiTickProbe.RecordNodeSearch(__state.SavedNode, inclusive);
+			// TOP GIVERS already has a search column for the regional primitive. A work giver that
+			// scans with AllowUnreachable or a global ThingsOfDef list goes through this one instead
+			// (JobGiver_Work.cs:121), and until now that cost was reported as the giver's own self.
+			AiTickProbe.RecordGiverSearch(__state.SavedGiver, inclusive);
+		}
+	}
+
+	// One joy attempt, identified by def. JobGiver_GetJoy has a think-node row (it is a ThinkNode and
+	// the dynamic patch names it by runtime type), but that row is the whole retry loop: vanilla draws
+	// a giver by weight, asks it, clears its weight and draws again, so a single 9 ms call is 1..n
+	// attempts and nothing in the dump could say which. JoyGiver.TryGiveJob is abstract, so the call
+	// site is the only place that is both single and def-aware:
+	// TryGiveJobFromJoyGiverDefDirect(JoyGiverDef, Pawn) is where every attempt passes, and vanilla
+	// overrides it twice (InBed -> TryGiveJobWhileInBed, InGatheringArea -> TryGiveJobInGatheringArea),
+	// so all declared overrides are collected the same way NodeMethods collects think nodes.
+	[HarmonyPatch]
+	internal static class Probe_JoyAttempt
+	{
+		static IEnumerable<MethodBase> TargetMethods()
+		{
+			var methods = JoyDirectMethods();
+			for (var i = 0; i < methods.Count; i++)
+				yield return methods[i];
+		}
+
+		private static List<MethodBase> JoyDirectMethods()
+		{
+			var result = new List<MethodBase>(4);
+			var args = new[] { typeof(JoyGiverDef), typeof(Pawn) };
+			Type[] types;
+			try
+			{
+				types = typeof(JobGiver_GetJoy).Assembly.GetTypes();
+			}
+			catch (ReflectionTypeLoadException e)
+			{
+				types = e.Types;
+			}
+			for (var i = 0; i < types.Length; i++)
+			{
+				var type = types[i];
+				// The base itself matters: plain JobGiver_GetJoy declares the method, the two
+				// subclasses above override it, and a mod subclass may declare a third.
+				if (type == null || !typeof(JobGiver_GetJoy).IsAssignableFrom(type))
+					continue;
+				var method = AccessTools.DeclaredMethod(type, "TryGiveJobFromJoyGiverDefDirect", args);
+				if (method != null)
+					result.Add(method);
+			}
+			// An empty target list makes Harmony drop the class and the joy table would read as "joy
+			// attempts are free" instead of "the probe is gone", which is the failure mode the
+			// conventions forbid.
+			AiTickProbe.PatchedJoyAttempts = result.Count;
+			if (result.Count == 0)
+				YaOptMod.Warning("[YaOpt-Probe] no TryGiveJobFromJoyGiverDefDirect override found; " +
+					"joy attempts unmeasured");
+			return result;
+		}
+
+		static void Prefix(JoyGiverDef def, out AiTickProbe.Frame __state)
+		{
+			AiTickProbe.BeginJoyAttempt(out __state, def);
+		}
+
+		static void Postfix(AiTickProbe.Frame __state)
+		{
+			AiTickProbe.EndJoyAttempt(__state);
+		}
+	}
+
 	// Called once per work giver per scan, before ShouldSkip and before any candidate is touched.
 	// This is the "am I allowed to do this at all" charge, 70-odd times per scan, and it was the
 	// largest unprobed part of JobGiverWork self time.

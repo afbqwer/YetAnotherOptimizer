@@ -210,6 +210,16 @@ namespace YaOpt.Helpers
 		// frame it is indistinguishable from entry work.
 		PatherArrived,
 		PatherToilStart,
+		// GenClosest.ClosestThing_Global_Reachable. Only ClosestThingReachable had a frame, and the
+		// two are not interchangeable: the regional one walks 30 regions and then falls back to the
+		// whole map, the global one always walks the caller's IEnumerable. Every "no reachable X on
+		// this map" search ends up in this one, and joy givers call it once per attempt.
+		GlobalSearch,
+		// One JobGiver_GetJoy attempt against one JoyGiverDef. The think-node table gives GetJoy a
+		// single row, which cannot separate "one expensive giver" from "N givers tried in a row":
+		// vanilla drops the failed giver's weight to zero and draws again, so one call is 1..n full
+		// attempts. Start covers the giver body, Inclusive adds the searches it ran underneath.
+		JoyAttempt,
 		Count
 	}
 
@@ -279,6 +289,9 @@ namespace YaOpt.Helpers
 			// successful job (Pawn_JobTracker.EndCurrentJob). A real MaintainPosture job can last
 			// minutes, so only the def is not enough to separate the life-cycle tax from real work.
 			public bool ShortWait;
+			// Which JoyGiverDef this attempt is against, i.e. the def whose Worker.TryGiveJob is
+			// about to run. Only a JoyAttempt frame fills it.
+			public int JoyIndex;
 		}
 
 		private sealed class Ledger
@@ -618,6 +631,12 @@ namespace YaOpt.Helpers
 		// breakdown instead of being a single number.
 		[ThreadStatic] private static long[] _tickNodeSelf;
 		[ThreadStatic] private static long[] _worstNodeSelf;
+		// GenClosest.ClosestThing_Global_Reachable time, keyed by the think node that was open when
+		// the search started. The bucket total says how much the primitive costs; only the node row
+		// says whether that is hauling, a work scanner or a joy giver. Kept as a side column instead
+		// of being folded into NodeLedger.Self so the existing THINK NODES columns stay as they are.
+		[ThreadStatic] private static long[] _nodeSearch;
+		[ThreadStatic] private static long[] _nodeSearchCalls;
 		[ThreadStatic] private static int _nodeCapacity;
 		// Resolved once per end check, so the condition path never re-runs the null and capacity
 		// checks between two timestamps.
@@ -712,6 +731,15 @@ namespace YaOpt.Helpers
 			if (_worstNodeSelf != null)
 				Array.Copy(_worstNodeSelf, worst, _nodeCapacity);
 			_worstNodeSelf = worst;
+			// Global searches charged to the node that issued them. Same index space, same growth.
+			var search = new long[size];
+			if (_nodeSearch != null)
+				Array.Copy(_nodeSearch, search, _nodeCapacity);
+			_nodeSearch = search;
+			var searchCalls = new long[size];
+			if (_nodeSearchCalls != null)
+				Array.Copy(_nodeSearchCalls, searchCalls, _nodeCapacity);
+			_nodeSearchCalls = searchCalls;
 			_nodeCapacity = size;
 		}
 
@@ -842,6 +870,9 @@ namespace YaOpt.Helpers
 		// a partial install looks exactly like "the tree is cheap" otherwise.
 		internal static int PatchedIssueNodes;
 		internal static int PatchedPriorityNodes;
+		// Three in vanilla: JobGiver_GetJoy plus the InBed and InGatheringArea overrides. Printed in
+		// the joy header for the same reason as the two above.
+		internal static int PatchedJoyAttempts;
 
 		private static Ledger[] Buckets()
 		{
@@ -1004,6 +1035,7 @@ namespace YaOpt.Helpers
 			frame.SavedRoot = _openRoot;
 			frame.GiverIndex = -1;
 			frame.JobDefIndex = -1;
+			frame.JoyIndex = -1;
 			frame.Shape = 0;
 			frame.Skip = 0;
 			frame.NodeIndex = -1;
@@ -1386,6 +1418,86 @@ namespace YaOpt.Helpers
 			var givers = Givers();
 			if (index < givers.Length)
 				givers[index].Enum += inclusive;
+		}
+
+		// --- joy ---------------------------------------------------------------------
+
+		// One row per JoyGiverDef, indexed by Def.index. JoyGiverDef is its own database, so index is
+		// dense from 0 and the dump can name a row straight out of AllDefsListForReading; no name
+		// registry is needed. Same NodeLedger shape as the think-node rows because the dump prints
+		// the same five columns.
+		[ThreadStatic] private static NodeLedger[] _threadJoy;
+
+		private static NodeLedger[] JoyRows()
+		{
+			var rows = _threadJoy;
+			var needed = DefDatabase<JoyGiverDef>.DefCount + 1;
+			if (rows != null && rows.Length >= needed)
+				return rows;
+			rows = new NodeLedger[needed];
+			_threadJoy = rows;
+			return rows;
+		}
+
+		// The def is the whole point of the frame: the think-node row already says GetJoy ran, and
+		// only the def says which of the 22 givers was asked and how often it was asked in a row.
+		internal static void BeginJoyAttempt(out Frame frame, JoyGiverDef def)
+		{
+			Begin(out frame, AiProbeBucket.JoyAttempt);
+			frame.JoyIndex = def != null ? def.index : -1;
+		}
+
+		internal static void EndJoyAttempt(Frame frame)
+		{
+			if (frame.Start == 0)
+				return;
+			var inclusive = End(AiProbeBucket.JoyAttempt, frame);
+			var index = frame.JoyIndex;
+			var rows = JoyRows();
+			if (index < 0 || index >= rows.Length)
+				return;
+			ref var row = ref rows[index];
+			row.Calls++;
+			row.Self += _lastSelf;
+			row.Inclusive += inclusive;
+			if (_lastSelf > row.Max)
+				row.Max = _lastSelf;
+		}
+
+		// Lives here because the table and the counter have to agree on the index space, which is
+		// the same reason NodeIndexOf does. Dump-time only, so an unseen type is simply zero.
+		internal static long NodeCalls(Type type)
+		{
+			var map = _nodeIndex;
+			if (map == null || !map.TryGetValue(type, out var index))
+				return 0;
+			var nodes = _threadNodes;
+			if (nodes == null || index >= _nodeCapacity)
+				return 0;
+			return nodes[index].Calls;
+		}
+
+		// The think node that is running right now, or -1. A frame opened inside one (a search, a
+		// target query) needs it at prefix time, because End has already restored the value by the
+		// time the postfix runs.
+		internal static int OpenNode
+		{
+			get { return _openNode; }
+		}
+
+		// Search time charged to the node that issued it, not the node that was running when the
+		// search returned. Nested searches inherit the outer node, which is what the caller wants:
+		// the inner search exists because the outer one asked a validator.
+		internal static void RecordNodeSearch(int index, long inclusive)
+		{
+			if (index < 0 || index >= _nodeCapacity)
+				return;
+			var table = _nodeSearch;
+			var calls = _nodeSearchCalls;
+			if (table == null || calls == null)
+				return;
+			table[index] += inclusive;
+			calls[index]++;
 		}
 
 		// --- probe v2 ----------------------------------------------------------------
