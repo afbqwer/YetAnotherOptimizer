@@ -24,8 +24,9 @@ namespace YaOpt.Patches
 		static void Postfix(Pawn_ApparelTracker __instance)
 		{
 			var pawn = __instance.pawn;
+			var settings = YaOptGlobal.Settings;
 
-			if (YaOptGlobal.Settings?.OptStatCache.Enabled == true)
+			if (settings?.OptStatCache._applied == true)
 			{
 				StatDefOf.ComfyTemperatureMin.Worker.ClearCacheForThing(pawn);
 				StatDefOf.ComfyTemperatureMax.Worker.ClearCacheForThing(pawn);
@@ -33,7 +34,7 @@ namespace YaOpt.Patches
 
 			// Worn apparel contributes MoveSpeed offsets through StatOffsetFromGear, so a jacket swap
 			// has to land on the next tick rather than on the next refill.
-			if (YaOptGlobal.Settings?.OptMoveSpeedStatCache.Enabled == true)
+			if (settings?.OptMoveSpeedStatCache._applied == true)
 				MoveSpeedFastPath.Invalidate(pawn);
 		}
 	}

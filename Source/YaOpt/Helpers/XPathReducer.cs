@@ -129,8 +129,8 @@ namespace YaOpt.Helpers
 				xpath = "/" + xpath;
 
 			var settings = YaOptGlobal.Settings;
-			var fastSimple = settings == null || settings.OptFastPatchOperation.Enabled;
-			var fastPredicates = settings != null && settings.OptFastDefPredicateXPath.Enabled;
+			var fastSimple = settings == null || settings.OptFastPatchOperation._applied;
+			var fastPredicates = settings != null && settings.OptFastDefPredicateXPath._applied;
 
 			// Descendant steps ("//") are evaluated by a document-order walk instead of the forward
 			// child-step path below. A native XPath descendant scan over the unified document costs

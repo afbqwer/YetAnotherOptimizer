@@ -37,7 +37,7 @@ namespace YaOpt.Patches
 			// Critical alerts keep the vanilla cadence, and the cost-based scheduler in
 			// AlertsReadoutUpdate already owns the main scan when it is enabled.
 			if (__instance.Priority == AlertPriority.Critical ||
-				YaOptGlobal.Settings?.OptAlertThrottle.Enabled == true)
+				YaOptGlobal.Settings?.OptAlertThrottle._applied == true)
 				return true;
 
 			var state = States.GetOrCreateValue(__instance);

@@ -46,7 +46,7 @@ namespace YaOpt.Helpers
 
 		internal static void TryRemove()
 		{
-			if (YaOptGlobal.Settings?.OptUnpatchHatweakerPositionSetter.Enabled != true)
+			if (YaOptGlobal.Settings?.OptUnpatchHatweakerPositionSetter._applied != true)
 				return;
 
 			// The option only appears when the mod is active, but a saved choice outlives an

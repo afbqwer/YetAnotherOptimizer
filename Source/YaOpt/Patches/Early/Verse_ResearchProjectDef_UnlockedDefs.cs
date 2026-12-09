@@ -22,7 +22,7 @@ namespace YaOpt.Patches.Early
 
 		private static bool Prefix(ResearchProjectDef __instance)
 		{
-			if (!DefLookupCacheHelper.CanUse(YaOptGlobal.Settings.OptDefLookupCache))
+			if (YaOptGlobal.Settings?.OptDefLookupCache._applied != true)
 				return true;
 
 			var index = DefLookupIndex.DefsByProject;

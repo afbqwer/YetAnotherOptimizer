@@ -9,6 +9,28 @@ namespace YaOpt.Settings
 		internal bool _enabled = true;
 
 		/// <summary>
+		/// The value the currently installed patch set was built from.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// Refreshed by <see cref="YaOptGlobal.CaptureAppliedOptions"/> at every patch pass. A patch that
+		/// gates its body at runtime must read this field, not <see cref="Enabled"/>: the options can be
+		/// edited while the game runs, but nothing re-applies the patches until the next save load, so a
+		/// live read would answer differently from the patches that are actually installed.
+		/// </para>
+		/// <para>
+		/// This is not a second source of truth. The patch set itself is decided from <see cref="Enabled"/>
+		/// at the same moment this field is written, so the two can only change together.
+		/// </para>
+		/// <para>
+		/// Starts false so a caller that runs before the settings exist - another mod's static constructor
+		/// touching a patched method, for instance - falls back to vanilla instead of assuming the
+		/// optimization is in.
+		/// </para>
+		/// </remarks>
+		internal bool _applied;
+
+		/// <summary>
 		/// Settings-row label and the height it was measured to, kept so that scrolling the page neither
 		/// rebuilds the rich-text string nor runs a text measurement per row. <see
 		/// cref="YaOpt.Settings.SettingsPanel"/> fills them and invalidates through <see

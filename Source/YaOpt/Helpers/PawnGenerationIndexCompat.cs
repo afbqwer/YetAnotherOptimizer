@@ -27,7 +27,7 @@ namespace YaOpt.Helpers
 		private static MethodInfo _rosalineFather;
 
 		internal static bool MasterEnabled =>
-			YaOptGlobal.Settings?.OptPawnGenerationIndex.Enabled == true;
+			YaOptGlobal.Settings?.OptPawnGenerationIndex._applied == true;
 
 		internal static bool RelationReady { get; private set; }
 

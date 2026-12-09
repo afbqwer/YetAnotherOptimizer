@@ -32,7 +32,7 @@ namespace YaOpt.Helpers
 
 		public static void Sync()
 		{
-			if (YaOptGlobal.Settings?.OptFleckAutoInstancing.Enabled != true)
+			if (YaOptGlobal.Settings?.OptFleckAutoInstancing._applied != true)
 			{
 				Revert();
 				return;

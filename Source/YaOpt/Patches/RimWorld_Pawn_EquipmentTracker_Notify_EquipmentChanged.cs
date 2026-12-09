@@ -26,7 +26,7 @@ namespace YaOpt.Patches
 
 		static void Postfix(Pawn_EquipmentTracker __instance)
 		{
-			if (YaOptGlobal.Settings?.OptMoveSpeedStatCache.Enabled == true)
+			if (YaOptGlobal.Settings?.OptMoveSpeedStatCache._applied == true)
 				MoveSpeedFastPath.Invalidate(__instance.pawn);
 		}
 	}
@@ -46,7 +46,7 @@ namespace YaOpt.Patches
 
 		static void Postfix(Pawn_EquipmentTracker __instance)
 		{
-			if (YaOptGlobal.Settings?.OptMoveSpeedStatCache.Enabled == true)
+			if (YaOptGlobal.Settings?.OptMoveSpeedStatCache._applied == true)
 				MoveSpeedFastPath.Invalidate(__instance.pawn);
 		}
 	}

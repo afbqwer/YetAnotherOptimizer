@@ -107,6 +107,10 @@ namespace YaOpt.Patches
 
 			var noError = true;
 			var patchStart = StartupTiming.Now();
+
+			// Runs before Prepare() so the applied values a patch gates on are the same ones its
+			// Prepare() decides to install with.
+			YaOptGlobal.CaptureAppliedOptions();
 			try
 			{
 				YaOptMod.Debug("Preparing to run patcher");

@@ -44,9 +44,10 @@ namespace YaOpt.Patches
 			if (!(req.Thing is Pawn pawn))
 				return true;
 
-			// The options can be switched at runtime; the patch stays installed once it is in.
+			// The gate is the value the installed patch set was built from; editing the option while the
+			// game runs only takes effect on the next patch pass, exactly like the patch itself.
 			var settings = YaOptGlobal.Settings;
-			if (settings == null || !settings.OptMoveSpeedStatCache.Enabled)
+			if (settings == null || !settings.OptMoveSpeedStatCache._applied)
 				return true;
 
 			if (!MoveSpeedFastPath.TryCompute(pawn, applyPostProcess, out var value))

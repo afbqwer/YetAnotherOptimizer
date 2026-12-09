@@ -79,7 +79,7 @@ namespace YaOpt.Helpers
 
 		private static bool Prefix(object __instance, XmlDocument xml, ref bool __result)
 		{
-			if (!YaOptGlobal.Settings.OptExosuitXmlFast.Enabled)
+			if (!YaOptGlobal.Settings.OptExosuitXmlFast._applied)
 				return true;
 
 			__result = true;

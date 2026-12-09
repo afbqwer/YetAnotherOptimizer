@@ -155,13 +155,15 @@ namespace YaOpt.Helpers
 		}
 
 		/// <summary>
-		/// True when the fast path may run. The option can be toggled without a restart, so the setting is
-		/// read directly; the injected field and the conflict answer are fixed after startup.
+		/// True when the fast path may run. The option is read directly, not through
+		/// <c>OptimizationOption._applied</c>, because this gate only ever turns the fast path off:
+		/// <c>IdeoTickUsable</c> is fixed after the patch pass, so a live check can only make the caller
+		/// fall back to the vanilla loop, which is safe at any time.
 		/// </summary>
 		public static bool CanRun()
 		{
 			return PrepatcherState.IdeoTickUsable && !PrepatcherState.IdeoTickConflict &&
-				YaOptMod.Instance?.Settings?.OptIdeoCheck.Enabled == true;
+				YaOptGlobal.Settings?.OptIdeoCheck.Enabled == true;
 		}
 
 		/// <summary>
@@ -211,7 +213,7 @@ namespace YaOpt.Helpers
 		internal static bool RitualSkipEnabled()
 		{
 			return PrepatcherState.PreceptRitualSkipActive &&
-				YaOptMod.Instance?.Settings?.OptIdeoCheck.Enabled == true;
+				YaOptGlobal.Settings?.OptIdeoCheck.Enabled == true;
 		}
 
 		/// <summary>

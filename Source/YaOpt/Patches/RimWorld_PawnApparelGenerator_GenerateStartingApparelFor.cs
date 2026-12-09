@@ -27,7 +27,7 @@ namespace YaOpt.Patches
 
 		static void Prefix(Pawn pawn, out bool __state)
 		{
-			__state = YaOptGlobal.Settings?.OptPawnGearSessionCache.Enabled == true
+			__state = YaOptGlobal.Settings?.OptPawnGearSessionCache._applied == true
 				&& PawnGearSessionCaches.BeginApparelSession(pawn);
 		}
 

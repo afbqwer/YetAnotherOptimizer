@@ -47,7 +47,7 @@ namespace YaOpt.Patches
 				return true;
 
 			var settings = YaOptGlobal.Settings;
-			if (settings == null || !settings.OptMoveSpeedStatCache.Enabled)
+			if (settings == null || !settings.OptMoveSpeedStatCache._applied)
 				return true;
 
 			if (!MoveSpeedFastPath.TryCompute(pawn, applyPostProcess, out var value))

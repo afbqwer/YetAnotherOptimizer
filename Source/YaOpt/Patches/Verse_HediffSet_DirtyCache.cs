@@ -58,12 +58,13 @@ namespace YaOpt.Patches
 			if (PrepatcherState.MissingPartsActive)
 				MissingPartsIndex.Invalidate(__instance);
 
-			var settings = YaOptGlobal.Settings;
 			var pawn = __instance.pawn;
 			if (pawn == null)
 				return;
 
-			if (settings?.OptMoveSpeedStatCache.Enabled == true)
+			var settings = YaOptGlobal.Settings;
+
+			if (settings?.OptMoveSpeedStatCache._applied == true)
 			{
 				MoveSpeedFastPath.Invalidate(pawn);
 
@@ -72,7 +73,7 @@ namespace YaOpt.Patches
 				MoveSpeedGlowGate.Invalidate(pawn);
 			}
 
-			if (settings?.OptStatCache.Enabled == true)
+			if (settings?.OptStatCache._applied == true)
 			{
 				StatDefOf.PainShockThreshold.Worker.ClearCacheForThing(pawn);
 				StatDefOf.MaxNutrition.Worker.ClearCacheForThing(pawn);

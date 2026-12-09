@@ -112,7 +112,7 @@ namespace YaOpt.Patches
 			if (___stat == StatDefOf.MentalBreakThreshold)
 			{
 				if (cacheStaleAfterTicks != VanillaMentalBreakInterval ||
-					!settings.OptMentalBreakThresholdStatCache.Enabled)
+					!settings.OptMentalBreakThresholdStatCache._applied)
 					return;
 				if (!IsSpawnedPawn(thing))
 					return;
@@ -127,7 +127,7 @@ namespace YaOpt.Patches
 			// SetInitialLevel, which is the only point where the value can jump.
 			if (___stat == StatDefOf.MaxNutrition)
 			{
-				if (!settings.OptStatCache.Enabled || !IsSpawnedPawn(thing))
+				if (!settings.OptStatCache._applied || !IsSpawnedPawn(thing))
 					return;
 
 				cacheStaleAfterTicks = PawnStatInterval;
@@ -139,7 +139,7 @@ namespace YaOpt.Patches
 			// energy against it every tick, and the value only moves with the item's quality.
 			if (___stat == StatDefOf.EnergyShieldEnergyMax)
 			{
-				if (!settings.OptStatCache.Enabled || thing == null)
+				if (!settings.OptStatCache._applied || thing == null)
 					return;
 
 				cacheStaleAfterTicks = PawnStatInterval;
@@ -152,7 +152,7 @@ namespace YaOpt.Patches
 
 			if (___stat == StatDefOf.PainShockThreshold)
 			{
-				if (settings.OptStatCache.Enabled)
+				if (settings.OptStatCache._applied)
 					cacheStaleAfterTicks = PawnStatInterval;
 				return;
 			}
@@ -164,18 +164,22 @@ namespace YaOpt.Patches
 
 			if (___stat == StatDefOf.ImmunityGainSpeed)
 			{
-				if (settings.OptImmunityStatCache.Enabled)
+				if (settings.OptImmunityStatCache._applied)
 					cacheStaleAfterTicks = ImmunityInterval;
 				return;
 			}
 
-			if (___stat == StatDefOf.GlobalLearningFactor && settings.OptLearningStatCache.Enabled)
+			if (___stat == StatDefOf.GlobalLearningFactor && settings.OptLearningStatCache._applied)
 				cacheStaleAfterTicks = LearningInterval;
+
+			// Read once: both work-speed branches test the same option, and the second branch used to pay
+			// a second full Enabled evaluation.
+			var workSpeedCached = settings.OptWorkSpeedStatCache._applied;
 
 			// Research, plant work and bills evaluate these stats on every interval tick. Global
 			// work speed also appears as a factor inside the recipe-specific speed stats, so caching
 			// it removes that nested evaluation without touching the outer recipe stat.
-			if (settings.OptWorkSpeedStatCache.Enabled &&
+			if (workSpeedCached &&
 				(___stat == StatDefOf.ResearchSpeed ||
 				 ___stat == StatDefOf.PlantWorkSpeed ||
 				 ___stat == StatDefOf.WorkSpeedGlobal))
@@ -189,7 +193,7 @@ namespace YaOpt.Patches
 			// either group. The three names above stay hard-coded so a classifier miss cannot
 			// regress the original three, and EnsureCacheable is what makes the interval take
 			// effect at all — vanilla marks none of these cacheable.
-			if (settings.OptWorkSpeedStatCache.Enabled &&
+			if (workSpeedCached &&
 				WorkSpeedStatClassifier.IsWorkSpeedStat(___stat))
 			{
 				WorkSpeedStatClassifier.EnsureCacheable(___stat);

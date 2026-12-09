@@ -120,7 +120,7 @@ namespace YaOpt.Helpers
 			}
 
 			var environment = PawnGearEnvironment.Resolve(pawn, request,
-				YaOptGlobal.Settings?.OptPawnGearEnvironment.Enabled == true);
+				YaOptGlobal.Settings?.OptPawnGearEnvironment._applied == true);
 			var money = pawn.kindDef.apparelMoney.RandomInRange;
 			var warmth = environment.Warmth;
 			var needVacuum = environment.NeedVacuum;
@@ -129,7 +129,7 @@ namespace YaOpt.Helpers
 			var fixedSeed = Rand.Int;
 
 			var pool = PawnApparelGenerator.allApparelPairs;
-			var useIndex = YaOptGlobal.Settings?.OptPawnGenerationIndex.Enabled == true;
+			var useIndex = YaOptGlobal.Settings?.OptPawnGenerationIndex._applied == true;
 			ApparelCandidates.Clear();
 			for (var i = 0; i < pool.Count; i++)
 			{

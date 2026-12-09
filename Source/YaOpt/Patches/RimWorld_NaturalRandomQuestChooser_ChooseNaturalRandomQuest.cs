@@ -56,7 +56,7 @@ namespace YaOpt.Patches
 				return false;
 			}
 
-			if (YaOptGlobal.Settings?.OptQuestAncientComplexFallback.Enabled == true
+			if (YaOptGlobal.Settings?.OptQuestAncientComplexFallback._applied == true
 				&& QuestSelectionUtility.TryGetAncientComplexFallback(points, target, out chosen))
 			{
 				__result = chosen;

@@ -73,7 +73,7 @@ namespace YaOpt.Helpers
 
 		private static void Prefix()
 		{
-			if (!YaOptGlobal.Settings.OptGiddyUpOffsetCache.Enabled)
+			if (!YaOptGlobal.Settings.OptGiddyUpOffsetCache._applied)
 				return;
 
 			// Only the first call of a session (the Setup static constructor) seeds the cache. A later
@@ -95,7 +95,7 @@ namespace YaOpt.Helpers
 
 		private static void Postfix()
 		{
-			if (!YaOptGlobal.Settings.OptGiddyUpOffsetCache.Enabled)
+			if (!YaOptGlobal.Settings.OptGiddyUpOffsetCache._applied)
 				return;
 
 			try

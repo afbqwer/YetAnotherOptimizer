@@ -23,7 +23,7 @@ namespace YaOpt.Patches.Early
 
 		private static bool Prefix(BiomeDef __instance, ref IEnumerable<PawnKindDef> __result)
 		{
-			if (!DefLookupCacheHelper.CanUse(YaOptGlobal.Settings.OptBiomeAnimalIndex))
+			if (YaOptGlobal.Settings?.OptBiomeAnimalIndex._applied != true)
 				return true;
 
 			var index = BiomeAnimalIndex.AllWildAnimalsByBiome;

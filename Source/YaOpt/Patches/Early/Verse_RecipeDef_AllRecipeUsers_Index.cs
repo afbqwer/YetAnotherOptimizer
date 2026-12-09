@@ -27,7 +27,7 @@ namespace YaOpt.Patches.Early
 
 		private static bool Prefix(RecipeDef __instance, ref IEnumerable<ThingDef> __result)
 		{
-			if (!DefLookupCacheHelper.CanUse(YaOptGlobal.Settings.OptDefLookupCache))
+			if (YaOptGlobal.Settings?.OptDefLookupCache._applied != true)
 				return true;
 
 			if (DefLookupIndex.UsersByRecipe == null || !DefLookupIndex.RecipeIndexCurrent)

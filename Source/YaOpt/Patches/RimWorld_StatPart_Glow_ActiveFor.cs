@@ -61,7 +61,7 @@ namespace YaOpt.Patches
 				return true;
 
 			var settings = YaOptGlobal.Settings;
-			if (settings == null || !settings.OptMoveSpeedStatCache.Enabled)
+			if (settings == null || !settings.OptMoveSpeedStatCache._applied)
 				return true;
 
 			if (MoveSpeedGlowGate.TryGet(pawn, out __result))

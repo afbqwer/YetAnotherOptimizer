@@ -69,10 +69,10 @@ namespace YaOpt.Patches
 
 		static void Postfix(PawnDrawParms parms, List<PawnGraphicDrawRequest> ___drawRequests)
 		{
-			if (!YaOptGlobal.Settings.OptParallelMaterialUpdate.Enabled ||
-				!PrepatcherState.PreparedMaterialActive)
-				return;
-
+			// No option read here: the option is RequiresRestart, and PrepareMaterialPropertyBlocks
+			// already returns on the same PreparedMaterialActive flag, which is refreshed at every patch
+			// pass. This runs once per visible pawn per frame, so a second full Enabled evaluation is the
+			// most expensive thing in the postfix.
 			ParallelPreDrawHelper.PrepareMaterialPropertyBlocks(___drawRequests, parms);
 		}
 	}

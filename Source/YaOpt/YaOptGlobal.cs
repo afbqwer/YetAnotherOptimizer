@@ -55,9 +55,15 @@ namespace YaOpt
 		public static YaOptMod Mod => YaOptMod.Instance;
 
 		/// <summary>
-		/// Gets the mod settings.
+		/// The mod settings, assigned once by the <see cref="YaOptMod"/> constructor before any patch runs.
 		/// </summary>
-		public static YaOptSettings Settings => YaOptMod.Instance.Settings;
+		/// <remarks>
+		/// A field rather than a property over <see cref="YaOptMod.Instance"/>: this is read on every stat
+		/// query and every draw call, and the instance hop is the only thing the indirection contributes.
+		/// It is null until the mod constructor has run, which is the state the early XML pass already
+		/// handles.
+		/// </remarks>
+		public static YaOptSettings Settings;
 
 		/// <summary>
 		/// Gets the main Harmony instance for patching.
@@ -111,14 +117,42 @@ namespace YaOpt
 		/// <seealso cref="AnyOptionChanged"/>
 		public static void CreateOptionSnapshot()
 		{
+			if (Settings == null)
+				return;
+
 			foreach (var option in Settings.AllOptimizations)
 			{
 				if ((option.Flags & OptimizationFlags.NoSnapshot) == 0)
 				{
 					_optionSnapshot[option] = option._enabled;
 				}
+
+				// The applied value is what the patch set was just built from; the two must move together.
+				option._applied = option.Enabled;
 			}
 			IsIdleThrottleEnabled = Settings.OptIdleThrottle.Enabled;
+		}
+
+		/// <summary>
+		/// Recomputes <see cref="OptimizationOption._applied"/> for every option.
+		/// </summary>
+		/// <remarks>
+		/// Called at each patch pass and once during startup, before the first patch. A hot path reads
+		/// this field instead of <c>Enabled</c> because the options can be edited while the game runs
+		/// and only a reload plus a patch pass puts the new values into effect.
+		/// </remarks>
+		internal static void CaptureAppliedOptions()
+		{
+			var settings = Settings;
+			if (settings == null)
+				return;
+
+			var options = settings.AllOptimizations;
+			for (var i = 0; i < options.Count; i++)
+			{
+				var option = options[i];
+				option._applied = option.Enabled;
+			}
 		}
 
 		/// <summary>

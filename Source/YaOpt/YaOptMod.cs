@@ -55,6 +55,7 @@ namespace YaOpt
 			// Load settings. Timing is reported after the load because the debug flag lives in them.
 			var settingsStart = StartupTiming.Now();
 			Settings = GetSettings<YaOptSettings>();
+			YaOptGlobal.Settings = Settings;
 			StartupTiming.Report("Settings load", settingsStart);
 			YaOptGlobal.IsLibraryLoaded = true;
 
@@ -81,6 +82,7 @@ namespace YaOpt
 			RloCompatibility.Refresh();
 			Settings.ValidateOptions();
 			PrepatcherState.Refresh();
+			YaOptGlobal.CaptureAppliedOptions();
 
 #if false && DEBUG
 			HarmonyLib.Harmony.DEBUG = true;

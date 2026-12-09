@@ -144,7 +144,7 @@ namespace YaOpt.Helpers
 
 			if (!DebugViewSettings.singleThreadedDrawing)
 			{
-				if (YaOptGlobal.Settings.OptParallelMaterialUpdate.Enabled)
+				if (YaOptGlobal.Settings.OptParallelMaterialUpdate._applied)
 					PrepareMaterialState();
 
 				var details = _earlyDetails;
@@ -311,7 +311,7 @@ namespace YaOpt.Helpers
 
 			if (!DebugViewSettings.singleThreadedDrawing)
 			{
-				if (YaOptGlobal.Settings.OptParallelMaterialUpdate.Enabled)
+				if (YaOptGlobal.Settings.OptParallelMaterialUpdate._applied)
 					PrepareMaterialState();
 
 				var drawThings = manager.drawThings;
