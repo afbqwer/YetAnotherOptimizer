@@ -11,7 +11,44 @@ namespace YaOpt.Bench
 	internal static class Program
 	{
 		private static void Main(string[] args)
-			=> BenchmarkSwitcher.FromAssembly(typeof(Program).Assembly).Run(args);
+		{
+			// Direct A/B sweep, used to locate the comp-count where the cache's gate pays for itself.
+			if (args.Length > 0 && args[0] == "--curve")
+			{
+				CurveRunner.Run();
+				return;
+			}
+
+			// Precept-walk shapes, used to pick the plan form for Ideo.IdeoTick.
+			if (args.Length > 0 && args[0] == "--precept")
+			{
+				PreceptWalkBench.Run();
+				return;
+			}
+
+			// Allocation cost and working-set sensitivity of per-instance plans.
+			if (args.Length > 0 && args[0] == "--locality")
+			{
+				LocalityBench.Run();
+				return;
+			}
+
+			// Cost of one OptimizationOption.Enabled read, which stat prefixes pay two or three times per call.
+			if (args.Length > 0 && args[0] == "--optgate")
+			{
+				OptionGateBench.Run();
+				return;
+			}
+
+			// Marginal cost of the call-site shape `settings == null || !settings.OptX.Enabled`.
+			if (args.Length > 0 && args[0] == "--optchain")
+			{
+				OptionChainBench.Run();
+				return;
+			}
+
+			BenchmarkSwitcher.FromAssembly(typeof(Program).Assembly).Run(args);
+		}
 	}
 
 	// This benchmark reproduces the exact shape the real optimization runs in: a non-sealed
@@ -52,6 +89,11 @@ namespace YaOpt.Bench
 		public List<BenchComp> Source;
 		public int Version;
 		public Plan Plan;
+
+		// One byte per phase, written when the plan is built from the def's comp layout. Read before
+		// anything else so the gate costs a single load with no dependency chain behind it.
+		public byte DeclinePost;
+		public byte DeclineInterval;
 	}
 
 	public sealed class Plan
@@ -198,12 +240,78 @@ namespace YaOpt.Bench
 	}
 
 	/// <summary>
-	/// Models a Prepatcher load-time body replacement: the cache is called from inside the method,
-	/// so there is no Harmony wrapper at all. The fallback body is still vanilla.
+	/// Same load-time replacement, with the "nothing to skip" test hoisted ahead of the identity and
+	/// version validation. This is the shape proposed for <c>HediffCompTickCache</c>.
 	/// </summary>
-	public sealed class FreePatchedHediff : BenchHediff
+	public sealed class EarlyFreeHediff : BenchHediff
 	{
 		[MethodImpl(MethodImplOptions.NoInlining)]
+		public override void PostTick()
+		{
+			if (ModelCache.PostTickEarly(this))
+				return;
+
+			var comps = this.comps;
+			if (comps == null)
+				return;
+
+			var severityAdjustment = 0f;
+			for (var i = 0; i < comps.Count; i++)
+				comps[i].CompPostTick(ref severityAdjustment);
+			if (severityAdjustment != 0f)
+				severity += severityAdjustment;
+		}
+
+		[MethodImpl(MethodImplOptions.NoInlining)]
+		public override void PostTickInterval(int delta)
+		{
+			var comps = this.comps;
+			if (comps == null)
+				return;
+
+			var severityAdjustment = 0f;
+			for (var i = 0; i < comps.Count; i++)
+				comps[i].CompPostTickInterval(ref severityAdjustment, delta);
+			if (severityAdjustment != 0f)
+				severity += severityAdjustment;
+		}
+	}
+
+	/// <summary>
+	/// Production gate shape: one static field the JIT can load but cannot see through. Body stops at
+	/// the gate so the flag read can be priced on its own.
+	/// </summary>
+	public sealed class GateOneHediff : BenchHediff
+	{
+		[MethodImpl(MethodImplOptions.NoInlining)]
+		public override void PostTick()
+		{
+			ModelCache.PostTickGateOne(this);
+		}
+
+		public override void PostTickInterval(int delta)
+		{
+		}
+	}
+
+	/// <summary>
+	/// Upper bound: the gate value is a constant, so the whole check disappears.
+	/// </summary>
+	public sealed class GateFoldedHediff : BenchHediff
+	{
+		[MethodImpl(MethodImplOptions.NoInlining)]
+		public override void PostTick()
+		{
+			ModelCache.PostTickGateFolded(this);
+		}
+
+		public override void PostTickInterval(int delta)
+		{
+		}
+	}
+
+	public sealed class FreePatchedHediff : BenchHediff
+	{		[MethodImpl(MethodImplOptions.NoInlining)]
 		public override void PostTick()
 		{
 			if (ModelCache.PostTick(this))
@@ -224,6 +332,66 @@ namespace YaOpt.Bench
 		public override void PostTickInterval(int delta)
 		{
 			if (ModelCache.PostTickInterval(this, delta))
+				return;
+
+			var comps = this.comps;
+			if (comps == null)
+				return;
+
+			var severityAdjustment = 0f;
+			for (var i = 0; i < comps.Count; i++)
+				comps[i].CompPostTickInterval(ref severityAdjustment, delta);
+			if (severityAdjustment != 0f)
+				severity += severityAdjustment;
+		}
+	}
+
+	/// <summary>
+	/// Floor for the decline byte: one load at a constant offset, no gate, no loop.
+	/// </summary>
+	public sealed class ByteOnlyHediff : BenchHediff
+	{
+		[MethodImpl(MethodImplOptions.NoInlining)]
+		public override void PostTick()
+		{
+			if (stamp.DeclinePost != 0)
+				return;
+		}
+
+		public override void PostTickInterval(int delta)
+		{
+		}
+	}
+
+	/// <summary>
+	/// The settled shape: a per-phase "nothing to skip" byte at a constant offset in front of the whole
+	/// gate. A stale bit can only decline, which is always safe; the price is that it never refreshes.
+	/// </summary>
+	public sealed class DeclineHediff : BenchHediff
+	{
+		[MethodImpl(MethodImplOptions.NoInlining)]
+		public override void PostTick()
+		{
+			// The byte only short-circuits the gate. A set byte means "the cache cannot help", so the
+			// vanilla loop still has to run; returning here would skip ticking comps.
+			if (stamp.DeclinePost == 0 && ModelCache.PostTick(this))
+				return;
+
+			var comps = this.comps;
+			if (comps == null)
+				return;
+
+			var severityAdjustment = 0f;
+			for (var i = 0; i < comps.Count; i++)
+				comps[i].CompPostTick(ref severityAdjustment);
+			if (severityAdjustment != 0f)
+				severity += severityAdjustment;
+		}
+
+		[MethodImpl(MethodImplOptions.NoInlining)]
+		public override void PostTickInterval(int delta)
+		{
+			if (stamp.DeclineInterval == 0 && ModelCache.PostTickInterval(this, delta))
 				return;
 
 			var comps = this.comps;
@@ -345,9 +513,45 @@ namespace YaOpt.Bench
 		// handled by the startup conflict detection instead.
 		internal static bool CanRun() => Active && !Blocked && !BlockedByFailure;
 
-		internal static bool PostTick(BenchHediff hediff)
+		/// <summary>Production shape: one static field whose initializer the JIT cannot see.</summary>
+		internal static bool ActiveOne = true;
+
+		/// <summary>Upper bound: a value the JIT can fold away entirely.</summary>
+		internal const bool FoldedOn = true;
+
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
+		internal static bool CanRunOne() => ActiveOne;
+
+		/// <summary>
+		/// Gate-mode switch, folded by the JIT because every caller passes a literal:
+		/// 0 = three mutable statics through a call (the model's old shape),
+		/// 1 = one static field, 2 = a folded constant.
+		/// </summary>
+		internal static bool GateOk(int mode)
 		{
-			if (!CanRun())
+			if (mode == 2)
+				return FoldedOn;
+			if (mode == 1)
+				return CanRunOne();
+			return CanRun();
+		}
+
+		internal static bool PostTick(BenchHediff hediff) => PostTickCore(hediff, earlyNothingToSkip: false, gateMode: 0);
+
+		internal static bool PostTickGateOne(BenchHediff hediff) => PostTickCore(hediff, earlyNothingToSkip: false, gateMode: 1);
+
+		internal static bool PostTickGateFolded(BenchHediff hediff) => PostTickCore(hediff, earlyNothingToSkip: false, gateMode: 2);
+
+		/// <summary>
+		/// Same gate with the "this plan skips nothing" test hoisted ahead of the identity and version
+		/// validation. A stale plan can only cause a decline here, which is always safe.
+		/// </summary>
+		internal static bool PostTickEarly(BenchHediff hediff) => PostTickCore(hediff, earlyNothingToSkip: true, gateMode: 0);
+
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
+		private static bool PostTickCore(BenchHediff hediff, bool earlyNothingToSkip, int gateMode)
+		{
+			if (!GateOk(gateMode))
 				return false;
 
 			var comps = hediff.comps;
@@ -362,6 +566,8 @@ namespace YaOpt.Bench
 
 			ref var stamp = ref hediff.stamp;
 			var plan = stamp.Plan;
+			if (earlyNothingToSkip && plan != null && plan.TickCount >= count)
+				return false;
 			if (plan == null || !ReferenceEquals(stamp.Source, comps) ||
 				stamp.Version != UVersion(comps))
 				return false;
@@ -474,6 +680,8 @@ namespace YaOpt.Bench
 				Source = hediff.comps,
 				Version = ModelCache.VersionOf(hediff.comps),
 				Plan = plan,
+				DeclinePost = (byte)(plan.TickCount >= hediff.comps.Count ? 1 : 0),
+				DeclineInterval = (byte)(plan.IntervalCount >= hediff.comps.Count ? 1 : 0),
 			};
 			return hediff;
 		}
@@ -504,6 +712,91 @@ namespace YaOpt.Bench
 			Patched.severity = 0f;
 			Patched.PostTick();
 			return Patched.severity;
+		}
+	}
+
+	/// <summary>
+	/// Sweeps the two variables the MinSkipped gate actually keys on: how many comps the hediff has,
+	/// and how many of them override the phase. Fixed-shape benchmarks cannot answer "how many skipped
+	/// calls does the cache need before it pays", because a comparable vanilla body also grows with the
+	/// comp count. Every method here runs on the same comp layout and the same plan, so the ratio is
+	/// the cache's own cost against the exact loop it replaces.
+	/// </summary>
+	[MemoryDiagnoser]
+	[SimpleJob(warmupCount: 3, iterationCount: 5)]
+	public class SkipCurveBench : HediffBenchBase
+	{
+		/// <summary>Total comps on the hediff.</summary>
+		[Params(1, 2, 3, 4, 8)]
+		public int CompCount;
+
+		/// <summary>How many of them override the phase; the rest are what the mask would skip.</summary>
+		[Params(0, 1)]
+		public int ActiveCount;
+
+		private BenchHediff _free;
+		private BenchHediff _compact;
+
+		public override string ToString() => $"comps={CompCount},active={ActiveCount}";
+
+		protected override BenchComp[] CreateComps()
+		{
+			var comps = new BenchComp[CompCount];
+			for (var i = 0; i < CompCount; i++)
+				comps[i] = i < ActiveCount ? (BenchComp)new SeverityComp() : new EmptyComp();
+			return comps;
+		}
+
+		protected override Plan CreatePlan()
+		{
+			ulong mask = 0UL;
+			for (var i = 0; i < ActiveCount; i++)
+				mask |= 1UL << i;
+			return new Plan
+			{
+				TickMask = mask,
+				TickCount = ActiveCount,
+				IntervalMask = mask,
+				IntervalCount = ActiveCount,
+			};
+		}
+
+		protected override void ExtraSetup()
+		{
+			_free = BenchSetup.Create<FreePatchedHediff>(CreatePlan(), CreateComps());
+			_compact = BenchSetup.Create<CompactHediff>(CreatePlan(), CreateComps());
+		}
+
+		[Benchmark(Baseline = true)]
+		public float Vanilla_PostTick()
+		{
+			Vanilla.severity = 0f;
+			Vanilla.PostTick();
+			return Vanilla.severity;
+		}
+
+		[Benchmark]
+		public float HarmonyPrefix_PostTick()
+		{
+			Patched.severity = 0f;
+			Patched.PostTick();
+			return Patched.severity;
+		}
+
+		[Benchmark]
+		public float FreePatch_PostTick()
+		{
+			_free.severity = 0f;
+			_free.PostTick();
+			return _free.severity;
+		}
+
+		[Benchmark]
+		public float Compact_PostTick()
+		{
+			_compact.severity = 0f;
+			_compact.PostTick();
+			return _compact.severity;
 		}
 	}
 
