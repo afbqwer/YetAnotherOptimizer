@@ -39,12 +39,14 @@ namespace YaOpt.Patches
 			if (___stat != StatDefOf.MoveSpeed)
 				return true;
 
+			// Shape before options: a request without a pawn can never reach the accumulator, and this test
+			// is one type comparison against a two-load settings chain.
+			if (!(req.Thing is Pawn pawn))
+				return true;
+
 			// The options can be switched at runtime; the patch stays installed once it is in.
 			var settings = YaOptGlobal.Settings;
 			if (settings == null || !settings.OptMoveSpeedStatCache.Enabled)
-				return true;
-
-			if (!(req.Thing is Pawn pawn))
 				return true;
 
 			if (!MoveSpeedFastPath.TryCompute(pawn, applyPostProcess, out var value))
