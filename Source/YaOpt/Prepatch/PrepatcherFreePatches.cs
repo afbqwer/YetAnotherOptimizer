@@ -168,6 +168,7 @@ namespace YaOpt.Prepatch
 
 			var getGame = FindStaticMethod(current, "get_Game");
 			var setGame = FindStaticMethod(current, "set_Game", "Verse.Game");
+			var managerExposeData = FindInstanceMethod(tickManager, "ExposeData");
 			// Property accessors, not the property names: the metadata member is `get_X`, and `nameof` on a
 			// property answers `X`. Spelling them out keeps a wrong name a compile-time string, not a throw.
 			var getTickManager = FindStaticMethod(find, "get_TickManager");
@@ -240,10 +241,13 @@ namespace YaOpt.Prepatch
 				"ceq",
 				"ret");
 
-			// The setter is the only writer of the published manager, and vanilla clears the game through it
-			// when returning to the menu, which is what keeps a stale manager from answering for the menu.
+			// Two writers, both covered here. The setter publishes a game handed to Current.Game and clears the
+			// cache when vanilla sets it to null on the way back to the menu; the load path replaces the manager
+			// itself inside Game.ExposeData, so TickManager.ExposeData republishes the instance it just filled.
 			Replace(module, setGame, Import(module, typeof(TickCache),
 				nameof(TickCache.SetGame), typeof(Game)));
+			InsertCallBeforeReturns(managerExposeData, Import(module, typeof(TickCache),
+				nameof(TickCache.Publish), typeof(TickManager)));
 
 			Replace(module, hashMap, Import(module, typeof(PrepatcherMethods),
 				nameof(PrepatcherMethods.MapHashOffsetTicks), typeof(Map)));
