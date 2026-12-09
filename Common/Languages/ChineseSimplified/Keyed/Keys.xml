@@ -284,9 +284,6 @@
 	<YaOpt.Setting.Option.VerbTickSkip.Desc>对既不在连发、也没有维持特效的 Verb 不再调用 VerbTick —— 小人没在战斗时，武器和身体部位几乎都属于这种情况。而这两个字段正是 VerbTick 自己判断的内容，所以直接读它们等价。仍处于连发中的 Verb 照常调用，因此被「身体忙碌」打断的近战攻击会在后续 tick 正常继续。</YaOpt.Setting.Option.VerbTickSkip.Desc>
 	<YaOpt.Setting.Option.VerbTickSkipAllMelee>跳过纯近战 Verb 整轮 Tick</YaOpt.Setting.Option.VerbTickSkipAllMelee>
 	<YaOpt.Setting.Option.VerbTickSkipAllMelee.Desc>当 Verb 列表全由原版近战动作组成时，整轮 Tick 直接跳过。需要同时开启「跳过空闲 Verb Tick」；默认关闭。</YaOpt.Setting.Option.VerbTickSkipAllMelee.Desc>
-	<YaOpt.Setting.Option.FastTickReads>快速读取游戏刻</YaOpt.Setting.Option.FastTickReads>
-	<YaOpt.Setting.Option.FastTickReads.Desc>从缓存字段读取当前游戏刻，不再每次都穿过 Find.TickManager.TicksGame 的两层属性访问。覆盖 GenTicks.TicksGame，以及驱动大部分每刻调度的哈希间隔检查。原版每一处写入计数的地方都会同步该缓存，关闭选项时被改写的读取方法会退回原版路径。</YaOpt.Setting.Option.FastTickReads.Desc>
-	<YaOpt.Setting.Option.FastTickReads.Compatibility>需要重启。若加载期的改写无法安装，本选项会报告为未生效，游戏仍走原版路径。</YaOpt.Setting.Option.FastTickReads.Compatibility>
 	<YaOpt.Setting.Option.FastSpawned>快速 Spawned 判定</YaOpt.Setting.Option.FastSpawned>
 	<YaOpt.Setting.Option.FastSpawned.Desc>重写 Thing.Spawned，把冷日志分支移出热路径，让 getter 短到可被 JIT 内联；结果与日志不变。</YaOpt.Setting.Option.FastSpawned.Desc>
 	<YaOpt.Setting.Option.FastSpawned.Compatibility>加载期的改写本身不会撤销，关闭选项只会走逐字节等价的原版回退路径。前缀和后缀补丁仍照常运行。</YaOpt.Setting.Option.FastSpawned.Compatibility>

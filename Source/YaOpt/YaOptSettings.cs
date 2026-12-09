@@ -3206,31 +3206,6 @@ namespace YaOpt
 		};
 
 		/// <summary>
-		/// Mirrors the game tick into a static field and rewrites <c>GenTicks.TicksGame</c> and
-		/// <c>Thing.HashOffsetTicks</c> to read it directly.
-		/// </summary>
-		/// <remarks>
-		/// <c>Find.TickManager.TicksGame</c> is three field reads behind two property getters, and
-		/// <c>GenTicks.TicksGame</c> pays for it twice because it null-checks the manager before reading it.
-		/// Both members are reached thousands of times per tick through <c>IsHashIntervalTick</c>, so the
-		/// counter is mirrored and the readers load one static field instead. The mirror is refreshed at
-		/// every vanilla write of the counter; the patch refuses to install unless all of those write sites
-		/// are present.
-		/// </remarks>
-		/// <seealso cref="Helpers.TickCache"/>
-		/// <seealso cref="Prepatch.PrepatcherFreePatches.PatchTickReads"/>
-		public OptimizationOption OptFastTickReads { get; } = new OptimizationOption
-		{
-			Name = "YaOpt.Setting.Option.FastTickReads",
-			Desc = "YaOpt.Setting.Option.FastTickReads.Desc",
-			RequiresRestart = true,
-			NoteCompatibility = "YaOpt.Setting.Option.FastTickReads.Compatibility",
-			Category = OptimizationCategory.Tps,
-			SubCategory = "StatsAndCaches",
-			Default = true
-		};
-
-		/// <summary>
 		/// Keeps the hot body of <see cref="Thing.Spawned"/> small enough for the JIT to inline by moving
 		/// the invalid-map-index logging branch into a separate cold method.
 		/// </summary>
@@ -3557,6 +3532,8 @@ namespace YaOpt
 			nameof(OptParallelPostMapTick),
 
 			// Superseded by vanilla 1.7 or incompatible with the 1.7 engine.
+			// The JIT inlines the vanilla getter chain to one field read, so mirroring it only adds a call.
+			"OptFastTickReads",
 			nameof(OptThingGetComp),
 			nameof(OptMaterialGetColor),
 			nameof(OptAppendThingHolders),

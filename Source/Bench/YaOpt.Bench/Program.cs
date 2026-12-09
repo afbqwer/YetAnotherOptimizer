@@ -40,6 +40,13 @@ namespace YaOpt.Bench
 				return;
 			}
 
+			// Vanilla Thing.Spawned versus the load-time replacement and its inlined hot path.
+			if (args.Length > 0 && args[0] == "--spawned")
+			{
+				SpawnedBench.Run();
+				return;
+			}
+
 			// Cost of one OptimizationOption.Enabled read, which stat prefixes pay two or three times per call.
 			if (args.Length > 0 && args[0] == "--optgate")
 			{

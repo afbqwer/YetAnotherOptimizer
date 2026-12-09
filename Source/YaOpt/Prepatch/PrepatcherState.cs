@@ -144,13 +144,6 @@ namespace YaOpt.Prepatch
 		/// </summary>
 		internal static bool DefWorkerValidationPatched;
 
-		/// <summary>
-		/// Set when the tick mirror was installed and the two hot readers were rewritten at load time. The
-		/// rewritten bodies check <see cref="TickCache.Active"/> instead of this flag, because they run in
-		/// Assembly-CSharp and can only read public members of this assembly.
-		/// </summary>
-		internal static bool TickReadsPatched;
-
 		/// <summary>Set when <c>VerbTracker.VerbsTick</c> was replaced at load time.</summary>
 		internal static bool VerbTickSkipPatched;
 
@@ -174,12 +167,6 @@ namespace YaOpt.Prepatch
 		/// per-phase gates on <see cref="GeneTickSkip"/> are derived from this and the conflict check.
 		/// </summary>
 		internal static bool GeneTickActive;
-
-		/// <summary>
-		/// True when the tick mirror is trusted and the rewritten readers use it. Kept in sync with
-		/// <see cref="TickCache.Active"/>, which is what the Assembly-CSharp bodies actually read.
-		/// </summary>
-		internal static bool TickReadsActive;
 
 		/// <summary>True when <c>VerbTracker.VerbsTick</c> takes the audit-plus-scan path.</summary>
 		internal static bool VerbTickSkipActive;
@@ -290,8 +277,6 @@ namespace YaOpt.Prepatch
 
 		private static bool _warnedHediffCompTickInactive;
 
-		private static bool _warnedTickReadsInactive;
-
 		private static bool _warnedVerbTickSkipInactive;
 
 		private static bool _warnedAllMeleeVerbSkipInactive;
@@ -364,11 +349,6 @@ namespace YaOpt.Prepatch
 			DefWorkerValidationPatched = true;
 		}
 
-		internal static void MarkTickReadsPatched()
-		{
-			TickReadsPatched = true;
-		}
-
 		internal static void MarkVerbTickSkipPatched()
 		{
 			VerbTickSkipPatched = true;
@@ -429,8 +409,6 @@ namespace YaOpt.Prepatch
 				HediffCompTickActive = false;
 				RegionQueryFastActive = false;
 				RegionQueryFast.HintActive = false;
-				TickReadsActive = false;
-				TickCache.Active = false;
 				VerbTickSkipActive = false;
 				AllMeleeVerbSkipActive = false;
 				WorldPawnFastActive = false;
@@ -500,23 +478,6 @@ namespace YaOpt.Prepatch
 				_warnedWorldPawnFastInactive = true;
 				YaOptMod.Warning(
 					"The fast world-pawn checks are enabled but stayed inactive: their load-time IL prepend could not be installed.");
-			}
-
-			// The bodies consumed by this option live in Assembly-CSharp, so the gate they read has to be
-			// reachable from there: TickCache.Active is public for exactly that reason and is the real switch.
-			TickReadsActive = TickReadsPatched && settings.OptFastTickReads.Enabled;
-			TickCache.Active = TickReadsActive;
-			if (TickReadsActive)
-			{
-				// The gate can open long after the counter moved — on a load, or when the player enables the
-				// option mid-game — so the mirror is calibrated here before any rewritten reader trusts it.
-				var manager = Current.Game?.tickManager;
-				TickCache.Ticks = manager != null ? manager.TicksGame : 0;
-			}
-			if (settings.OptFastTickReads.Enabled && !TickReadsActive && !_warnedTickReadsInactive)
-			{
-				_warnedTickReadsInactive = true;
-				YaOptMod.Warning("Fast tick reads are enabled but stayed inactive: their load-time body replacement could not be installed.");
 			}
 
 			// The audit lives in the injected plan field, so both the accessor and the raw field paths behind

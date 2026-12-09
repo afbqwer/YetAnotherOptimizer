@@ -252,7 +252,7 @@ namespace YaOpt.Helpers
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		private static int Now()
 		{
-			return TickCache.Active ? TickCache.Ticks : GenTicks.TicksGame;
+			return GenTicks.TicksGame;
 		}
 
 		/// <summary>
