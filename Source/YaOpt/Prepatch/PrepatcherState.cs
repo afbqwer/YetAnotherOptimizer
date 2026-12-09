@@ -526,11 +526,12 @@ namespace YaOpt.Prepatch
 
 			MissingPartsActive = settings.OptMissingPartsIndex.Enabled &&
 				HasInjectedAccessorField(nameof(PrepatcherFields.MissingPartState), typeof(HediffSet)) &&
-				HasInjectedField(typeof(HediffSet), typeof(MissingPartsIndex.State));
+				HasInjectedField(typeof(HediffSet), typeof(MissingPartsIndex.State)) &&
+				HasInjectedAccessorField(nameof(PrepatcherFields.PartIndex), typeof(BodyPartRecord));
 			if (settings.OptMissingPartsIndex.Enabled && !MissingPartsActive && !_warnedMissingPartsInactive)
 			{
 				_warnedMissingPartsInactive = true;
-				YaOptMod.Warning("The missing-part index is enabled but stayed inactive: its per-hediff-set field was not injected.");
+				YaOptMod.Warning("The missing-part index is enabled but stayed inactive: its per-hediff-set field or the per-part index field was not injected.");
 			}
 
 			DriverConditionCadenceActive = settings.OptDriverConditionCadence.Enabled &&

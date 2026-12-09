@@ -62,6 +62,7 @@ namespace YaOpt.Helpers
 			CheckMissingPartsIndex();
 			CheckBleedRateTendedFirst();
 			CheckIsSolidFastPath();
+			CheckPartEfficiencyFastPath();
 			CheckMakeDriverFactory();
 			CheckWorkSpeedStatCache();
 			CheckRegionQueryFast();
@@ -519,20 +520,66 @@ namespace YaOpt.Helpers
 		private static void CheckMissingPartsIndex()
 		{
 			var reasons = new List<string>();
-			var getNotMissingParts = AccessTools.Method(typeof(HediffSet),
-				nameof(HediffSet.GetNotMissingParts));
-			var partIsMissing = AccessTools.Method(typeof(HediffSet), nameof(HediffSet.PartIsMissing));
-			if (getNotMissingParts == null)
-				reasons.Add("目标方法缺失：" + nameof(YaOptSettings.OptMissingPartsIndex));
+			const string Setting = nameof(YaOptSettings.OptMissingPartsIndex);
+
+			CheckSkipped(AccessTools.Method(typeof(HediffSet), nameof(HediffSet.GetNotMissingParts)));
+			CheckSkipped(AccessTools.Method(typeof(HediffSet), nameof(HediffSet.PartIsMissing)));
+			CheckSkipped(AccessTools.Method(typeof(HediffSet), nameof(HediffSet.HasDirectlyAddedPartFor)));
+			CheckSkipped(AccessTools.Method(typeof(HediffSet), nameof(HediffSet.GetDirectlyAddedPartFor)));
+			CheckSkipped(AccessTools.Method(typeof(HediffSet),
+				nameof(HediffSet.PartOrAnyAncestorHasDirectlyAddedParts)));
+			CheckSkipped(AccessTools.Method(typeof(HediffSet), nameof(HediffSet.GetPartHealth)));
+			CheckSkipped(AccessTools.PropertyGetter(typeof(Hediff_MissingPart), "ParentIsMissing"));
+			CheckSkipped(AccessTools.PropertyGetter(typeof(BodyPartRecord), nameof(BodyPartRecord.Index)));
+
+			var open = AccessTools.Method(typeof(HediffSet),
+				nameof(HediffSet.GetFirstHediffMatchingPart));
+			if (open != null && open.IsGenericMethodDefinition)
+			{
+				try
+				{
+					CheckSkipped(open.MakeGenericMethod(typeof(Hediff_MissingPart)));
+					CheckSkipped(open.MakeGenericMethod(typeof(Hediff_AddedPart)));
+				}
+				catch
+				{
+					reasons.Add("目标方法缺失：" + Setting);
+				}
+			}
 			else
-				PatchConflictGuard.CollectForeignSkippedByPrefix(getNotMissingParts, Priority.Low, reasons);
-			if (partIsMissing == null)
-				reasons.Add("目标方法缺失：" + nameof(YaOptSettings.OptMissingPartsIndex));
-			else
-				PatchConflictGuard.CollectForeignSkippedByPrefix(partIsMissing, Priority.Low, reasons);
+			{
+				reasons.Add("目标方法缺失：" + Setting);
+			}
 
 			if (reasons.Count > 0)
-				CompatibilityDefines.PatchConflict(nameof(YaOptSettings.OptMissingPartsIndex), reasons);
+				CompatibilityDefines.PatchConflict(Setting, reasons);
+
+			void CheckSkipped(MethodBase target)
+			{
+				if (target == null)
+					reasons.Add("目标方法缺失：" + Setting);
+				else
+					PatchConflictGuard.CollectForeignSkippedByPrefix(target, Priority.Low, reasons);
+			}
+		}
+
+		/// <summary>
+		/// The part-efficiency prefix returns false at <see cref="Priority.Low"/>, skipping the original
+		/// method and every foreign transpiler or later prefix on it. A mod that changes part efficiency
+		/// through its own state would be silently skipped.
+		/// </summary>
+		private static void CheckPartEfficiencyFastPath()
+		{
+			var reasons = new List<string>();
+			var target = AccessTools.Method(typeof(PawnCapacityUtility),
+				nameof(PawnCapacityUtility.CalculatePartEfficiency));
+			if (target == null)
+				reasons.Add("目标方法缺失：" + nameof(YaOptSettings.OptPartEfficiencyFastPath));
+			else
+				PatchConflictGuard.CollectForeignSkippedByPrefix(target, Priority.Low, reasons);
+
+			if (reasons.Count > 0)
+				CompatibilityDefines.PatchConflict(nameof(YaOptSettings.OptPartEfficiencyFastPath), reasons);
 		}
 
 		/// <summary>

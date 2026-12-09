@@ -1087,23 +1087,30 @@ namespace YaOpt
 		};
 
 		/// <summary>
-		/// Remembers how many body parts a pawn is missing, so the two hottest body-part queries stop
-		/// scanning the hediff list per part.
+		/// Builds a per-pawn index of missing, injured and added parts so the body-part queries stop
+		/// scanning the hediff list.
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// <c>GetNotMissingParts</c> walks all 64 body parts and <c>PartIsMissing</c> scans the whole
-		/// hediff list for each of them. With no missing part both answers are decided by a count that
-		/// only changes when the hediff list does, and that count is dropped from
-		/// <c>HediffSet.DirtyCache</c> exactly like the vanilla caches.
+		/// <c>GetNotMissingParts</c> walks all 64 body parts and <c>PartIsMissing</c> scans the whole hediff
+		/// list for each of them. The same scan backs the directly-added-part queries, <c>GetPartHealth</c>,
+		/// <c>Hediff_MissingPart.ParentIsMissing</c> and <c>BodyPartRecord.Index</c>. All of those become
+		/// one bitmap or array read.
 		/// </para>
 		/// <para>
-		/// The unfiltered result becomes <c>BodyDef.AllParts</c> itself instead of an iterator, so a mod
-		/// that mutated the sequence would now touch the shared list. Nothing in vanilla does.
+		/// Every entry is a structural fact that only changes when a hediff is added or removed, so the
+		/// index is rebuilt from <c>DirtyCache</c>. Readers never write; a stale entry, an unnumbered part
+		/// or a part from another body falls back to the vanilla scan.
+		/// </para>
+		/// <para>
+		/// The unfiltered result of <c>GetNotMissingParts</c> becomes <c>BodyDef.AllParts</c> itself instead
+		/// of an iterator, so a mod that mutated the sequence would now touch the shared list. Nothing in
+		/// vanilla does.
 		/// </para>
 		/// </remarks>
 		/// <seealso cref="Patches.Verse_HediffSet_GetNotMissingParts"/>
 		/// <seealso cref="Patches.Verse_HediffSet_PartIsMissing"/>
+		/// <seealso cref="Patches.Verse_HediffSet_GetPartHealth"/>
 		/// <seealso cref="Patches.Verse_HediffSet_DirtyCache"/>
 		/// <seealso cref="Helpers.MissingPartsIndex"/>
 		public OptimizationOption OptMissingPartsIndex { get; } = new OptimizationOption
@@ -1154,6 +1161,33 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.IsSolidFastPath.Desc",
 			Category = OptimizationCategory.Tps,
 			SubCategory = "Combat"
+		};
+
+		/// <summary>
+		/// Skips the per-hediff stage scan in <c>PawnCapacityUtility.CalculatePartEfficiency</c> when no
+		/// hediff on the part carries a stage efficiency effect.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// After the part index, the remaining n-sized work in that method is a scan that sums
+		/// <c>partEfficiencyOffset</c> and ORs <c>partIgnoreMissingHP</c> over every hediff on the part.
+		/// Both are stage-level facts, so the sum is maintained per part from <c>DirtyCache</c>.
+		/// </para>
+		/// <para>
+		/// The shortcut needs a null impactor list, no part with two added parts, and no part hediff that
+		/// overrides <c>CurStage</c> at runtime. A part whose aggregate is non-zero keeps the vanilla loop,
+		/// which is common on veterans with cataracts, deafness or asthma.
+		/// </para>
+		/// </remarks>
+		/// <seealso cref="Patches.Verse_PawnCapacityUtility_CalculatePartEfficiency"/>
+		/// <seealso cref="Helpers.MissingPartsIndex"/>
+		public OptimizationOption OptPartEfficiencyFastPath { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.PartEfficiencyFastPath",
+			Desc = "YaOpt.Setting.Option.PartEfficiencyFastPath.Desc",
+			Category = OptimizationCategory.Tps,
+			SubCategory = "Combat",
+			RequiresRestart = true
 		};
 
 		/// <summary>

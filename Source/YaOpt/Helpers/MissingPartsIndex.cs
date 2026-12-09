@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using RimWorld;
 using Verse;
@@ -6,64 +9,253 @@ using YaOpt.Prepatch;
 namespace YaOpt.Helpers
 {
 	/// <summary>
-	/// Keeps a per-<see cref="HediffSet"/> count of <see cref="Hediff_MissingPart"/> hediffs so the two
-	/// hottest body-part queries become one comparison instead of a scan.
+	/// Per-<see cref="HediffSet"/> structural index over body parts: which parts are missing, which are
+	/// injured, which carry a directly added part, and which stages affect a part's efficiency.
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// <c>GetNotMissingParts</c> walks all 64 body parts and calls <c>PartIsMissing</c> for every one of
-	/// them, and <c>PartIsMissing</c> scans the whole hediff list. One unfiltered call therefore costs
-	/// 64 × <c>hediffs.Count</c> iterations, and the melee verb list does two of those per verb per
-	/// attack.
+	/// Every entry here is a <b>structural fact</b> that changes only when a hediff is added or removed,
+	/// never when a severity drifts inside a stage. That is the same coverage <c>HediffSet.DirtyCache</c>
+	/// gives vanilla's own <c>cachedHasHead</c> and <c>cachedMissingPartsCommonAncestors</c>, so the
+	/// index is rebuilt from the <c>DirtyCache</c> postfix and nowhere else.
 	/// </para>
 	/// <para>
-	/// With no missing part the unfiltered answer is exactly <c>pawn.def.race.body.AllParts</c>, so the
-	/// count alone decides both methods.
+	/// <b>One writer.</b> <see cref="Rebuild"/> runs on the main thread, or on the loading thread before
+	/// any rendering exists. Readers such as the render worker that calls <c>GetNotMissingParts</c> and
+	/// <c>PartIsMissing</c> never write: a stamp mismatch means "run the vanilla path", never "rebuild
+	/// here". The stamp is the hediff count, so a zero stamp is the correct answer for an empty set and a
+	/// loaded set is rebuilt by <c>HediffSet.ExposeData</c>'s own <c>DirtyCache</c> call.
 	/// </para>
 	/// <para>
-	/// <b>One writer.</b> The count is rebuilt by <see cref="MissingPartsIndex.Rebuild"/> from the
-	/// <c>HediffSet.DirtyCache</c> postfix only, which runs on the main thread (or on the loading thread,
-	/// before any rendering exists). Readers never write: a mismatched stamp means "fall back to the
-	/// vanilla scan", never "rebuild here". Workers such as <c>PawnRenderNodeWorker.CanDrawNow</c> reach
-	/// <c>PartIsMissing</c> and <c>GetNotMissingParts</c> through <c>ParallelPreDraw</c>, and the previous
-	/// implementation rebuilt on that read path, which raced the main thread and walked a live list with
-	/// a stale upper bound.
+	/// <b>Part indices are 1-based and injected.</b> Zero means "not numbered" and every query that sees
+	/// it falls back. <c>BodyDef.AllParts</c> is a depth-first pre-order, so a zero default would silently
+	/// mean the core part; 1-based numbering removes that ambiguity. Numbering is assigned lazily on the
+	/// first rebuild that needs a body, which also catches bodies created by mods after def resolution.
 	/// </para>
 	/// <para>
-	/// <b>The stamp is the list length, not an epoch.</b> A zero stamp is the correct answer for a set
-	/// with no hediffs. A saved set is loaded through <c>ExposeData</c>, which calls <c>DirtyCache</c>
-	/// after the list is populated, so a loaded set is rebuilt before it is queried. A set that somehow
-	/// gains hediffs without <c>DirtyCache</c> mismatches and falls back, at worst paying the vanilla
-	/// scan it would have paid anyway.
+	/// <b>Publish is stamp-last.</b> <see cref="State.Stamp"/> is set to -1 while the arrays are being
+	/// rewritten and to the new hediff count at the very end, so a concurrent reader either falls back or
+	/// sees a finished generation. Arrays are bounds-checked on every read, so a reader can never index
+	/// past a body that shrank.
 	/// </para>
 	/// </remarks>
 	/// <seealso cref="YaOptSettings.OptMissingPartsIndex"/>
-	/// <seealso cref="Patches.Verse_HediffSet_GetNotMissingParts"/>
-	/// <seealso cref="Patches.Verse_HediffSet_PartIsMissing"/>
 	/// <seealso cref="Patches.Verse_HediffSet_DirtyCache"/>
 	public static class MissingPartsIndex
 	{
+		private const int InProgress = -1;
+
+		private static readonly Dictionary<Type, bool> CurStageOverrides = new Dictionary<Type, bool>();
+
 		/// <summary>
-		/// Per-hediff-set cache state, injected by the Prepatcher. <see cref="Stamp"/> is the hediff
-		/// count the cached <see cref="Count"/> was derived from.
+		/// Per-hediff-set index state, injected by the Prepatcher. Reference fields stay null until the
+		/// set actually needs them, so a healthy pawn carries only the scalars.
 		/// </summary>
 		public struct State
 		{
-			public int Count;
+			/// <summary>Hediff count this generation was built from, or -1 while rebuilding.</summary>
 			public int Stamp;
+
+			/// <summary>Number of entries in the body's <c>AllParts</c> list.</summary>
+			public int PartCount;
+
+			/// <summary>Number of <see cref="Hediff_MissingPart"/> instances, including unindexed ones.</summary>
+			public int MissingCount;
+
+			public ulong[] MissingBits;
+			public ulong[] InjuryBits;
+			public Hediff_AddedPart[] AddedParts;
+			public float[] PartEfficiencyOffset;
+			public bool[] PartIgnoreMissingHP;
+
+			/// <summary>Two added parts share one part; the per-part accumulation needs vanilla.</summary>
+			public bool DuplicateAddedPart;
+
+			/// <summary>A part hediff overrides <c>CurStage</c>/<c>CurStageIndex</c> at runtime.</summary>
+			public bool DynamicPartStage;
+
+			/// <summary>The index cannot represent this set; every reader must run vanilla.</summary>
+			public bool Unusable;
+		}
+
+		/// <summary>True when <paramref name="state"/> matches the current hediff list and validation passed.</summary>
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
+		public static bool IsUsable(HediffSet set, ref State state)
+		{
+			return !state.Unusable && state.Stamp == set.hediffs.Count;
 		}
 
 		/// <summary>
-		/// Rebuilds the cached count. This is the only writer, called from the <c>DirtyCache</c> postfix.
+		/// Resolves a body part to its zero-based index in this set's body. False means the caller must
+		/// fall back to vanilla: null part, another body, an unnumbered part, or a stale entry.
 		/// </summary>
-		/// <remarks>
-		/// <see cref="State.Count"/> is written before <see cref="State.Stamp"/> so a concurrent reader
-		/// can only observe a stale count together with the old stamp, which either mismatches the list
-		/// length or matches a length for which the count is still the value built from that length.
-		/// </remarks>
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
+		public static bool TryGetPartIndex(HediffSet set, ref State state, BodyPartRecord part,
+			out int index)
+		{
+			index = -1;
+			if (part == null)
+				return false;
+			var body = set.pawn?.def?.race?.body;
+			if (body == null || part.body != body)
+				return false;
+			var raw = part.PartIndex();
+			if ((uint)(raw - 1) >= (uint)state.PartCount)
+				return false;
+
+			// A stale number after a hot reloaded body or a mod-edited list must not address another
+			// part's bits; the same check runs for every hediff part during the rebuild.
+			if (body.GetPartAtIndex(raw - 1) != part)
+				return false;
+
+			index = raw - 1;
+			return true;
+		}
+
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
+		public static bool HasBit(ulong[] bits, int index)
+		{
+			return bits != null && (uint)index < (uint)(bits.Length << 6) &&
+				(bits[index >> 6] & (1UL << (index & 63))) != 0;
+		}
+
+		/// <summary>
+		/// Rebuilds the whole index from the current hediff list. This is the only writer, called from the
+		/// <c>DirtyCache</c> postfix.
+		/// </summary>
 		public static void Rebuild(HediffSet set)
 		{
 			var hediffs = set.hediffs;
+			ref var state = ref set.MissingPartState();
+
+			// Reader-visible fallback window: nothing below is valid until the final stamp write.
+			state.Stamp = InProgress;
+
+			var body = set.pawn?.def?.race?.body;
+			if (body == null || body.AllParts == null || body.AllParts.Count == 0)
+			{
+				state.MissingBits = null;
+				state.InjuryBits = null;
+				state.AddedParts = null;
+				state.PartEfficiencyOffset = null;
+				state.PartIgnoreMissingHP = null;
+				state.MissingCount = CountMissingParts(hediffs);
+				state.PartCount = 0;
+				state.DuplicateAddedPart = false;
+				state.DynamicPartStage = false;
+				state.Unusable = true;
+				state.Stamp = hediffs.Count;
+				return;
+			}
+
+			EnsurePartIndices(body);
+
+			var partCount = body.AllParts.Count;
+			var wordCount = (partCount + 63) >> 6;
+
+			var missingBits = ResetBits(state.MissingBits, wordCount);
+			var injuryBits = ResetBits(state.InjuryBits, wordCount);
+			var addedParts = ResetArray(state.AddedParts, partCount);
+			var offsets = ResetArray(state.PartEfficiencyOffset, partCount);
+			var ignoreMissingHp = ResetArray(state.PartIgnoreMissingHP, partCount);
+
+			var missingCount = 0;
+			var duplicateAddedPart = false;
+			var dynamicPartStage = false;
+			var unusable = false;
+
+			for (var i = 0; i < hediffs.Count; i++)
+			{
+				var hediff = hediffs[i];
+				var part = hediff.Part;
+				var raw = part?.PartIndex() ?? 0;
+				var inBody = (uint)(raw - 1) < (uint)partCount;
+
+				// A hediff that points at a body part other than the one stored at that index means the
+				// numbering and the list disagree (bad save, mod body, hot-reloaded def). Stop indexing
+				// this set rather than writing a wrong bit.
+				if (inBody && body.GetPartAtIndex(raw - 1) != part)
+				{
+					unusable = true;
+					break;
+				}
+
+				if (hediff is Hediff_MissingPart)
+				{
+					missingCount++;
+					if (!inBody)
+						continue;
+					if (missingBits == null)
+						missingBits = new ulong[wordCount];
+					missingBits[(raw - 1) >> 6] |= 1UL << ((raw - 1) & 63);
+				}
+				else
+				{
+					if (!inBody)
+						continue;
+
+					if (hediff is Hediff_Injury)
+					{
+						if (injuryBits == null)
+							injuryBits = new ulong[wordCount];
+						injuryBits[(raw - 1) >> 6] |= 1UL << ((raw - 1) & 63);
+					}
+					else if (hediff is Hediff_AddedPart addedPart)
+					{
+						if (addedParts == null)
+							addedParts = new Hediff_AddedPart[partCount];
+						var slot = raw - 1;
+						if (addedParts[slot] != null)
+							duplicateAddedPart = true;
+						else
+							addedParts[slot] = addedPart;
+					}
+				}
+
+				if (OverridesCurStage(hediff.GetType()))
+					dynamicPartStage = true;
+
+				var stage = hediff.CurStage;
+				if (stage != null && (stage.partEfficiencyOffset != 0f || stage.partIgnoreMissingHP))
+				{
+					if (offsets == null)
+						offsets = new float[partCount];
+					if (ignoreMissingHp == null)
+						ignoreMissingHp = new bool[partCount];
+					offsets[raw - 1] += stage.partEfficiencyOffset;
+					ignoreMissingHp[raw - 1] |= stage.partIgnoreMissingHP;
+				}
+			}
+
+			state.MissingBits = missingBits;
+			state.InjuryBits = injuryBits;
+			state.AddedParts = addedParts;
+			state.PartEfficiencyOffset = offsets;
+			state.PartIgnoreMissingHP = ignoreMissingHp;
+			state.MissingCount = missingCount;
+			state.DuplicateAddedPart = duplicateAddedPart;
+			state.DynamicPartStage = dynamicPartStage;
+			state.PartCount = partCount;
+			state.Unusable = unusable;
+			state.Stamp = hediffs.Count;
+		}
+
+		/// <summary>
+		/// Assigns 1-based indices to every part of a body once. <c>AllParts</c> is appending during
+		/// <c>BodyDef.ResolveReferences</c>, so this runs lazily at the first rebuild instead of at def
+		/// load, which also covers bodies created by mods after resolution.
+		/// </summary>
+		private static void EnsurePartIndices(BodyDef body)
+		{
+			var parts = body.AllParts;
+			if (parts[0].PartIndex() == 1)
+				return;
+			for (var i = 0; i < parts.Count; i++)
+				parts[i].PartIndex() = i + 1;
+		}
+
+		private static int CountMissingParts(List<Hediff> hediffs)
+		{
 			var count = 0;
 			for (var i = 0; i < hediffs.Count; i++)
 			{
@@ -71,27 +263,41 @@ namespace YaOpt.Helpers
 					count++;
 			}
 
-			ref var state = ref set.MissingPartState();
-			state.Count = count;
-			state.Stamp = hediffs.Count;
+			return count;
+		}
+
+		private static ulong[] ResetBits(ulong[] array, int wordCount)
+		{
+			if (array == null || array.Length != wordCount)
+				return null;
+			Array.Clear(array, 0, wordCount);
+			return array;
+		}
+
+		private static T[] ResetArray<T>(T[] array, int length)
+		{
+			if (array == null || array.Length != length)
+				return null;
+			Array.Clear(array, 0, length);
+			return array;
 		}
 
 		/// <summary>
-		/// Reads the cached count without writing anything. Returns false when the entry is stale, in
-		/// which case the caller must run the vanilla path.
+		/// True when the hediff's runtime type overrides <c>CurStage</c> or <c>CurStageIndex</c>. Such a
+		/// type can change the stage answer without a <c>DirtyCache</c>, so the stage aggregate must not
+		/// be used for it. Cached per type; the reflection runs once per type per session.
 		/// </summary>
-		[MethodImpl(MethodImplOptions.AggressiveInlining)]
-		public static bool TryGetMissingPartCount(HediffSet set, out int count)
+		private static bool OverridesCurStage(Type type)
 		{
-			ref var state = ref set.MissingPartState();
-			if (state.Stamp != set.hediffs.Count)
-			{
-				count = 0;
-				return false;
-			}
+			if (CurStageOverrides.TryGetValue(type, out var result))
+				return result;
 
-			count = state.Count;
-			return true;
+			const BindingFlags Flags = BindingFlags.Instance | BindingFlags.Public |
+				BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+			result = type.GetMethod("get_CurStage", Flags) != null ||
+				type.GetMethod("get_CurStageIndex", Flags) != null;
+			CurStageOverrides[type] = result;
+			return result;
 		}
 	}
 }

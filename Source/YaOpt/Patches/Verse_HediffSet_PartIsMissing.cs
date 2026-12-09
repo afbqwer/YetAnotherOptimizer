@@ -6,8 +6,7 @@ using YaOpt.Prepatch;
 namespace YaOpt.Patches
 {
 	/// <summary>
-	/// Answers <c>PartIsMissing</c> from the per-hediff-set missing-part count instead of scanning the
-	/// hediff list.
+	/// Answers <c>PartIsMissing</c> from the per-part missing bitmap instead of scanning the hediff list.
 	/// </summary>
 	/// <remarks>
 	/// <para>
@@ -16,10 +15,9 @@ namespace YaOpt.Patches
 	/// <c>GetNotMissingParts</c> for callers that pass a filter.
 	/// </para>
 	/// <para>
-	/// When no hediff is a <c>Hediff_MissingPart</c> the scan cannot return true for any argument,
-	/// including null, so answering false is exact. <see cref="MissingPartsIndex"/> rebuilds the count
-	/// from <c>DirtyCache</c> only; a stale entry makes this prefix fall back to the vanilla scan instead
-	/// of rebuilding on the read path, which would write from parallel draw jobs.
+	/// <see cref="MissingPartsIndex"/> rebuilds the bitmap from <c>DirtyCache</c> only; a stale entry,
+	/// an unnumbered part, or a part from another body makes this prefix fall back to the vanilla scan
+	/// instead of rebuilding on the read path.
 	/// </para>
 	/// </remarks>
 	/// <seealso cref="YaOptSettings.OptMissingPartsIndex"/>
@@ -34,12 +32,14 @@ namespace YaOpt.Patches
 		}
 
 		[HarmonyPriority(Priority.Low)]
-		static bool Prefix(HediffSet __instance, ref bool __result)
+		static bool Prefix(HediffSet __instance, BodyPartRecord part, ref bool __result)
 		{
-			if (!MissingPartsIndex.TryGetMissingPartCount(__instance, out var count) || count != 0)
+			ref var state = ref __instance.MissingPartState();
+			if (!MissingPartsIndex.IsUsable(__instance, ref state) ||
+				!MissingPartsIndex.TryGetPartIndex(__instance, ref state, part, out var index))
 				return true;
 
-			__result = false;
+			__result = MissingPartsIndex.HasBit(state.MissingBits, index);
 			return false;
 		}
 	}

@@ -55,8 +55,8 @@ namespace YaOpt.Patches
 				partParent != null)
 				return true;
 
-			if (!MissingPartsIndex.TryGetMissingPartCount(__instance, out var missingCount) ||
-				missingCount != 0)
+			ref var state = ref __instance.MissingPartState();
+			if (!MissingPartsIndex.IsUsable(__instance, ref state) || state.MissingCount != 0)
 				return true;
 
 			// Vanilla dereferences the same chain without a null check; falling back keeps its

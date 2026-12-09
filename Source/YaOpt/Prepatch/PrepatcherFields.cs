@@ -56,6 +56,13 @@ namespace YaOpt.Prepatch
 		public static extern ref MissingPartsIndex.State MissingPartState(this HediffSet target);
 
 		/// <summary>
+		/// One-based index of the part inside its body's <c>AllParts</c> list; zero means "not numbered".
+		/// Zero is the correct default, so no initializer is needed. See <see cref="MissingPartsIndex"/>.
+		/// </summary>
+		[PrepatcherField]
+		public static extern ref int PartIndex(this BodyPartRecord target);
+
+		/// <summary>
 		/// Per-driver bookkeeping for <see cref="ToilRecursionGuard"/>. All fields are counters for
 		/// the current tick, so a zero default is correct and no initializer is needed.
 		/// </summary>
