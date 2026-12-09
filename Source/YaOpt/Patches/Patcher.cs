@@ -107,10 +107,6 @@ namespace YaOpt.Patches
 
 			var noError = true;
 			var patchStart = StartupTiming.Now();
-
-			// Runs before Prepare() so the applied values a patch gates on are the same ones its
-			// Prepare() decides to install with.
-			YaOptGlobal.CaptureAppliedOptions();
 			try
 			{
 				YaOptMod.Debug("Preparing to run patcher");
@@ -129,6 +125,14 @@ namespace YaOpt.Patches
 				// depends on it is applied; Prepare() of those patches reads the result and their
 				// evaluation order is not something we control.
 				ListerThingsHelper.EvaluateFastRemoveAvailability();
+
+				// Sole writer of _applied, placed after every decision that runs before the install pass
+				// (bans, conflict defaults, the host checks above) so a patched body gates on the value its
+				// Prepare() is decided from. It cannot move later: Prepare() runs inside TryPatchAll and
+				// already reads the option. What this placement buys is that the window below holds no
+				// state change - every Ban and PatchConflict call in the mod sits above this line, and no
+				// Prepare() writes option state - so the two values stay equal for the whole pass.
+				YaOptGlobal.CaptureAppliedOptions();
 
 				// Apply Harmony patches from the current assembly.
 				YaOptMod.Debug("Patching...");

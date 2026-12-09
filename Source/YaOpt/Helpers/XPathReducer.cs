@@ -128,6 +128,10 @@ namespace YaOpt.Helpers
 			if (xpath.StartsWith("Defs/", StringComparison.Ordinal))
 				xpath = "/" + xpath;
 
+			// Non-null here, and this is the earliest place that relies on it: the XML pass is scheduled
+			// by LoadedModManager.LoadAllActiveMods after CreateModClasses(), i.e. after YaOptMod's
+			// constructor assigned the settings. The _applied values are filled by that same constructor,
+			// so they already answer for the patch set this XML will be combined under.
 			var settings = YaOptGlobal.Settings;
 			var fastSimple = settings.OptFastPatchOperation._applied;
 			var fastPredicates = settings.OptFastDefPredicateXPath._applied;

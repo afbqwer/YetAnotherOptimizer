@@ -465,6 +465,17 @@ namespace YaOpt.Helpers
 				CanParallelMaterialUpdate(node.Worker);
 		}
 
+		/// <summary>
+		/// Fills the per-node material blocks for the draw requests that were just rebuilt.
+		/// </summary>
+		/// <remarks>
+		/// Gated on <see cref="PrepatcherState.PreparedMaterialActive"/> rather than on
+		/// <c>OptParallelMaterialUpdate._applied</c>, which <see cref="StartPreDrawJob"/> uses. The two are
+		/// not interchangeable: the flag folds in the injected-field check that this method needs before it
+		/// can touch <c>PreparedMaterial()</c>, and both are refreshed in the same patch pass, so a pass
+		/// that leaves one true leaves the other true as well. Both only ever close the path, and the
+		/// caller and consumer sides read the same flag, so a stale-true here costs one early return.
+		/// </remarks>
 		public static void PrepareMaterialPropertyBlocks(List<PawnGraphicDrawRequest> requests, PawnDrawParms parms)
 		{
 			if (!PrepatcherState.PreparedMaterialActive)

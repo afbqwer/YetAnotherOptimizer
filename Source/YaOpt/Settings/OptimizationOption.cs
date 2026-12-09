@@ -23,9 +23,9 @@ namespace YaOpt.Settings
 		/// at the same moment this field is written, so the two can only change together.
 		/// </para>
 		/// <para>
-		/// Starts false so a caller that runs before the settings exist - another mod's static constructor
-		/// touching a patched method, for instance - falls back to vanilla instead of assuming the
-		/// optimization is in.
+		/// Starts false and stays false until <see cref="YaOptGlobal.CaptureAppliedOptions"/> runs, which is
+		/// the only writer. Every patched body is installed after the settings exist, so no reader ever
+		/// sees this field in that state.
 		/// </para>
 		/// </remarks>
 		internal bool _applied;

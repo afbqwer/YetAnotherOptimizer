@@ -155,28 +155,28 @@ namespace YaOpt.Helpers
 		}
 
 		/// <summary>
-		/// True when the fast path may run. The player's switch is read as the <c>_enabled</c> field, not
-		/// through <c>OptimizationOption.Enabled</c> and not through <c>_applied</c>: this gate only ever
-		/// turns the fast path off, and it is polled once per ideo per tick, where the property's ban-set
-		/// lookup and its four nested calls cost more than the branch it guards.
+		/// True when the fast path may run. The gate is the applied option value, read as a field, because
+		/// this is polled once per ideo per tick and <c>Enabled</c> folds in a ban-set lookup plus four
+		/// calls.
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// The other three conditions <c>Enabled</c> folds in are already settled by the time this runs.
-		/// A ban, a missing <c>RequiredMod</c> or multiplayer incompatibility makes <c>Prepare()</c>
-		/// return false, which means the patch carrying this call is not installed at all; a locked-off
-		/// option has its <c>_enabled</c> forced to false by <see cref="OptimizationOption.Validate"/>.
+		/// <c>_applied</c> is not just the cheap form of the switch: it is the only form that is correct
+		/// here. This method is reached from the Prepatcher replacement of <c>Ideo.IdeoTick</c>, so there
+		/// is no Harmony <c>Prepare()</c> deciding whether the call exists - the ban, <c>RequiredMod</c>
+		/// and multiplayer checks <c>Enabled</c> performs have no other place to be applied. Reading
+		/// <c>_enabled</c> instead would silently ignore all three.
 		/// </para>
 		/// <para>
-		/// A live read can only make the caller fall back to the vanilla loop, which is safe at any time,
-		/// whereas turning the option on still waits for the next patch pass: <c>IdeoTickUsable</c> and
-		/// <c>PreceptRitualSkipActive</c> are fixed after it.
+		/// It also costs nothing over <c>_enabled</c>: one field load either way. The cost of turning the
+		/// option off is that it stays on until the next patch pass, exactly like every other runtime gate
+		/// that reads this field.
 		/// </para>
 		/// </remarks>
 		public static bool CanRun()
 		{
 			return PrepatcherState.IdeoTickUsable && !PrepatcherState.IdeoTickConflict &&
-				YaOptGlobal.Settings.OptIdeoCheck._enabled;
+				YaOptGlobal.Settings.OptIdeoCheck._applied;
 		}
 
 		/// <summary>
@@ -220,14 +220,15 @@ namespace YaOpt.Helpers
 		/// <summary>
 		/// True when the ritual-only skip may run. Unlike <see cref="CanRun"/>, this does not depend on
 		/// the base-precept filter or on <c>Ideo.IdeoTick</c> being conflict-free: the skip is also
-		/// applied in the vanilla fallback loop. The switch is read as the <c>_enabled</c> field for the
-		/// same reason as there - it has to stay live so a toggle takes effect without a restart, and the
-		/// field gives that without the property's ban-set lookup.
+		/// applied in the vanilla fallback loop. The switch is read the same way and for the same reason -
+		/// as the <c>_applied</c> field, which is the cheap form and the only one that carries the ban,
+		/// <c>RequiredMod</c> and multiplayer checks this Prepatcher-replaced body has no <c>Prepare()</c>
+		/// to apply.
 		/// </summary>
 		internal static bool RitualSkipEnabled()
 		{
 			return PrepatcherState.PreceptRitualSkipActive &&
-				YaOptGlobal.Settings.OptIdeoCheck._enabled;
+				YaOptGlobal.Settings.OptIdeoCheck._applied;
 		}
 
 		/// <summary>

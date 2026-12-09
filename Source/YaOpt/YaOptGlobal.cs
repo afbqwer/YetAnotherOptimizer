@@ -60,10 +60,10 @@ namespace YaOpt
 		/// <remarks>
 		/// A field rather than a property over <see cref="YaOptMod.Instance"/>: this is read on every stat
 		/// query and every draw call, and the instance hop is the only thing the indirection contributes.
-		/// It is null until the mod constructor has run, which is the state the early XML pass already
-		/// handles.
+		/// Writable only from inside this assembly, so no other mod can replace or clear it, and no game
+		/// code can reach it before the constructor has run.
 		/// </remarks>
-		public static YaOptSettings Settings;
+		internal static YaOptSettings Settings;
 
 		/// <summary>
 		/// Gets the main Harmony instance for patching.
@@ -126,20 +126,18 @@ namespace YaOpt
 				{
 					_optionSnapshot[option] = option._enabled;
 				}
-
-				// The applied value is what the patch set was just built from; the two must move together.
-				option._applied = option.Enabled;
 			}
 			IsIdleThrottleEnabled = Settings.OptIdleThrottle.Enabled;
 		}
 
 		/// <summary>
-		/// Recomputes <see cref="OptimizationOption._applied"/> for every option.
+		/// Recomputes <see cref="OptimizationOption._applied"/> for every option. Sole writer of that field.
 		/// </summary>
 		/// <remarks>
-		/// Called at each patch pass and once during startup, before the first patch. A hot path reads
-		/// this field instead of <c>Enabled</c> because the options can be edited while the game runs
-		/// and only a reload plus a patch pass puts the new values into effect.
+		/// Called once at startup and at the end of every patch pass, immediately before the install pass
+		/// itself, so the value a patched body gates on is the one its <c>Prepare</c> was decided from.
+		/// A hot path reads this field instead of <c>Enabled</c> because the options can be edited while
+		/// the game runs and only a reload plus a patch pass puts the new values into effect.
 		/// </remarks>
 		internal static void CaptureAppliedOptions()
 		{
