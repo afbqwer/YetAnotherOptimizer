@@ -248,6 +248,9 @@
 	<YaOpt.Setting.Option.MinifiedTickRate>微缩物免查相机</YaOpt.Setting.Option.MinifiedTickRate>
 	<YaOpt.Setting.Option.MinifiedTickRate.Desc>微缩物直接报告允许的最慢更新率，不再查询是否在屏幕上。微缩物的 tick 体是空的，间隔体只检查内部物体是否还在，屏幕上加速没有任何收益，而相机查询每 tick 都要为仓库里的每一件微缩家具走一遍地图查找、MapHeld 与绘制矩形求交。</YaOpt.Setting.Option.MinifiedTickRate.Desc>
 	<YaOpt.Setting.Option.MinifiedTickRate.Compatibility>当其他 mod 修改了 Thing.UpdateRateTicks 时自动关闭，因为替代实现会顶掉该补丁。</YaOpt.Setting.Option.MinifiedTickRate.Compatibility>
+	<YaOpt.Setting.Option.FastTickInterval>间隔判定免除法</YaOpt.Setting.Option.FastTickInterval>
+	<YaOpt.Setting.Option.FastTickInterval.Desc>Normal ticker 每 tick 都要判断当前 tick 是否落在自己的间隔上，而间隔是运行期变量，所以每个物体每 tick 都要跑一次硬件除法。改为用倒数乘法求余，成本约为原来的三分之一。只接管 2–31 的间隔，且必须先通过“倒数复现硬件余数”的自检；其余情况一律保留原版除法。</YaOpt.Setting.Option.FastTickInterval.Desc>
+	<YaOpt.Setting.Option.FastTickInterval.Compatibility>当其他 mod 修改了 GenTicks.IsTickInterval 时自动关闭，因为此时答案会顶掉该补丁。</YaOpt.Setting.Option.FastTickInterval.Compatibility>
 	<YaOpt.Setting.Option.GenTypesLockFree>直接密封类型检查</YaOpt.Setting.Option.GenTypesLockFree>
 	<YaOpt.Setting.Option.GenTypesLockFree.Desc>直接读取 Type.IsSealed，移除原版的全局锁和缓存查询。ThingWithComps.GetComp 在组件类型未命中时使用该结果，若 T 为密封类型便跳过扫描。</YaOpt.Setting.Option.GenTypesLockFree.Desc>
 	<YaOpt.Setting.Option.InfoLogNoStack>信息日志不抓取堆栈</YaOpt.Setting.Option.InfoLogNoStack>

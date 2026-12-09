@@ -2783,6 +2783,33 @@ namespace YaOpt
 		};
 
 		/// <summary>
+		/// Answers the normal ticker's interval test without an integer divide.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// <c>(TicksGame + offset) % num == 0</c> is evaluated for every normal thing on every tick, and
+		/// <c>num</c> is a runtime value, so the JIT emits <c>idiv</c> - about 20-26 cycles. The remainder is
+		/// computed with Lemire's fastmod instead: a 64-bit reciprocal multiply plus one multiply-high, and
+		/// the divisibility test itself needs no subtraction.
+		/// </para>
+		/// <para>
+		/// Only periods of 2 to 31 are taken and only when the reciprocal reproduces the hardware remainder
+		/// over a deterministic sample for its period; everything else keeps the vanilla divide, so a zero or
+		/// negative period still fails the way vanilla fails. Declines when a mod patches the test itself.
+		/// </para>
+		/// </remarks>
+		/// <seealso cref="Patches.Verse_Thing_DoTick_TickInterval"/>
+		public OptimizationOption OptFastTickInterval { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.FastTickInterval",
+			Desc = "YaOpt.Setting.Option.FastTickInterval.Desc",
+			NoteCompatibility = "YaOpt.Setting.Option.FastTickInterval.Compatibility",
+			Category = OptimizationCategory.Tps,
+			SubCategory = "ThingsAndRooms",
+			Default = true
+		};
+
+		/// <summary>
 		/// Removes the global lock from <see cref="GenTypes.IsSealedWithCache"/>.
 		/// </summary>
 		/// <seealso cref="Patches.Verse_GenTypes_IsSealedWithCache"/>
