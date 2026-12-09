@@ -29,7 +29,7 @@ namespace YaOpt.Settings
 		/// sees it in that state.
 		/// </para>
 		/// </remarks>
-		internal bool Applied { get; set; }
+		internal bool Applied;
 
 		/// <summary>
 		/// Settings-row label and the height it was measured to, kept so that scrolling the page neither

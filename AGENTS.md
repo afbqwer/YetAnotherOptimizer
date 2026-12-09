@@ -61,6 +61,7 @@ Root
 ### 3.1 Naming and Style
 
 - Class/method/property names use `PascalCase`; private fields use `_camelCase`; parameters and locals use `camelCase`.
+- A field that is not private uses `PascalCase` too; the underscore marks private state, so `OptimizationOption._enabled` (stored) and `OptimizationOption.Applied` (published for readers in other files) differ on purpose.
 - Use Allman braces, tabs for indentation, LF line endings and UTF-8.
 - Ignore non-standard naming in `CompatibilityDef.cs`, where names mirror RimWorld XML deserialization.
 

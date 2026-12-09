@@ -131,7 +131,7 @@ namespace YaOpt
 		}
 
 		/// <summary>
-		/// Recomputes <see cref="OptimizationOption.Applied"/> for every option. Sole writer of that property.
+		/// Recomputes <see cref="OptimizationOption.Applied"/> for every option. Sole writer of that field.
 		/// </summary>
 		/// <remarks>
 		/// Called once at startup and at the end of every patch pass, immediately before the install pass

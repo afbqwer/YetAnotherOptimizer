@@ -221,7 +221,7 @@ namespace YaOpt.Helpers
 		/// True when the ritual-only skip may run. Unlike <see cref="CanRun"/>, this does not depend on
 		/// the base-precept filter or on <c>Ideo.IdeoTick</c> being conflict-free: the skip is also
 		/// applied in the vanilla fallback loop. The switch is read the same way and for the same reason -
-		/// as the <c>Applied</c> property, which is the cheap form and the only one that carries the ban,
+		/// as the <c>Applied</c> field, which is the cheap form and the only one that carries the ban,
 		/// <c>RequiredMod</c> and multiplayer checks this Prepatcher-replaced body has no <c>Prepare()</c>
 		/// to apply.
 		/// </summary>
