@@ -493,6 +493,10 @@
 	<YaOpt.Setting.Option.SleepHediffCache.Desc>快取睡眠 pawn 判斷是否醒來時用到的死眠與阻止睡眠 hediff 結果，hediff 集合變化時立即失效。</YaOpt.Setting.Option.SleepHediffCache.Desc>
 	<YaOpt.Setting.Option.MissingPartsIndex>缺肢計數索引</YaOpt.Setting.Option.MissingPartsIndex>
 	<YaOpt.Setting.Option.MissingPartsIndex.Desc>每次 hediff 變化只數一次缺肢數，不再為 64 個部位逐一掃描 hediff 清單。近戰動詞表與所有部位查詢都不再重複走訪部位。結果不變。</YaOpt.Setting.Option.MissingPartsIndex.Desc>
+	<YaOpt.Setting.Option.BleedRateTendedFirst>出血率先判包紮</YaOpt.Setting.Option.BleedRateTendedFirst>
+	<YaOpt.Setting.Option.BleedRateTendedFirst.Desc>先判斷傷口是否已包紮或已成永久傷，再走部位鏈掃描。已包紮的傷口本來就不出血，結果不變，但可以跳過整段掃描。</YaOpt.Setting.Option.BleedRateTendedFirst.Desc>
+	<YaOpt.Setting.Option.IsSolidFastPath>實體部位快路徑</YaOpt.Setting.Option.IsSolidFastPath>
+	<YaOpt.Setting.Option.IsSolidFastPath.Desc>hediff 清單裡沒有任何人工部件時，只掃一遍就回答部位是否為實體，不再為每個祖先部位重複掃描。裝了義肢的 pawn 仍走原版邏輯。</YaOpt.Setting.Option.IsSolidFastPath.Desc>
 	<YaOpt.Setting.Option.TerrorSourcePrefilter>恐懼源預篩</YaOpt.Setting.Option.TerrorSourcePrefilter>
 	<YaOpt.Setting.Option.TerrorSourcePrefilter.Desc>對定義上不可能為正的觀察對象跳過恐懼源屬性查詢；pawn 的結果快取 600 tick，是心智想法刷新間隔的四倍。包裝物品始終走原版。</YaOpt.Setting.Option.TerrorSourcePrefilter.Desc>
 	<YaOpt.Setting.Option.MakeDriverFactory>Job Driver 工廠</YaOpt.Setting.Option.MakeDriverFactory>

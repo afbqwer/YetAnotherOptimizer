@@ -493,6 +493,10 @@
 	<YaOpt.Setting.Option.SleepHediffCache.Desc>Caches the deathrest and sleep-blocking hediff lookups used when a sleeping pawn checks whether to wake up. Dropped whenever the hediff set changes.</YaOpt.Setting.Option.SleepHediffCache.Desc>
 	<YaOpt.Setting.Option.MissingPartsIndex>Missing-Part Index</YaOpt.Setting.Option.MissingPartsIndex>
 	<YaOpt.Setting.Option.MissingPartsIndex.Desc>Counts missing body parts once per hediff change instead of scanning the hediff list for each of the 64 body parts. The melee verb list and every body-part query stop re-walking the parts. Values are unchanged.</YaOpt.Setting.Option.MissingPartsIndex.Desc>
+	<YaOpt.Setting.Option.BleedRateTendedFirst>Bleed Rate Tended Check First</YaOpt.Setting.Option.BleedRateTendedFirst>
+	<YaOpt.Setting.Option.BleedRateTendedFirst.Desc>Checks whether an injury is already tended or permanent before scanning the body part chain for a solid part. A tended injury does not bleed either way, so the value is unchanged and the scan is skipped.</YaOpt.Setting.Option.BleedRateTendedFirst.Desc>
+	<YaOpt.Setting.Option.IsSolidFastPath>Solid Part Fast Path</YaOpt.Setting.Option.IsSolidFastPath>
+	<YaOpt.Setting.Option.IsSolidFastPath.Desc>Answers whether a body part is solid with one pass over the hediff list when it contains no added part, instead of rescanning the list once per ancestor. A pawn with any added part keeps the vanilla path.</YaOpt.Setting.Option.IsSolidFastPath.Desc>
 	<YaOpt.Setting.Option.TerrorSourcePrefilter>Terror Source Prefilter</YaOpt.Setting.Option.TerrorSourcePrefilter>
 	<YaOpt.Setting.Option.TerrorSourcePrefilter.Desc>Skips the terror-source stat lookup for observed things whose def can only answer zero, and reuses each pawn's answer for 600 ticks, four times the rate at which its mood thoughts are revisited. Minified things keep the vanilla path.</YaOpt.Setting.Option.TerrorSourcePrefilter.Desc>
 	<YaOpt.Setting.Option.MakeDriverFactory>Job Driver Factory</YaOpt.Setting.Option.MakeDriverFactory>

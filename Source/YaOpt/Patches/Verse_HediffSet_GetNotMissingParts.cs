@@ -19,7 +19,7 @@ namespace YaOpt.Patches
 	/// <para>
 	/// Only the default query takes the fast path: any height, depth, tag or parent filter still needs
 	/// the per-part predicate. <see cref="MissingPartsIndex"/> decides whether the list is safe to hand
-	/// out, and a filtered call still runs vanilla, which refreshes the same index on its way in.
+	/// out; a stale entry makes this prefix fall back to vanilla, which never writes on the read path.
 	/// </para>
 	/// <para>
 	/// Returns the body's own list rather than a copy. Nothing in vanilla mutates the result of this
@@ -55,7 +55,8 @@ namespace YaOpt.Patches
 				partParent != null)
 				return true;
 
-			if (MissingPartsIndex.HasMissingPart(__instance))
+			if (!MissingPartsIndex.TryGetMissingPartCount(__instance, out var missingCount) ||
+				missingCount != 0)
 				return true;
 
 			// Vanilla dereferences the same chain without a null check; falling back keeps its

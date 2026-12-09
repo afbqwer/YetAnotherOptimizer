@@ -1116,6 +1116,47 @@ namespace YaOpt
 		};
 
 		/// <summary>
+		/// Checks the tended and permanent flags before the solid-part scan in
+		/// <c>Hediff_Injury.BleedRate</c>.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// Vanilla evaluates <c>Part.def.IsSolid(...)</c> first, which walks the part's ancestor chain and
+		/// rescans the hediff list for each ancestor. Most injuries in a colony are tended, so the answer
+		/// is already zero before that scan is needed.
+		/// </para>
+		/// <para>
+		/// The value cannot change: every branch that a tended or permanent injury would otherwise reach
+		/// also returns zero. Dead and non-bleeding pawns keep the vanilla path.
+		/// </para>
+		/// </remarks>
+		/// <seealso cref="Patches.Verse_Hediff_Injury_BleedRate"/>
+		public OptimizationOption OptBleedRateTendedFirst { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.BleedRateTendedFirst",
+			Desc = "YaOpt.Setting.Option.BleedRateTendedFirst.Desc",
+			Category = OptimizationCategory.Tps,
+			SubCategory = "Combat"
+		};
+
+		/// <summary>
+		/// Answers <c>BodyPartDef.IsSolid</c> from the def when the hediff list contains no added part.
+		/// </summary>
+		/// <remarks>
+		/// Vanilla rescans the whole hediff list once per ancestor looking for a <c>Hediff_AddedPart</c>
+		/// and falls back to the def's <c>solid</c> field when the chain has none. One pass over the list
+		/// proves that case; a set with any added part still runs the vanilla body.
+		/// </remarks>
+		/// <seealso cref="Patches.Verse_BodyPartDef_IsSolid"/>
+		public OptimizationOption OptIsSolidFastPath { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.IsSolidFastPath",
+			Desc = "YaOpt.Setting.Option.IsSolidFastPath.Desc",
+			Category = OptimizationCategory.Tps,
+			SubCategory = "Combat"
+		};
+
+		/// <summary>
 		/// Skips the terror-source stat lookup for observed things that can only answer zero.
 		/// </summary>
 		/// <remarks>

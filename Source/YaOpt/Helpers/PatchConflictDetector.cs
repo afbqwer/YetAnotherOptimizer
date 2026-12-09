@@ -60,6 +60,8 @@ namespace YaOpt.Helpers
 			CheckSleepHediffCache();
 			CheckTerrorSourcePrefilter();
 			CheckMissingPartsIndex();
+			CheckBleedRateTendedFirst();
+			CheckIsSolidFastPath();
 			CheckMakeDriverFactory();
 			CheckWorkSpeedStatCache();
 			CheckRegionQueryFast();
@@ -453,6 +455,42 @@ namespace YaOpt.Helpers
 			Check(nameof(YaOptSettings.OptSleepHediffCache), includeAll: true,
 				AccessTools.Method(typeof(HediffSet), nameof(HediffSet.HasHediffBlocksSleeping)),
 				AccessTools.PropertyGetter(typeof(Pawn), nameof(Pawn.Deathresting)));
+		}
+
+		/// <summary>
+		/// The bleed-rate prefix returns false at <see cref="Priority.Low"/> for a tended or permanent
+		/// injury, which skips the original getter and every foreign transpiler or later prefix on it.
+		/// A mod that supplies a non-zero bleed rate for those injuries would be silently skipped.
+		/// </summary>
+		private static void CheckBleedRateTendedFirst()
+		{
+			var reasons = new List<string>();
+			var target = AccessTools.PropertyGetter(typeof(Hediff_Injury), nameof(Hediff_Injury.BleedRate));
+			if (target == null)
+				reasons.Add("目标方法缺失：" + nameof(YaOptSettings.OptBleedRateTendedFirst));
+			else
+				PatchConflictGuard.CollectForeignSkippedByPrefix(target, Priority.Low, reasons);
+
+			if (reasons.Count > 0)
+				CompatibilityDefines.PatchConflict(nameof(YaOptSettings.OptBleedRateTendedFirst), reasons);
+		}
+
+		/// <summary>
+		/// The solid-part prefix returns false at <see cref="Priority.Low"/> when the hediff list has no
+		/// added part, which skips the original body and every foreign transpiler or later prefix on it.
+		/// A mod that computes solidity from its own state would be silently skipped.
+		/// </summary>
+		private static void CheckIsSolidFastPath()
+		{
+			var reasons = new List<string>();
+			var target = AccessTools.Method(typeof(BodyPartDef), nameof(BodyPartDef.IsSolid));
+			if (target == null)
+				reasons.Add("目标方法缺失：" + nameof(YaOptSettings.OptIsSolidFastPath));
+			else
+				PatchConflictGuard.CollectForeignSkippedByPrefix(target, Priority.Low, reasons);
+
+			if (reasons.Count > 0)
+				CompatibilityDefines.PatchConflict(nameof(YaOptSettings.OptIsSolidFastPath), reasons);
 		}
 
 		/// <summary>

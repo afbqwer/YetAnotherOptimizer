@@ -51,12 +51,12 @@ namespace YaOpt.Patches
 			if (PrepatcherState.SleepWakeActive)
 				SleepWakeCache.Invalidate(__instance);
 
-			// A hediff swap that keeps the list length unchanged is invisible to the stamp, and a
-			// missing part can move between parts with the same count. Invalidate unconditionally
-			// instead, before the pawn guard below: a hediff set without a pawn still answers
-			// PartIsMissing.
+			// This is the only writer of the count. It runs on the main thread (or on the loading
+			// thread before any rendering exists), so the read path reached from parallel draw jobs
+			// never has to write. Rebuild before the pawn guard below: a hediff set without a pawn
+			// still answers PartIsMissing.
 			if (PrepatcherState.MissingPartsActive)
-				MissingPartsIndex.Invalidate(__instance);
+				MissingPartsIndex.Rebuild(__instance);
 
 			var pawn = __instance.pawn;
 			if (pawn == null)

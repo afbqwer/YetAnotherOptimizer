@@ -17,9 +17,9 @@ namespace YaOpt.Patches
 	/// </para>
 	/// <para>
 	/// When no hediff is a <c>Hediff_MissingPart</c> the scan cannot return true for any argument,
-	/// including null, so answering false is exact. <see cref="MissingPartsIndex"/> keeps the count and
-	/// is refreshed here as well: the same call can reach this method before anything else has touched
-	/// the set.
+	/// including null, so answering false is exact. <see cref="MissingPartsIndex"/> rebuilds the count
+	/// from <c>DirtyCache</c> only; a stale entry makes this prefix fall back to the vanilla scan instead
+	/// of rebuilding on the read path, which would write from parallel draw jobs.
 	/// </para>
 	/// </remarks>
 	/// <seealso cref="YaOptSettings.OptMissingPartsIndex"/>
@@ -36,7 +36,7 @@ namespace YaOpt.Patches
 		[HarmonyPriority(Priority.Low)]
 		static bool Prefix(HediffSet __instance, ref bool __result)
 		{
-			if (MissingPartsIndex.HasMissingPart(__instance))
+			if (!MissingPartsIndex.TryGetMissingPartCount(__instance, out var count) || count != 0)
 				return true;
 
 			__result = false;
