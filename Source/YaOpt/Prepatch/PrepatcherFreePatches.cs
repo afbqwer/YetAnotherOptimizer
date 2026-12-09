@@ -193,19 +193,27 @@ namespace YaOpt.Prepatch
 		}
 
 		/// <summary>
-		/// Replaces <c>WorldObjectsHolder.WorldObjectsHolderTick</c> with a body that reuses the previous
-		/// snapshot and skips world objects whose tick cannot do observable work.
+		/// Replaces both <c>WorldObject</c> tick walks with bodies that call only the comps that override
+		/// the phase being run. A load-time body replacement is used instead of a Harmony prefix because
+		/// the wrapper alone would cost more per call than the skipped empty comps save.
 		/// </summary>
 		[FreePatch]
-		private static void PatchWorldObjectsHolderTick(ModuleDefinition module)
+		private static void PatchWorldObjectCompTick(ModuleDefinition module)
 		{
-			var type = module.GetType("RimWorld.Planet", "WorldObjectsHolder") ??
-					   throw new MissingTypeException("RimWorld.Planet.WorldObjectsHolder");
-			Replace(module, FindInstanceMethod(type, "WorldObjectsHolderTick"),
-				Import(module, typeof(PrepatcherMethods),
-					nameof(PrepatcherMethods.WorldObjectsHolderTick), typeof(WorldObjectsHolder)));
+			var type = module.GetType("RimWorld.Planet", "WorldObject") ??
+					   throw new MissingTypeException("RimWorld.Planet.WorldObject");
 
-			PrepatcherState.MarkWorldObjectsHolderTickPatched();
+			// Resolve both targets before touching either body, so a missing overload cannot leave the
+			// pair half installed.
+			var tick = FindInstanceMethod(type, "Tick");
+			var interval = FindInstanceMethod(type, "TickInterval", "System.Int32");
+
+			Replace(module, tick, Import(module, typeof(PrepatcherMethods),
+				nameof(PrepatcherMethods.WorldObjectTick), typeof(WorldObject)));
+			Replace(module, interval, Import(module, typeof(PrepatcherMethods),
+				nameof(PrepatcherMethods.WorldObjectTickInterval), typeof(WorldObject), typeof(int)));
+
+			PrepatcherState.MarkWorldObjectCompTickPatched();
 		}
 
 		/// <summary>

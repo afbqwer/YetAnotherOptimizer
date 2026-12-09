@@ -26,6 +26,13 @@ namespace YaOpt.Bench
 				return;
 			}
 
+			// World-object comp walk shapes, used to pick a compact array over a 64-bit mask.
+			if (args.Length > 0 && args[0] == "--worldcomp")
+			{
+				WorldObjectCompTickBench.Run();
+				return;
+			}
+
 			// Allocation cost and working-set sensitivity of per-instance plans.
 			if (args.Length > 0 && args[0] == "--locality")
 			{

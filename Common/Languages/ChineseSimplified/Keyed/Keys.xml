@@ -201,8 +201,8 @@
 	<YaOpt.Setting.Option.IdeoCheck.Desc>游戏在检查文化是否允许做某事时，会遍历其下所有的戒律。此优化会在戒律每次更新时，为它创建缓存，记录那些涉及到禁令的戒律，然后在检查文化是否允许做某事时，只遍历那些有禁令的戒律。同时跳过未重写 Tick 的戒律每帧的空基类调用。</YaOpt.Setting.Option.IdeoCheck.Desc>
 	<YaOpt.Setting.Option.SkipIdleIdeoTick>无本地持有者的文化Tick跳过</YaOpt.Setting.Option.SkipIdleIdeoTick>
 	<YaOpt.Setting.Option.SkipIdleIdeoTick.Desc>地图上没有小人持有某个文化时，跳过它的每 tick 戒律更新。玩家主文化始终更新；持有者进入地图后最多 250 tick 恢复，期间到期的更新会被推迟。</YaOpt.Setting.Option.SkipIdleIdeoTick.Desc>
-	<YaOpt.Setting.Option.EmptyWorldObjectTick>空世界物体Tick跳过</YaOpt.Setting.Option.EmptyWorldObjectTick>
-	<YaOpt.Setting.Option.EmptyWorldObjectTick.Desc>世界物体 Tick 时复用未变化列表的快照，并跳过既不重写任何 Tick 阶段、也不持有物品的世界物体。</YaOpt.Setting.Option.EmptyWorldObjectTick.Desc>
+	<YaOpt.Setting.Option.EmptyWorldObjectTick>世界物体空CompTick跳过</YaOpt.Setting.Option.EmptyWorldObjectTick>
+	<YaOpt.Setting.Option.EmptyWorldObjectTick.Desc>世界物体的 Tick 与 TickInterval 只调用真正重写了该阶段的 comp，其余 comp 直接跳过。阵营定居点通常带 5 个 comp 且没有一个重写 CompTick，原版每 tick 会为它们空转 5 次虚调用。</YaOpt.Setting.Option.EmptyWorldObjectTick.Desc>
 	<YaOpt.Setting.Option.BedThrottle>床铺检查优化</YaOpt.Setting.Option.BedThrottle>
 	<YaOpt.Setting.Option.BedThrottle.Desc>优化卧床角色的床铺可用性检测，原版卧床角色每帧都会检测当前床铺是否可用，虽然很有必要，但却包含了一些运算量较大的计算，比如判断因病卧床的角色是否痊愈等。节流后每15帧（0.25秒）才会进行一次完整检测，其他14帧只会进行简单的快速检测，如判断床铺是否被毁。</YaOpt.Setting.Option.BedThrottle.Desc>
 	<YaOpt.Setting.Option.BedThrottle.Compatibility>与[WG] WOWGAG's Performance Patch的「床位可用性判定间隔」（Tick页签）重复，只生效一个。本项每15帧做一次完整检测、其余帧只做快速检测，比长时间不检测更安全。床铺意外不可用极罕见。</YaOpt.Setting.Option.BedThrottle.Compatibility>

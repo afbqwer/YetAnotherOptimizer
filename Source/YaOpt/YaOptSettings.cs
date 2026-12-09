@@ -2496,18 +2496,18 @@ namespace YaOpt
 		};
 
 		/// <summary>
-		/// Skips world objects whose tick cannot do observable work, and reuses the previous tick's list
-		/// snapshot while the world-object list is unchanged.
+		/// Calls only the world-object comps that override the tick phase being run, instead of walking
+		/// every comp to reach an empty base body.
 		/// </summary>
 		/// <remarks>
-		/// <c>WorldObjectsHolderTick</c> copies the whole list every tick and calls <c>DoTick</c> on every
-		/// object. <c>DoTick</c> is a profiler scope plus a virtual comp walk, an interval counter and a
-		/// holder walk; for an object whose type and comps override neither phase and which holds no things,
-		/// none of that has an observable effect. The snapshot is rebuilt only when the list version changes,
-		/// which keeps the vanilla iteration set, including changes made during a tick.
+		/// <c>WorldObject.Tick</c> and <c>WorldObject.TickInterval</c> are a walk over every comp, and most
+		/// comp classes inherit the empty base bodies: a settlement carries five comps and none of them
+		/// overrides <c>CompTick</c>, so five dispatches per game tick reach no code. The set of comps that
+		/// must be called is fixed for a comp because a type cannot change, and the comp list is proved
+		/// unchanged by <c>(list reference, List._version)</c>, so the answer is cached per object.
 		/// </remarks>
-		/// <seealso cref="Prepatch.PrepatcherMethods.WorldObjectsHolderTick"/>
-		/// <seealso cref="Helpers.WorldObjectTickCache"/>
+		/// <seealso cref="Prepatch.PrepatcherMethods.WorldObjectTick"/>
+		/// <seealso cref="Helpers.WorldObjectCompTickCache"/>
 		public OptimizationOption OptSkipEmptyWorldObjectTick { get; } = new OptimizationOption
 		{
 			Name = "YaOpt.Setting.Option.EmptyWorldObjectTick",

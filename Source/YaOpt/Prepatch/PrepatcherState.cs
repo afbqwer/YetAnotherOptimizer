@@ -46,8 +46,8 @@ namespace YaOpt.Prepatch
 		/// </summary>
 		internal static bool IdeoLocalHolderActive;
 
-		/// <summary>Set when <c>WorldObjectsHolderTick</c> was replaced at load time.</summary>
-		internal static bool WorldObjectsHolderTickPatched;
+		/// <summary>Set when the two <c>WorldObject</c> tick walks were replaced at load time.</summary>
+		internal static bool WorldObjectCompTickPatched;
 
 		/// <summary>
 		/// True when the precept tick stamp is injected and the publicized precept list works. The tick
@@ -99,10 +99,10 @@ namespace YaOpt.Prepatch
 		internal static bool BasePreceptTickPatched;
 
 		/// <summary>
-		/// True when the world-object replacement may take its fast path. Mirrors
-		/// <see cref="WorldObjectTickGate.Active"/> for warnings; the replacement reads the gate directly.
+		/// True when the world-object comp skip may run. Mirrors
+		/// <see cref="WorldObjectCompTickGate.Active"/> for warnings; the replacement reads the gate directly.
 		/// </summary>
-		internal static bool WorldObjectTickActive;
+		internal static bool WorldObjectCompTickActive;
 
 		/// <summary>
 		/// Set when <c>RegionAndRoomQuery.RegionAt</c> and <c>RegionGrid.GetValidRegionAt</c> were
@@ -399,9 +399,9 @@ namespace YaOpt.Prepatch
 			IdeoManagerTickPatched = true;
 		}
 
-		internal static void MarkWorldObjectsHolderTickPatched()
+		internal static void MarkWorldObjectCompTickPatched()
 		{
-			WorldObjectsHolderTickPatched = true;
+			WorldObjectCompTickPatched = true;
 		}
 
 		internal static void Refresh()
@@ -445,7 +445,7 @@ namespace YaOpt.Prepatch
 				BaseTriggerTickPatched = false;
 				DateTriggerTickPatched = false;
 				BasePreceptTickPatched = false;
-				WorldObjectTickActive = false;
+				WorldObjectCompTickActive = false;
 				return;
 			}
 
@@ -774,14 +774,14 @@ namespace YaOpt.Prepatch
 					localHolderReason);
 			}
 
-			// The world-object replacement is permanent, so this only decides whether it takes the fast
-			// path. A detected conflict has already hard-banned the option, which closes this gate too.
-			WorldObjectTickActive = ComputeWorldObjectTickActive(settings);
-			if (settings.OptSkipEmptyWorldObjectTick.Enabled && !WorldObjectTickActive &&
+			// The world-object bodies are replaced permanently, so this only decides whether they take the
+			// filtered walk. A detected conflict has already hard-banned the option, which closes this gate.
+			WorldObjectCompTickActive = ComputeWorldObjectCompTickActive(settings);
+			if (settings.OptSkipEmptyWorldObjectTick.Enabled && !WorldObjectCompTickActive &&
 				!_warnedWorldObjectTickInactive)
 			{
 				_warnedWorldObjectTickInactive = true;
-				YaOptMod.Warning("Empty world-object tick skipping is enabled but its load-time replacement, injected stamps, List version access or base comp loops are unavailable; the optimization stays inactive.");
+				YaOptMod.Warning("Empty world-object comp tick skipping is enabled but its load-time replacements, per-object stamp field, List version access or empty base comp bodies are unavailable; the optimization stays inactive.");
 			}
 		}
 
@@ -857,16 +857,14 @@ namespace YaOpt.Prepatch
 				GeneTickSkip.Resolve();
 		}
 
-		/// <summary>One-time answer for the empty world-object tick gate.</summary>
-		internal static bool ComputeWorldObjectTickActive(YaOptSettings settings)
+		/// <summary>One-time answer for the empty world-object comp tick gate.</summary>
+		internal static bool ComputeWorldObjectCompTickActive(YaOptSettings settings)
 		{
-			return WorldObjectsHolderTickPatched &&
+			return WorldObjectCompTickPatched &&
 				(settings == null || settings.OptSkipEmptyWorldObjectTick.Enabled) &&
-				HasInjectedAccessorField(nameof(PrepatcherFields.WorldObjectsSnapshot),
-					typeof(WorldObjectsHolder)) &&
-				HasInjectedAccessorField(nameof(PrepatcherFields.WorldObjectTick),
+				HasInjectedAccessorField(nameof(PrepatcherFields.WorldObjectCompTick),
 					typeof(WorldObject)) &&
-				WorldObjectTickCache.Resolve();
+				WorldObjectCompTickCache.Resolve();
 		}
 
 		/// <summary>

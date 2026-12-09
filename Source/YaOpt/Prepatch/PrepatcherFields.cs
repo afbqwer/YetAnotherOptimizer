@@ -140,19 +140,12 @@ namespace YaOpt.Prepatch
 		public static extern ref PreceptTickCache.RitualPlan PreceptRitualPlan(this Precept_Ritual target);
 
 		/// <summary>
-		/// Per-holder world-object snapshot. A zero stamp means "no snapshot yet", which is always rebuilt
-		/// before the first walk. See <see cref="YaOpt.Helpers.WorldObjectTickCache"/>.
+		/// Per-world-object comp tick plan. A zero stamp means "no plan yet", which is always rebuilt
+		/// before the walk. See <see cref="YaOpt.Helpers.WorldObjectCompTickCache"/>.
 		/// </summary>
 		[PrepatcherField]
-		public static extern ref WorldObjectTickCache.HolderStamp WorldObjectsSnapshot(
-			this WorldObjectsHolder target);
-
-		/// <summary>
-		/// Per-world-object tick answer. A zero stamp means "not classified yet", which is always rebuilt
-		/// before use. See <see cref="YaOpt.Helpers.WorldObjectTickCache"/>.
-		/// </summary>
-		[PrepatcherField]
-		public static extern ref WorldObjectTickCache.ObjectStamp WorldObjectTick(this WorldObject target);
+		public static extern ref WorldObjectCompTickCache.Stamp WorldObjectCompTick(
+			this WorldObject target);
 
 		/// <summary>
 		/// Maintained freshness hint for a map's region grid. Zero means "not known to be clean",

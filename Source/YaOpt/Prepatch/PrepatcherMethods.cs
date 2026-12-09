@@ -412,12 +412,28 @@ namespace YaOpt.Prepatch
 		}
 
 		/// <summary>
-		/// Replacement body for <c>WorldObjectsHolder.WorldObjectsHolderTick</c>. The cache reuses the
-		/// previous tick's snapshot while the list is unchanged and skips objects with no tick work.
+		/// Replacement body for <c>WorldObject.Tick</c>. The cache walks only the comps that override
+		/// <c>CompTick</c>; every other state keeps the vanilla walk.
 		/// </summary>
-		public static void WorldObjectsHolderTick(WorldObjectsHolder holder)
+		public static void WorldObjectTick(WorldObject worldObject)
 		{
-			WorldObjectTickCache.TickHolder(holder);
+			if (WorldObjectCompTickCache.Tick(worldObject))
+				return;
+
+			var comps = worldObject.comps;
+			for (var i = 0; i < comps.Count; i++)
+				comps[i].CompTick();
+		}
+
+		/// <summary>Replacement body for <c>WorldObject.TickInterval</c>.</summary>
+		public static void WorldObjectTickInterval(WorldObject worldObject, int delta)
+		{
+			if (WorldObjectCompTickCache.TickInterval(worldObject, delta))
+				return;
+
+			var comps = worldObject.comps;
+			for (var i = 0; i < comps.Count; i++)
+				comps[i].CompTickInterval(delta);
 		}
 
 		/// <summary>

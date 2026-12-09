@@ -90,7 +90,7 @@ namespace YaOpt.Helpers
 			ThingCompTickGate.Lock();
 			HediffCompTickGate.Lock();
 			GeneTickGate.Lock();
-			WorldObjectTickGate.Lock();
+			WorldObjectCompTickGate.Lock();
 		}
 
 		/// <summary>
