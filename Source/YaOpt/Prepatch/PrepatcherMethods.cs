@@ -25,6 +25,15 @@ namespace YaOpt.Prepatch
 
 		/// <summary>Vanilla key for the invalid map index warning in <c>Thing.Spawned</c>.</summary>
 		private const int LogKeyInvalidMapIndex = 64664487;
+
+		/// <summary>
+		/// Number of <see cref="WorkGiverDef"/>s turned into no-ops this session. Reported in the
+		/// per-def line so a log with several of them can be read as one incident instead of many.
+		/// </summary>
+		private static int _disabledWorkGiverCount;
+
+		/// <summary>Number of <see cref="IncidentDef"/>s turned into no-ops this session.</summary>
+		private static int _disabledIncidentWorkerCount;
 		public static List<Building> AllBuildingsColonistOfDef(ListerBuildings lister, ThingDef def)
 		{
 			if (PrepatcherState.ListerBuildingsActive)
@@ -612,15 +621,39 @@ namespace YaOpt.Prepatch
 			return worker;
 		}
 
+		/// <summary>
+		/// Replaces a broken worker with a no-op and reports it as a permanent, player-visible change
+		/// rather than as a swallowed exception.
+		/// </summary>
+		/// <remarks>
+		/// The losing symptom of this fallback is silence: the def keeps loading, no pawn is ever given
+		/// the work, and nothing else in the log mentions it. Players then file the report against
+		/// whichever mod they suspect, so the line has to name the def, the owning content pack, the
+		/// exception and the consequence in one entry, and it has to sit in the red section where
+		/// support requests actually get read.
+		/// </remarks>
 		private static WorkGiver DisableWorkGiver(WorkGiverDef def, Exception exception)
 		{
 			var fallback = new WorkGiver_AlwaysSkip { def = def };
 			def.giverClass = typeof(WorkGiver_AlwaysSkip);
 			def.workerInt = fallback;
+
+			_disabledWorkGiverCount++;
+			var defName = def.defName ?? "null";
+			var modName = def.modContentPack?.Name ?? "null";
+			var reason = exception == null
+				? "the def declares no giverClass"
+				: $"creating {def.giverClass?.FullName ?? "null"} threw {exception.GetType().Name}: {exception.Message}";
 			Log.ErrorOnce(
-				$"WorkGiverDef '{(def.defName ?? "null")}' from mod "
-				+ $"'{(def.modContentPack?.Name ?? "null")}' {(exception == null ? "has no giverClass" : "could not instantiate its worker")}. "
-				+ $"YaOpt disabled it to stop the error spam.{(exception == null ? string.Empty : " " + exception)}",
+				$"[YaOpt] Work type permanently disabled — WorkGiverDef '{defName}' from mod '{modName}': {reason}."
+				+ Environment.NewLine
+				+ "No pawn will ever be given this work again this session: YaOpt swapped in a no-op worker so that the same "
+				+ "exception is not thrown again on every job search. If a feature of '" + modName + "' silently never happens "
+				+ "(nothing is hauled, refuelled, restocked, built, treated or cleaned by that work type), this line is the "
+				+ "reason — report it to that mod's author. Vanilla behaviour would be to throw on every job search instead."
+				+ Environment.NewLine
+				+ $"WorkGiverDefs disabled so far this session: {_disabledWorkGiverCount}."
+				+ (exception == null ? string.Empty : Environment.NewLine + exception),
 				LogKeyWorkGiver + def.index);
 			return fallback;
 		}
@@ -630,10 +663,22 @@ namespace YaOpt.Prepatch
 			var fallback = new IncidentWorker_AlwaysSkip { def = def };
 			def.workerClass = typeof(IncidentWorker_AlwaysSkip);
 			def.workerInt = fallback;
+
+			_disabledIncidentWorkerCount++;
+			var defName = def.defName ?? "null";
+			var modName = def.modContentPack?.Name ?? "null";
+			var reason = exception == null
+				? "the def declares no workerClass"
+				: $"creating {def.workerClass?.FullName ?? "null"} threw {exception.GetType().Name}: {exception.Message}";
 			Log.ErrorOnce(
-				$"IncidentDef '{(def.defName ?? "null")}' from mod "
-				+ $"'{(def.modContentPack?.Name ?? "null")}' {(exception == null ? "has no workerClass" : "could not instantiate its worker")}. "
-				+ $"YaOpt disabled it to stop the error spam.{(exception == null ? string.Empty : " " + exception)}",
+				$"[YaOpt] Incident permanently disabled — IncidentDef '{defName}' from mod '{modName}': {reason}."
+				+ Environment.NewLine
+				+ "This event can never fire again this session: YaOpt swapped in a no-op worker so that the same exception is "
+				+ "not thrown again on every incident check. If an event from '" + modName + "' silently never happens, this line "
+				+ "is the reason — report it to that mod's author. Vanilla behaviour would be to throw on every incident check instead."
+				+ Environment.NewLine
+				+ $"IncidentDefs disabled so far this session: {_disabledIncidentWorkerCount}."
+				+ (exception == null ? string.Empty : Environment.NewLine + exception),
 				LogKeyIncident + def.index);
 			return fallback;
 		}
