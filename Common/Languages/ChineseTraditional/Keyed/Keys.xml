@@ -246,11 +246,11 @@
 	<YaOpt.Setting.Option.EmptyContainedTick.Desc>容器走訪時不再對「無事可做」的物品呼叫 DoTick：該物品是 Never ticker、本身不是容器、且未銷毀。殖民者的背包、搬運、裝備與衣著每 tick 都要走訪，其中絕大多數是普通物品，原版只是跑一遍檢查後返回。已銷毀的物品仍會被移除，容器仍會 tick 自己的內容。</YaOpt.Setting.Option.EmptyContainedTick.Desc>
 	<YaOpt.Setting.Option.EmptyContainedTick.Compatibility>當其他 mod 修改了 Thing.DoTick 時自動關閉，因為跳過會讓該補丁對容器內物品失效。</YaOpt.Setting.Option.EmptyContainedTick.Compatibility>
 	<YaOpt.Setting.Option.MinifiedTickRate>微縮物免查相機</YaOpt.Setting.Option.MinifiedTickRate>
-	<YaOpt.Setting.Option.MinifiedTickRate.Desc>微縮物直接回報允許的最慢更新率，不再查詢是否在螢幕上。微縮物的 tick 體是空的，間隔體只檢查內部物體是否還在，螢幕上加速沒有任何收益，而相機查詢每 tick 都要為倉庫裡的每一件微縮家具走一遍地圖查找、MapHeld 與繪製矩形求交。</YaOpt.Setting.Option.MinifiedTickRate.Desc>
+	<YaOpt.Setting.Option.MinifiedTickRate.Desc>微縮物直接回報原版允許的最慢更新率，不再查詢是否在螢幕上。更新率只決定 TickInterval 多久跑一次，Tick 本身每 tick 照跑；而該 def 上的兩個 comp（Forbiddable、Styleable）都不重寫 CompTick 或 CompTickInterval，所以省下的只是一次空走。只精確匹配 def 為 MinifiedThing 的物體，自訂 minifiedDef 與子類別維持原版。</YaOpt.Setting.Option.MinifiedTickRate.Desc>
 	<YaOpt.Setting.Option.MinifiedTickRate.Compatibility>當其他 mod 修改了 Thing.UpdateRateTicks 時自動關閉，因為替代實作會頂掉該補丁。</YaOpt.Setting.Option.MinifiedTickRate.Compatibility>
 	<YaOpt.Setting.Option.FastTickInterval>間隔判定免除法</YaOpt.Setting.Option.FastTickInterval>
-	<YaOpt.Setting.Option.FastTickInterval.Desc>Normal ticker 每 tick 都要判斷當前 tick 是否落在自己的間隔上，而間隔是執行期變數，所以每個物體每 tick 都要跑一次硬體除法。改為用倒數乘法求餘，成本約為原來的三分之一。只接管 2–31 的間隔，且必須先通過「倒數重現硬體餘數」的自檢；其餘情況一律保留原版除法。</YaOpt.Setting.Option.FastTickInterval.Desc>
-	<YaOpt.Setting.Option.FastTickInterval.Compatibility>當其他 mod 修改了 GenTicks.IsTickInterval 時自動關閉，因為此時答案會頂掉該補丁。</YaOpt.Setting.Option.FastTickInterval.Compatibility>
+	<YaOpt.Setting.Option.FastTickInterval.Desc>Normal ticker 每 tick 都要判斷當前 tick 是否落在自己的間隔上，而間隔是執行期變數，所以每個物體每 tick 都要跑一次硬體除法。改為在載入期替換 GenTicks.IsTickInterval 本體：真實會出現的兩個間隔（未繪製的 15、繪製中的縮放加一）走字面除數，其餘保留原版運算式。每次呼叫約省 15%，但覆蓋所有呼叫方，包括 WorldObject.DoTick 與其他 mod 的直接呼叫；全區間特化與執行期求餘技巧都已實測更慢。</YaOpt.Setting.Option.FastTickInterval.Desc>
+	<YaOpt.Setting.Option.FastTickInterval.Compatibility>當其他 mod 以 transpiler 修改 GenTicks.IsTickInterval 時自動關閉，因為替換體內已經沒有它要匹配的原版指令；前綴與後綴仍會正常包裹替換體。</YaOpt.Setting.Option.FastTickInterval.Compatibility>
 	<YaOpt.Setting.Option.GenTypesLockFree>直接密封類型檢查</YaOpt.Setting.Option.GenTypesLockFree>
 	<YaOpt.Setting.Option.GenTypesLockFree.Desc>直接讀取 Type.IsSealed，移除原版的全域鎖和快取查詢。ThingWithComps.GetComp 在組件類型未命中時使用該結果，若 T 為密封類型便跳過掃描。</YaOpt.Setting.Option.GenTypesLockFree.Desc>
 	<YaOpt.Setting.Option.InfoLogNoStack>資訊日誌不抓取堆疊</YaOpt.Setting.Option.InfoLogNoStack>

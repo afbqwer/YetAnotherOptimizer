@@ -85,6 +85,30 @@ namespace YaOpt.Prepatch
 			PrepatcherState.MarkImmunityPatched();
 		}
 
+		/// <summary>
+		/// Replaces the normal ticker's interval test with a constant-divisor form.
+		/// </summary>
+		/// <remarks>
+		/// The body is replaced instead of the call site, so every caller gets the same answer without
+		/// touching <c>Thing.DoTick</c>: a foreign prefix or postfix on that method keeps wrapping it, and
+		/// <c>WorldObject.DoTick</c> - which asks the same question with its own rate - is covered without a
+		/// second anchor. A foreign transpiler on this method has no vanilla instructions left to anchor on,
+		/// which the conflict pass detects before <see cref="TickIntervalGate"/> settles.
+		/// </remarks>
+		[FreePatch]
+		private static void PatchTickInterval(ModuleDefinition module)
+		{
+			var type = module.GetType("Verse", "GenTicks") ??
+					   throw new MissingTypeException("Verse.GenTicks");
+			var method = FindStaticMethod(type, nameof(GenTicks.IsTickInterval),
+				"System.Int32", "System.Int32");
+
+			Replace(module, method, Import(module, typeof(PrepatcherMethods),
+				nameof(PrepatcherMethods.IsTickInterval), typeof(int), typeof(int)));
+
+			PrepatcherState.MarkTickIntervalPatched();
+		}
+
 		[FreePatch]
 		private static void PatchRefuelSearchSet(ModuleDefinition module)
 		{

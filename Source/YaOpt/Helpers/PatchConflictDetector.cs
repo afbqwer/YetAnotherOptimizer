@@ -82,6 +82,7 @@ namespace YaOpt.Helpers
 			CheckPostInheritanceMerge();
 			CheckFastSpawned();
 			CheckFastWorldPawn();
+			CheckFastTickInterval();
 
 			// Some of the checks above lower an option's default after PrepatcherState.Refresh has already
 			// computed the load-time gates. Re-run it so a conflict detected here also closes the gate in
@@ -97,6 +98,26 @@ namespace YaOpt.Helpers
 			HediffCompTickGate.Lock();
 			GeneTickGate.Lock();
 			WorldObjectCompTickGate.Lock();
+			TickIntervalGate.Lock();
+		}
+
+		/// <summary>
+		/// The <c>GenTicks.IsTickInterval</c> body is replaced at load time, so a foreign transpiler written
+		/// against the vanilla expression has nothing left to match. Prefixes and postfixes still run around
+		/// the replacement, which is why only transpilers are reported.
+		/// </summary>
+		private static void CheckFastTickInterval()
+		{
+			var reasons = new List<string>();
+			var target = AccessTools.Method(typeof(GenTicks), nameof(GenTicks.IsTickInterval),
+				new[] { typeof(int), typeof(int) });
+			if (target == null)
+				reasons.Add("目标方法缺失：" + nameof(YaOptSettings.OptFastTickInterval));
+			else
+				PatchConflictGuard.CollectForeignTranspilers(target, reasons);
+
+			if (reasons.Count > 0)
+				CompatibilityDefines.PatchConflict(nameof(YaOptSettings.OptFastTickInterval), reasons);
 		}
 
 		/// <summary>

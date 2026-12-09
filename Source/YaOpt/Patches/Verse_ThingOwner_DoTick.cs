@@ -48,8 +48,9 @@ namespace YaOpt.Patches
 		/// Runs one contained thing's tick, unless that tick is known to be empty.
 		/// </summary>
 		/// <remarks>
-		/// Aggressive inlining matters here: after inlining the skip costs two field reads, an
-		/// <c>isinst</c> and three branches per entry, and the JIT has no call to make.
+		/// Aggressive inlining matters here: after inlining the skip costs a <c>def</c> read and its
+		/// ticker-type compare, an <c>isinst</c>, and the <c>Destroyed</c> property - a compare on
+		/// <c>mapIndexOrState</c>, not a flag load - and three branches per entry, with no call to make.
 		/// </remarks>
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		private static void TickContent(Thing thing)

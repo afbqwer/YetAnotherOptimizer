@@ -150,6 +150,9 @@ namespace YaOpt.Prepatch
 		/// <summary>Set when the <c>Thing.Spawned</c> getter body was replaced at load time.</summary>
 		internal static bool ThingSpawnedPatched;
 
+		/// <summary>Set when the <c>GenTicks.IsTickInterval</c> body was replaced at load time.</summary>
+		internal static bool TickIntervalPatched;
+
 		/// <summary>Set when the world-pawn shortcuts were prepended at load time.</summary>
 		internal static bool WorldPawnFastPatched;
 
@@ -291,6 +294,8 @@ namespace YaOpt.Prepatch
 
 		private static bool _warnedThingSpawnedInactive;
 
+		private static bool _warnedTickIntervalInactive;
+
 		private static bool _warnedRegionQueryInactive;
 
 		private static bool _warnedWorldPawnFastInactive;
@@ -365,6 +370,11 @@ namespace YaOpt.Prepatch
 		internal static void MarkThingSpawnedPatched()
 		{
 			ThingSpawnedPatched = true;
+		}
+
+		internal static void MarkTickIntervalPatched()
+		{
+			TickIntervalPatched = true;
 		}
 
 		internal static void MarkWorldPawnFastPatched()
@@ -481,6 +491,13 @@ namespace YaOpt.Prepatch
 				_warnedThingSpawnedInactive = true;
 				YaOptMod.Warning(
 					"The fast spawned check is enabled but stayed inactive: its load-time body replacement could not be installed.");
+			}
+			if (settings.OptFastTickInterval.Enabled && !TickIntervalPatched &&
+				!_warnedTickIntervalInactive)
+			{
+				_warnedTickIntervalInactive = true;
+				YaOptMod.Warning(
+					"The fast tick interval is enabled but stayed inactive: its load-time body replacement could not be installed.");
 			}
 			if (settings.OptFastWorldPawn.Enabled && !WorldPawnFastActive && !_warnedWorldPawnFastInactive)
 			{

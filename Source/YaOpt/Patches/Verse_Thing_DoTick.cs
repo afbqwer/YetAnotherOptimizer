@@ -16,18 +16,25 @@ namespace YaOpt.Patches
 	/// <remarks>
 	/// <para>
 	/// <c>Thing.UpdateRateTicks</c> forwards to <c>GenTicks.GetCameraUpdateRate</c>, which returns the
-	/// current zoom plus one while the thing is drawn, and 15 otherwise. For a <c>MinifiedThing</c> the
-	/// result cannot matter: <c>MinifiedThing</c> overrides neither <c>Tick</c> nor anything
-	/// <c>Tick</c> reaches, and its <c>TickInterval</c> only checks that <c>InnerThing</c> is still
-	/// there. So the entity pays a map lookup, a <c>MapHeld</c> comparison and a draw-rect intersection
-	/// every tick to decide how often it should run a body that does nothing.
+	/// current zoom plus one while the thing is drawn, and 15 otherwise. The rate only decides how often
+	/// the caller runs <c>TickInterval</c>; <c>Tick</c> runs every tick either way. For a minified thing
+	/// <c>TickInterval</c> ends in <c>ThingWithComps.TickInterval</c>, and the two comps that def carries
+	/// (<c>Forbiddable</c> and <c>Styleable</c>) override neither <c>CompTick</c> nor
+	/// <c>CompTickInterval</c>, so the walk being shortened does nothing.
 	/// </para>
 	/// <para>
-	/// The substitute returns 15 - the slowest rate the caller's own
-	/// <c>Mathf.Min(Mathf.Max(rate, MinTickIntervalRate), MaxTickIntervalRate)</c> clamp allows - and
-	/// leaves that clamp in place, so a mod that widens either bound still gets its bound respected.
-	/// A spawned stack of minified furniture is exactly the case that is on screen and therefore at
-	/// rate 1-6, which is why the saving shows up most where the stockpile is largest.
+	/// The test is the def, not the type: <c>thing.def == ThingDefOf.MinifiedThing</c>. The argument above
+	/// is a statement about that def's comp list, so the selector has to be the def as well - a subclass or
+	/// a custom <c>ThingDef.minifiedDef</c> can carry comps nobody has checked. Under-applying costs a
+	/// handful of rare items a microsecond; over-applying changes their behaviour, so the narrower test is
+	/// the correct one even though it is less general.
+	/// </para>
+	/// <para>
+	/// The substitute returns the vanilla maximum tick interval and leaves the caller's own
+	/// <c>Mathf.Min(Mathf.Max(rate, MinTickIntervalRate), MaxTickIntervalRate)</c> clamp in place, so a mod
+	/// that widens either bound still gets its bound respected. A spawned stack of minified furniture is
+	/// exactly the case that is on screen and therefore at rate 1-6, which is why the saving shows up most
+	/// where the stockpile is largest.
 	/// </para>
 	/// <para>
 	/// Only the operand of the getter call is replaced, so the rest of <c>DoTick</c> - including any
@@ -40,7 +47,7 @@ namespace YaOpt.Patches
 	internal static class Verse_Thing_DoTick
 	{
 		/// <summary>The rate a minified thing reports, equal to the vanilla maximum tick interval.</summary>
-		private const int SlowestRate = 15;
+		private const int SlowestRate = GenTicks.MaxTickInterval;
 
 		static bool Prepare()
 		{
@@ -53,7 +60,7 @@ namespace YaOpt.Patches
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		private static int UpdateRateTicks(Thing thing)
 		{
-			if (thing is MinifiedThing)
+			if (thing.def == ThingDefOf.MinifiedThing)
 				return SlowestRate;
 			return thing.UpdateRateTicks;
 		}

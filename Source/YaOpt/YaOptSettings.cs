@@ -2761,14 +2761,18 @@ namespace YaOpt
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// The vanilla answer is the current zoom plus one while the thing is drawn, and 15 otherwise. A
-		/// minified thing has nothing to gain from the faster rate - its <c>Tick</c> is empty and its
-		/// <c>TickInterval</c> only checks that <c>InnerThing</c> still exists - but it pays a map lookup, a
-		/// <c>MapHeld</c> comparison and a draw-rect intersection every tick for it.
+		/// The vanilla answer is the current zoom plus one while the thing is drawn, and 15 otherwise. That
+		/// rate only decides how often the caller runs <c>TickInterval</c>; <c>Tick</c> runs every tick
+		/// either way. A minified thing's <c>TickInterval</c> ends in the comp walk, and the two comps its
+		/// def carries (<c>Forbiddable</c> and <c>Styleable</c>) override neither <c>CompTick</c> nor
+		/// <c>CompTickInterval</c>, so the walk being shortened does nothing.
 		/// </para>
 		/// <para>
-		/// The substitute returns 15 and leaves the caller's min/max clamp untouched, so a mod that narrows
-		/// the bounds still gets them respected. Declines when a mod patches the getter itself.
+		/// The substitute returns the vanilla maximum tick interval and leaves the caller's min/max clamp
+		/// untouched, so a mod that narrows the bounds still gets them respected. It matches on the def
+		/// being <c>ThingDefOf.MinifiedThing</c> exactly, because the argument above is a statement about
+		/// that def's comp list; a subclass or a custom <c>ThingDef.minifiedDef</c> keeps the vanilla rate.
+		/// Declines when a mod patches the getter itself.
 		/// </para>
 		/// </remarks>
 		/// <seealso cref="Patches.Verse_Thing_DoTick"/>
@@ -2788,17 +2792,22 @@ namespace YaOpt
 		/// <remarks>
 		/// <para>
 		/// <c>(TicksGame + offset) % num == 0</c> is evaluated for every normal thing on every tick, and
-		/// <c>num</c> is a runtime value, so the JIT emits <c>idiv</c> - about 20-26 cycles. The remainder is
-		/// computed with Lemire's fastmod instead: a 64-bit reciprocal multiply plus one multiply-high, and
-		/// the divisibility test itself needs no subtraction.
+		/// <c>num</c> is a runtime value, so the JIT has to emit <c>idiv</c>. The replacement answers the two
+		/// periods the ticker can actually produce - 15 for everything that is not drawn, the current zoom
+		/// plus one for what is - with a literal divisor, which the JIT turns into a multiply-high, and keeps
+		/// the vanilla expression for anything else. The measured gain is about 15% of that expression, so
+		/// this is a micro-optimization rather than a lever.
 		/// </para>
 		/// <para>
-		/// Only periods of 2 to 31 are taken and only when the reciprocal reproduces the hardware remainder
-		/// over a deterministic sample for its period; everything else keeps the vanilla divide, so a zero or
-		/// negative period still fails the way vanilla fails. Declines when a mod patches the test itself.
+		/// The body of <c>GenTicks.IsTickInterval</c> is replaced at load time rather than the call site, so
+		/// every caller gets the answer: <c>WorldObject.DoTick</c> and any mod calling the method are covered
+		/// without touching the methods themselves, and a foreign prefix or postfix on <c>Thing.DoTick</c>
+		/// keeps wrapping it. A foreign transpiler on the test itself has no anchors left, so one detected
+		/// there switches this off before the gate settles. Do not widen the specialisation: a switch over the
+		/// whole 1..15 range stops inlining and is slower than the divide it replaces.
 		/// </para>
 		/// </remarks>
-		/// <seealso cref="Patches.Verse_Thing_DoTick_TickInterval"/>
+		/// <seealso cref="Prepatch.TickIntervalGate"/>
 		public OptimizationOption OptFastTickInterval { get; } = new OptimizationOption
 		{
 			Name = "YaOpt.Setting.Option.FastTickInterval",
