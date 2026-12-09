@@ -1789,6 +1789,25 @@ namespace YaOpt
 		};
 
 		/// <summary>
+		/// Answers <c>Pawn.WorkTagIsDisabled(WorkTags.None)</c> as false without rebuilding
+		/// <c>CombinedDisabledWorkTags</c>.
+		/// </summary>
+		/// <remarks>
+		/// The tag getter is not cached: it walks the hediffs and their stages, the ideoligion role, the
+		/// royal titles and every part of every ongoing quest. The answer for an empty tag set is false for
+		/// any input, and <c>WorkGiverDef.workTags</c> defaults to empty, so one work scan pays that walk
+		/// twice per work giver for nothing. Every call that does carry a tag is unaffected.
+		/// </remarks>
+		/// <seealso cref="Patches.Verse_Pawn_WorkTagIsDisabled"/>
+		public OptimizationOption OptWorkTagNoneShortcut { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.WorkTagNoneShortcut",
+			Desc = "YaOpt.Setting.Option.WorkTagNoneShortcut.Desc",
+			Category = OptimizationCategory.Tps,
+			SubCategory = "Gameplay",
+		};
+
+		/// <summary>
 		/// Skips a second situational thought rebuild in the same tick.
 		/// </summary>
 		/// <remarks>

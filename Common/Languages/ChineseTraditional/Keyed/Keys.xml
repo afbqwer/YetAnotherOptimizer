@@ -345,6 +345,8 @@
 	<YaOpt.Setting.Option.DrugScheduleCache.Desc>在同一 tick 內重用排程用藥判定。用藥 JobGiver 會為優先級求值一遍整張策略表，生成 job 時再求值一遍。服用藥物或結束休眠後會立即失效；暫停時不做快取，以免策略修改被快取吞掉。</YaOpt.Setting.Option.DrugScheduleCache.Desc>
 	<YaOpt.Setting.Option.PrioritySorterSnapshot>工作優先級快照</YaOpt.Setting.Option.PrioritySorterSnapshot>
 	<YaOpt.Setting.Option.PrioritySorterSnapshot.Desc>每次選擇只計算一次各候選工作的優先級。原版在每個候選失敗後都會重算剩餘全部候選的優先級，空閒角色一次選 job 大約要做上百次優先級求值。選擇順序與平局規則保持不變。</YaOpt.Setting.Option.PrioritySorterSnapshot.Desc>
+	<YaOpt.Setting.Option.WorkTagNoneShortcut>空工作標籤短路</YaOpt.Setting.Option.WorkTagNoneShortcut>
+	<YaOpt.Setting.Option.WorkTagNoneShortcut.Desc>工作掃描會為每個工作提供者詢問一次某工作標籤是否被禁用，而絕大多數工作提供者沒有宣告任何標籤。這個答案恆為「未禁用」，但原版為了得到它仍要重建角色的完整禁用標籤集合：健康狀況及其階段、意識形態角色、爵位，以及所有進行中任務的每一個部件。直接回答空集可以去掉這些重建，攜帶標籤的呼叫不受影響。</YaOpt.Setting.Option.WorkTagNoneShortcut.Desc>
 	<YaOpt.Setting.Option.MoodThoughtDedup>情緒想法更新去重</YaOpt.Setting.Option.MoodThoughtDedup>
 	<YaOpt.Setting.Option.MoodThoughtDedup.Desc>同一 tick 內若第一次重建已經取得新鮮資料，則跳過第二次 situational 想法重建。只移除重複的同 tick 計算，不改變結果。</YaOpt.Setting.Option.MoodThoughtDedup.Desc>
 	<YaOpt.Setting.Option.MoveSpeedStatCache>移動速度屬性快取</YaOpt.Setting.Option.MoveSpeedStatCache>
