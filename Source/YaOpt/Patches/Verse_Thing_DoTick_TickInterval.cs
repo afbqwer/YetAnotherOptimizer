@@ -22,11 +22,11 @@ namespace YaOpt.Patches
 	/// <c>tickDelta &lt; num</c>, which is nearly all of them. Nothing else in the method costs that much.
 	/// </para>
 	/// <para>
-	/// The remainder is computed instead with Lemire's fastmod: a 64-bit reciprocal multiply and one
-	/// multiply-high, about 8-10 cycles, and the divisibility question needs no subtraction at all -
-	/// the high product is zero exactly when the remainder is. Only periods of 2 to 31 are taken; anything
-	/// else, including a period a mod has driven out of that range, falls through to the original call, so
-	/// a zero or negative period still fails the way vanilla fails.
+	/// The remainder is answered instead with Lemire's reciprocal: the product of the dividend and
+	/// <c>floor(2^64 / period) + 1</c> stays below that reciprocal exactly when the period divides the
+	/// dividend. One 64-bit multiply and a compare, with no multiply-high and no subtraction. Only periods of
+	/// 2 to 31 are taken; anything else, including a period a mod has driven out of that range, falls through
+	/// to the original call, so a zero or negative period still fails the way vanilla fails.
 	/// </para>
 	/// <para>
 	/// The reciprocal is built and then checked against the hardware remainder over a deterministic sample
@@ -116,12 +116,12 @@ namespace YaOpt.Patches
 		}
 
 		/// <summary>
-		/// Compares the fastmod answer with the hardware remainder for one value.
+		/// Compares the reciprocal answer with the hardware remainder for one value.
 		/// </summary>
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		private static bool Divides(ulong reciprocal, uint period, uint value)
 		{
-			var fast = Math.BigMul(value * reciprocal, period, out _) == 0UL;
+			var fast = value * reciprocal < reciprocal;
 			return fast == (value % period == 0u);
 		}
 
@@ -141,7 +141,9 @@ namespace YaOpt.Patches
 			var tick = GenTicks.TicksGame + offset;
 			var sign = tick >> 31;
 			var magnitude = (uint)((tick ^ sign) - sign);
-			return Math.BigMul(magnitude * reciprocal, (ulong)period, out _) == 0UL;
+			// Divisibility is the wrapped product staying below the reciprocal: one 64-bit multiply and a
+			// compare, with no multiply-high and no subtraction, which is what the divide-free form is for.
+			return magnitude * reciprocal < reciprocal;
 		}
 
 		static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions,
