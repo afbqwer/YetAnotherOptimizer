@@ -149,7 +149,10 @@ namespace YaOpt.Prepatch
 		/// <para>
 		/// Every target and every body it depends on is resolved and shape-checked before the first
 		/// replacement, so a missing anchor or a changed vanilla body leaves all of them vanilla instead of
-		/// half of the chain reading a cold cache.
+		/// half of the chain reading a cold cache. The append anchor is the one exception to the strict form:
+		/// it is checked weakly, because the call is added in front of vanilla's own returns instead of
+		/// replacing them, and pinning that body's whole sequence would make one new persisted field take the
+		/// rest of the chain down with it.
 		/// </para>
 		/// </remarks>
 		[FreePatch]
@@ -240,10 +243,16 @@ namespace YaOpt.Prepatch
 				"ldc.i4.0",
 				"ceq",
 				"ret");
+			// The load path's publish is an append, not a replacement, so it is the one anchor a strict
+			// sequence would over-constrain. See RequireExposeDataAnchor for what it does have to be.
+			RequireExposeDataAnchor(managerExposeData);
 
 			// Two writers, both covered here. The setter publishes a game handed to Current.Game and clears the
-			// cache when vanilla sets it to null on the way back to the menu; the load path replaces the manager
-			// itself inside Game.ExposeData, so TickManager.ExposeData republishes the instance it just filled.
+			// cache when vanilla sets it to null on the way back to the menu. The load path hands it only a
+			// fresh Game whose manager is the one the constructor just made: the real manager is deep-loaded
+			// afterwards by Game.LoadGame through ExposeSmallComponents, whose Scribe_Deep.Look constructs a
+			// fresh TickManager, calls its ExposeData, and assigns the field only after that returns - so the
+			// instance republished from TickManager.ExposeData is the one the game ends up holding.
 			Replace(module, setGame, Import(module, typeof(TickCache),
 				nameof(TickCache.SetGame), typeof(Game)));
 			InsertCallBeforeReturns(managerExposeData, Import(module, typeof(TickCache),
@@ -781,6 +790,58 @@ namespace YaOpt.Prepatch
 					continue;
 				throw new MissingMethodException(method.FullName, "body shape");
 			}
+		}
+
+		/// <summary>
+		/// Weak shape check for the <c>TickManager.ExposeData</c> append anchor.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// This anchor is not a body copy. The call is appended in front of the existing returns, so vanilla's
+		/// logic stays where it is and a changed sequence cannot be installed over it - which is the failure
+		/// <see cref="RequireBody"/> exists to catch. Pinning the whole sequence here would buy no correctness
+		/// and would cost a lot: one persisted field added to <c>TickManager</c> in a future build would fail
+		/// this check, and the failed-invocation rollback would then take <c>Current.set_Game</c> and the
+		/// hash-offset bodies down with it.
+		/// </para>
+		/// <para>
+		/// What the append does need is that this is still the load-time scribe body with exactly one exit. A
+		/// second exit or a handler boundary would mean the publish sits on a path vanilla does not take while
+		/// loading, and that case is silent: the cache would keep the instance the load discarded, and every
+		/// modulo test on it would answer the same way on every tick. The <c>Scribe_Values.Look</c> call is the
+		/// cheap proof that the counter is still persisted here at all, which is the fact the anchor relies on
+		/// rather than the exact field list.
+		/// </para>
+		/// </remarks>
+		private static void RequireExposeDataAnchor(MethodDefinition method)
+		{
+			if (method.IsStatic || method.Parameters.Count != 0 || method.ReturnType.FullName != "System.Void")
+				throw new MissingMethodException(method.FullName, "void exposable");
+
+			var body = method.Body;
+			if (body.ExceptionHandlers.Count != 0)
+				throw new MissingMethodException(method.FullName, "insertable body");
+
+			var returns = 0;
+			var scribesValues = false;
+			for (var i = 0; i < body.Instructions.Count; i++)
+			{
+				var instruction = body.Instructions[i];
+				if (instruction.OpCode == OpCodes.Ret)
+				{
+					returns++;
+				}
+				else if (instruction.Operand is MethodReference reference &&
+						 reference.DeclaringType.Name == nameof(Scribe_Values) &&
+						 reference.Name == nameof(Scribe_Values.Look))
+				{
+					scribesValues = true;
+				}
+			}
+			if (returns != 1)
+				throw new MissingMethodException(method.FullName, "single ret");
+			if (!scribesValues)
+				throw new MissingMethodException(method.FullName, "exposable body");
 		}
 
 		private static string Describe(Instruction instruction)

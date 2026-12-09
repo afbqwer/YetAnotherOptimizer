@@ -154,11 +154,20 @@ namespace YaOpt.Prepatch
 		internal static bool TickIntervalPatched;
 
 		/// <summary>
-		/// Set when <c>Current.set_Game</c> was replaced and the three non-thing <c>Gen.HashOffsetTicks</c>
-		/// overloads were pointed at <see cref="TickCache"/>. The thing overload is covered by
+		/// Set when the counter chain was pointed at <see cref="TickCache"/> at load time: the
+		/// <c>Current.set_Game</c> replacement, the <c>TickManager.ExposeData</c> publish appended to its
+		/// returns, the three non-thing <c>Gen.HashOffsetTicks</c> overloads and the single-argument
+		/// <c>GenTicks.IsTickInterval</c>. The thing overload is covered by
 		/// <see cref="ThingPhasePatched"/> but reads the same cache, so without this flag every one of those
 		/// bodies falls back to <c>GenTicks.TicksGame</c> inside the cache: correct, just not faster.
 		/// </summary>
+		/// <remarks>
+		/// The flag records that this assembly built the replaces and reached the marker; it cannot see the stage
+		/// after that, where PrepatcherCompat rebuilds each body and may still refuse one on its own while
+		/// keeping its siblings. A body dropped there is reported here as installed, and only shows up in
+		/// Player.log as a <c>[PrepatcherCompat] ... Not applied</c> line naming the method and its owner. That
+		/// gap is why <see cref="TickCache"/> revalidates itself once per tick instead of trusting the flag.
+		/// </remarks>
 		internal static bool TickCachePatched;
 
 		/// <summary>
@@ -538,13 +547,16 @@ namespace YaOpt.Prepatch
 					"The fast tick interval is enabled but stayed inactive: its load-time body replacement could not be installed.");
 			}
 			// No setting to check: this one is always on. The readers still answer correctly through the
-			// cache's own vanilla fallback, but every hash-interval check pays the property hops again.
+			// cache's own vanilla fallback, but every hash-interval check pays the property hops again. A chain
+			// that lost only its publishers is still repaired once per tick by TickCache.Revalidate, so what a
+			// declined install costs here is the speedup, not the phase.
 			if (!TickCachePatched && !_warnedTickCacheInactive)
 			{
 				_warnedTickCacheInactive = true;
 				YaOptMod.Warning(
-					"The tick manager could not be published: Current.set_Game or one of the hash-offset bodies " +
-					"was not found, so hash-interval checks keep reading the counter through its properties.");
+					"The tick manager could not be published: Current.set_Game, the TickManager.ExposeData " +
+					"anchor, a hash-offset body or the interval body was not found or no longer matches its " +
+					"expected shape, so hash-interval checks keep reading the counter through its properties.");
 			}
 			if (settings.OptFastWorldPawn.Enabled && !WorldPawnFastActive && !_warnedWorldPawnFastInactive)
 			{
