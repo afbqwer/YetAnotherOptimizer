@@ -524,11 +524,9 @@
 	<YaOpt.Setting.Option.OverlayEmptyHandle>覆蓋層句柄清理</YaOpt.Setting.Option.OverlayEmptyHandle>
 	<YaOpt.Setting.Option.OverlayEmptyHandle.Desc>OverlayDrawer.Disable 即使呼叫方沒有需要移除的覆蓋層，也會為物品建立一個句柄項目，而每個可禁用物品在生成時都會呼叫它一次。大型倉庫因此會留下數千個空項目，覆蓋層每幀都要走訪它們並做一次霧檢測。跳過這次註定空轉的查詢不會改變任何畫面表現。</YaOpt.Setting.Option.OverlayEmptyHandle.Desc>
 	<YaOpt.Setting.Option.OverlayCull>覆蓋層裁剪</YaOpt.Setting.Option.OverlayCull>
-	<YaOpt.Setting.Option.OverlayCull.Desc>原版會提交地圖上每一個非霧覆蓋層，完全不看相機，因此每個覆蓋層的矩陣、淡入材質與批次查詢開銷隨地圖規模成長，而不是隨螢幕內容成長。此最佳化會裁掉視野矩形之外的覆蓋層，並在圖示小於一個像素的縮放檔位直接跳過整輪繪製。句柄數低於 256 時不啟用裁剪，因為此時逐項判斷比省下的提交更貴。</YaOpt.Setting.Option.OverlayCull.Desc>
-	<YaOpt.Setting.Option.OverlayCull.ZoomLimit>繪製至縮放檔位: {0}</YaOpt.Setting.Option.OverlayCull.ZoomLimit>
-	<YaOpt.Setting.Option.OverlayCull.ZoomLimit.Off>全部檔位</YaOpt.Setting.Option.OverlayCull.ZoomLimit.Off>
-	<YaOpt.Setting.Option.OverlayCull.ZoomLimit.Furthest>跳過最遠檔</YaOpt.Setting.Option.OverlayCull.ZoomLimit.Furthest>
-	<YaOpt.Setting.Option.OverlayCull.ZoomLimit.Far>跳過遠檔與最遠檔</YaOpt.Setting.Option.OverlayCull.ZoomLimit.Far>
+	<YaOpt.Setting.Option.OverlayCull.Desc>原版會提交地圖上每一個非霧覆蓋層，完全不看相機，因此每個覆蓋層的矩陣、淡入材質與批次查詢開銷隨地圖規模成長，而不是隨螢幕內容成長。此最佳化會裁掉視野矩形之外的覆蓋層，並在格縮小到設定的螢幕像素數（6–20）時停止整輪繪製，此時視野已覆蓋地圖的大半，裁剪省不下多少。句柄數低於 256 時不啟用裁剪，因為此時逐項判斷比省下的提交更貴。</YaOpt.Setting.Option.OverlayCull.Desc>
+	<YaOpt.Setting.Option.OverlayCull.Compatibility>其他模組注入同一迴圈的覆蓋層繪製會隨整輪一起跳過：安裝 Vanilla Expanded Framework 時，其管網覆蓋層在達到閾值後不再繪製，拉近一格即恢復。閾值按螢幕像素計算，縮放到最遠時無論如何都會跳過。</YaOpt.Setting.Option.OverlayCull.Compatibility>
+	<YaOpt.Setting.Option.OverlayCull.PixelLimit>覆蓋層跳過閾值（每格螢幕像素）</YaOpt.Setting.Option.OverlayCull.PixelLimit>
 	<YaOpt.Setting.Option.SoundAmbientCache>環境音量快取</YaOpt.Setting.Option.SoundAmbientCache>
 	<YaOpt.Setting.Option.SoundAmbientCache.Desc>Sample.IsAmbient 會走訪該音效定義的每一個子音效與每一條參數對應，而每個存活的取樣每幀都會問一次。它的答案只取決於定義，因此只需計算一次，並在遊戲清理快取時一併丟棄。</YaOpt.Setting.Option.SoundAmbientCache.Desc>
 	<YaOpt.Setting.Option.SoundSampleUpdate>音效音高寫入跳過</YaOpt.Setting.Option.SoundSampleUpdate>

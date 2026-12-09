@@ -640,28 +640,17 @@ namespace YaOpt.Settings
 
 			listing.Indent();
 			listing.Gap(1);
-			// Three stops, so round instead of truncating: truncation makes the middle stop swallow
-			// most of the track.
-			var level = Mathf.RoundToInt(listing.SliderLabeled(
-				"YaOpt.Setting.Option.OverlayCull.ZoomLimit".Translate(
-					ZoomLimitName(panel._settings.OverlayZoomLimit)),
-				panel._settings.OverlayZoomLimit, 0, 2));
-			panel._settings.OverlayZoomLimit = level;
+			// roundTo also snaps the slider's own edit box, so a typed 10.4 cannot become ten while the
+			// box still reads ten point four. The result is rounded for the same reason.
+			var limit = Mathf.RoundToInt(listing.SliderLabeled(
+				"YaOpt.Setting.Option.OverlayCull.PixelLimit".Translate(),
+				panel._settings.OverlayPixelLimit,
+				SettingDefaults.OverlayCull.MinPixelLimit, SettingDefaults.OverlayCull.MaxPixelLimit,
+				1f));
+			panel._settings.OverlayPixelLimit = limit;
 			listing.Outdent();
 		}
 
-		private static string ZoomLimitName(int level)
-		{
-			switch (level)
-			{
-				case 1:
-					return "YaOpt.Setting.Option.OverlayCull.ZoomLimit.Furthest".Translate();
-				case 2:
-					return "YaOpt.Setting.Option.OverlayCull.ZoomLimit.Far".Translate();
-				default:
-					return "YaOpt.Setting.Option.OverlayCull.ZoomLimit.Off".Translate();
-			}
-		}
 
 		public static void PortraitPauseGuardPostDraw(SettingsPanel panel, Listing_Standard listing,
 			OptimizationOption option)

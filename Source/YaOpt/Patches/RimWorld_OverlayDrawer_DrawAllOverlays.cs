@@ -20,14 +20,23 @@ namespace YaOpt.Patches
 	/// body being skipped; a mod that calls <c>DrawOverlay</c> directly would otherwise leave entries
 	/// behind for as long as the camera stays zoomed out.
 	/// </para>
+	/// <para>
+	/// Skipping the body also skips whatever another mod inserted into it, which is why the same check
+	/// that guards the caching patches would decline this one. It is accepted here because the body only
+	/// draws: the state it touches is <c>overlaysToDraw</c>, <c>curOffset</c> and <c>drawBatch</c>, all
+	/// per-frame scratch that the next frame rebuilds from the handles. A transpiler's edit is drawing
+	/// code inside the loop being skipped - at the configured zoom that drawing is exactly what this
+	/// option exists to drop. A foreign prefix that would have changed arguments or short-circuited the
+	/// body is dropped with it for the same reason. The one case this cannot cover is a mod injecting
+	/// game-state work into this method; it would miss that work while zoomed out, and that is called
+	/// out in the option's compatibility note rather than guarded at runtime.
+	/// </para>
 	/// </remarks>
 	/// <seealso cref="YaOptSettings.OptOverlayCull"/>
 	/// <seealso cref="OverlayCull"/>
 	[HarmonyPatch(typeof(OverlayDrawer), nameof(OverlayDrawer.DrawAllOverlays))]
 	internal static class RimWorld_OverlayDrawer_DrawAllOverlays
 	{
-		private static bool _warnedConflict;
-
 		static bool Prepare()
 		{
 			var settings = YaOptGlobal.Settings;
@@ -35,20 +44,18 @@ namespace YaOpt.Patches
 				return false;
 
 			var target = AccessTools.Method(typeof(OverlayDrawer), nameof(OverlayDrawer.DrawAllOverlays));
-			if (target == null)
-				return false;
-
-			var conflicts = new List<string>(1);
-			PatchConflictGuard.CollectForeignSkippedByPrefix(target, Priority.Normal, conflicts);
-			if (conflicts.Count != 0)
+			if (target != null)
 			{
-				if (!_warnedConflict)
+				// Not a conflict: reported at debug level only, so a log can still answer "why did the
+				// pipe overlay stop drawing when I zoomed out" without turning a rendering trade-off
+				// into a startup warning.
+				var skipped = new List<string>(1);
+				PatchConflictGuard.CollectForeignSkippedByPrefix(target, Priority.Normal, skipped);
+				if (skipped.Count != 0)
 				{
-					_warnedConflict = true;
-					YaOptMod.Warning("Overlay zoom limit declined, a foreign patch would be skipped by it: " +
-						string.Join("; ", conflicts));
+					YaOptMod.Debug("Overlay zoom limit will skip foreign work while zoomed out: " +
+						string.Join("; ", skipped));
 				}
-				return false;
 			}
 
 			OverlayCull.Reset();

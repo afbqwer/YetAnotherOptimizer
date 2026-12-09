@@ -524,11 +524,9 @@
 	<YaOpt.Setting.Option.OverlayEmptyHandle>覆盖层句柄清理</YaOpt.Setting.Option.OverlayEmptyHandle>
 	<YaOpt.Setting.Option.OverlayEmptyHandle.Desc>OverlayDrawer.Disable 即使调用方没有需要移除的覆盖层，也会为物品建一个句柄表项，而每个可禁用物品在生成时都会调用它一次。大仓库里因此会留下成千上万个空表项，覆盖层每帧都要遍历它们并做一次雾检测。跳过这次注定空转的查询不会改变任何画面表现。</YaOpt.Setting.Option.OverlayEmptyHandle.Desc>
 	<YaOpt.Setting.Option.OverlayCull>覆盖层裁剪</YaOpt.Setting.Option.OverlayCull>
-	<YaOpt.Setting.Option.OverlayCull.Desc>原版会提交地图上每一个非雾覆盖层，完全不看相机，因此每个覆盖层的矩阵、淡入材质和批次查找开销随地图规模增长，而不是随屏幕内容增长。此优化会裁掉视野矩形之外的覆盖层，并在图标小于一个像素的缩放档位直接跳过整轮绘制。句柄数低于 256 时不启用裁剪，因为此时逐项判断比省下的提交更贵。</YaOpt.Setting.Option.OverlayCull.Desc>
-	<YaOpt.Setting.Option.OverlayCull.ZoomLimit>绘制至缩放档位: {0}</YaOpt.Setting.Option.OverlayCull.ZoomLimit>
-	<YaOpt.Setting.Option.OverlayCull.ZoomLimit.Off>全部档位</YaOpt.Setting.Option.OverlayCull.ZoomLimit.Off>
-	<YaOpt.Setting.Option.OverlayCull.ZoomLimit.Furthest>跳过最远档</YaOpt.Setting.Option.OverlayCull.ZoomLimit.Furthest>
-	<YaOpt.Setting.Option.OverlayCull.ZoomLimit.Far>跳过远档与最远档</YaOpt.Setting.Option.OverlayCull.ZoomLimit.Far>
+	<YaOpt.Setting.Option.OverlayCull.Desc>原版会提交地图上每一个非雾覆盖层，完全不看相机，因此每个覆盖层的矩阵、淡入材质和批次查找开销随地图规模增长，而不是随屏幕内容增长。此优化会裁掉视野矩形之外的覆盖层，并在格缩小到设定的屏幕像素数（6–20）时停止整轮绘制，此时视野已覆盖地图的大半，裁剪省不下多少。句柄数低于 256 时不启用裁剪，因为此时逐项判断比省下的提交更贵。</YaOpt.Setting.Option.OverlayCull.Desc>
+	<YaOpt.Setting.Option.OverlayCull.Compatibility>其他模组注入同一循环的覆盖层绘制会随整轮一起跳过：安装 Vanilla Expanded Framework 时，其管网覆盖层在达到阈值后不再绘制，拉近一格即恢复。阈值按屏幕像素计算，缩放到最远时无论如何都会跳过。</YaOpt.Setting.Option.OverlayCull.Compatibility>
+	<YaOpt.Setting.Option.OverlayCull.PixelLimit>覆盖层跳过阈值（每格屏幕像素）</YaOpt.Setting.Option.OverlayCull.PixelLimit>
 	<YaOpt.Setting.Option.SoundAmbientCache>环境音量缓存</YaOpt.Setting.Option.SoundAmbientCache>
 	<YaOpt.Setting.Option.SoundAmbientCache.Desc>Sample.IsAmbient 会遍历该音效定义的每一个子音效和每一条参数映射，而每个存活的采样每帧都会问一次。它的答案只取决于定义，因此只需计算一次，并在游戏清理缓存时一并丢弃。</YaOpt.Setting.Option.SoundAmbientCache.Desc>
 	<YaOpt.Setting.Option.SoundSampleUpdate>音效音高写入跳过</YaOpt.Setting.Option.SoundSampleUpdate>

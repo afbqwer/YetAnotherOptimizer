@@ -30,16 +30,21 @@ namespace YaOpt.Settings
 		}
 
 		/// <summary>
-		/// <see cref="YaOptSettings.OptOverlayCull"/>. The limit is the furthest zoom level: overlays are
-		/// drawn at every level except the one where a cell is smaller than a few pixels.
+		/// <see cref="YaOptSettings.OptOverlayCull"/>. The limit is a cell width in screen pixels; below it
+		/// the overlay icons overlap into an unreadable block. The default of ten is, at 1080p, just short
+		/// of the end of the vanilla zoom range.
 		/// </summary>
 		internal static class OverlayCull
 		{
-			internal const int ZoomLimit = 1;
+			internal const int MinPixelLimit = 6;
+
+			internal const int PixelLimit = 10;
+
+			internal const int MaxPixelLimit = 20;
 
 			internal static void Reset(YaOptSettings settings)
 			{
-				settings.OverlayZoomLimit = ZoomLimit;
+				settings.OverlayPixelLimit = PixelLimit;
 			}
 		}
 

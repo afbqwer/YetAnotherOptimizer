@@ -530,9 +530,9 @@ namespace YaOpt
 		/// Vanilla submits every non-fogged overlay on the map and never looks at the camera, so the
 		/// per-overlay matrix, faded-material and batch lookups scale with the map instead of with the
 		/// screen. The visible rect is cached once per frame and the per-thing test only runs above a
-		/// handle-count floor, where it costs less than the submissions it removes. The zoom limit turns
-		/// the whole pass off at zoom levels where an icon covers less than a pixel, because there the
-		/// rect covers the map and culling can find nothing.
+		/// handle-count floor, where it costs less than the submissions it removes. The size limit turns
+		/// the whole pass off once a cell is down to the configured number of screen pixels, because by
+		/// then the view spans much of the map and culling has little left to remove.
 		/// </remarks>
 		/// <seealso cref="Helpers.OverlayCull"/>
 		/// <seealso cref="Patches.RimWorld_OverlayDrawer_DrawAllOverlays"/>
@@ -541,26 +541,29 @@ namespace YaOpt
 		{
 			Name = "YaOpt.Setting.Option.OverlayCull",
 			Desc = "YaOpt.Setting.Option.OverlayCull.Desc",
+			NoteCompatibility = "YaOpt.Setting.Option.OverlayCull.Compatibility",
 			Category = OptimizationCategory.Fps,
 			SubCategory = "Graphics",
 			FuncPostDraw = SettingsPanel.OverlayCullPostDraw,
 			FuncReset = SettingDefaults.OverlayCull.Reset,
 			FuncExposeData = (settings) =>
 			{
-				var limit = settings.OverlayZoomLimit;
-				Scribe_Values.Look(ref limit, "OptOverlayCull_ZoomLimit", SettingDefaults.OverlayCull.ZoomLimit);
-				settings.OverlayZoomLimit = limit;
+				var limit = settings.OverlayPixelLimit;
+				Scribe_Values.Look(ref limit, "OptOverlayCull_PixelLimit", SettingDefaults.OverlayCull.PixelLimit);
+				settings.OverlayPixelLimit = limit;
 			}
 		};
 
 		/// <summary>
-		/// Maximum zoom-out at which overlays are still drawn. 0 draws them at every zoom level, 1 stops
-		/// at the furthest level, 2 also stops one level earlier.
+		/// Cell size in screen pixels at or below which the overlay pass stops drawing entirely,
+		/// <see cref="SettingDefaults.OverlayCull.MinPixelLimit"/> to
+		/// <see cref="SettingDefaults.OverlayCull.MaxPixelLimit"/>.
 		/// </summary>
-		public int OverlayZoomLimit
+		public int OverlayPixelLimit
 		{
-			get => _overlayZoomLimit;
-			set => _overlayZoomLimit = math.clamp(value, 0, 2);
+			get => _overlayPixelLimit;
+			set => _overlayPixelLimit = math.clamp(value,
+				SettingDefaults.OverlayCull.MinPixelLimit, SettingDefaults.OverlayCull.MaxPixelLimit);
 		}
 
 		/// <summary>
@@ -659,7 +662,7 @@ namespace YaOpt
 		private int _mapMeshUpdateInterval = SettingDefaults.MapMeshUpdateThrottle.Interval;
 
 		[Unsaved]
-		private int _overlayZoomLimit = SettingDefaults.OverlayCull.ZoomLimit;
+		private int _overlayPixelLimit = SettingDefaults.OverlayCull.PixelLimit;
 
 		[Unsaved]
 		private int _portraitPauseRefreshMs = SettingDefaults.PortraitPauseGuard.RefreshMs;

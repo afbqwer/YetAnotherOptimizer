@@ -14,10 +14,10 @@ namespace YaOpt.Helpers
 	/// section from <c>CameraDriver.CurrentViewRect</c>, nothing here looks at the camera.
 	/// </para>
 	/// <para>
-	/// Two decisions are made once per frame: whether the frame is skipped entirely because the camera is
-	/// far enough out that an icon covers less than a pixel, and whether the per-thing test is worth its
-	/// own cost. The second is why <see cref="MinHandlesForCull"/> exists: on a map with a few dozen
-	/// overlays the extra comparison per thing costs more than the drawing it avoids.
+	/// Two decisions are made once per frame: whether the frame is skipped entirely because a cell has
+	/// shrunk to a handful of screen pixels, and whether the per-thing test is worth its own cost. The
+	/// second is why <see cref="MinHandlesForCull"/> exists: on a map with a few dozen overlays the extra
+	/// comparison per thing costs more than the drawing it avoids.
 	/// </para>
 	/// <para>
 	/// The frame stamp is re-read lazily, so a caller of <c>OverlayDrawer.DrawOverlay</c> outside
@@ -46,8 +46,8 @@ namespace YaOpt.Helpers
 		private static bool _skipFrame;
 
 		/// <summary>
-		/// True when this frame's overlays are skipped wholesale because the camera is zoomed out past
-		/// the configured limit.
+		/// True when this frame's overlays are skipped wholesale because a cell has shrunk below the
+		/// configured screen size.
 		/// </summary>
 		internal static bool SkipFrame => _skipFrame;
 
@@ -69,7 +69,7 @@ namespace YaOpt.Helpers
 				return;
 			}
 
-			_skipFrame = SkippedByZoom(driver);
+			_skipFrame = SkippedByCellSize(driver);
 			_cullActive = !_skipFrame && handleCount >= MinHandlesForCull;
 			_view = driver.CurrentViewRect.ExpandedBy(ViewMargin);
 		}
@@ -94,17 +94,21 @@ namespace YaOpt.Helpers
 			_skipFrame = false;
 		}
 
-		private static bool SkippedByZoom(CameraDriver driver)
+		private static bool SkippedByCellSize(CameraDriver driver)
 		{
-			switch (YaOptGlobal.Settings.OverlayZoomLimit)
-			{
-				case 1:
-					return driver.CurrentZoom >= CameraZoomRange.Furthest;
-				case 2:
-					return driver.CurrentZoom >= CameraZoomRange.Far;
-				default:
-					return false;
-			}
+			if (driver.ZoomRootSize <= 0f)
+				return false;
+
+			// Screen pixels, not world units: the point of the limit is how large an icon reads on the
+			// display, and the same world zoom is twice as large on a 2160p screen as on a 1080p one.
+			var pixelsPerCell = Screen.height / (2f * driver.ZoomRootSize);
+			var limit = YaOptGlobal.Settings.OverlayPixelLimit;
+
+			// Fully zoomed out always counts as small enough. On a high-resolution screen a cell is
+			// still well above the threshold at the end of the zoom range, and the option would
+			// otherwise never fire there at all.
+			var fullyZoomedOut = Screen.height / (2f * driver.config.sizeRange.max);
+			return pixelsPerCell <= Mathf.Max(limit, fullyZoomedOut);
 		}
 	}
 }
