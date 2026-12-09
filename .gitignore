@@ -9,13 +9,9 @@
 *.user
 *.userosscache
 *.sln.docstates
-.trae/
 # User-specific files (MonoDevelop/Xamarin Studio)
 *.userprefs
 .analysis
-
-# Mono auto generated files
-mono_crash.*
 
 # Build results
 [Dd]ebug/
