@@ -79,6 +79,7 @@ Root
 - Match IL defensively and leave the original method untouched when an expected shape is missing.
 - Explain why non-obvious IL manipulation is required.
 - `[HarmonyPatch]` is standard; `[ManualPatch]` is for custom patch selection; `[EarlyPatch]` marks early patches.
+- Never patch two closed instances of one generic method. Instantiations over reference types share one native body, so the second patch replaces the first and then answers for every caller, including the other instantiation; both still report success. Rewrite the call site instead, or patch a single open definition that stays type-agnostic. `PatchConflictGuard.CheckSharedGenericTargets` warns when two installed targets share a metadata token.
 - Patch classes are `internal static`. Name files `Namespace_Type_Method.cs`, or use `MultiTargets_` for multi-target patches.
 - Current Harmony IDs are `YetAnotherOptimizer` and `YetAnotherOptimizer.Early`.
 - `Prepare()` installs from `Enabled`. A body that runs later reads `OptimizationOption.Applied`, which is that value as of the last patch pass and does not follow live edits; reading `Enabled` in a running body answers differently from the patches that are actually installed.

@@ -7,8 +7,8 @@ using YaOpt.Prepatch;
 namespace YaOpt.Patches
 {
 	/// <summary>
-	/// Drops the cached sleep-related hediff answers, the cached move-speed accumulator and the cached
-	/// pawn stats after any hediff change.
+	/// Rebuilds the missing-parts index before the vanilla body runs, then drops the cached sleep-related
+	/// hediff answers, the cached move-speed accumulator and the cached pawn stats after any hediff change.
 	/// </summary>
 	/// <remarks>
 	/// <para>
@@ -46,17 +46,28 @@ namespace YaOpt.Patches
 				settings.OptMoveSpeedStatCache.Enabled || settings.OptStatCache.Enabled;
 		}
 
+		/// <summary>
+		/// Rebuilds the missing-parts index before the vanilla body runs.
+		/// </summary>
+		/// <remarks>
+		/// The prefix, not the postfix, is what makes the index useful: <c>DirtyCache</c> calls
+		/// <c>CacheMissingPartsCommonAncestors</c> itself, and that walk reads the index once per body part.
+		/// Rebuilding after the body returned would leave every one of those reads stamped with the previous
+		/// hediff count - the list has already changed by then - so they would all fall back to the vanilla
+		/// scan and the rewrite would buy nothing. Priority.First keeps the rebuild ahead of any foreign
+		/// prefix that could skip the body.
+		/// </remarks>
+		[HarmonyPriority(Priority.First)]
+		static void Prefix(HediffSet __instance)
+		{
+			if (PrepatcherState.MissingPartsActive)
+				MissingPartsIndex.Rebuild(__instance);
+		}
+
 		static void Postfix(HediffSet __instance)
 		{
 			if (PrepatcherState.SleepWakeActive)
 				SleepWakeCache.Invalidate(__instance);
-
-			// This is the only writer of the count. It runs on the main thread (or on the loading
-			// thread before any rendering exists), so the read path reached from parallel draw jobs
-			// never has to write. Rebuild before the pawn guard below: a hediff set without a pawn
-			// still answers PartIsMissing.
-			if (PrepatcherState.MissingPartsActive)
-				MissingPartsIndex.Rebuild(__instance);
 
 			var pawn = __instance.pawn;
 			if (pawn == null)

@@ -533,24 +533,16 @@ namespace YaOpt.Helpers
 			CheckSkipped(AccessTools.PropertyGetter(typeof(Hediff_MissingPart), "ParentIsMissing"));
 			CheckSkipped(AccessTools.PropertyGetter(typeof(BodyPartRecord), nameof(BodyPartRecord.Index)));
 
-			var open = AccessTools.Method(typeof(HediffSet),
-				nameof(HediffSet.GetFirstHediffMatchingPart));
-			if (open != null && open.IsGenericMethodDefinition)
-			{
-				try
-				{
-					CheckSkipped(open.MakeGenericMethod(typeof(Hediff_MissingPart)));
-					CheckSkipped(open.MakeGenericMethod(typeof(Hediff_AddedPart)));
-				}
-				catch
-				{
-					reasons.Add("目标方法缺失：" + Setting);
-				}
-			}
-			else
-			{
+			// The missing-part lookup is rewritten at its call site rather than on the callee. The callee's
+			// two closed instances share one native body, so a patch on either of them answers for both -
+			// and answers null for the added-part caller. What can take the rewritten call away instead is a
+			// foreign transpiler on the method, or a prefix that skips its body.
+			var cacheMissingParts =
+				AccessTools.Method(typeof(HediffSet), "CacheMissingPartsCommonAncestors");
+			if (cacheMissingParts == null)
 				reasons.Add("目标方法缺失：" + Setting);
-			}
+			else
+				PatchConflictGuard.CollectForeignTranspilersAndSkippingPrefixes(cacheMissingParts, reasons);
 
 			if (reasons.Count > 0)
 				CompatibilityDefines.PatchConflict(Setting, reasons);

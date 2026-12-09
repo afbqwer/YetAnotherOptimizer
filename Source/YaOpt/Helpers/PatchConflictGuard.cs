@@ -381,5 +381,84 @@ namespace YaOpt.Helpers
 
 			return null;
 		}
+
+		/// <summary>
+		/// Reports two patch targets that resolve to the same generic method definition.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// Instantiations of a generic method over reference types share one native body. Harmony's second
+		/// patch on such a pair replaces the first and then runs for every caller, including callers of the
+		/// other instantiation - a prefix that answers for one type silences the other. Both patches report
+		/// success and the log stays clean, so this comparison is the only signal available.
+		/// </para>
+		/// <para>
+		/// A constructed instance carries its definition's metadata token, so two closed instances of one
+		/// generic collapse onto one key. Two genuinely different methods in one assembly never share a key,
+		/// and a value-type instantiation is exempt because the runtime gives it a body of its own.
+		/// Warning only: a deliberate multi-instantiation patch is still possible, just not through
+		/// type-specific prefixes.
+		/// </para>
+		/// </remarks>
+		internal static void CheckSharedGenericTargets(Harmony harmony)
+		{
+			if (harmony == null)
+				return;
+
+			try
+			{
+				var seen = new Dictionary<(Assembly Assembly, int Token), MethodBase>();
+				foreach (var target in harmony.GetPatchedMethods())
+				{
+					var type = target.DeclaringType;
+					if (type == null)
+						continue;
+
+					var key = (type.Assembly, target.MetadataToken);
+					if (!seen.TryGetValue(key, out var first))
+					{
+						seen[key] = target;
+						continue;
+					}
+
+					// The same method listed twice, or instantiations that each own a body, are fine.
+					if (first.Equals(target) || !IsReferenceInstantiation(first) ||
+						!IsReferenceInstantiation(target))
+					{
+						continue;
+					}
+
+					YaOptMod.Warning("Two patch targets share one generic method body: " + first +
+						" and " + target + ". Only the last patch applied stays in effect, and it " +
+						"answers for every instantiation of that method.");
+				}
+			}
+			catch (Exception ex)
+			{
+				YaOptMod.Debug("Shared generic target check failed: " + ex.Message);
+			}
+		}
+
+		/// <summary>
+		/// True when every generic argument is a reference type, which is what makes the runtime share one
+		/// native body across instantiations. A value type argument forces a dedicated body.
+		/// </summary>
+		private static bool IsReferenceInstantiation(MethodBase method)
+		{
+			if (!method.IsGenericMethod)
+				return false;
+
+			var arguments = method.GetGenericArguments();
+			if (arguments.Length == 0)
+				return false;
+
+			for (var i = 0; i < arguments.Length; i++)
+			{
+				if (arguments[i].IsValueType)
+					return false;
+			}
+
+			return true;
+		}
 	}
 }

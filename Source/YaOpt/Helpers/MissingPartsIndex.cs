@@ -17,7 +17,9 @@ namespace YaOpt.Helpers
 	/// Every entry here is a <b>structural fact</b> that changes only when a hediff is added or removed,
 	/// never when a severity drifts inside a stage. That is the same coverage <c>HediffSet.DirtyCache</c>
 	/// gives vanilla's own <c>cachedHasHead</c> and <c>cachedMissingPartsCommonAncestors</c>, so the
-	/// index is rebuilt from the <c>DirtyCache</c> postfix and nowhere else.
+	/// index is rebuilt from the <c>DirtyCache</c> prefix and nowhere else. The prefix matters: the vanilla
+	/// body itself reads the index through <c>CacheMissingPartsCommonAncestors</c>, so the rebuild has to
+	/// finish before that body runs, not after it returns.
 	/// </para>
 	/// <para>
 	/// <b>One writer.</b> <see cref="Rebuild"/> runs on the main thread, or on the loading thread before
@@ -120,8 +122,46 @@ namespace YaOpt.Helpers
 		}
 
 		/// <summary>
+		/// The first <see cref="Hediff_MissingPart"/> whose <c>Part</c> is <paramref name="part"/>, exactly as
+		/// <c>HediffSet.GetFirstHediffMatchingPart&lt;Hediff_MissingPart&gt;</c> returns it.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// Called from the rewritten call site inside <c>HediffSet.CacheMissingPartsCommonAncestors</c>, which
+		/// visits every part of the body. Only the negative answer is accelerated: a clear bit is exact and
+		/// needs no scan, while a set bit still has to find the instance because the caller consumes the hediff,
+		/// not a bool.
+		/// </para>
+		/// <para>
+		/// Cannot be a patch on the callee. <c>GetFirstHediffMatchingPart&lt;T&gt;</c> is constrained to a
+		/// reference type, so both of its instantiations share one native body and a patch on either of them
+		/// replaces the other for every caller. Keep this in sync with the vanilla predicate below: a false
+		/// negative here is a missing part the health system stops seeing.
+		/// </para>
+		/// </remarks>
+		public static Hediff_MissingPart GetFirstMissingPart(HediffSet set, BodyPartRecord part)
+		{
+			ref var state = ref set.MissingPartState();
+			if (IsUsable(set, ref state) && TryGetPartIndex(set, ref state, part, out var index) &&
+				!HasBit(state.MissingBits, index))
+			{
+				return null;
+			}
+
+			// Unusable index, or the bitmap says a missing part sits on this part: run the vanilla scan.
+			var hediffs = set.hediffs;
+			for (var i = 0; i < hediffs.Count; i++)
+			{
+				if (hediffs[i] is Hediff_MissingPart missingPart && missingPart.Part == part)
+					return missingPart;
+			}
+
+			return null;
+		}
+
+		/// <summary>
 		/// Rebuilds the whole index from the current hediff list. This is the only writer, called from the
-		/// <c>DirtyCache</c> postfix.
+		/// <c>DirtyCache</c> prefix.
 		/// </summary>
 		public static void Rebuild(HediffSet set)
 		{

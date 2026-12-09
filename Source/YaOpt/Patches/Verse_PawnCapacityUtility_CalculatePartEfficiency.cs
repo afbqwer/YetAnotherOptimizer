@@ -26,6 +26,13 @@ namespace YaOpt.Patches
 	/// It also requires a null <c>impactors</c> list, because the vanilla loop records specific hediffs
 	/// there; the health panel keeps the vanilla body.
 	/// </para>
+	/// <para>
+	/// The ancestor chain reads the index rather than <c>GetFirstHediffMatchingPart&lt;Hediff_AddedPart&gt;</c>.
+	/// That generic's instantiations share one native body, so a prefix added for the missing-part caller
+	/// would also answer here - and answer null, because a part that carries an added part is not missing.
+	/// The rebuild stores the same instance the call would return, so reading it costs a bounds-checked
+	/// array index and keeps the generic unpatched for every other caller.
+	/// </para>
 	/// </remarks>
 	/// <seealso cref="YaOptSettings.OptPartEfficiencyFastPath"/>
 	/// <seealso cref="MissingPartsIndex"/>
@@ -59,14 +66,22 @@ namespace YaOpt.Patches
 			if (state.PartIgnoreMissingHP != null && state.PartIgnoreMissingHP[index])
 				return true;
 
+			// Vanilla asks the hediff list for the first added part on each ancestor and returns its part
+			// efficiency. The rebuild already kept exactly that instance per part - it stores the first one
+			// and the DuplicateAddedPart gate above proves there is no second - so read it instead of
+			// calling the shared generic, which cannot be patched per instantiation.
+			var addedParts = state.AddedParts;
 			for (var parent = part.parent; parent != null; parent = parent.parent)
 			{
-				if (!diffSet.HasDirectlyAddedPartFor(parent))
+				// An unnumbered or foreign part cannot be answered from the index; hand the whole call
+				// back to vanilla rather than guess.
+				if (!MissingPartsIndex.TryGetPartIndex(diffSet, ref state, parent, out var parentIndex))
+					return true;
+
+				var addedPart = addedParts != null ? addedParts[parentIndex] : null;
+				if (addedPart == null)
 					continue;
 
-				var addedPart = diffSet.GetFirstHediffMatchingPart<Hediff_AddedPart>(parent);
-				if (addedPart == null)
-					return true;
 				__result = addedPart.def.addedPartProps.partEfficiency;
 				return false;
 			}

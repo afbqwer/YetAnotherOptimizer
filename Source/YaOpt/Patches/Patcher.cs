@@ -146,6 +146,10 @@ namespace YaOpt.Patches
 				noError &= corePatchesSucceeded;
 				if (corePatchesSucceeded)
 				{
+					// Two closed instances of one generic method share a body; both patches report success
+					// and only the last one survives. Report it here, where the target list is complete.
+					PatchConflictGuard.CheckSharedGenericTargets(harmony);
+
 					// Caches may have been populated before their maintenance patches existed.
 					ListerBuildingsCache.Invalidate();
 					RefuelWorkCandidates.Invalidate();
