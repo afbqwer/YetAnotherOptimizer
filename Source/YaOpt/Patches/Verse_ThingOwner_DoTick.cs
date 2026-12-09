@@ -74,10 +74,13 @@ namespace YaOpt.Patches
 
 			// A postfix on Thing.DoTick would stop running for a skipped entry, and a prefix could have
 			// changed the very argument this skip decides on. Both are foreign logic the skip would drop.
-			if (PatchConflictGuard.HasForeignPatch(doTick))
+			// The patch is named because this line is the only place the player learns which mod lost
+			// behaviour: HasForeignPatch answers the same question but throws the description away.
+			var conflict = PatchConflictGuard.FindForeignConflict(doTick, includeAll: true);
+			if (conflict != null)
 			{
-				YaOptMod.Warning("Empty contained tick skip declined, Thing.DoTick carries a foreign patch " +
-					"the skip would silence for a stored thing.");
+				YaOptMod.Warning("Empty contained tick skip declined, " + conflict +
+					" is attached to Thing.DoTick and the skip would silence it for a stored thing.");
 				return list;
 			}
 

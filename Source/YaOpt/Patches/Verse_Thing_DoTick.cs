@@ -78,10 +78,12 @@ namespace YaOpt.Patches
 			}
 
 			// A mod that patches the getter owns the answer; the substitute would answer instead of it.
-			if (PatchConflictGuard.HasForeignPatch(getter))
+			// The patch is named so the log says which mod the substitution would displace.
+			var conflict = PatchConflictGuard.FindForeignConflict(getter, includeAll: true);
+			if (conflict != null)
 			{
-				YaOptMod.Warning("Minified tick rate declined, Thing.UpdateRateTicks carries a foreign patch " +
-					"the substitute would bypass.");
+				YaOptMod.Warning("Minified tick rate declined, " + conflict + " is attached to " +
+					"Thing.UpdateRateTicks and the substitute would bypass it.");
 				return list;
 			}
 

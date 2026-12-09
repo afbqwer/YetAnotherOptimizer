@@ -690,7 +690,14 @@ namespace YaOpt.Prepatch
 				!_warnedThingCompTickInactive)
 			{
 				_warnedThingCompTickInactive = true;
-				YaOptMod.Warning("Empty comp tick skipping is enabled but its load-time replacement, per-thing stamp field or raw comp list access is unavailable; the optimization stays inactive.");
+				YaOptMod.Warning("Empty comp tick skipping is inactive: " + DescribeClosedGate(
+					ThingCompTickPatched,
+					HasInjectedAccessorField(nameof(PrepatcherFields.CompTickCache), typeof(ThingWithComps)),
+					ThingCompTickCache.Resolve(),
+					"its load-time replacement is not installed",
+					"the per-thing stamp field was not injected",
+					"the raw comp list access could not be verified") +
+					"; the optimization stays inactive.");
 			}
 
 			// The same stamp pattern is used for hediffs: the accessor name is the exact signal, and
@@ -700,7 +707,14 @@ namespace YaOpt.Prepatch
 				!_warnedHediffCompTickInactive)
 			{
 				_warnedHediffCompTickInactive = true;
-				YaOptMod.Warning("Empty hediff comp tick skipping is enabled but its load-time replacement, per-hediff stamp field or List version access is unavailable; the optimization stays inactive.");
+				YaOptMod.Warning("Empty hediff comp tick skipping is inactive: " + DescribeClosedGate(
+					HediffCompTickPatched,
+					HasInjectedAccessorField(nameof(PrepatcherFields.HediffCompTick), typeof(HediffWithComps)),
+					HediffCompTickCache.Resolve(),
+					"its load-time replacement is not installed",
+					"the per-hediff stamp field was not injected",
+					"the List version access could not be verified") +
+					"; the optimization stays inactive.");
 			}
 
 			// The injected stamp is the exact signal; the raw List version path behind it is proved by
@@ -712,7 +726,14 @@ namespace YaOpt.Prepatch
 			if (settings.OptSkipEmptyGeneTick.Enabled && !GeneTickActive && !_warnedGeneTickInactive)
 			{
 				_warnedGeneTickInactive = true;
-				YaOptMod.Warning("Empty gene tick skipping is enabled but stayed inactive: its load-time prepend, per-tracker stamp field or List version access is unavailable.");
+				YaOptMod.Warning("Empty gene tick skipping is inactive: " + DescribeClosedGate(
+					GeneTickPatched,
+					HasInjectedAccessorField(nameof(PrepatcherFields.GeneTick), typeof(Pawn_GeneTracker)),
+					GeneTickSkip.Resolve(),
+					"its load-time prepend is not installed",
+					"the per-tracker stamp field was not injected",
+					"the List version access could not be verified") +
+					"; the optimization stays inactive.");
 			}
 
 			// The precept skip shares OptIdeoCheck with the MemberWillingToDo cache, so the conflict is
@@ -734,8 +755,12 @@ namespace YaOpt.Prepatch
 				!_warnedIdeoTickInactive)
 			{
 				_warnedIdeoTickInactive = true;
+				// IdeoTickUsable is part of the test above, so a usable body leaves the reason list as the
+				// whole cause. The list names the mod or the missing vanilla shape, whichever it is, so it
+				// is joined here instead of being left to the separate PatchConflict line.
 				YaOptMod.Warning(IdeoTickUsable
-					? "Precept tick skipping is inactive because a foreign patch or a changed vanilla body conflicts with it; the vanilla loop stays in place."
+					? "Precept tick skipping is inactive: " + string.Join("; ", ideoTickConflicts) +
+						"; the vanilla loop stays in place."
 					: "Precept tick skipping is inactive: its load-time replacement, per-ideo stamp field or publicized precept list is unavailable.");
 			}
 
@@ -820,8 +845,37 @@ namespace YaOpt.Prepatch
 				!_warnedWorldObjectTickInactive)
 			{
 				_warnedWorldObjectTickInactive = true;
-				YaOptMod.Warning("Empty world-object comp tick skipping is enabled but its load-time replacements, per-object stamp field, List version access or empty base comp bodies are unavailable; the optimization stays inactive.");
+				YaOptMod.Warning("Empty world-object comp tick skipping is inactive: " + DescribeClosedGate(
+					WorldObjectCompTickPatched,
+					HasInjectedAccessorField(nameof(PrepatcherFields.WorldObjectCompTick), typeof(WorldObject)),
+					WorldObjectCompTickCache.Resolve(),
+					"its load-time replacements are not installed",
+					"the per-object stamp field was not injected",
+					"the raw tick access or the empty base comp bodies could not be verified") +
+					"; the optimization stays inactive.");
 			}
+		}
+
+		/// <summary>
+		/// Names the first closed term of a stamp-cache gate.
+		/// </summary>
+		/// <remarks>
+		/// Each gate is the same chain: setting on, body replaced, field injected, raw access proved. A
+		/// message that lists all of them leaves the reader to guess which one it was, which is the whole
+		/// reason this exists. The last term is the setting itself, because the callers print the line
+		/// only for an enabled option, so all three earlier terms passing means the setting flipped off
+		/// between the gate read and this description.
+		/// </remarks>
+		private static string DescribeClosedGate(bool patched, bool fieldInjected, bool resolved,
+			string replacement, string field, string access)
+		{
+			if (!patched)
+				return replacement;
+			if (!fieldInjected)
+				return field;
+			if (!resolved)
+				return access;
+			return "the option is off";
 		}
 
 		/// <summary>
