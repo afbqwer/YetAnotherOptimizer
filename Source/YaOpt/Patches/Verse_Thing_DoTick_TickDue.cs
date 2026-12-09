@@ -37,6 +37,8 @@ namespace YaOpt.Patches
 
 		static bool Prepare()
 		{
+			// Cleared for every pass: the flag has to describe this pass's rewrite, not an earlier one.
+			PrepatcherState.ThingTickDueApplied = false;
 			return YaOptGlobal.Settings.OptFastThingPhase.Enabled;
 		}
 
@@ -141,6 +143,10 @@ namespace YaOpt.Patches
 				new CodeInstruction(numLoad.opcode, numLoad.operand),
 				due
 			});
+
+			// The audit in PrepatcherState.Refresh warns when this is still false after a pass: the two Gen
+			// bodies are installed at load time independently, so their success says nothing about this half.
+			PrepatcherState.ThingTickDueApplied = true;
 			return list;
 		}
 

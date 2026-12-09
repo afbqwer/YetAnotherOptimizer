@@ -108,6 +108,12 @@ namespace YaOpt.Helpers
 		/// against the vanilla expression has nothing left to match. Prefixes and postfixes still run around
 		/// the replacement, which is why only transpilers are reported.
 		/// </summary>
+		/// <remarks>
+		/// Detection turns the option off, which makes the replacement answer the vanilla expression; it cannot
+		/// undo the replacement, which already happened while mod assemblies loaded, before any mod applied
+		/// Harmony. The report is therefore a diagnosis, not a rescue: the foreign transpiler still gets the
+		/// replaced body as its input.
+		/// </remarks>
 		private static void CheckFastTickInterval()
 		{
 			var reasons = new List<string>();
@@ -127,6 +133,8 @@ namespace YaOpt.Helpers
 		/// foreign transpiler written against their vanilla bodies has nothing left to match.
 		/// </summary>
 		/// <remarks>
+		/// As with the tick interval, turning the option off restores the vanilla answer but not the anchors:
+		/// the replacement happened while mod assemblies loaded, before the foreign transpiler ran.
 		/// <c>Thing.DoTick</c> is rewritten as well, but its rewrite matches the surrounding instructions
 		/// defensively and leaves the method untouched when the shape differs, so a foreign transpiler there
 		/// is reported by that patch itself rather than disabling the whole option here.

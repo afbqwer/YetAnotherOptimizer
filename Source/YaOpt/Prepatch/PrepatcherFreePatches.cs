@@ -89,11 +89,20 @@ namespace YaOpt.Prepatch
 		/// Replaces the normal ticker's interval test with a constant-divisor form.
 		/// </summary>
 		/// <remarks>
+		/// <para>
 		/// The body is replaced instead of the call site, so every caller gets the same answer without
 		/// touching <c>Thing.DoTick</c>: a foreign prefix or postfix on that method keeps wrapping it, and
 		/// <c>WorldObject.DoTick</c> - which asks the same question with its own rate - is covered without a
 		/// second anchor. A foreign transpiler on this method has no vanilla instructions left to anchor on,
-		/// which the conflict pass detects before <see cref="TickIntervalGate"/> settles.
+		/// which the conflict pass reports before <see cref="TickIntervalGate"/> settles; the report cannot
+		/// restore those anchors, because this replacement already ran while mod assemblies loaded.
+		/// </para>
+		/// <para>
+		/// The replacement invalidates the <c>[BurstCompile]</c> marker on the original: the body is now a call
+		/// into this assembly, which Burst cannot compile. No vanilla Burst job reaches the method today - its
+		/// callers are <c>Thing.DoTick</c>, <c>WorldObject.DoTick</c> and a handful of game systems, all managed
+		/// - so this is a note for whoever adds one, not a live problem.
+		/// </para>
 		/// </remarks>
 		[FreePatch]
 		private static void PatchTickInterval(ModuleDefinition module)

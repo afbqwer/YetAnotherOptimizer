@@ -72,13 +72,14 @@ namespace YaOpt.Prepatch
 		/// <remarks>
 		/// Only <c>Thing.UpdateRateTickOffset</c> uses this overload, and the normal ticker no longer asks for
 		/// it once <see cref="ThingTickDue"/> is installed, so this is mostly a safety net for mod callers and
-		/// for the case where the ticker rewrite declined. Answering from the cache keeps the value identical.
+		/// for the case where the ticker rewrite declined. Answering from the cache keeps the value identical,
+		/// and the fallback combines with the very constant the cache stores so the two cannot drift apart.
 		/// </remarks>
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		public static int ThingHashOffset(Thing thing)
 		{
 			if (!ThingPhaseGate.Active)
-				return Gen.HashCombineInt(thing.thingIDNumber, 169495093);
+				return Gen.HashCombineInt(thing.thingIDNumber, ThingPhaseCache.HashConstant);
 			return thing.PhaseCache().Hash;
 		}
 
@@ -97,7 +98,7 @@ namespace YaOpt.Prepatch
 		{
 			var tick = Find.TickManager.TicksGame;
 			if (!ThingPhaseGate.Active)
-				return tick + Gen.HashCombineInt(thing.thingIDNumber, 169495093);
+				return tick + Gen.HashCombineInt(thing.thingIDNumber, ThingPhaseCache.HashConstant);
 			return tick + thing.PhaseCache().Hash;
 		}
 
@@ -106,7 +107,10 @@ namespace YaOpt.Prepatch
 		/// </summary>
 		/// <remarks>
 		/// Kept to one branch plus the call into <see cref="ThingPhaseCache.IsDue"/> so it inlines into
-		/// <c>Thing.DoTick</c>; the option-off path is a separate non-inlined method for that reason.
+		/// <c>Thing.DoTick</c>. The option-off branch costs nothing at run time because the gate is a folded
+		/// <c>static readonly</c>; <see cref="ThingTickDueVanilla"/> is inlineable for the same reason, so a
+		/// thing ticked while the option is off ends up with the vanilla expression inlined at the call site
+		/// rather than behind an extra call.
 		/// </remarks>
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		public static bool ThingTickDue(Thing thing, int num)
@@ -116,7 +120,7 @@ namespace YaOpt.Prepatch
 			return ThingPhaseCache.IsDue(thing, num);
 		}
 
-		[MethodImpl(MethodImplOptions.NoInlining)]
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		private static bool ThingTickDueVanilla(Thing thing, int num)
 		{
 			return thing.tickDelta >= num || GenTicks.IsTickInterval(thing.UpdateRateTickOffset, num);

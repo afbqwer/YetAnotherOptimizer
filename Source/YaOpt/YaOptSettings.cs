@@ -2791,20 +2791,28 @@ namespace YaOpt
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// <c>(TicksGame + offset) % num == 0</c> is evaluated for every normal thing on every tick, and
-		/// <c>num</c> is a runtime value, so the JIT has to emit <c>idiv</c>. The replacement answers the two
-		/// periods the ticker can actually produce - 15 for everything that is not drawn, the current zoom
-		/// plus one for what is - with a literal divisor, which the JIT turns into a multiply-high, and keeps
-		/// the vanilla expression for anything else. The measured gain is about 15% of that expression, so
-		/// this is a micro-optimization rather than a lever.
+		/// <c>(TicksGame + offset) % num == 0</c> takes a hardware divide because <c>num</c> is a runtime
+		/// value. The replacement answers the two values the normal ticker can actually produce - 15 for
+		/// everything that is not drawn, 1 at the closest zoom - with a literal divisor, which the JIT turns
+		/// into a multiply-high, and keeps the vanilla expression for anything else, including the 2 to 6 the
+		/// other zoom steps pass. The measured gain is about 15% of that expression, so this is a
+		/// micro-optimization rather than a lever.
 		/// </para>
 		/// <para>
 		/// The body of <c>GenTicks.IsTickInterval</c> is replaced at load time rather than the call site, so
 		/// every caller gets the answer: <c>WorldObject.DoTick</c> and any mod calling the method are covered
 		/// without touching the methods themselves, and a foreign prefix or postfix on <c>Thing.DoTick</c>
-		/// keeps wrapping it. A foreign transpiler on the test itself has no anchors left, so one detected
-		/// there switches this off before the gate settles. Do not widen the specialisation: a switch over the
-		/// whole 1..15 range stops inlining and is slower than the divide it replaces.
+		/// keeps wrapping it. The replacement happens while mod assemblies load, before any mod applies
+		/// Harmony, so a foreign transpiler on the test never sees the vanilla body it anchors on; the
+		/// conflict pass records that and turns this off, which restores the vanilla answer but not those
+		/// anchors. Do not widen the specialisation: a switch over the whole 1..15 range stops inlining and is
+		/// slower than the divide it replaces.
+		/// </para>
+		/// <para>
+		/// <see cref="OptFastThingPhase"/> supersedes this for things: once its countdown is installed,
+		/// <c>Thing.DoTick</c> does not call this method at all. What is left here is
+		/// <c>WorldObject.DoTick</c>, the handful of game systems that ask directly, and the option-off
+		/// fallback of the countdown.
 		/// </para>
 		/// </remarks>
 		/// <seealso cref="Prepatch.TickIntervalGate"/>
@@ -2835,13 +2843,19 @@ namespace YaOpt
 		/// halves keeps the first fire identical and the period at <c>num</c>, and drops the divide, the hash
 		/// and both <c>TicksGame</c> null checks. Vanilla may insert one short realigning cycle when a
 		/// restored <c>tickDelta</c> fires before the ID's phase does, so the two schedules can sit up to
-		/// <c>num - 1</c> ticks apart in phase; the interval rate is unchanged.
+		/// <c>num - 1</c> ticks apart in phase; the interval rate is unchanged. A rate change does not reseed:
+		/// the countdown finishes the cycle it started, so the first fire at the new rate can arrive up to
+		/// <c>num - 1</c> ticks later than vanilla's, which switches immediately.
 		/// </para>
 		/// <para>
 		/// Measured on Zen 4: the hash costs 0.8-1.2 ns and a cached read 0.4-0.5 ns, while the countdown
 		/// costs about 0.2 ns against 1.7 ns for the vanilla expression. At 15k normal things that is roughly
-		/// 10 us per tick, under 0.1% of a 60 Hz frame. Both bodies fall back to vanilla when this is off,
-		/// and a foreign transpiler on either replacement target switches it off before the gate settles.
+		/// 10 us per tick, under 0.1% of a 60 Hz frame. Both bodies fall back to vanilla when this is off, and
+		/// a foreign transpiler on either replacement target switches it off before the gate settles - which
+		/// restores the vanilla answer but, because the bodies were replaced while mod assemblies loaded,
+		/// cannot restore the anchors that transpiler needs. The countdown half is a separate Harmony
+		/// transpiler and is audited separately: if its anchor does not match, the phase cache stays active and
+		/// a warning names <c>Thing.DoTick</c>.
 		/// </para>
 		/// </remarks>
 		/// <seealso cref="Prepatch.ThingPhaseGate"/>

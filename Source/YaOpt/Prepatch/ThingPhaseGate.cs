@@ -1,3 +1,5 @@
+using YaOpt.Helpers;
+
 namespace YaOpt.Prepatch
 {
 	/// <summary>
@@ -6,8 +8,14 @@ namespace YaOpt.Prepatch
 	/// <remarks>
 	/// CoreCLR folds a <c>static readonly</c> primitive into a constant once its type initializer has run,
 	/// so every reader jitted after <see cref="Lock"/> carries no flag load and no branch. Until the gate is
-	/// set the replacement bodies are the vanilla expressions themselves, which is also what a declined
-	/// option leaves behind: off costs the same as no replacement at all.
+	/// set the three replacement bodies answer the vanilla expression, which is also what a declined option
+	/// leaves behind: off costs the same as no replacement at all. For the two <c>Gen</c> bodies that is
+	/// because <see cref="PrepatcherMethods.ThingHashOffset"/> and
+	/// <see cref="PrepatcherMethods.ThingHashOffsetTicks"/> combine the very constant the cache stores; for
+	/// <c>Thing.DoTick</c> it is because <see cref="PrepatcherMethods.ThingTickDueVanilla"/> inlines back into
+	/// the call site once the folded gate removes the other branch. The cache also has to be reachable: a
+	/// field that cannot be written leaves the gate closed instead of letting a replacement read a field that
+	/// is not there.
 	/// </remarks>
 	internal static class ThingPhaseGate
 	{
@@ -16,7 +24,8 @@ namespace YaOpt.Prepatch
 		private static bool Compute()
 		{
 			var settings = YaOptMod.Instance?.Settings;
-			return PrepatcherState.ThingPhasePatched &&
+			return ThingPhaseCache.Available &&
+				   PrepatcherState.ThingPhasePatched &&
 				   (settings == null || settings.OptFastThingPhase.Enabled);
 		}
 

@@ -1,3 +1,4 @@
+using System;
 using System.Runtime.CompilerServices;
 using Verse;
 using YaOpt.Prepatch;
@@ -24,12 +25,14 @@ namespace YaOpt.Helpers
 	/// <c>tickDelta</c> while the ID's phase is elsewhere, vanilla takes one short cycle to realign and is
 	/// periodic from then on. A countdown seeded from the earlier of the two halves matches the first fire
 	/// exactly and is periodic from then on too. The two schedules then agree on the period and on the first
-	/// fire, and can sit up to <c>num - 1</c> ticks apart in phase - vanilla may be one short cycle ahead.
-	/// Nothing in the game's intervals depends on which tick of the cycle that is. A 184,680-case sweep over
-	/// period, hash, start tick and restored <c>tickDelta</c> matches on the first fire in every case and
-	/// differs by at most one fire over 400 ticks. What the countdown removes is the hash, the divide and both
-	/// <c>TicksGame</c> null checks from the hot path. It also freezes while the thing is suspended, exactly
-	/// as <c>tickDelta</c> does.
+	/// fire, and can sit up to <c>num - 1</c> ticks apart in phase. A rate change is the one place they differ
+	/// by more than phase: the countdown finishes the cycle it started and applies the new period from the
+	/// next fire, where vanilla switches immediately. Nothing in the game's intervals depends on which tick of
+	/// the cycle that is, and both schedules stay inside the range the caller's own clamp produces. A
+	/// 184,680-case sweep over period, hash, start tick and restored <c>tickDelta</c> matches on the first
+	/// fire in every case and differs by at most one fire over 400 ticks. What the countdown removes is the
+	/// hash, the divide and both <c>TicksGame</c> null checks from the hot path. It also freezes while the
+	/// thing is suspended, exactly as <c>tickDelta</c> does.
 	/// </para>
 	/// <para>
 	/// Neither field carries a stamp. Vanilla writes <c>thingIDNumber</c> in exactly two places -
@@ -40,14 +43,30 @@ namespace YaOpt.Helpers
 	/// matter. It is public only because <see cref="YaOpt.Prepatch.PrepatcherFields"/> declares a public
 	/// injected-field accessor over <see cref="State"/>.
 	/// </para>
+	/// <para>
+	/// <see cref="Available"/> probes that accessor once, the way <see cref="ThingCompTickCache"/> probes its
+	/// stamp. The two refresh postfixes sit on the path every created thing walks, so a field that cannot be
+	/// written has to degrade to "no cache" instead of throwing inside <c>ThingIDMaker.GiveIDTo</c>, and the
+	/// gate that owns the three replacements reads the same answer.
+	/// </para>
 	/// </remarks>
 	public static class ThingPhaseCache
 	{
 		/// <summary>
-		/// The second argument of <c>Gen.HashOffset(int)</c>. Named for what it is: a fixed constant the
-		/// vanilla hash mixes the ID into.
+		/// The second argument of <c>Gen.HashOffset(int)</c>, which is <c>HashCombineInt(seed, this)</c>.
+		/// Shared with <see cref="PrepatcherMethods.ThingHashOffset"/> so the fallback and the cached answer
+		/// cannot drift apart.
 		/// </summary>
-		private const int HashConstant = 169495093;
+		internal const int HashConstant = 169495093;
+
+		/// <summary>A value no zeroed field holds, so the probe can tell a working field from a missing one.</summary>
+		private const int ProbeValue = 0x5A17;
+
+		/// <summary>
+		/// Whether the injected field can be written and read back. False leaves the cache inert and the gate
+		/// closed, so every replacement answers the vanilla expression.
+		/// </summary>
+		internal static readonly bool Available = Probe();
 
 		public struct State
 		{
@@ -62,10 +81,41 @@ namespace YaOpt.Helpers
 		}
 
 		/// <summary>
+		/// Writes and reads both fields of an uninitialized thing, which is enough to prove the accessor
+		/// resolves to a real field.
+		/// </summary>
+		private static bool Probe()
+		{
+			var available = false;
+			try
+			{
+				var thing = (Thing)RuntimeHelpers.GetUninitializedObject(typeof(Thing));
+				ref var state = ref thing.PhaseCache();
+				state.Hash = ProbeValue;
+				state.Remaining = ProbeValue;
+				available = state.Hash == ProbeValue && state.Remaining == ProbeValue;
+			}
+			catch (Exception)
+			{
+				available = false;
+			}
+
+			if (!available)
+			{
+				YaOptMod.Warning("The cached thing tick phase is unavailable: its injected Thing field could not " +
+					"be written or read back. The option stays inactive and both Gen replacements answer the " +
+					"vanilla expression.");
+			}
+			return available;
+		}
+
+		/// <summary>
 		/// Recomputes the cached phase. Called from the two places that write the ID, not from readers.
 		/// </summary>
 		internal static void Refresh(Thing thing)
 		{
+			if (!Available)
+				return;
 			ref var state = ref thing.PhaseCache();
 			state.Hash = Gen.HashCombineInt(thing.thingIDNumber, HashConstant);
 		}
@@ -91,25 +141,44 @@ namespace YaOpt.Helpers
 			if (remaining > 0)
 				return false;
 
-			state.Remaining = num;
+			// One stays in place of a non-positive period so a thing the caller lets fire every tick keeps
+			// counting down instead of re-entering Seed on every call.
+			state.Remaining = num > 0 ? num : 1;
 			return true;
 		}
 
 		/// <summary>
 		/// Seeds the countdown from whichever half of the vanilla condition would have fired first, so the
-		/// first fire after a spawn, a load or a zoom change lands on the same tick the original expression
-		/// would have chosen.
+		/// first fire after a spawn or a load lands on the same tick the original expression would have
+		/// chosen.
 		/// </summary>
 		/// <remarks>
+		/// <para>
 		/// Vanilla fires at the earlier of "the ID's phase lines up" and "<c>tickDelta</c> reaches
 		/// <c>num</c>", which is why the offset term is a phase seed rather than a recurring jitter: after a
 		/// fire, an aligned tick stays aligned <c>num</c> ticks later, and <c>tickDelta</c> reaches <c>num</c>
 		/// at that same tick. Reproducing the first fire needs the hash, and this is the only place that pays
 		/// for it - once per creation or load, never per tick.
+		/// </para>
+		/// <para>
+		/// A rate change does not reseed, because <see cref="State.Remaining"/> is only zero before the first
+		/// tick: the countdown finishes the cycle it started and the new period applies from the next fire.
+		/// That fire can arrive up to <c>num - 1</c> ticks later than vanilla's, which would switch
+		/// immediately, and the <c>tickDelta</c> handed to <c>TickInterval</c> on it can be the old period
+		/// rather than the new one. Both stay inside the range vanilla itself produces for that thing.
+		/// </para>
 		/// </remarks>
 		[MethodImpl(MethodImplOptions.NoInlining)]
 		private static bool Seed(Thing thing, int num, ref State state)
 		{
+			// Vanilla's `tickDelta >= num || ...` short-circuits, so a non-positive period never reaches the
+			// remainder and simply fires on every tick. Dividing by it here would throw instead.
+			if (num <= 0)
+			{
+				state.Remaining = 1;
+				return true;
+			}
+
 			var untilDelta = num - thing.tickDelta;
 
 			// Distance to the next tick where (tick + hash) divides by num. The sign of the remainder only

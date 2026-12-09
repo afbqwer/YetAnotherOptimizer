@@ -153,8 +153,19 @@ namespace YaOpt.Prepatch
 		/// <summary>Set when the <c>GenTicks.IsTickInterval</c> body was replaced at load time.</summary>
 		internal static bool TickIntervalPatched;
 
-		/// <summary>Set when both thing-phase extension bodies were replaced at load time.</summary>
+		/// <summary>
+		/// Set when both thing-phase extension bodies were replaced at load time. It says nothing about the
+		/// <c>Thing.DoTick</c> countdown, which is an ordinary Harmony transpiler over a different target and
+		/// has its own flag in <see cref="ThingTickDueApplied"/>.
+		/// </summary>
 		internal static bool ThingPhasePatched;
+
+		/// <summary>
+		/// Set by the <c>Thing.DoTick</c> transpiler for the pass that actually rewrote the condition; cleared
+		/// at the start of every pass. The load-time replacements can be in place while this is false, so the
+		/// audit reports the half that is missing instead of calling the option active.
+		/// </summary>
+		internal static bool ThingTickDueApplied;
 
 		/// <summary>Set when the world-pawn shortcuts were prepended at load time.</summary>
 		internal static bool WorldPawnFastPatched;
@@ -300,6 +311,8 @@ namespace YaOpt.Prepatch
 		private static bool _warnedTickIntervalInactive;
 
 		private static bool _warnedThingPhaseInactive;
+
+		private static bool _warnedThingTickDueInactive;
 
 		private static bool _warnedRegionQueryInactive;
 
@@ -520,6 +533,19 @@ namespace YaOpt.Prepatch
 				_warnedThingPhaseInactive = true;
 				YaOptMod.Warning(
 					"The cached thing tick phase is enabled but stayed inactive: its load-time body replacements could not be installed.");
+			}
+
+			// A separate half: the countdown is installed by an ordinary transpiler, so it can decline on its
+			// own while both Gen bodies are in place. Only audited once the startup patch pass has run, because
+			// Refresh is also called before the first pass, where the flag is legitimately false.
+			if (YaOptGlobal.CompatibilitySettled && settings.OptFastThingPhase.Enabled &&
+				ThingPhasePatched && !ThingTickDueApplied && !_warnedThingTickDueInactive)
+			{
+				_warnedThingTickDueInactive = true;
+				YaOptMod.Warning(
+					"The cached thing tick phase is enabled, but its countdown half declined: the interval " +
+					"condition in Thing.DoTick did not match the expected shape. The tick phase cache is still " +
+					"active; Thing.DoTick keeps the vanilla condition.");
 			}
 
 			// The audit lives in the injected plan field, so both the accessor and the raw field paths behind
