@@ -2757,6 +2757,32 @@ namespace YaOpt
 		};
 
 		/// <summary>
+		/// Answers <see cref="Thing.UpdateRateTicks"/> for a minified thing without the camera test.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The vanilla answer is the current zoom plus one while the thing is drawn, and 15 otherwise. A
+		/// minified thing has nothing to gain from the faster rate - its <c>Tick</c> is empty and its
+		/// <c>TickInterval</c> only checks that <c>InnerThing</c> still exists - but it pays a map lookup, a
+		/// <c>MapHeld</c> comparison and a draw-rect intersection every tick for it.
+		/// </para>
+		/// <para>
+		/// The substitute returns 15 and leaves the caller's min/max clamp untouched, so a mod that narrows
+		/// the bounds still gets them respected. Declines when a mod patches the getter itself.
+		/// </para>
+		/// </remarks>
+		/// <seealso cref="Patches.Verse_Thing_DoTick"/>
+		public OptimizationOption OptMinifiedTickRate { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.MinifiedTickRate",
+			Desc = "YaOpt.Setting.Option.MinifiedTickRate.Desc",
+			NoteCompatibility = "YaOpt.Setting.Option.MinifiedTickRate.Compatibility",
+			Category = OptimizationCategory.Tps,
+			SubCategory = "ThingsAndRooms",
+			Default = true
+		};
+
+		/// <summary>
 		/// Removes the global lock from <see cref="GenTypes.IsSealedWithCache"/>.
 		/// </summary>
 		/// <seealso cref="Patches.Verse_GenTypes_IsSealedWithCache"/>
