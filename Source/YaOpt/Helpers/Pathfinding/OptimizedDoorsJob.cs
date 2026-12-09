@@ -35,10 +35,8 @@ namespace YaOpt.Helpers.Pathfinding
 			var touch = ScratchTouchRegistry.Get(providerCost, out var fullClear);
 			if (fullClear)
 			{
-				for (var i = 0; i < providerCost.Length; i++)
-					providerCost[i] = 0;
-				for (var i = 0; i < blocked.Length; i++)
-					blocked[i] = false;
+				ScratchTouchRegistry.ClearRaw(providerCost);
+				ScratchTouchRegistry.ClearRaw(blocked);
 			}
 			else
 			{
@@ -50,8 +48,7 @@ namespace YaOpt.Helpers.Pathfinding
 					blocked[index] = false;
 				}
 			}
-			var touched = touch.Indices;
-			touched.Clear();
+			touch.Reset();
 
 			var cellIndices = map.cellIndices;
 
@@ -65,7 +62,7 @@ namespace YaOpt.Helpers.Pathfinding
 					{
 						var index = cellIndices.CellToIndex(cell);
 						providerCost[index] = PathUtility.GetDoorCost(door, traverseParams, pawn, tuning);
-						touched.Add(index);
+						touch.Add(index);
 					}
 				}
 			}
@@ -79,7 +76,7 @@ namespace YaOpt.Helpers.Pathfinding
 					{
 						var index = cellIndices.CellToIndex(cell);
 						providerCost[index] += provider.PathFindCostFor(pawn);
-						touched.Add(index);
+						touch.Add(index);
 					}
 				}
 			}
@@ -101,7 +98,7 @@ namespace YaOpt.Helpers.Pathfinding
 				{
 					var index = cellIndices.CellToIndex(other.Position);
 					blocked[index] = true;
-					touched.Add(index);
+					touch.Add(index);
 				}
 			}
 		}

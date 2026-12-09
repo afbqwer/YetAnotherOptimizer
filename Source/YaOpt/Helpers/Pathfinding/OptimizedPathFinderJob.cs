@@ -50,8 +50,9 @@ namespace YaOpt.Helpers.Pathfinding
 			var touch = ScratchTouchRegistry.Get(calcGrid, out var fullClear);
 			if (fullClear)
 			{
-				for (var i = 0; i < calcGrid.Length; i++)
-					calcGrid[i] = default;
+				// One MemClear, not a scalar store loop: this is the per-path path again whenever the
+				// sparse set outgrows ScratchTouch.Limit, which is exactly the full-map search case.
+				ScratchTouchRegistry.ClearRaw(calcGrid);
 			}
 			else
 			{
@@ -59,8 +60,7 @@ namespace YaOpt.Helpers.Pathfinding
 				for (var i = 0; i < previous.Count; i++)
 					calcGrid[previous[i]] = default;
 			}
-			var touched = touch.Indices;
-			touched.Clear();
+			touch.Reset();
 
 			frontier.Clear();
 			path.Clear();
@@ -76,7 +76,7 @@ namespace YaOpt.Helpers.Pathfinding
 			startNode.parentIndex = startIndex;
 			startNode.status = PathFinderJob.CalcNode.Status.Open;
 			calcGrid[startIndex] = startNode;
-			touched.Add(startIndex);
+			touch.Add(startIndex);
 			frontier.Enqueue(startIndex, 0f);
 
 			while (frontier.Count > 0)
@@ -152,7 +152,7 @@ namespace YaOpt.Helpers.Pathfinding
 
 					if (status == PathFinderJob.CalcNode.Status.None)
 					{
-						touched.Add(neighborIndex);
+						touch.Add(neighborIndex);
 						var delta = destCell - neighbor;
 						if (delta.x != 0 || delta.z != 0)
 						{

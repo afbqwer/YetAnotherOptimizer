@@ -18,11 +18,64 @@ namespace YaOpt.Helpers.Pathfinding
 	/// </remarks>
 	internal sealed class ScratchTouch
 	{
+		/// <summary>
+		/// Fraction of the array, in eighths, that a sparse reset still costs less than a full clear. Past
+		/// it the recorded set is larger than the clear it replaces, so tracking stops and the next run
+		/// clears the whole array instead.
+		/// </summary>
+		private const int SpansPerEighth = 8;
+
+		private const int MinLimit = 1024;
+
 		public readonly List<int> Indices = new List<int>();
 
 		public int Length = -1;
 
+		public int Limit;
+
 		public bool Initialized;
+
+		/// <summary>
+		/// Set when the last run gave up tracking because it touched too much of the array. The next run
+		/// must clear the whole array, since <see cref="Indices"/> no longer describes its contents.
+		/// </summary>
+		public bool Saturated;
+
+		/// <summary>
+		/// Records a cell this run wrote. Past <see cref="Limit"/> the set is dropped and the next run pays
+		/// a full clear, which is cheaper than carrying tens of thousands of indices through a reset.
+		/// </summary>
+		public void Add(int index)
+		{
+			if (Saturated)
+				return;
+
+			if (Indices.Count >= Limit)
+			{
+				Saturated = true;
+				Indices.Clear();
+				return;
+			}
+
+			Indices.Add(index);
+		}
+
+		public void Reset()
+		{
+			Indices.Clear();
+			Saturated = false;
+		}
+
+		/// <summary>
+		/// Sizes the tracking for an array of <paramref name="length"/> elements.
+		/// </summary>
+		public void Configure(int length)
+		{
+			Initialized = true;
+			Length = length;
+			Limit = Math.Max(MinLimit, length / SpansPerEighth);
+			Reset();
+		}
 	}
 
 	internal static class ScratchTouchRegistry
@@ -32,7 +85,8 @@ namespace YaOpt.Helpers.Pathfinding
 
 		/// <summary>
 		/// Returns the scratch entry for <paramref name="array"/>. When <paramref name="fullClearRequired"/>
-		/// is true the caller must clear the whole array once (first use or a changed allocation size).
+		/// is true the caller must clear the whole array: on first use, on a changed allocation size, and
+		/// after a run whose touched set outgrew <see cref="ScratchTouch.Limit"/>.
 		/// </summary>
 		internal static unsafe ScratchTouch Get<T>(NativeArray<T> array, out bool fullClearRequired) where T : struct
 		{
@@ -41,16 +95,26 @@ namespace YaOpt.Helpers.Pathfinding
 			var touch = _map.GetOrAdd(ptr, _ => new ScratchTouch());
 			if (!touch.Initialized || touch.Length != length)
 			{
-				touch.Initialized = true;
-				touch.Length = length;
-				touch.Indices.Clear();
+				touch.Configure(length);
 				fullClearRequired = true;
 			}
 			else
 			{
-				fullClearRequired = false;
+				fullClearRequired = touch.Saturated;
 			}
 			return touch;
+		}
+
+		/// <summary>
+		/// Zeroes the whole buffer in one native call. <c>NativeArray&lt;T&gt;.Clear()</c> is not available for
+		/// every element type in the Unity.Collections build the game loads, so the memset is issued directly.
+		/// </summary>
+		internal static unsafe void ClearRaw<T>(NativeArray<T> array) where T : struct
+		{
+			if (!array.IsCreated || array.Length == 0)
+				return;
+			UnsafeUtility.MemClear(NativeArrayUnsafeUtility.GetUnsafePtr(array),
+				(long)array.Length * UnsafeUtility.SizeOf<T>());
 		}
 
 		/// <summary>
