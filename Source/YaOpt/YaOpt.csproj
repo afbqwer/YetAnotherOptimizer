@@ -14,13 +14,13 @@
 		<DefineConstants>$(DefineConstants);RIMWORLD_1_7</DefineConstants>
 		<!-- Diagnostic XML load timing probes; see Source/Settings.props. -->
 		<DefineConstants Condition="'$(YaOptXmlTiming)' == 'true'">$(DefineConstants);YAOPT_XML_TIMING</DefineConstants>
-		<!-- Unified AI tick probe (Helpers/AiTickProbe.cs). Diagnostic only. -->
+		<!-- Unified AI tick probe (Probes/AiTickProbe.cs). Diagnostic only. -->
 		<DefineConstants Condition="'$(YaOptAiProbe)' == 'true'">$(DefineConstants);YAOPT_AI_PROBE</DefineConstants>
-		<!-- Precept tick probe (Helpers/PreceptTickProbe.cs). Diagnostic only. -->
+		<!-- Precept tick probe (Probes/PreceptTickProbe.cs). Diagnostic only. -->
 		<DefineConstants Condition="'$(YaOptPreceptProbe)' == 'true'">$(DefineConstants);YAOPT_PRECEPT_PROBE</DefineConstants>
-		<!-- TickList.Tick probe (Helpers/TickListProbe.cs). Diagnostic only. -->
+		<!-- TickList.Tick probe (Probes/TickListProbe.cs). Diagnostic only. -->
 		<DefineConstants Condition="'$(YaOptTickListProbe)' == 'true'">$(DefineConstants);YAOPT_TICKLIST_PROBE</DefineConstants>
-		<!-- Need tick probe (Helpers/NeedTickProbe.cs). Diagnostic only. -->
+		<!-- Need tick probe (Probes/NeedTickProbe.cs). Diagnostic only. -->
 		<DefineConstants Condition="'$(YaOptNeedProbe)' == 'true'">$(DefineConstants);YAOPT_NEED_PROBE</DefineConstants>
 		<!-- Assembly-CSharp is publicized so non-public vanilla members are reachable at compile
 		     time. Publicizing only rewrites the copy the compiler sees; at runtime the original

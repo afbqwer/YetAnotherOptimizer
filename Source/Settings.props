@@ -14,7 +14,7 @@
          UserSettings.props. It must never be on for a shipped assembly. -->
     <YaOptXmlTiming Condition="'$(YaOptXmlTiming)' == ''">false</YaOptXmlTiming>
 
-    <!-- Unified AI tick probe (Helpers/AiTickProbe.cs): think tree, work givers and job drivers in
+    <!-- Unified AI tick probe (Probes/AiTickProbe.cs): think tree, work givers and job drivers in
          one ledger. Off in normal builds. Enable per build with -p:YaOptAiProbe=true, or set it in
          the gitignored UserSettings.props. It must never be on for a shipped assembly.
          YaOptWorkGiverProbe is kept as an alias for the older build command. -->
@@ -22,18 +22,18 @@
     <YaOptAiProbe Condition="'$(YaOptAiProbe)' == ''">$(YaOptWorkGiverProbe)</YaOptAiProbe>
     <YaOptAiProbe Condition="'$(YaOptAiProbe)' == ''">false</YaOptAiProbe>
 
-    <!-- Precept tick probe (Helpers/PreceptTickProbe.cs): ranks PreceptDefs by Tick cost. Off in
+    <!-- Precept tick probe (Probes/PreceptTickProbe.cs): ranks PreceptDefs by Tick cost. Off in
          normal builds. Enable per build with -p:YaOptPreceptProbe=true, or set it in the gitignored
          UserSettings.props. It must never be on for a shipped assembly. -->
     <YaOptPreceptProbe Condition="'$(YaOptPreceptProbe)' == ''">false</YaOptPreceptProbe>
 
-    <!-- TickList.Tick probe (Helpers/TickListProbe.cs): register / deregister / main loop phases,
+    <!-- TickList.Tick probe (Probes/TickListProbe.cs): register / deregister / main loop phases,
          then the Destroyed check, DoTick and loop control inside the loop. Off in normal builds.
          Enable per build with -p:YaOptTickListProbe=true, or set it in the gitignored
          UserSettings.props. It must never be on for a shipped assembly. -->
     <YaOptTickListProbe Condition="'$(YaOptTickListProbe)' == ''">false</YaOptTickListProbe>
 
-    <!-- Need tick probe (Helpers/NeedTickProbe.cs): the NeedsTrackerTickInterval span, every
+    <!-- Need tick probe (Probes/NeedTickProbe.cs): the NeedsTrackerTickInterval span, every
          NeedInterval body attributed to its NeedDef, the gate/delta identity and the frozen split.
          Off in normal builds. Enable per build with -p:YaOptNeedProbe=true, or set it in the
          gitignored UserSettings.props. It must never be on for a shipped assembly. -->
