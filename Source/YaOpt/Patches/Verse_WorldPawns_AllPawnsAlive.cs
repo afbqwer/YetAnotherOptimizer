@@ -23,6 +23,11 @@ namespace YaOpt.Patches
 	/// caller, or when the owning <see cref="WorldPawns"/> instance was replaced by a game load.
 	/// </para>
 	/// <para>
+	/// A source <see cref="HashSet{T}"/> is checked by both its <c>Count</c> and its private
+	/// <c>_version</c> field: on this runtime the version counter only advances on insertion, not on
+	/// removal, clear or <c>RemoveWhere</c>, so the count is what detects a pawn leaving the set.
+	/// </para>
+	/// <para>
 	/// <c>AllPawnsAliveOrDead</c> is validated against <c>allPawnsAliveResult</c> and against the two
 	/// alive sets themselves. The list alone is not enough: the combined getter rebuilds the alive
 	/// list through <c>AllPawnsAlive</c>, so a change to <c>pawnsAlive</c> or <c>pawnsMothballed</c>
@@ -48,11 +53,17 @@ namespace YaOpt.Patches
 		{
 			public int AliveListVersion = -1;
 
+			public int PawnsAliveCount = -1;
+
 			public int PawnsAliveVersion = -1;
+
+			public int PawnsMothballedCount = -1;
 
 			public int PawnsMothballedVersion = -1;
 
 			public int OrDeadListVersion = -1;
+
+			public int PawnsDeadCount = -1;
 
 			public int PawnsDeadVersion = -1;
 		}
@@ -96,6 +107,11 @@ namespace YaOpt.Patches
 			_state = new State();
 		}
 
+		private static bool SetMoved(HashSet<Pawn> set, int count, int version)
+		{
+			return set.Count != count || SetVersion(set) != version;
+		}
+
 		internal static bool TryGetAlive(WorldPawns instance, out List<Pawn> result)
 		{
 			result = null;
@@ -103,9 +119,9 @@ namespace YaOpt.Patches
 				return false;
 			if (state.AliveListVersion != ListVersion(instance.allPawnsAliveResult))
 				return false;
-			if (state.PawnsAliveVersion != SetVersion(instance.pawnsAlive))
+			if (SetMoved(instance.pawnsAlive, state.PawnsAliveCount, state.PawnsAliveVersion))
 				return false;
-			if (state.PawnsMothballedVersion != SetVersion(instance.pawnsMothballed))
+			if (SetMoved(instance.pawnsMothballed, state.PawnsMothballedCount, state.PawnsMothballedVersion))
 				return false;
 			result = instance.allPawnsAliveResult;
 			return true;
@@ -116,7 +132,9 @@ namespace YaOpt.Patches
 			EnsureOwner(instance);
 			var state = _state;
 			state.AliveListVersion = ListVersion(result);
+			state.PawnsAliveCount = instance.pawnsAlive.Count;
 			state.PawnsAliveVersion = SetVersion(instance.pawnsAlive);
+			state.PawnsMothballedCount = instance.pawnsMothballed.Count;
 			state.PawnsMothballedVersion = SetVersion(instance.pawnsMothballed);
 			// The combined list copied this one, so its next read has to rebuild.
 			state.OrDeadListVersion = -1;
@@ -131,11 +149,11 @@ namespace YaOpt.Patches
 				return false;
 			if (state.AliveListVersion != ListVersion(instance.allPawnsAliveResult))
 				return false;
-			if (state.PawnsAliveVersion != SetVersion(instance.pawnsAlive))
+			if (SetMoved(instance.pawnsAlive, state.PawnsAliveCount, state.PawnsAliveVersion))
 				return false;
-			if (state.PawnsMothballedVersion != SetVersion(instance.pawnsMothballed))
+			if (SetMoved(instance.pawnsMothballed, state.PawnsMothballedCount, state.PawnsMothballedVersion))
 				return false;
-			if (state.PawnsDeadVersion != SetVersion(instance.pawnsDead))
+			if (SetMoved(instance.pawnsDead, state.PawnsDeadCount, state.PawnsDeadVersion))
 				return false;
 			result = instance.allPawnsAliveOrDeadResult;
 			return true;
@@ -147,8 +165,11 @@ namespace YaOpt.Patches
 			var state = _state;
 			state.OrDeadListVersion = ListVersion(result);
 			state.AliveListVersion = ListVersion(instance.allPawnsAliveResult);
+			state.PawnsAliveCount = instance.pawnsAlive.Count;
 			state.PawnsAliveVersion = SetVersion(instance.pawnsAlive);
+			state.PawnsMothballedCount = instance.pawnsMothballed.Count;
 			state.PawnsMothballedVersion = SetVersion(instance.pawnsMothballed);
+			state.PawnsDeadCount = instance.pawnsDead.Count;
 			state.PawnsDeadVersion = SetVersion(instance.pawnsDead);
 		}
 	}

@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Threading;
 using UnityEngine;
 using Verse;
 
@@ -31,7 +32,7 @@ namespace YaOpt.Helpers
 
 		private static readonly Dictionary<string, CacheEntry> texSingleCache = new Dictionary<string, CacheEntry>();
 
-		private static volatile bool _assemblyLoaded;
+		private static int _assemblyLoadPending;
 
 		private static CacheEntry lastUsedCacheEntry;
 
@@ -82,7 +83,7 @@ namespace YaOpt.Helpers
 		private static void OnAssemblyLoad(object sender, AssemblyLoadEventArgs args)
 		{
 			// A mod can register textures while it loads its assembly; drop the remembered misses.
-			_assemblyLoaded = true;
+			Interlocked.Exchange(ref _assemblyLoadPending, 1);
 		}
 
 		private static void ClearCache()
@@ -93,14 +94,18 @@ namespace YaOpt.Helpers
 			lastUsedCacheEntry = null;
 			lastUsedPath = string.Empty;
 			lastUsedType = -1;
-			_assemblyLoaded = false;
 		}
 
-		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		private static void ClearCachesIfAssemblyLoaded()
 		{
-			if (_assemblyLoaded)
-				ClearCache();
+			if (Volatile.Read(ref _assemblyLoadPending) == 0)
+				return;
+			// The dictionaries are only touched from graphic initialization on the main thread.
+			if (!UnityData.IsInMainThread)
+				return;
+			if (Interlocked.Exchange(ref _assemblyLoadPending, 0) == 0)
+				return;
+			ClearCache();
 		}
 
 		/// <summary>

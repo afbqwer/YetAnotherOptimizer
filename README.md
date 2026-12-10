@@ -16,6 +16,10 @@ Optimizations are grouped into three categories, all configurable in the in-game
 
 The 1.7 line includes loading-only world-map prewarming, built-in Prepatcher patches and targeted compatibility optimizations. The retired 1.6 implementations have been removed; their setting IDs remain only as hidden save-compatibility placeholders. Burst acceleration is not available on 1.7.
 
+## Runtime notes
+
+RimWorld 1.7 runs on .NET 10, where `HashSet<T>._version` only advances on insertion. `Remove`, `RemoveWhere` and `Clear` leave it unchanged (`Count` does change), so cache invalidation keyed on `_version` alone misses removals; use `(Count, _version)` or explicit invalidation instead. `List<T>._version` still advances on every mutation.
+
 ## Requirements
 
 - [RimWorld 1.7](https://store.steampowered.com/app/294100)
