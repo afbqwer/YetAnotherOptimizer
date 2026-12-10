@@ -1,0 +1,154 @@
+name: Build and Release
+
+# Builds the mod without a RimWorld install: the project falls back to Krafs.Rimworld.Ref
+# (game reference assemblies) whenever it cannot find a local game folder, which is exactly the
+# situation on a runner. The same solution therefore builds here and on a developer machine.
+#
+# A tag push (v2.1.2 or 2.1.2) builds both binaries, zips the mod folder and attaches that zip to
+# the GitHub release for the tag. A manual run does the same work but stops at the artifacts,
+# because there is no tag to publish against.
+on:
+  push:
+    tags:
+      - 'v*'
+      - '[0-9]*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # A run that publishes a release must never be cancelled halfway.
+  cancel-in-progress: false
+
+env:
+  DOTNET_VERSION: '10.0.x'
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 'true'
+
+jobs:
+  managed:
+    name: Managed assembly
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('Source/**/*.csproj', 'Source/**/*.props') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      # No -p:UseGameAssemblies: with no game folder to find, the project takes the RimRef
+      # branch on its own, so the build proves the reference packages are sufficient.
+      - name: Build YaOpt.dll
+        run: dotnet build Source/YaOpt.sln -c Release --nologo
+
+      # Only the mod assembly may land in Assemblies/: the game loads every dll there as a mod
+      # assembly, so a leaked reference copy would break startup.
+      - name: Verify output
+        run: |
+          test -f 1.7/Assemblies/YaOpt.dll
+          leaked=$(find 1.7/Assemblies -name '*.dll' ! -name 'YaOpt.dll')
+          if [ -n "$leaked" ]; then
+            echo "::error::unexpected assemblies in 1.7/Assemblies: $leaked"
+            exit 1
+          fi
+          ls -l 1.7/Assemblies
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: YaOpt.dll
+          path: 1.7/Assemblies/YaOpt.dll
+          if-no-files-found: error
+
+  native:
+    name: Native shim
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # The shim installs a Windows vectored exception handler, so it needs MSVC rather than the
+      # .NET SDK. This action puts cl.exe and the Windows SDK on PATH for build.bat.
+      - uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Build YaOpt.NativeVEH.dll
+        working-directory: Source/NativeVEH
+        shell: cmd
+        run: build.bat
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: YaOpt.NativeVEH.dll
+          path: 1.7/Native/YaOpt.NativeVEH.dll
+          if-no-files-found: error
+
+  package:
+    name: Mod package
+    needs: [managed, native]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: YaOpt.dll
+          path: 1.7/Assemblies
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: YaOpt.NativeVEH.dll
+          path: 1.7/Native
+
+      - name: Read mod version
+        id: meta
+        run: |
+          version=$(sed -n 's:.*<modVersion[^>]*>\(.*\)</modVersion>.*:\1:p' About/About.xml | head -1)
+          if [ -z "$version" ]; then
+            echo "::error::no <modVersion> in About/About.xml"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      # The release is named after the tag, so a mismatch would publish 2.1.2 as 2.1.3.
+      - name: Check tag matches About/About.xml
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          tag="${GITHUB_REF#refs/tags/}"
+          tag="${tag#v}"
+          if [ "$tag" != "${{ steps.meta.outputs.version }}" ]; then
+            echo "::error::tag ${GITHUB_REF#refs/tags/} does not match <modVersion> ${{ steps.meta.outputs.version }} in About/About.xml"
+            exit 1
+          fi
+
+      # A folder of the same name at the zip root: extracting into RimWorld/Mods is then enough.
+      - name: Stage mod folder
+        run: |
+          mkdir -p dist/YetAnotherOptimizer
+          cp -r About Common 1.7 LoadFolders.xml LICENSE README.md dist/YetAnotherOptimizer/
+          cd dist
+          zip -r "YetAnotherOptimizer-${{ steps.meta.outputs.version }}.zip" YetAnotherOptimizer
+          unzip -l "YetAnotherOptimizer-${{ steps.meta.outputs.version }}.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: YetAnotherOptimizer-${{ steps.meta.outputs.version }}
+          path: dist/*.zip
+          if-no-files-found: error
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.zip
+          fail_on_unmatched_files: true
+          generate_release_notes: true

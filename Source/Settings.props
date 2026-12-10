@@ -2,6 +2,13 @@
   <PropertyGroup>
     <GameVersion>1.7</GameVersion>
 
+    <!-- RimRef version for game-assembly references when no local RimWorld install is found
+         (CI, another machine). The version mirrors the game: 1.7.5028 is RimWorld 1.7.5028,
+         whose Assembly-CSharp is 1.7.9833.26819. Keep it on the 1.7 line, on the exact game
+         version this branch is developed against, and bump both together: CI then compiles
+         against the same signatures as a developer build. -->
+    <RimWorldRefVersion Condition="'$(RimWorldRefVersion)' == ''">1.7.5028</RimWorldRefVersion>
+
     <!-- Diagnostic XML def-load timing probes (Temp_XmlLoadTimingProbe.cs). Off in normal builds.
          Enable per build with -p:YaOptXmlTiming=true, or set it in the gitignored
          UserSettings.props. It must never be on for a shipped assembly. -->

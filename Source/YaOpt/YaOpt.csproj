@@ -28,14 +28,25 @@
 		     mechanism CoreCLR honours. -->
 		<PublicizerRuntimeStrategies>Unsafe;IgnoresAccessChecksTo</PublicizerRuntimeStrategies>
 
-		<RimWorldDir Condition="'$(RimWorldDir)' == ''">$(RIMWORLD_DIR)</RimWorldDir>
+		<!-- NormalizeDirectory accepts the path with or without a trailing separator, so the
+		     Exists test below and the HintPaths can rely on one shape. -->
+		<RimWorldDir Condition="'$(RimWorldDir)' == '' and '$(RIMWORLD_DIR)' != ''">$([MSBuild]::NormalizeDirectory('$(RIMWORLD_DIR)'))</RimWorldDir>
 		<RimWorldDir Condition="'$(RimWorldDir)' == ''">$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '..', '..', '..', '..'))</RimWorldDir>
 
-		<IntermediateOutputPath>obj\$(Configuration)\net10.0\</IntermediateOutputPath>
-		<OutputPath>..\..\1.7\Assemblies\</OutputPath>
+		<!-- Game assemblies come from the local install when one is present, so a developer build
+		     is compiled against the exact game the mod runs on. Everywhere else (CI, a machine
+		     without RimWorld, a checkout outside the game folder) the Krafs.Rimworld.Ref
+		     reference assemblies stand in. Force either side with -p:UseGameAssemblies=true|false.
+		     Both carry private members, so publicizing works the same on either. -->
+		<UseGameAssemblies Condition="'$(UseGameAssemblies)' == '' and Exists('$(RimWorldDir)Assembly-CSharp.dll')">true</UseGameAssemblies>
+		<UseGameAssemblies Condition="'$(UseGameAssemblies)' == ''">false</UseGameAssemblies>
+
+		<!-- Forward slashes on purpose: this project also builds on Linux CI. -->
+		<IntermediateOutputPath>obj/$(Configuration)/net10.0/</IntermediateOutputPath>
+		<OutputPath>../../1.7/Assemblies/</OutputPath>
 	</PropertyGroup>
 
-	<ItemGroup>
+	<ItemGroup Condition="'$(UseGameAssemblies)' == 'true'">
 		<Reference Include="Assembly-CSharp">
 			<HintPath>$(RimWorldDir)Assembly-CSharp.dll</HintPath>
 			<Private>false</Private>
@@ -58,10 +69,26 @@
 		</Reference>
 	</ItemGroup>
 
+	<!-- The same assemblies as reference-only packages. RimRef ships Assembly-CSharp,
+	     UnityStubs, Waylith, Waylith.Injection and RimWorldWaylith.PrepatcherCompat, so both
+	     branches reference one identical set of names. -->
+	<ItemGroup Condition="'$(UseGameAssemblies)' != 'true'">
+		<PackageReference Include="Krafs.Rimworld.Ref" Version="$(RimWorldRefVersion)" PrivateAssets="all" />
+	</ItemGroup>
+
 	<ItemGroup>
 		<PackageReference Include="Krafs.Publicizer" Version="2.3.0" PrivateAssets="all" />
 		<PackageReference Include="Lib.Harmony" Version="3.0.0-rc.2" />
 	</ItemGroup>
+
+	<!-- Say which side was compiled against: a warning-free CI log and a local log should not be
+	     confused with each other when a game update moves the two apart. -->
+	<Target Name="YaOptReportReferenceSource" BeforeTargets="PrepareForBuild">
+		<Message Importance="high" Condition="'$(UseGameAssemblies)' == 'true'"
+		         Text="YaOpt: game assemblies from $(RimWorldDir)" />
+		<Message Importance="high" Condition="'$(UseGameAssemblies)' != 'true'"
+		         Text="YaOpt: no RimWorld install at $(RimWorldDir), referencing Krafs.Rimworld.Ref $(RimWorldRefVersion)" />
+	</Target>
 
 	<!-- Virtual members stay protected on purpose. Publicizing a virtual slot makes a bad
 	     `public override` compile against a `Family` runtime slot, which is a type-load failure
