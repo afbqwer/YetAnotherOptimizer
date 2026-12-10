@@ -149,7 +149,7 @@
 	<YaOpt.Setting.Option.PRNRWorker.Desc>PawnRenderNodeProperties的Worker在初始化時很慢。雖然遊戲為它準備了快取，但由於設計疏忽，快取永遠不會被讀取。此最佳化修復了該Bug，使其能正確使用快取。</YaOpt.Setting.Option.PRNRWorker.Desc>
 	<YaOpt.Setting.Option.PRNRWorker.Compatibility>不兼容會動態修改PawnRenderNodeProperties.workerClass的Mod。</YaOpt.Setting.Option.PRNRWorker.Compatibility>
 	<YaOpt.Setting.Option.GraphicTextureCache>紋理索引快取</YaOpt.Setting.Option.GraphicTextureCache>
-	<YaOpt.Setting.Option.GraphicTextureCache.Desc>快取Graphic_Multi初始化所需的紋理。原版遊戲每次初始化時都需要透過字串拼接構建東西南北四個朝向的紋理路徑並進行資源查找。此最佳化快取了這些紋理，消除了重複的字串拼接和資源查找開銷。本最佳化最初為外星人框架開發，現已整合入本體，供任何頻繁重建Graphic_Multi的物體受益。註：這個最佳化可能會導致開發者選項中的紋理熱重載失效。</YaOpt.Setting.Option.GraphicTextureCache.Desc>
+	<YaOpt.Setting.Option.GraphicTextureCache.Desc>快取Graphic_Multi與Graphic_Single初始化所需的紋理。原版遊戲每次初始化時都需要透過字串拼接構建東西南北四個朝向的紋理路徑並進行資源查找；單格圖形還會為每個圖形實例重複查找主紋理和遮罩。此最佳化快取了已解析的紋理，消除了重複的字串拼接和資源查找開銷。本最佳化最初為外星人框架開發，現已整合入本體，供任何頻繁重建圖形的物體受益。註：這個最佳化可能會導致開發者選項中的紋理熱重載失效。</YaOpt.Setting.Option.GraphicTextureCache.Desc>
 	<YaOpt.Setting.Option.WorldMapTextureCache>世界地圖紋理查找快取</YaOpt.Setting.Option.WorldMapTextureCache>
 	<YaOpt.Setting.Option.WorldMapTextureCache.Desc>快取紋理路徑的重複解析，對所有ContentFinder&lt;Texture2D&gt;.Get呼叫生效（世界地圖圖層逐地塊查詢時收益最大）。原版每次查找都會遍歷全部已載入Mod，必要時再呼叫Resources.Load；此最佳化將重複查詢變為字典命中，並在Mod內容重載時清空快取。</YaOpt.Setting.Option.WorldMapTextureCache.Desc>
 	<YaOpt.Setting.Option.WorldMapSubMeshCache>世界地圖子網格查找快取</YaOpt.Setting.Option.WorldMapSubMeshCache>

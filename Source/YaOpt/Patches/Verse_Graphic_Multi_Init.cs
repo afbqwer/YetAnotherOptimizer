@@ -23,6 +23,8 @@ namespace YaOpt.Patches
 			return YaOptGlobal.Settings.OptGraphicTextureCache.Enabled;
 		}
 
+		// Ahead of GPP's fast-get transpiler (Priority.Last), so the call sites are ours.
+		[HarmonyPriority(Priority.High)]
 		private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
 		{
 			var type = TextureCache.TYPE_COLOR;

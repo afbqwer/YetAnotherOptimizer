@@ -149,7 +149,7 @@
 	<YaOpt.Setting.Option.PRNRWorker.Desc>PawnRenderNodeProperties的Worker在初始化时很慢。虽然游戏为它准备了缓存，但由于设计疏忽，缓存永远不会被读取。此优化修复了该Bug，使其能正确使用缓存。</YaOpt.Setting.Option.PRNRWorker.Desc>
 	<YaOpt.Setting.Option.PRNRWorker.Compatibility>不兼容会动态修改PawnRenderNodeProperties.workerClass的Mod。</YaOpt.Setting.Option.PRNRWorker.Compatibility>
 	<YaOpt.Setting.Option.GraphicTextureCache>纹理索引缓存</YaOpt.Setting.Option.GraphicTextureCache>
-	<YaOpt.Setting.Option.GraphicTextureCache.Desc>缓存Graphic_Multi初始化所需的纹理。原版游戏每次初始化时都需要通过字符串拼接构建东西南北四个朝向的纹理路径并进行资源查找。此优化缓存了这些纹理，消除了重复的字符串拼接和资源查找开销。本优化最初为外星人框架开发，现已整合入本体，供任何频繁重建Graphic_Multi的物体受益。注：这个优化可能会导致开发者选项中的纹理热重载失效。</YaOpt.Setting.Option.GraphicTextureCache.Desc>
+	<YaOpt.Setting.Option.GraphicTextureCache.Desc>缓存Graphic_Multi与Graphic_Single初始化所需的纹理。原版游戏每次初始化时都需要通过字符串拼接构建东西南北四个朝向的纹理路径并进行资源查找；单格图形还会为每个图形实例重复查找主纹理和遮罩。此优化缓存了已解析的纹理，消除了重复的字符串拼接和资源查找开销。本优化最初为外星人框架开发，现已整合入本体，供任何频繁重建图形的物体受益。注：这个优化可能会导致开发者选项中的纹理热重载失效。</YaOpt.Setting.Option.GraphicTextureCache.Desc>
 	<YaOpt.Setting.Option.WorldMapTextureCache>世界地图纹理查找缓存</YaOpt.Setting.Option.WorldMapTextureCache>
 	<YaOpt.Setting.Option.WorldMapTextureCache.Desc>缓存纹理路径的重复解析，对所有ContentFinder&lt;Texture2D&gt;.Get调用生效（世界地图图层逐地块查询时收益最大）。原版每次查找都会遍历全部已加载Mod，必要时再调用Resources.Load；此优化将重复查询变为字典命中，并在Mod内容重载时清空缓存。</YaOpt.Setting.Option.WorldMapTextureCache.Desc>
 	<YaOpt.Setting.Option.WorldMapSubMeshCache>世界地图子网格查找缓存</YaOpt.Setting.Option.WorldMapSubMeshCache>

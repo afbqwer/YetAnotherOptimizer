@@ -682,14 +682,22 @@ namespace YaOpt
 		};
 
 		/// <summary>
-		/// Optimizes the initialization of <see cref="Graphic_Multi"/> by caching the textures
-		/// for the four cardinal directions.
+		/// Optimizes the initialization of <see cref="Graphic_Multi"/> and <see cref="Graphic_Single"/>
+		/// by caching the textures they resolve.
 		/// Vanilla constructs texture paths via string concatenation (e.g. "_north", "_south")
-		/// and performs a content lookup for every new graphic instance.
+		/// and performs a content lookup for every new graphic instance; single graphics repeat the
+		/// main-texture and mask lookups the same way.
 		/// This optimization caches the resolved textures based on the base path,
 		/// eliminating the overhead of string manipulation and repeated asset lookups.
 		/// </summary>
 		/// <seealso cref="Patches.Verse_Graphic_Multi_Init"/>
+		/// <seealso cref="Patches.Verse_Graphic_Single_Init"/>
+		/// <remarks>
+		/// The cache is keyed by path, so <see cref="Helpers.PatchConflictDetector"/> lowers the default
+		/// when any foreign patch touches <c>ContentFinder&lt;Texture2D&gt;.Get</c>, or when an unknown
+		/// transpiler touches either initializer. GPP's fast-get transpilers are whitelisted: this
+		/// cache's rewrite runs first and GPP then finds no anchor.
+		/// </remarks>
 		public OptimizationOption OptGraphicTextureCache { get; } = new OptimizationOption
 		{
 			Name = "YaOpt.Setting.Option.GraphicTextureCache",

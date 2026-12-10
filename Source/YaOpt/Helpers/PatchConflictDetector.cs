@@ -3,6 +3,7 @@ using System.Reflection;
 using HarmonyLib;
 using RimWorld;
 using RimWorld.Planet;
+using UnityEngine;
 using Verse;
 using Verse.AI;
 using Verse.Sound;
@@ -77,6 +78,7 @@ namespace YaOpt.Helpers
 			CheckPawnComputeMatrix();
 			CheckPawnRenderPreparation();
 			CheckEarlyRenderPrepare();
+			CheckGraphicTextureCache();
 			CheckFastThinkKeyAssign();
 			CheckDriverConditionCadence();
 			CheckPostInheritanceMerge();
@@ -895,6 +897,64 @@ namespace YaOpt.Helpers
 				AccessTools.Method(typeof(DynamicDrawManager), "ComputeCulledThings"),
 				AccessTools.Method(typeof(DynamicDrawManager), "PreDrawVisibleThings"),
 				AccessTools.Method(typeof(Map), nameof(Map.MapUpdate)));
+		}
+
+		/// <summary>
+		/// The texture cache answers a path without calling <c>ContentFinder&lt;Texture2D&gt;.Get</c>, so
+		/// any foreign patch on that method is bypassed, and a path-only key cannot model a
+		/// caller-dependent result. The initializer transpilers rewrite the same Get calls: whichever
+		/// transpiler runs first leaves the other without its anchor, and a texture mod that loses its
+		/// anchor stops loading what it meant to replace (the 2026-09-13 pink-texture incident on the
+		/// other optimizer). Prefixes and postfixes on the initializers themselves compose, so only
+		/// transpilers are conflicts there. GPP's fast-get transpilers are whitelisted because they
+		/// rewrite the same calls in a self-contained way; see <see cref="IsCompatibleGppTextureProbePatch"/>.
+		/// </summary>
+		private static void CheckGraphicTextureCache()
+		{
+			var reasons = new List<string>();
+			var get = AccessTools.Method(typeof(ContentFinder<Texture2D>),
+				nameof(ContentFinder<Texture2D>.Get), new[] { typeof(string), typeof(bool) });
+			if (get == null)
+				reasons.Add("目标方法缺失：ContentFinder<Texture2D>.Get");
+			else
+				PatchConflictGuard.CollectForeignConflicts(get, includeAll: true, reasons);
+
+			CheckTranspilers(AccessTools.Method(typeof(Graphic_Multi), nameof(Graphic_Multi.Init),
+				new[] { typeof(GraphicRequest) }));
+			CheckTranspilers(AccessTools.Method(typeof(Graphic_Single), nameof(Graphic_Single.Init),
+				new[] { typeof(GraphicRequest) }));
+
+			if (reasons.Count > 0)
+				CompatibilityDefines.PatchConflict(nameof(YaOptSettings.OptGraphicTextureCache), reasons);
+
+			void CheckTranspilers(MethodBase target)
+			{
+				if (target == null)
+					reasons.Add("目标方法缺失：" + nameof(YaOptSettings.OptGraphicTextureCache));
+				else
+					PatchConflictGuard.CollectForeignTranspilers(target, reasons,
+						IsCompatibleGppTextureProbePatch);
+			}
+		}
+
+		/// <summary>
+		/// GPP's fast-get transpilers replace the same calls in a self-contained way: whichever
+		/// transpiler runs first takes the call sites, and the other finds no anchor and lets the
+		/// method run unchanged. YaOpt's transpilers run at <see cref="Priority.High"/>, above GPP's
+		/// <see cref="Priority.Last"/>, so the call sites are ours; GPP's replacement counters then
+		/// report zero for the two initializers.
+		/// </summary>
+		private static bool IsCompatibleGppTextureProbePatch(MethodBase target, Patch patch)
+		{
+			var method = patch?.PatchMethod;
+			if (method == null || patch.owner != "wowgag.guiperformancepatch.texgetprobe")
+				return false;
+			if (method.DeclaringType?.FullName != "GUIPerformancePatch.GppTexGetProbe17")
+				return false;
+			if (target == null)
+				return false;
+			return (target.Name == nameof(Graphic_Multi.Init) && method.Name == "TranspileMulti") ||
+				(target.Name == nameof(Graphic_Single.Init) && method.Name == "TranspileSingle");
 		}
 
 		/// <summary>

@@ -9,7 +9,8 @@ using Verse;
 namespace YaOpt.Helpers
 {
 	/// <summary>
-	/// Caches texture lookups for Graphic_Multi initialization to avoid repeated path manipulation and content lookups.
+	/// Caches texture lookups for <see cref="Graphic_Multi"/> and <see cref="Graphic_Single"/>
+	/// initialization to avoid repeated path concatenation and content lookups.
 	/// </summary>
 	/// <seealso cref="YaOptSettings.OptGraphicTextureCache"/>
 	public static class TextureCache
@@ -27,6 +28,10 @@ namespace YaOpt.Helpers
 		private static readonly Dictionary<string, CacheEntry> texCache = new Dictionary<string, CacheEntry>();
 
 		private static readonly Dictionary<string, CacheEntry> texMaskCache = new Dictionary<string, CacheEntry>();
+
+		private static readonly Dictionary<string, CacheEntry> texSingleCache = new Dictionary<string, CacheEntry>();
+
+		private static volatile bool _assemblyLoaded;
 
 		private static CacheEntry lastUsedCacheEntry;
 
@@ -63,22 +68,39 @@ namespace YaOpt.Helpers
 			[MethodImpl(MethodImplOptions.AggressiveInlining)]
 			public void SetNull(int variant, bool isNull)
 			{
-				IsNullBitset = (byte)(IsNullBitset | ((isNull ? 1 : 0) << variant));
+				var bit = (byte)(1 << variant);
+				IsNullBitset = isNull ? (byte)(IsNullBitset | bit) : (byte)(IsNullBitset & ~bit);
 			}
 		}
 
 		static TextureCache()
 		{
 			UpdateCallbackHelper.RegisterClearCacheCallback(ClearCache);
+			AppDomain.CurrentDomain.AssemblyLoad += OnAssemblyLoad;
+		}
+
+		private static void OnAssemblyLoad(object sender, AssemblyLoadEventArgs args)
+		{
+			// A mod can register textures while it loads its assembly; drop the remembered misses.
+			_assemblyLoaded = true;
 		}
 
 		private static void ClearCache()
 		{
 			texCache.Clear();
 			texMaskCache.Clear();
+			texSingleCache.Clear();
 			lastUsedCacheEntry = null;
 			lastUsedPath = string.Empty;
 			lastUsedType = -1;
+			_assemblyLoaded = false;
+		}
+
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
+		private static void ClearCachesIfAssemblyLoaded()
+		{
+			if (_assemblyLoaded)
+				ClearCache();
 		}
 
 		/// <summary>
@@ -86,6 +108,7 @@ namespace YaOpt.Helpers
 		/// </summary>
 		public static Texture2D Get(string pathWithoutAnyPostfix, int type, int variant)
 		{
+			ClearCachesIfAssemblyLoaded();
 			CacheEntry entry;
 			if (lastUsedPath == pathWithoutAnyPostfix && lastUsedType == type)
 			{
@@ -220,6 +243,45 @@ namespace YaOpt.Helpers
 		{
 			var type = needPostfixM ? TYPE_MASK : TYPE_MASK_CUSTOMPATH;
 			return Get(pathWithoutAnyPostfix, type, VARIANT_WEST);
+		}
+
+		/// <summary>
+		/// Caches the texture lookups performed by <c>Graphic_Single.Init</c>, for both the main
+		/// texture and the optional mask.
+		/// </summary>
+		/// <remarks>
+		/// <paramref name="reportFailure"/> mirrors the vanilla argument. A successful lookup is
+		/// cached; a miss is only remembered when the caller would not report it. A remembered miss
+		/// is queried again when the caller would report it, so vanilla still logs the missing path,
+		/// and an assembly load drops all remembered misses because a mod can register textures late.
+		/// </remarks>
+		public static Texture2D GetSingle(string path, bool reportFailure)
+		{
+			if (path == null || !UnityData.IsInMainThread)
+				return ContentFinder<Texture2D>.Get(path, reportFailure);
+			ClearCachesIfAssemblyLoaded();
+
+			if (!texSingleCache.TryGetValue(path, out var entry))
+			{
+				entry = new CacheEntry();
+				texSingleCache[path] = entry;
+			}
+
+			if (entry.IsNull(VARIANT_DEFAULT))
+				return reportFailure ? ResolveSingle(path, reportFailure, entry) : null;
+
+			var cached = entry.Default?.Target;
+			if (cached != null)
+				return cached;
+			return ResolveSingle(path, reportFailure, entry);
+		}
+
+		private static Texture2D ResolveSingle(string path, bool reportFailure, CacheEntry entry)
+		{
+			var texture = ContentFinder<Texture2D>.Get(path, reportFailure);
+			entry.Default = new Verse.WeakReference<Texture2D>(texture);
+			entry.SetNull(VARIANT_DEFAULT, texture == null);
+			return texture;
 		}
 	}
 }
