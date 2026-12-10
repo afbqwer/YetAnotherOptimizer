@@ -25,5 +25,11 @@
          Enable per build with -p:YaOptTickListProbe=true, or set it in the gitignored
          UserSettings.props. It must never be on for a shipped assembly. -->
     <YaOptTickListProbe Condition="'$(YaOptTickListProbe)' == ''">false</YaOptTickListProbe>
+
+    <!-- Need tick probe (Helpers/NeedTickProbe.cs): the NeedsTrackerTickInterval span, every
+         NeedInterval body attributed to its NeedDef, the gate/delta identity and the frozen split.
+         Off in normal builds. Enable per build with -p:YaOptNeedProbe=true, or set it in the
+         gitignored UserSettings.props. It must never be on for a shipped assembly. -->
+    <YaOptNeedProbe Condition="'$(YaOptNeedProbe)' == ''">false</YaOptNeedProbe>
   </PropertyGroup>
 </Project>
