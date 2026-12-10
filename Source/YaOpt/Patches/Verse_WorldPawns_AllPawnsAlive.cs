@@ -23,8 +23,10 @@ namespace YaOpt.Patches
 	/// caller, or when the owning <see cref="WorldPawns"/> instance was replaced by a game load.
 	/// </para>
 	/// <para>
-	/// <c>AllPawnsAliveOrDead</c> is validated against <c>allPawnsAliveResult</c> as well, because that
-	/// list is one of its inputs - if the alive list was rebuilt, the combined list has to follow.
+	/// <c>AllPawnsAliveOrDead</c> is validated against <c>allPawnsAliveResult</c> and against the two
+	/// alive sets themselves. The list alone is not enough: the combined getter rebuilds the alive
+	/// list through <c>AllPawnsAlive</c>, so a change to <c>pawnsAlive</c> or <c>pawnsMothballed</c>
+	/// must invalidate the combined list even when nobody read the alive getter in between.
 	/// </para>
 	/// </remarks>
 	/// <seealso cref="YaOptSettings.OptWorldPawnsListCache"/>
@@ -129,6 +131,10 @@ namespace YaOpt.Patches
 				return false;
 			if (state.AliveListVersion != ListVersion(instance.allPawnsAliveResult))
 				return false;
+			if (state.PawnsAliveVersion != SetVersion(instance.pawnsAlive))
+				return false;
+			if (state.PawnsMothballedVersion != SetVersion(instance.pawnsMothballed))
+				return false;
 			if (state.PawnsDeadVersion != SetVersion(instance.pawnsDead))
 				return false;
 			result = instance.allPawnsAliveOrDeadResult;
@@ -141,6 +147,8 @@ namespace YaOpt.Patches
 			var state = _state;
 			state.OrDeadListVersion = ListVersion(result);
 			state.AliveListVersion = ListVersion(instance.allPawnsAliveResult);
+			state.PawnsAliveVersion = SetVersion(instance.pawnsAlive);
+			state.PawnsMothballedVersion = SetVersion(instance.pawnsMothballed);
 			state.PawnsDeadVersion = SetVersion(instance.pawnsDead);
 		}
 	}
