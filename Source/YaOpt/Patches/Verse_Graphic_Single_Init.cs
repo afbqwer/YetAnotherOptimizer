@@ -45,7 +45,19 @@ namespace YaOpt.Patches
 				return codes;
 			}
 
-			var replaced = 0;
+			var anchors = 0;
+			foreach (var instruction in codes)
+			{
+				if (instruction.opcode == OpCodes.Call && Equals(instruction.operand, get))
+					anchors++;
+			}
+			if (anchors != 2)
+			{
+				YaOptMod.Warning("Graphic_Single.Init: expected 2 ContentFinder<Texture2D>.Get call sites, found "
+					+ anchors + "; leaving it unchanged.");
+				return codes;
+			}
+
 			var result = new List<CodeInstruction>(codes.Count);
 			foreach (var instruction in codes)
 			{
@@ -55,16 +67,9 @@ namespace YaOpt.Patches
 					call.labels.AddRange(instruction.labels);
 					call.blocks.AddRange(instruction.blocks);
 					result.Add(call);
-					replaced++;
 					continue;
 				}
 				result.Add(instruction);
-			}
-
-			if (replaced == 0)
-			{
-				YaOptMod.Warning("Graphic_Single.Init: no ContentFinder<Texture2D>.Get call found; leaving it unchanged.");
-				return codes;
 			}
 			return result;
 		}

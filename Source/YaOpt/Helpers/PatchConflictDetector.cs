@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Reflection;
 using HarmonyLib;
@@ -919,18 +920,17 @@ namespace YaOpt.Helpers
 			else
 				PatchConflictGuard.CollectForeignConflicts(get, includeAll: true, reasons);
 
-			CheckTranspilers(AccessTools.Method(typeof(Graphic_Multi), nameof(Graphic_Multi.Init),
-				new[] { typeof(GraphicRequest) }));
-			CheckTranspilers(AccessTools.Method(typeof(Graphic_Single), nameof(Graphic_Single.Init),
-				new[] { typeof(GraphicRequest) }));
+			CheckTranspilers(typeof(Graphic_Multi), nameof(Graphic_Multi.Init));
+			CheckTranspilers(typeof(Graphic_Single), nameof(Graphic_Single.Init));
 
 			if (reasons.Count > 0)
 				CompatibilityDefines.PatchConflict(nameof(YaOptSettings.OptGraphicTextureCache), reasons);
 
-			void CheckTranspilers(MethodBase target)
+			void CheckTranspilers(Type type, string methodName)
 			{
+				var target = AccessTools.Method(type, methodName, new[] { typeof(GraphicRequest) });
 				if (target == null)
-					reasons.Add("目标方法缺失：" + nameof(YaOptSettings.OptGraphicTextureCache));
+					reasons.Add("目标方法缺失：" + type.Name + "." + methodName);
 				else
 					PatchConflictGuard.CollectForeignTranspilers(target, reasons,
 						IsCompatibleGppTextureProbePatch);

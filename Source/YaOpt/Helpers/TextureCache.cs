@@ -86,7 +86,7 @@ namespace YaOpt.Helpers
 			Interlocked.Exchange(ref _assemblyLoadPending, 1);
 		}
 
-		private static void ClearCache()
+		internal static void ClearCache()
 		{
 			texCache.Clear();
 			texMaskCache.Clear();

@@ -14,7 +14,8 @@ namespace YaOpt.Patches
 		private static bool Prepare()
 		{
 			return WorldMapOptimizationHelper.CanUse(YaOptGlobal.Settings.OptWorldMapTextureCache) ||
-				   WorldMapOptimizationHelper.CanUse(YaOptGlobal.Settings.OptWorldMapRegrowth);
+				   WorldMapOptimizationHelper.CanUse(YaOptGlobal.Settings.OptWorldMapRegrowth) ||
+				   YaOptGlobal.Settings.OptGraphicTextureCache.Enabled;
 		}
 
 		[HarmonyPriority(Priority.First)]
@@ -30,6 +31,7 @@ namespace YaOpt.Patches
 
 		private static void ClearCaches()
 		{
+			TextureCache.ClearCache();
 			Verse_ContentFinder_TextureGet.ClearCache();
 			ReGrowthCore_ReGrowthMod_DefaultWMBPTextureFallback.ClearCache();
 			ReGrowthCore_WorldDrawLayer_Beautification_Regenerate.ClearCaches();
