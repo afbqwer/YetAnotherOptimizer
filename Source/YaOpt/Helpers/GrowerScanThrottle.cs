@@ -20,12 +20,20 @@ namespace YaOpt.Helpers
 	/// yielded for a window, so vanilla skips its cells and its reachability check entirely.
 	/// </para>
 	/// <para>
+	/// A "no work" result only counts when the scan actually covered the whole settable. Vanilla
+	/// <c>JobGiver_Work</c> stops asking <c>HasJobOnCell</c> about every cell at or beyond the nearest cell
+	/// that already produced a job, so a farther settable that still has work is never looked at while a
+	/// nearer one has any. The conclusion is therefore stored with the scanning pawn position and the
+	/// nearest job-bearing cell of that scan, and a window is only armed when every cell of the settable is
+	/// strictly closer than that, which is exactly the set of cells vanilla evaluated.
+	/// </para>
+	/// <para>
 	/// The throttle is global per (giver, settable), not per pawn, so a stable field is skipped by every
 	/// pawn's scan and the saving scales with the pawn count. To keep that safe, only a pawn that could
 	/// actually do the work may <em>extend</em> the window: a sow scan by a pawn below the crop's
 	/// <c>sowMinSkill</c> can still find cut work but cannot push the window out, so a capable pawn
 	/// always gets a clean evaluation once the window expires. All windows are capped at
-	/// <see cref="MaxWindowTicks"/> (one game minute), so any missed event self-heals quickly.
+	/// <see cref="MaxWindowTicks"/> (one real minute), so any missed event self-heals quickly.
 	/// </para>
 	/// <para>
 	/// Both the harvest and sow givers are throttled. The sow window is a fixed, player-tunable delay
@@ -48,8 +56,14 @@ namespace YaOpt.Helpers
 		/// <summary>Minimum window, matching the original self-healing fallback.</summary>
 		private const int BaseWindowTicks = 300;
 
-		/// <summary>Upper bound so any missed event is picked up within one game minute.</summary>
+		/// <summary>Upper bound so any missed event is picked up within one real minute.</summary>
 		private const int MaxWindowTicks = 3600;
+
+		/// <summary>
+		/// Vanilla starting closest-cell distance. <c>JobGiver_Work</c> skips every cell at or beyond it even
+		/// before any job is found, so a replay of that filter has to start from the same value.
+		/// </summary>
+		private const float InitialBestDist = 99999f;
 
 		private const int TickLongInterval = GenTicks.TickLongInterval;
 
@@ -62,6 +76,15 @@ namespace YaOpt.Helpers
 			public int ScanTick;
 			public bool Found;
 			public bool Capable;
+
+			/// <summary>Position of the pawn whose scan produced this state, kept to replay its cell filter.</summary>
+			public IntVec3 ScanPos;
+
+			/// <summary>
+			/// Distance from <see cref="ScanPos" /> to the nearest cell that produced a job during that scan.
+			/// Negative when the scan could not be measured, which never authorises a window.
+			/// </summary>
+			public float ScanBestDist;
 		}
 
 		private static readonly Dictionary<WorkGiverDef, ConditionalWeakTable<object, SettableState>> _tables =
@@ -69,18 +92,44 @@ namespace YaOpt.Helpers
 
 		[ThreadStatic] private static int _scanDepth;
 
+		/// <summary>
+		/// Nearest job-bearing cell so far in the giver scan running on this thread, mirroring the
+		/// <c>closestDistSquared</c> local that <c>JobGiver_Work</c> keeps for the same scan.
+		/// </summary>
+		[ThreadStatic] private static float _bestDist;
+
+		[ThreadStatic] private static WorkGiverDef _scanGiverDef;
+
 		/// <summary>True only while <c>JobGiver_Work.TryIssueJobPackage</c> is running.</summary>
 		internal static bool InScan => _scanDepth > 0;
 
 		internal static void EnterScan()
 		{
 			_scanDepth++;
+			if (_scanDepth == 1)
+			{
+				_bestDist = InitialBestDist;
+				_scanGiverDef = null;
+			}
 		}
 
 		internal static void ExitScan()
 		{
 			if (_scanDepth > 0)
 				_scanDepth--;
+		}
+
+		/// <summary>
+		/// Restarts the running closest-cell distance. One think can scan the harvest giver and then the sow
+		/// giver, and vanilla keeps a separate distance for each of those scans, so the value must not leak
+		/// from one to the next.
+		/// </summary>
+		private static void BeginGiverScan(WorkGiverDef def)
+		{
+			if (ReferenceEquals(_scanGiverDef, def))
+				return;
+			_scanGiverDef = def;
+			_bestDist = InitialBestDist;
 		}
 
 		private static ConditionalWeakTable<object, SettableState> TableFor(WorkGiverDef def)
@@ -117,7 +166,7 @@ namespace YaOpt.Helpers
 			if (state.ScanTick != 0 && !state.Found && now > state.ScanTick)
 			{
 				state.ScanTick = 0;
-				if (state.Capable)
+				if (state.Capable && AllCellsScanned(state, settable))
 				{
 					var window = WindowFor(giver, settable);
 					if (window > 0)
@@ -133,6 +182,38 @@ namespace YaOpt.Helpers
 		}
 
 		/// <summary>
+		/// True when every cell of the settable is closer to the scanning pawn than the nearest cell that
+		/// produced a job in that scan. Vanilla <c>JobGiver_Work</c> never asks <c>HasJobOnCell</c> about a cell
+		/// at or beyond that distance, so an empty result only describes the whole settable under this
+		/// condition; without it a farther settable that still has work is recorded as having none.
+		/// </summary>
+		private static bool AllCellsScanned(SettableState state, IPlantToGrowSettable settable)
+		{
+			var bestDist = state.ScanBestDist;
+			if (bestDist <= 0f)
+				return false;
+
+			var pos = state.ScanPos;
+			var cells = settable.Cells;
+			if (cells is IReadOnlyList<IntVec3> list)
+			{
+				for (var i = 0; i < list.Count; i++)
+				{
+					if ((list[i] - pos).LengthHorizontalSquared >= bestDist)
+						return false;
+				}
+				return true;
+			}
+
+			foreach (var cell in cells)
+			{
+				if ((cell - pos).LengthHorizontalSquared >= bestDist)
+					return false;
+			}
+			return true;
+		}
+
+		/// <summary>
 		/// Postfix for <c>WorkGiver_Grower.ExtraRequirements</c>. When the vanilla gate passed, marks the
 		/// start of this tick's scan and accumulates whether any participating pawn could authorise an
 		/// extension.
@@ -143,6 +224,8 @@ namespace YaOpt.Helpers
 			if (!InScan || !ran || giver?.def == null || settable == null)
 				return;
 
+			BeginGiverScan(giver.def);
+
 			var state = GetOrCreate(giver.def, settable);
 			var now = GenTicks.TicksGame;
 			if (state.ScanTick != now)
@@ -151,6 +234,20 @@ namespace YaOpt.Helpers
 				state.Found = false;
 				state.Capable = false;
 			}
+
+			// Snapshot what vanilla is about to filter on. From here on it only looks at cells closer than
+			// _bestDist, which stays at the initial value until a cell of this or an earlier settable yields a
+			// job, so this pair describes exactly the cells the scan is about to evaluate.
+			if (pawn != null)
+			{
+				state.ScanPos = pawn.Position;
+				state.ScanBestDist = _bestDist;
+			}
+			else
+			{
+				state.ScanBestDist = -1f;
+			}
+
 			if (!state.Capable && CanAuthorize(giver, settable, pawn))
 				state.Capable = true;
 		}
@@ -163,6 +260,11 @@ namespace YaOpt.Helpers
 		{
 			if (!InScan || pawn?.Map == null || giver?.def == null)
 				return;
+
+			BeginGiverScan(giver.def);
+			var dist = (cell - pawn.Position).LengthHorizontalSquared;
+			if (dist < _bestDist)
+				_bestDist = dist;
 
 			var settable = cell.GetPlantToGrowSettable(pawn.Map);
 			if (settable == null)
