@@ -38,5 +38,11 @@
          Off in normal builds. Enable per build with -p:YaOptNeedProbe=true, or set it in the
          gitignored UserSettings.props. It must never be on for a shipped assembly. -->
     <YaOptNeedProbe Condition="'$(YaOptNeedProbe)' == ''">false</YaOptNeedProbe>
+
+    <!-- World-object tick probe (Probes/WorldObjectsHolderTickProbe.cs): the copy phase, the DoTick
+         loop split into plain and interval calls, and every WorldObjectDef ranked by DoTick cost.
+         Off in normal builds. Enable per build with -p:YaOptWorldObjectsProbe=true, or set it in the
+         gitignored UserSettings.props. It must never be on for a shipped assembly. -->
+    <YaOptWorldObjectsProbe Condition="'$(YaOptWorldObjectsProbe)' == ''">false</YaOptWorldObjectsProbe>
   </PropertyGroup>
 </Project>
