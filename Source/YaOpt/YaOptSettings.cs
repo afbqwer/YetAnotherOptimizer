@@ -3994,6 +3994,16 @@ namespace YaOpt
 		/// </summary>
 		private List<string> _conflictDefaultsApplied = new List<string>();
 
+		/// <summary>
+		/// The player's answer for each shared capability, keyed by <c>DuplicateCapability.Name</c> and
+		/// stored as the <see cref="YaOpt.Helpers.DuplicateOwner"/> value. A capability present here is
+		/// never asked about again; <c>Contested</c> is a real answer meaning "leave both on".
+		/// </summary>
+		/// <remarks>
+		/// Absent from older configuration files, so <see cref="ExposeData"/> always restores a dictionary.
+		/// </remarks>
+		private Dictionary<string, int> _duplicateChoices = new Dictionary<string, int>(StringComparer.Ordinal);
+
 		public IReadOnlyList<OptimizationOption> AllOptimizations => _allOptimizationsView;
 
 		public bool DebugLogging
@@ -4062,6 +4072,9 @@ namespace YaOpt
 			Scribe_Collections.Look(ref _conflictDefaultsApplied, "conflictDefaultsApplied", LookMode.Value);
 			if (_conflictDefaultsApplied == null)
 				_conflictDefaultsApplied = new List<string>();
+			Scribe_Collections.Look(ref _duplicateChoices, "duplicateChoices", LookMode.Value, LookMode.Value);
+			if (_duplicateChoices == null)
+				_duplicateChoices = new Dictionary<string, int>(StringComparer.Ordinal);
 			if (YaOptGlobal.IsLibraryLoaded && Scribe.mode == LoadSaveMode.LoadingVars)
 			{
 				ValidateOptions();
@@ -4103,6 +4116,56 @@ namespace YaOpt
 
 			_conflictDefaultsApplied.Add(settingId);
 			option.SetDefaultOff();
+		}
+
+		/// <summary>
+		/// Forgets that a conflict lowered this option's default, so the arbitration pass may set it
+		/// again after the player asked for our side.
+		/// </summary>
+		internal void ClearPatchConflictDefault(string settingId)
+		{
+			_conflictDefaultsApplied?.Remove(settingId);
+		}
+
+		/// <summary>
+		/// Looks an option up by <see cref="OptimizationOption.SettingId"/>. Linear over the registered
+		/// options; used by the arbitration pass and its dialog, never from a hot path.
+		/// </summary>
+		internal OptimizationOption FindOption(string settingId)
+		{
+			if (string.IsNullOrEmpty(settingId))
+				return null;
+			var options = _allOptimizations;
+			for (var i = 0; i < options.Count; i++)
+			{
+				if (options[i].SettingId == settingId)
+					return options[i];
+			}
+			return null;
+		}
+
+		/// <summary>
+		/// The player's saved answer for a shared capability, or null when it was never asked. A value of
+		/// <c>Contested</c> is a recorded answer, not the absence of one.
+		/// </summary>
+		internal DuplicateOwner? GetDuplicateChoice(string capability)
+		{
+			if (string.IsNullOrEmpty(capability) || _duplicateChoices == null)
+				return null;
+			if (!_duplicateChoices.TryGetValue(capability, out var value))
+				return null;
+			if (value < (int)DuplicateOwner.Self || value > (int)DuplicateOwner.Contested)
+				return null;
+			return (DuplicateOwner)value;
+		}
+
+		internal void SetDuplicateChoice(string capability, DuplicateOwner choice)
+		{
+			if (string.IsNullOrEmpty(capability))
+				return;
+			if (_duplicateChoices == null)
+				_duplicateChoices = new Dictionary<string, int>(StringComparer.Ordinal);
+			_duplicateChoices[capability] = (int)choice;
 		}
 
 		public void DoSettingsWindowContents(Rect inRect)

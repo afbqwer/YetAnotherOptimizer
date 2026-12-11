@@ -545,4 +545,17 @@
 	<YaOpt.Setting.Tab.Fps>FPS</YaOpt.Setting.Tab.Fps>
 	<YaOpt.Setting.Tab.Tps>TPS</YaOpt.Setting.Tab.Tps>
 	<YaOpt.Setting.Tab.Misc>Misc</YaOpt.Setting.Tab.Misc>
+	<YaOpt.Duplicate.Title>YaOpt and {0} implement the same feature</YaOpt.Duplicate.Title>
+	<YaOpt.Duplicate.Self>YaOpt side: {0}</YaOpt.Duplicate.Self>
+	<YaOpt.Duplicate.Foreign>Other side: {0} ({1})</YaOpt.Duplicate.Foreign>
+	<YaOpt.Duplicate.Target>Shared target: {0}</YaOpt.Duplicate.Target>
+	<YaOpt.Duplicate.Default>Suggested default: let {0} handle it. Reason: {1}</YaOpt.Duplicate.Default>
+	<YaOpt.Duplicate.Effect>Choosing "let us run" writes {1} = false in {0}; to undo, tick it again in its own settings.</YaOpt.Duplicate.Effect>
+	<YaOpt.Duplicate.NoWrite>That feature has no switch we can turn off on its own in {0}, so "let us run" leaves both active.</YaOpt.Duplicate.NoWrite>
+	<YaOpt.Duplicate.UndecidedHint>With "decide later" both run at once, this row stays marked as unresolved, and the question is never asked again.</YaOpt.Duplicate.UndecidedHint>
+	<YaOpt.Duplicate.ChooseSelf>Let us run</YaOpt.Duplicate.ChooseSelf>
+	<YaOpt.Duplicate.ChooseForeign>Let them run</YaOpt.Duplicate.ChooseForeign>
+	<YaOpt.Duplicate.ChooseUndecided>Decide later</YaOpt.Duplicate.ChooseUndecided>
+	<YaOpt.Setting.Note.Arbitration>Duplicate arbitration: {0}</YaOpt.Setting.Note.Arbitration>
+	<YaOpt.Setting.Arbitration.Stopped>{0} turned that switch back on {1} times; automatic arbitration stopped there.</YaOpt.Setting.Arbitration.Stopped>
 </LanguageData>

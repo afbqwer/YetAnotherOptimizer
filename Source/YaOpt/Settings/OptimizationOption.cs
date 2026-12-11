@@ -139,6 +139,14 @@ namespace YaOpt.Settings
 		public string RuntimeSkipReason { get; set; } = string.Empty;
 
 		/// <summary>
+		/// Display-only note from the duplicate-arbitration pass, such as the foreign mod re-enabling a
+		/// switch often enough that automatic arbitration stopped. Unlike
+		/// <see cref="RuntimeSkipReason"/> this never implies the option is inactive: it is shown when the
+		/// option runs while something else does too, or when we stopped trying to prevent that.
+		/// </summary>
+		public string ArbitrationNote { get; set; } = string.Empty;
+
+		/// <summary>
 		/// True when the option is backed by a load-time Prepatcher free patch or an injected field,
 		/// so a change only takes effect after the game is restarted.
 		/// </summary>

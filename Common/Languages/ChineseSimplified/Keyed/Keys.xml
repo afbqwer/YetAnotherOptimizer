@@ -545,4 +545,17 @@
 	<YaOpt.Setting.Tab.Fps>FPS</YaOpt.Setting.Tab.Fps>
 	<YaOpt.Setting.Tab.Tps>TPS</YaOpt.Setting.Tab.Tps>
 	<YaOpt.Setting.Tab.Misc>其他</YaOpt.Setting.Tab.Misc>
+	<YaOpt.Duplicate.Title>YaOpt 与 {0} 有同一项优化</YaOpt.Duplicate.Title>
+	<YaOpt.Duplicate.Self>YaOpt 侧：{0}</YaOpt.Duplicate.Self>
+	<YaOpt.Duplicate.Foreign>对方侧：{0}（{1}）</YaOpt.Duplicate.Foreign>
+	<YaOpt.Duplicate.Target>共同目标：{0}</YaOpt.Duplicate.Target>
+	<YaOpt.Duplicate.Default>默认建议：由 {0} 负责。原因：{1}</YaOpt.Duplicate.Default>
+	<YaOpt.Duplicate.Effect>选择“让我们”会写入 {0} 的 {1}；要回退，在它的设置里重新勾选即可。</YaOpt.Duplicate.Effect>
+	<YaOpt.Duplicate.NoWrite>这一项无法单独关闭 {0} 的对应开关，选择“让我们”只会让两者同时生效。</YaOpt.Duplicate.NoWrite>
+	<YaOpt.Duplicate.UndecidedHint>选择“暂不决定”后两者会同时生效，本项会一直显示为未解决，并且不再询问。</YaOpt.Duplicate.UndecidedHint>
+	<YaOpt.Duplicate.ChooseSelf>让我们</YaOpt.Duplicate.ChooseSelf>
+	<YaOpt.Duplicate.ChooseForeign>让对方</YaOpt.Duplicate.ChooseForeign>
+	<YaOpt.Duplicate.ChooseUndecided>暂不决定</YaOpt.Duplicate.ChooseUndecided>
+	<YaOpt.Setting.Note.Arbitration>兼容仲裁：{0}</YaOpt.Setting.Note.Arbitration>
+	<YaOpt.Setting.Arbitration.Stopped>{0} 已把该开关重新打开 {1} 次，已停止自动关闭。</YaOpt.Setting.Arbitration.Stopped>
 </LanguageData>

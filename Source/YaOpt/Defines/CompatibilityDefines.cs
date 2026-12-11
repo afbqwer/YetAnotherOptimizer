@@ -72,6 +72,22 @@ namespace YaOpt.Defines
 		}
 
 		/// <summary>
+		/// Removes a patch-conflict marker so an explicit arbitration choice can make the option usable
+		/// again. A hard ban is never cleared here: it answers a different question.
+		/// </summary>
+		internal static void ClearPatchConflict(string settingId)
+		{
+			if (CachedBannedOptimizations.Contains(settingId))
+				return;
+
+			var removed = CachedPatchConflicts.Remove(settingId);
+			removed |= CachedPatchConflictsBy.Remove(settingId);
+			YaOptMod.Instance?.Settings?.ClearPatchConflictDefault(settingId);
+			if (removed)
+				YaOptGlobal.InvalidateMarkers();
+		}
+
+		/// <summary>
 		/// Disables an option by default because a foreign patch was detected. The player can still
 		/// enable it; the settings remember that decision.
 		/// </summary>

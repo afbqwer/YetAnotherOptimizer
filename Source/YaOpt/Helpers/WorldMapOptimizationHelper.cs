@@ -34,10 +34,12 @@ namespace YaOpt.Helpers
 				new[] { typeof(Material), typeof(int).MakeByRefType() });
 			var clearSubMeshes = AccessTools.Method(typeof(WorldDrawLayerBase), "ClearSubMeshes",
 				new[] { typeof(MeshParts) });
-			if (YaOptGlobal.HasMod("wowgag.guiperformancepatch"))
-				HardBan(nameof(YaOptSettings.OptWorldMapSubMeshCache), "WOWGAG's Performance Patch");
-			else
-				DefaultOffFromTargets(nameof(YaOptSettings.OptWorldMapSubMeshCache), subMeshGet, clearSubMeshes);
+			// GPP used to be banned here whenever the mod was present, which was a false positive: it
+			// never patches GetSubMesh. Its terrain-mesh station patches Regenerate and bails out of
+			// PreRegen as soon as it sees a foreign patch on GetSubMesh (GppWorldTerrainElev.cs:624),
+			// so it steps aside and this option can run. Only a foreign patch that actually touches
+			// these two methods lowers the default.
+			DefaultOffFromTargets(nameof(YaOptSettings.OptWorldMapSubMeshCache), subMeshGet, clearSubMeshes);
 
 			if (YaOptGlobal.HasMod("oskarpotocki.vfe.insectoid2"))
 			{

@@ -1,0 +1,195 @@
+using HarmonyLib;
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using Verse;
+
+namespace YaOpt.Helpers
+{
+	/// <summary>
+	/// Writes WOWGAG's Performance Patch settings through the same objects its own settings window
+	/// edits: <c>GUIPerformancePatch.GppMod.Settings</c> (backed by the static field
+	/// <c>GppMod17.Settings</c>) with plain <c>bool</c> fields scribed by <c>GppSettings.ExposeData</c>.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// This is deliberately not a Harmony-level intervention. GPP binds each feature to its field and
+	/// detaches the patch itself when the field turns false (its per-frame <c>GppPatchToggle</c> sync:
+	/// <c>DetachOwned</c> then clears the station's <c>Attached</c> flag), which is also what its own
+	/// settings window does. Writing the field before GPP installs is the cleanest form: the install
+	/// gate reads the field once and the station never attaches, so it never takes over a YaOpt patch.
+	/// </para>
+	/// <para>
+	/// Unpatching GPP's methods directly is not an option: its <c>RecheckBody</c> ignores the setting
+	/// and keeps stripping every owner-prefixed patch while <c>Attached</c> stays true, so a raw
+	/// Unpatch leaves both sides half-installed.
+	/// </para>
+	/// <para>
+	/// Every member here runs on the main thread; <see cref="TryPersist"/> is additionally gated on
+	/// <see cref="Scribe.mode"/> so it is never called from inside another settings pass.
+	/// </para>
+	/// </remarks>
+	internal sealed class GppToggle : IForeignToggle
+	{
+		internal const string GppModId = "wowgag.guiperformancepatch";
+
+		internal const string GppModName = "WOWGAG's Performance Patch";
+
+		private const string SettingsHostType = "GUIPerformancePatch.GppMod17";
+
+		private const string SettingsFacadeType = "GUIPerformancePatch.GppMod";
+
+		private readonly Dictionary<string, FieldInfo> _fields = new Dictionary<string, FieldInfo>(8, StringComparer.Ordinal);
+
+		private ModSettings _settings;
+
+		private bool _resolved;
+
+		public string ModId => GppModId;
+
+		public bool IsPresent
+		{
+			get
+			{
+				Resolve();
+				return _settings != null;
+			}
+		}
+
+		/// <summary>
+		/// The settings object GPP itself mutates. Kept as <see cref="ModSettings"/> so the same instance
+		/// is written back to disk instead of a copy.
+		/// </summary>
+		internal ModSettings Settings
+		{
+			get
+			{
+				Resolve();
+				return _settings;
+			}
+		}
+
+		public bool TryReadOn(string field, out bool on)
+		{
+			on = false;
+			if (string.IsNullOrEmpty(field))
+				return false;
+
+			var info = Field(field);
+			var settings = _settings;
+			if (info == null || settings == null)
+				return false;
+
+			try
+			{
+				if (!(info.GetValue(settings) is bool value))
+					return false;
+				on = value;
+				return true;
+			}
+			catch (Exception ex)
+			{
+				YaOptMod.Debug("GppToggle: reading " + field + " failed: " + ex.GetType().Name);
+				return false;
+			}
+		}
+
+		public bool TrySetOff(string field)
+		{
+			if (string.IsNullOrEmpty(field))
+				return false;
+
+			var info = Field(field);
+			var settings = _settings;
+			if (info == null || settings == null)
+				return false;
+
+			try
+			{
+				info.SetValue(settings, false);
+				return true;
+			}
+			catch (Exception ex)
+			{
+				YaOptMod.Warning("Could not turn off " + GppModName + "." + field + ": " + ex.GetType().Name);
+				return false;
+			}
+		}
+
+		public bool TryPersist()
+		{
+			var settings = _settings;
+			if (settings == null)
+				return false;
+			if (!YaOptGlobal.IsInMainThread)
+				return false;
+			if (Scribe.mode != LoadSaveMode.Inactive)
+				return false;
+
+			try
+			{
+				settings.Write();
+				return true;
+			}
+			catch (Exception ex)
+			{
+				YaOptMod.Warning("Could not save " + GppModName + " settings: " + ex.GetType().Name);
+				return false;
+			}
+		}
+
+		private FieldInfo Field(string name)
+		{
+			Resolve();
+			if (_fields.TryGetValue(name, out var info))
+				return info;
+
+			var settings = _settings;
+			if (settings == null)
+				return null;
+
+			info = settings.GetType().GetField(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+			_fields[name] = info;
+			if (info == null || info.FieldType != typeof(bool))
+			{
+				YaOptMod.Warning(GppModName + " has no bool setting named " + name +
+					"; that duplicate cannot be resolved automatically.");
+				return null;
+			}
+			return info;
+		}
+
+		private void Resolve()
+		{
+			if (_resolved)
+				return;
+			_resolved = true;
+
+			if (!YaOptGlobal.HasMod(GppModId))
+				return;
+
+			try
+			{
+				var host = AccessTools.TypeByName(SettingsHostType);
+				var settings = host == null
+					? null
+					: AccessTools.Field(host, "Settings")?.GetValue(null) as ModSettings;
+				if (settings == null)
+				{
+					var facade = AccessTools.TypeByName(SettingsFacadeType);
+					settings = facade == null
+						? null
+						: AccessTools.Property(facade, "Settings")?.GetValue(null, null) as ModSettings;
+				}
+
+				// A null here means our mod was constructed before GPP's; the startup pass runs again
+				// from the static constructor, which is still ahead of GPP's batched install.
+				_settings = settings;
+			}
+			catch (Exception ex)
+			{
+				YaOptMod.Warning("Could not read " + GppModName + " settings: " + ex.GetType().Name);
+			}
+		}
+	}
+}

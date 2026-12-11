@@ -356,8 +356,10 @@ namespace YaOpt.Settings
 							!string.IsNullOrEmpty(BeautyFastPath.FailReason);
 			// A sub-path can be closed by a foreign patch while the option itself stays usable.
 			var hasRuntimeSkip = !string.IsNullOrEmpty(option.RuntimeSkipReason);
+			// Duplicate arbitration speaks here too: the row may run while the other mod does as well.
+			var hasArbitration = !string.IsNullOrEmpty(option.ArbitrationNote);
 			if (hasNoteS || hasNoteC || hasNoteMT || hasConflict || isSkipped || isBlocked ||
-				hasRuntimeSkip || requiresRestart)
+				hasRuntimeSkip || hasArbitration || requiresRestart)
 			{
 				var sb = new StringBuilder(label);
 				if (hasNoteS)
@@ -368,7 +370,7 @@ namespace YaOpt.Settings
 					sb.Append(" <color=#0044FF>[MT]</color>");
 				if (requiresRestart)
 					sb.Append(" <color=#00AAFF>[R]</color>");
-				if (hasConflict || isSkipped || isBlocked || hasRuntimeSkip)
+				if (hasConflict || isSkipped || isBlocked || hasRuntimeSkip || hasArbitration)
 					sb.Append(" <color=#FF9020>[!]</color>");
 				label = sb.ToString();
 			}
@@ -435,6 +437,13 @@ namespace YaOpt.Settings
 			{
 				sb.Append("<color=#FF9020>")
 					.Append("YaOpt.Setting.Note.RuntimeSkip".Translate(option.RuntimeSkipReason))
+					.AppendLine("</color>");
+			}
+
+			if (!string.IsNullOrEmpty(option.ArbitrationNote))
+			{
+				sb.Append("<color=#FF9020>")
+					.Append("YaOpt.Setting.Note.Arbitration".Translate(option.ArbitrationNote))
 					.AppendLine("</color>");
 			}
 

@@ -20,6 +20,12 @@ namespace YaOpt
 			CompatibilityDefines.Load();
 			StartupTiming.Report("CompatibilityDefines.Load", start);
 
+			// Ahead of GPP's deferred install: a switch written here is read by its install gate, so the
+			// station never attaches and never takes over our patch. This is the only race-free window.
+			start = StartupTiming.Now();
+			DuplicateResolver.ResolveEarly();
+			StartupTiming.Report("DuplicateResolver.ResolveEarly", start);
+
 			// Conflict detection runs once in PatchOnStartup, after every static constructor has
 			// installed its patches. The early index build only applies the duplicate-provider bans.
 
