@@ -120,5 +120,24 @@ namespace YaOpt.Settings
 				settings.FightTargetReuseTicks = Ticks;
 			}
 		}
+
+		/// <summary>
+		/// <see cref="YaOptSettings.OptSlowWorldObjectTick"/>. Sixty ticks is one second: a quarter of vanilla's
+		/// firing rate, and the point where settlement restocks and quest timers still feel immediate. The floor
+		/// is vanilla's own period, because a shorter one would only add work.
+		/// </summary>
+		internal static class SlowWorldObjectTick
+		{
+			internal const int Ticks = 60;
+
+			internal const int MinTicks = 15;
+
+			internal const int MaxTicks = 300;
+
+			internal static void Reset(YaOptSettings settings)
+			{
+				settings.WorldObjectTickPeriod = Ticks;
+			}
+		}
 	}
 }

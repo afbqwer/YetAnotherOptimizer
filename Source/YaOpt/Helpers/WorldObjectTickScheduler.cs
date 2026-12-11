@@ -18,7 +18,9 @@ namespace YaOpt.Helpers
 	/// exactly 1/15 of the list is due on any tick and the other 14/15 run no code past the comp phase -
 	/// which is provably empty for a bucketed object. Keeping 15 buckets and walking one of them preserves
 	/// the set of objects that reach <c>TickInterval</c>, while turning 431 visits into about 48 on the
-	/// measured save (28 us of a 745 us tick).
+	/// measured save (28 us of a 745 us tick). The same argument holds for any period, and the ring is built
+	/// for whatever the replaced <c>UpdateRateTicks</c> getter answers - 60 by default, because 15 fires far
+	/// more often than world objects need - so a longer period divides the walk by more than fifteen.
 	/// </para>
 	/// <para>
 	/// The order is two fixed runs, every-tick objects first and then the due slice, rather than vanilla's list
@@ -51,8 +53,9 @@ namespace YaOpt.Helpers
 	/// </para>
 	/// <para>
 	/// Anything that does per-tick work stays out of the ring: a type that overrides <c>Tick</c>, an object
-	/// with a comp that overrides <c>CompTick</c>, any period other than 15, and any holder whose tail would
-	/// reach a content list that is actually ticked. That last test is the precise form of "is a holder", and
+	/// with a comp that overrides <c>CompTick</c>, any period other than the one the ring was built for, and
+	/// any holder whose tail would reach a content list that is actually ticked. That last test is the precise
+	/// form of "is a holder", and
 	/// it is why settlements and caravans are both inside the ring: <c>Settlement</c> is a <c>MapParent</c>
 	/// whose own non-virtual <c>GetDirectlyHeldThings</c> is null, the map it adds is skipped by owner, and its
 	/// trader's stock is created with <c>dontTickContents</c>, so even a full stock ticks nothing; a caravan's
@@ -64,9 +67,10 @@ namespace YaOpt.Helpers
 	internal static class WorldObjectTickScheduler
 	{
 		/// <summary>
-		/// Vanilla's off-map <c>WorldObject.UpdateRateTicks</c>, and therefore the ring size.
+		/// Vanilla's off-map <c>WorldObject.UpdateRateTicks</c>: the smallest period the ring accepts, and the
+		/// value everything reports when the slow-tick option is off.
 		/// </summary>
-		internal const int BucketCount = 15;
+		internal const int VanillaPeriod = 15;
 
 		/// <summary>
 		/// How often the ring is rebuilt even when nothing looks stale, as a backstop against an object whose
@@ -85,16 +89,55 @@ namespace YaOpt.Helpers
 		private const int InitialBucketCapacity = 32;
 
 		/// <summary>
+		/// The period the ring is currently built for. Also what the replaced <c>UpdateRateTicks</c> getter
+		/// reports, so the phase test every object runs and the slice the ring walks cannot disagree.
+		/// </summary>
+		/// <remarks>
+		/// Written by <see cref="Rebuild"/> before any slot is computed and read after that in the same tick,
+		/// so a slider change lands as one unit - period, slots and getter together - at the next rebuild
+		/// rather than part way through a tick.
+		/// </remarks>
+		private static int _period = VanillaPeriod;
+
+		/// <summary>
 		/// Objects the eligibility test rejected, visited through <c>DoTick</c> every tick so their own period,
 		/// countdown and holder tail stay exactly as vanilla runs them.
 		/// </summary>
 		private static readonly List<WorldObject> Always = new List<WorldObject>(InitialBucketCapacity);
 
 		/// <summary>
-		/// The phase ring. A member is served by calling the two phases directly, which is what makes walking
-		/// one slice per tick equivalent to calling <c>DoTick</c> on the whole list.
+		/// The phase ring, sized to <see cref="_period"/>. A member is served by calling the two phases
+		/// directly, which is what makes walking one slice per tick equivalent to calling <c>DoTick</c> on the
+		/// whole list.
 		/// </summary>
-		private static readonly List<WorldObject>[] Buckets = CreateBuckets();
+		private static List<WorldObject>[] _buckets;
+
+		/// <summary>
+		/// The period the ring is built for, for the replaced <c>WorldObject.UpdateRateTicks</c> getter.
+		/// </summary>
+		internal static int Interval => _period;
+
+		/// <summary>
+		/// Puts <see cref="_period"/> back in step with the settings.
+		/// </summary>
+		/// <remarks>
+		/// Called from <c>PrepatcherState.Refresh</c>, from the settings slider and from every rebuild. The
+		/// refresh and the slider matter because the getter answers from this field, not from the settings, and
+		/// the slow-tick option has to work whether or not the ring is the thing running the loop.
+		/// </remarks>
+		internal static void RefreshInterval()
+		{
+			var period = ResolvePeriod();
+			if (period == _period)
+				return;
+
+			_period = period;
+
+			// The buckets and every slot in them belong to the old period, and walking the new modulo over
+			// them would index past the end. Forcing the next tick to rebuild is what keeps a slider move
+			// from landing part way through.
+			_built = false;
+		}
 
 		/// <summary>
 		/// Reused by the holder-tail test on rebuild. Only <see cref="Rebuild"/> touches it, and that runs on
@@ -137,12 +180,29 @@ namespace YaOpt.Helpers
 		/// </summary>
 		internal static bool Active;
 
-		private static List<WorldObject>[] CreateBuckets()
+		private static List<WorldObject>[] CreateBuckets(int count)
 		{
-			var buckets = new List<WorldObject>[BucketCount];
+			var buckets = new List<WorldObject>[count];
 			for (var i = 0; i < buckets.Length; i++)
 				buckets[i] = new List<WorldObject>(InitialBucketCapacity);
 			return buckets;
+		}
+
+		/// <summary>
+		/// The period this rebuild should use: vanilla's 15 unless the slow-tick option is on.
+		/// </summary>
+		/// <remarks>
+		/// Reads the option's live <c>Enabled</c> rather than the load-time gate on purpose. The gate is what
+		/// the replaced getter reads, and it is latched once the conflict set has settled; asking it here would
+		/// initialize that latch from a refresh that may run before the bans exist.
+		/// </remarks>
+		private static int ResolvePeriod()
+		{
+			var settings = YaOptGlobal.Settings;
+			if (settings == null || !settings.OptSlowWorldObjectTick.Enabled)
+				return VanillaPeriod;
+
+			return settings.WorldObjectTickPeriod;
 		}
 
 		/// <summary>
@@ -174,7 +234,7 @@ namespace YaOpt.Helpers
 			if (Always.Count > 0)
 				Walk(Always, due: false);
 
-			var bucket = Buckets[tick % BucketCount];
+			var bucket = _buckets[tick % _period];
 			if (bucket.Count > 0)
 				Walk(bucket, due: true);
 			return true;
@@ -190,8 +250,11 @@ namespace YaOpt.Helpers
 		/// </remarks>
 		internal static void Forget()
 		{
-			for (var i = 0; i < Buckets.Length; i++)
-				Buckets[i].Clear();
+			if (_buckets != null)
+			{
+				for (var i = 0; i < _buckets.Length; i++)
+					_buckets[i].Clear();
+			}
 			Always.Clear();
 			HolderScratch.Clear();
 			_source = null;
@@ -233,6 +296,11 @@ namespace YaOpt.Helpers
 		private static readonly MethodBase TickIntervalTarget =
 			AccessTools.Method(typeof(WorldObject), nameof(WorldObject.TickInterval), new[] { typeof(int) });
 
+		// The getter is protected virtual, so it is resolved by its method name rather than through the
+		// property API, which would need the same non-public flag spelled out.
+		private static readonly MethodBase UpdateRateTicksTarget =
+			AccessTools.Method(typeof(WorldObject), "get_" + nameof(WorldObject.UpdateRateTicks));
+
 		internal static string DescribeForeignConflict()
 		{
 			var found = PatchConflictGuard.FindForeignConflict(HolderTickTarget, includeAll: true);
@@ -254,6 +322,13 @@ namespace YaOpt.Helpers
 			found = PatchConflictGuard.FindForeignConflict(TickIntervalTarget, includeAll: true);
 			if (found != null)
 				return nameof(WorldObject) + "." + nameof(WorldObject.TickInterval) + " patched by " + found;
+
+			// The replaced getter is ours, not a Harmony patch, so it is not what this sees. A foreign patch
+			// here means the period this ring is built for is not the period the objects report, which would
+			// leave every one of them on the every-tick path - correct, but silently pointless.
+			found = PatchConflictGuard.FindForeignConflict(UpdateRateTicksTarget, includeAll: true);
+			if (found != null)
+				return nameof(WorldObject) + "." + nameof(WorldObject.UpdateRateTicks) + " patched by " + found;
 
 			return null;
 		}
@@ -281,13 +356,13 @@ namespace YaOpt.Helpers
 				// Destroyed test sits between the phases and the tail and guards only the tail, so there is
 				// nothing left here for it to do.
 				worldObject.Tick();
-				worldObject.TickInterval(BucketCount);
+				worldObject.TickInterval(_period);
 				worldObject.tickDelta = 0;
 			}
 		}
 
 		/// <summary>
-		/// Sorts the list into the every-tick set and the fifteen phase buckets.
+		/// Sorts the list into the every-tick set and one bucket per phase.
 		/// </summary>
 		/// <returns>
 		/// False when a foreign patch owns part of this, in which case nothing was bucketed and the caller must
@@ -302,8 +377,12 @@ namespace YaOpt.Helpers
 				if (!_warnedConflict)
 				{
 					_warnedConflict = true;
+
+					// Not "the vanilla loop runs unchanged": when someone else owns WorldObjectsHolderTick,
+					// it is their loop that runs, and saying otherwise sends the reader looking for a
+					// whitelist that would not help.
 					YaOptMod.Warning("Conflict: OptWorldObjectTickBuckets: world-object tick buckets inactive: " +
-						conflict + "; the vanilla loop runs unchanged.");
+						conflict + "; the foreign patch keeps the loop and this option does nothing.");
 				}
 
 				// Same duties as the Refresh-side conflict: the settings row has to say why, and the buckets
@@ -315,8 +394,16 @@ namespace YaOpt.Helpers
 
 			ReportSkipReason(null);
 
-			for (var i = 0; i < Buckets.Length; i++)
-				Buckets[i].Clear();
+			// The period is settled before any slot is computed, because SlotOf reads the same getter the
+			// objects will read inside DoTick.
+			RefreshInterval();
+			if (_buckets == null || _buckets.Length != _period)
+				_buckets = CreateBuckets(_period);
+			else
+			{
+				for (var i = 0; i < _buckets.Length; i++)
+					_buckets[i].Clear();
+			}
 			Always.Clear();
 
 			var ring = 0;
@@ -332,7 +419,7 @@ namespace YaOpt.Helpers
 					Always.Add(worldObject);
 					continue;
 				}
-				Buckets[slot].Add(worldObject);
+				_buckets[slot].Add(worldObject);
 				ring++;
 			}
 
@@ -350,7 +437,8 @@ namespace YaOpt.Helpers
 			{
 				_logged = true;
 				YaOptMod.Log("World-object tick buckets: " + worldObjects.Count + " objects, " + ring +
-					" in the ring (" + (ring / BucketCount) + " per tick), " + Always.Count + " every tick.");
+					" in the ring (" + (ring / _period) + " per tick at period " + _period + "), " +
+					Always.Count + " every tick.");
 			}
 			return true;
 		}
@@ -381,9 +469,9 @@ namespace YaOpt.Helpers
 		/// </summary>
 		private static int SlotOf(WorldObject worldObject)
 		{
-			// Anything with its own period phases differently; the ring is built for 15 only. While the
-			// world map is drawn this is 1, and the caller does not take over at all.
-			if (worldObject.UpdateRateTicks != BucketCount)
+			// Anything with its own period phases differently, and the ring only knows the one period it was
+			// built for. While the world map is drawn the rate is 1, and the caller does not take over at all.
+			if (worldObject.UpdateRateTicks != _period)
 				return -1;
 
 			// Site overrides Tick and runs every part worker, including hostile-threat detection, per tick.
@@ -401,10 +489,10 @@ namespace YaOpt.Helpers
 			// Staggering only: vanilla spreads the phase across objects with this hash, and any slot in the
 			// ring is as good as another, so a shifted or misread offset costs nothing but the offset.
 			// C# keeps the sign of the dividend, and HashOffset can be negative.
-			var remainder = worldObject.UpdateRateTickOffset % BucketCount;
+			var remainder = worldObject.UpdateRateTickOffset % _period;
 			if (remainder < 0)
-				remainder += BucketCount;
-			return remainder == 0 ? 0 : BucketCount - remainder;
+				remainder += _period;
+			return remainder == 0 ? 0 : _period - remainder;
 		}
 
 		/// <summary>
@@ -418,16 +506,17 @@ namespace YaOpt.Helpers
 		/// owners the tail itself passes over. Only a non-empty list owned by something else would be ticked.
 		/// </para>
 		/// <para>
-		/// This is what puts settlements in the ring. <c>Settlement</c> is a <c>MapParent</c>, and
+		/// This is what puts settlements in the ring. <c>Settlement</c> is a <c>MapParent</c> and
 		/// <c>MapParent.GetDirectlyHeldThings</c> is non-virtual and returns null, so its own holder is always
-		/// empty; the child holders it can add are the map (an owner the tail skips) and its trader, whose
-		/// stock is empty until the player trades. The empty-interface test this replaces put all 360
-		/// settlements of the motivating save on the every-tick path and left the ring with under fifty
-		/// objects.
+		/// empty; the child holders it can add are the map, an owner the tail skips, and its trader, whose stock
+		/// is created with <c>dontTickContents = true</c> and so ticks nothing even when full. The
+		/// empty-interface test this replaces put all 360 settlements of the motivating save on the every-tick
+		/// path and left the ring with under fifty objects.
 		/// </para>
 		/// <para>
-		/// A trader's stock is filled by the interval phase itself, from inside the ring, so the answer can go
-		/// stale; <see cref="RefreshTicks"/> bounds how long that lasts rather than assuming it cannot happen.
+		/// The answer is reconsidered on every rebuild rather than assumed permanent: a mod that gives a ring
+		/// member contents vanilla would have ticked is caught within <see cref="RefreshTicks"/> ticks instead
+		/// of never.
 		/// </para>
 		/// </remarks>
 		private static bool TailIsInert(WorldObject worldObject)

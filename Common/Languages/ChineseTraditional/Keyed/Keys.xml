@@ -205,6 +205,9 @@
 	<YaOpt.Setting.Option.EmptyWorldObjectTick.Desc>世界物體的 Tick 與 TickInterval 只呼叫真正重寫了該階段的 comp，其餘 comp 直接跳過。派系定居點通常帶 5 個 comp 且沒有一個重寫 CompTick，原版每 tick 會為它們空轉 5 次虛呼叫。</YaOpt.Setting.Option.EmptyWorldObjectTick.Desc>
 	<YaOpt.Setting.Option.WorldObjectTickBuckets>世界物體Tick分桶</YaOpt.Setting.Option.WorldObjectTickBuckets>
 	<YaOpt.Setting.Option.WorldObjectTickBuckets.Desc>只造訪本 tick 到期的世界物體。原版每 tick 對全部世界物體呼叫 DoTick，再由各自判斷是否到期；預設週期為 15 時，15 次造訪裡有 14 次不執行任何程式碼。定居點也走這條路徑。每 tick 真正有活兒的物件仍走每 tick 路徑：覆寫了 Tick 的型別、帶 tick comp 的物件、每 tick 都要 tick 內部內容的持有者；世界圖打開時也整體回退原版。</YaOpt.Setting.Option.WorldObjectTickBuckets.Desc>
+	<YaOpt.Setting.Option.SlowWorldObjectTick>放緩世界物體Tick</YaOpt.Setting.Option.SlowWorldObjectTick>
+	<YaOpt.Setting.Option.SlowWorldObjectTick.Desc>離開世界圖時，原版每 15 刻就讓每個世界物體推進一次週期——每秒四次，而其中絕大多數都是空轉。這裡改為回報更長的週期，預設 60 刻（1 秒），定居點補貨、哨站產出、任務計時照常發生，只是間隔變粗。按 delta 縮放的工作在一個週期內總推進量不變；遠行隊保持 15，因為它在地圖上的圓點每 tick 都在重繪。勾選需重啟生效，滑條在下次重建時生效。若有其它 mod 改了同一個 getter，本項會被關閉。</YaOpt.Setting.Option.SlowWorldObjectTick.Desc>
+	<YaOpt.Setting.Option.SlowWorldObjectTick.Ticks>世界物體週期：{0} 刻</YaOpt.Setting.Option.SlowWorldObjectTick.Ticks>
 	<YaOpt.Setting.Option.BedThrottle>床鋪檢查最佳化</YaOpt.Setting.Option.BedThrottle>
 	<YaOpt.Setting.Option.BedThrottle.Desc>最佳化臥床角色的床鋪可用性檢測，原版臥床角色每幀都會檢測當前床鋪是否可用，雖然很有必要，但卻包含了一些運算量較大的計算，比如判斷因病臥床的角色是否痊癒等。節流後每15幀（0.25秒）才會進行一次完整檢測，其他14幀只會進行簡單的快速檢測，如判斷床鋪是否被毀。</YaOpt.Setting.Option.BedThrottle.Desc>
 	<YaOpt.Setting.Option.BedThrottle.Compatibility>與[WG] WOWGAG's Performance Patch的「床位可用性判定間隔」（Tick標籤頁）重複，只生效一個。本項每15幀做一次完整檢測、其餘幀只做快速檢測，比長時間不檢測更安全。床鋪意外不可用極罕見。</YaOpt.Setting.Option.BedThrottle.Compatibility>

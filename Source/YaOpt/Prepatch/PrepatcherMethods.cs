@@ -580,7 +580,9 @@ namespace YaOpt.Prepatch
 				comps[i].CompTick();
 		}
 
-		/// <summary>Replacement body for <c>WorldObject.TickInterval</c>.</summary>
+		/// <summary>
+		/// Replacement body for <c>WorldObject.TickInterval</c>.
+		/// </summary>
 		public static void WorldObjectTickInterval(WorldObject worldObject, int delta)
 		{
 			if (WorldObjectCompTickCache.TickInterval(worldObject, delta))
@@ -589,6 +591,28 @@ namespace YaOpt.Prepatch
 			var comps = worldObject.comps;
 			for (var i = 0; i < comps.Count; i++)
 				comps[i].CompTickInterval(delta);
+		}
+
+		/// <summary>
+		/// Replacement body for <c>WorldObject.UpdateRateTicks</c>. Vanilla answers 15 off the world map and 1
+		/// on it; the slow-tick option raises the off-map period.
+		/// </summary>
+		/// <remarks>
+		/// Caravans keep the vanilla period. Their work is delta-scaled, so a longer period conserves total
+		/// movement, but the caravan dot on the world map is redrawn every tick and would step in one-second
+		/// jumps; they are also a handful of objects, so the ring loses nothing worth the stutter.
+		/// </remarks>
+		public static int WorldObjectUpdateRateTicks(WorldObject worldObject)
+		{
+			// First because it is the branch that must never be raised: with the world map drawn, every object
+			// runs its interval phase on every call by design.
+			if (WorldRendererUtility.WorldSelected)
+				return 1;
+
+			if (!WorldObjectPeriodGate.Active || worldObject is Caravan)
+				return WorldObjectTickScheduler.VanillaPeriod;
+
+			return WorldObjectTickScheduler.Interval;
 		}
 
 		/// <summary>

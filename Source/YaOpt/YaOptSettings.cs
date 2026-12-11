@@ -2685,6 +2685,64 @@ namespace YaOpt
 		};
 
 		/// <summary>
+		/// Raises <c>WorldObject.UpdateRateTicks</c> off the world map from vanilla's 15 to a configurable
+		/// period, 60 by default.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// Fifteen ticks is a quarter of a second: settlements, outposts, sites and every quest timer on the
+		/// world layer are asked to do their interval work four times a second, and nearly all of those
+		/// answers are "nothing to do". The replacement reports a longer period instead, so the work that does
+		/// exist still happens, at a coarser cadence.
+		/// </para>
+		/// <para>
+		/// What changes is when a phase runs, never whether: anything that scales by the delta - a caravan's
+		/// pathing and needs, a comp's <c>CompTickInterval(delta)</c> - advances the same total over a period.
+		/// Caravans are exempt and keep 15, because their dot is redrawn every tick and a longer period makes it
+		/// step once per period.
+		/// </para>
+		/// <para>
+		/// The getter body is replaced at load time, so the checkbox needs a restart; the slider does not, and
+		/// lands at the next ring rebuild. With the buckets option also on, the ring is built for this period
+		/// and the walk is divided by it instead of by fifteen.
+		/// </para>
+		/// </remarks>
+		/// <seealso cref="Prepatch.PrepatcherMethods.WorldObjectUpdateRateTicks"/>
+		/// <seealso cref="Prepatch.WorldObjectPeriodGate"/>
+		public OptimizationOption OptSlowWorldObjectTick { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.SlowWorldObjectTick",
+			Desc = "YaOpt.Setting.Option.SlowWorldObjectTick.Desc",
+			RequiresRestart = true,
+			Category = OptimizationCategory.Tps,
+			SubCategory = "MapAndWorld",
+			Default = true,
+			FuncPostDraw = SettingsPanel.SlowWorldObjectTickPostDraw,
+			FuncReset = SettingDefaults.SlowWorldObjectTick.Reset,
+			FuncExposeData = (settings) =>
+			{
+				var ticks = settings.WorldObjectTickPeriod;
+				Scribe_Values.Look(ref ticks, "OptSlowWorldObjectTick_Ticks",
+					SettingDefaults.SlowWorldObjectTick.Ticks);
+				settings.WorldObjectTickPeriod = ticks;
+			}
+		};
+
+		/// <summary>
+		/// Off-map world-object period in ticks. Higher means fewer interval firings and coarser timing;
+		/// vanilla's 15 is the floor.
+		/// </summary>
+		public int WorldObjectTickPeriod
+		{
+			get => _worldObjectTickPeriod;
+			set => _worldObjectTickPeriod = Mathf.Clamp(value,
+				SettingDefaults.SlowWorldObjectTick.MinTicks, SettingDefaults.SlowWorldObjectTick.MaxTicks);
+		}
+
+		[Unsaved]
+		private int _worldObjectTickPeriod = SettingDefaults.SlowWorldObjectTick.Ticks;
+
+		/// <summary>
 		/// Visits only the world objects whose interval phase is due this tick, instead of every object.
 		/// </summary>
 		/// <remarks>

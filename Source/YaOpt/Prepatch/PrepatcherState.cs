@@ -49,6 +49,9 @@ namespace YaOpt.Prepatch
 		/// <summary>Set when the two <c>WorldObject</c> tick walks were replaced at load time.</summary>
 		internal static bool WorldObjectCompTickPatched;
 
+		/// <summary>Set when the <c>WorldObject.UpdateRateTicks</c> getter was replaced at load time.</summary>
+		internal static bool WorldObjectPeriodPatched;
+
 		/// <summary>
 		/// True when the precept tick stamp is injected and the publicized precept list works. The tick
 		/// helper checks this on every call, because a failed injection would throw in the accessor.
@@ -457,6 +460,11 @@ namespace YaOpt.Prepatch
 			WorldObjectCompTickPatched = true;
 		}
 
+		internal static void MarkWorldObjectPeriodPatched()
+		{
+			WorldObjectPeriodPatched = true;
+		}
+
 		internal static void Refresh()
 		{
 			// Not a setting: the tolerance shim is either installed at load time or it is not.
@@ -501,8 +509,14 @@ namespace YaOpt.Prepatch
 				WorldObjectTickBucketActive = false;
 				WorldObjectTickScheduler.Active = false;
 				WorldObjectTickScheduler.Forget();
+				WorldObjectTickScheduler.RefreshInterval();
 				return;
 			}
+
+			// The replaced UpdateRateTicks getter reads the scheduler's field rather than the settings, so the
+			// period has to be settled here as well as on every rebuild: the slow-tick option changes the phase
+			// whether or not the ring is the thing running it.
+			WorldObjectTickScheduler.RefreshInterval();
 
 			ListerBuildingsActive = ListerPatched &&
 				HasInjectedAccessorField(nameof(PrepatcherFields.Lister), typeof(ListerBuildings)) &&
@@ -927,8 +941,11 @@ namespace YaOpt.Prepatch
 				!_warnedWorldObjectTickBucketInactive)
 			{
 				_warnedWorldObjectTickBucketInactive = true;
+				// Not "the vanilla loop runs unchanged": when the reason is a patch on the holder method,
+				// the foreign loop is what runs, and saying otherwise sends the reader looking for a
+				// whitelist that would not help.
 				YaOptMod.Warning("Conflict: OptWorldObjectTickBuckets: world-object tick buckets inactive: " +
-					bucketReason + "; the vanilla loop runs unchanged.");
+					bucketReason + "; whatever loop that leaves in place is the one that runs.");
 			}
 		}
 

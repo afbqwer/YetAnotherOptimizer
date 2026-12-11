@@ -699,6 +699,30 @@ namespace YaOpt.Settings
 			listing.Outdent();
 		}
 
+		public static void SlowWorldObjectTickPostDraw(SettingsPanel panel,
+			Listing_Standard listing, OptimizationOption option)
+		{
+			if (!option.Enabled)
+				return;
+
+			listing.Indent();
+			listing.Gap(1);
+			var result = (int)listing.SliderLabeled(
+				"YaOpt.Setting.Option.SlowWorldObjectTick.Ticks".Translate(
+					panel._settings.WorldObjectTickPeriod),
+				panel._settings.WorldObjectTickPeriod, SettingDefaults.SlowWorldObjectTick.MinTicks,
+				SettingDefaults.SlowWorldObjectTick.MaxTicks);
+			var period = result / 5 * 5;
+			if (period != panel._settings.WorldObjectTickPeriod)
+			{
+				panel._settings.WorldObjectTickPeriod = period;
+				// The replaced getter reads the scheduler's field, so a new number has to be pushed there;
+				// waiting for the next rebuild would leave the slider dead whenever the ring is not running.
+				YaOpt.Helpers.WorldObjectTickScheduler.RefreshInterval();
+			}
+			listing.Outdent();
+		}
+
 		public static void IdleThrottlePostDraw(SettingsPanel panel,
 			Listing_Standard listing, OptimizationOption option)
 		{

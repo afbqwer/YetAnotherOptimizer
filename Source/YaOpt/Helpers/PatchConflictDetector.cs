@@ -86,6 +86,7 @@ namespace YaOpt.Helpers
 			CheckFastSpawned();
 			CheckFastWorldPawn();
 			CheckFastTickInterval();
+			CheckSlowWorldObjectTick();
 			CheckFastThingPhase();
 
 			// Some of the checks above lower an option's default after PrepatcherState.Refresh has already
@@ -104,6 +105,7 @@ namespace YaOpt.Helpers
 			WorldObjectCompTickGate.Lock();
 			TickIntervalGate.Lock();
 			ThingPhaseGate.Lock();
+			WorldObjectPeriodGate.Lock();
 		}
 
 		/// <summary>
@@ -129,6 +131,33 @@ namespace YaOpt.Helpers
 
 			if (reasons.Count > 0)
 				CompatibilityDefines.PatchConflict(nameof(YaOptSettings.OptFastTickInterval), reasons);
+		}
+
+		/// <summary>
+		/// The <c>WorldObject.UpdateRateTicks</c> getter body is replaced at load time, so a foreign transpiler
+		/// written against the vanilla expression has nothing left to match, and a postfix would answer a
+		/// period the ring was never built for. Either way the period stops being ours to choose.
+		/// </summary>
+		/// <remarks>
+		/// A postfix is the common shape here - raising the same period is exactly what this option does - so
+		/// the two would multiply instead of replacing each other, and the shorter of the two would silently be
+		/// what the game runs at.
+		/// </remarks>
+		private static void CheckSlowWorldObjectTick()
+		{
+			var reasons = new List<string>();
+			var target = AccessTools.Method(typeof(WorldObject),
+				"get_" + nameof(WorldObject.UpdateRateTicks));
+			if (target == null)
+				reasons.Add("目标方法缺失：" + nameof(YaOptSettings.OptSlowWorldObjectTick));
+			else
+			{
+				PatchConflictGuard.CollectForeignTranspilers(target, reasons);
+				PatchConflictGuard.CollectForeignPostfixConflicts(target, reasons);
+			}
+
+			if (reasons.Count > 0)
+				CompatibilityDefines.PatchConflict(nameof(YaOptSettings.OptSlowWorldObjectTick), reasons);
 		}
 
 		/// <summary>

@@ -459,6 +459,28 @@ namespace YaOpt.Prepatch
 		}
 
 		/// <summary>
+		/// Replaces the <c>WorldObject.UpdateRateTicks</c> getter so the off-map period can be raised. A body
+		/// replacement rather than a Harmony postfix because the getter is read twice per <c>DoTick</c> on the
+		/// every-tick path, where a wrapper would cost more than the phase work it only delays.
+		/// </summary>
+		/// <remarks>
+		/// Replacing the base getter leaves any subclass override untouched, and a modded object that reports a
+		/// different period then simply fails the ring's own period test and stays on the every-tick path.
+		/// </remarks>
+		[FreePatch]
+		private static void PatchWorldObjectUpdateRate(ModuleDefinition module)
+		{
+			var type = module.GetType("RimWorld.Planet", "WorldObject") ??
+					   throw new MissingTypeException("RimWorld.Planet.WorldObject");
+
+			Replace(module, FindInstanceMethod(type, "get_UpdateRateTicks"),
+				Import(module, typeof(PrepatcherMethods), nameof(PrepatcherMethods.WorldObjectUpdateRateTicks),
+					typeof(WorldObject)));
+
+			PrepatcherState.MarkWorldObjectPeriodPatched();
+		}
+
+		/// <summary>
 		/// Replaces both <c>HediffWithComps</c> post-tick walks with bodies that delegate to the cached
 		/// per-phase comp masks, for the same reason as <see cref="PatchThingCompTick"/>.
 		/// </summary>
