@@ -272,7 +272,8 @@ namespace YaOpt.Helpers
 		/// <para>
 		/// Two different concerns, deliberately answered by one list. A patch on
 		/// <c>WorldObjectsHolderTick</c> means someone else already owns the loop and a prefix of ours would
-		/// disable theirs. A patch on <c>DoTick</c>, <c>Tick</c> or <c>TickInterval</c> means someone is
+		/// disable theirs - unless the patch only measures it, which is the one exception and is whitelisted
+		/// by name. A patch on <c>DoTick</c>, <c>Tick</c> or <c>TickInterval</c> means someone is
 		/// relying on a call per object per tick - a prefix that counts calls, or a postfix that accumulates
 		/// state - which the ring would break by visiting each object once per period instead.
 		/// </para>
@@ -303,7 +304,11 @@ namespace YaOpt.Helpers
 
 		internal static string DescribeForeignConflict()
 		{
-			var found = PatchConflictGuard.FindForeignConflict(HolderTickTarget, includeAll: true);
+			// A prefix of ours skips every prefix after it, so a foreign loop owner here would be silenced.
+			// GPP's profiler is the exception: it is installed unconditionally, measures instead of deciding,
+			// and survives our skip with an untouched __state. See IsInertWorldObjectsHolderProfiler.
+			var found = PatchConflictGuard.FindForeignConflict(HolderTickTarget, includeAll: true,
+				IgnoreCompatibleHolderProfiler);
 			if (found != null)
 				return nameof(WorldObjectsHolder.WorldObjectsHolderTick) + " patched by " + found;
 
@@ -336,6 +341,11 @@ namespace YaOpt.Helpers
 		private static bool IgnoreCompatibleTick(Patch patch)
 		{
 			return GppCompatibility.IsCompatibleWorldObjectTickPatch(TickTarget, patch);
+		}
+
+		private static bool IgnoreCompatibleHolderProfiler(Patch patch)
+		{
+			return GppCompatibility.IsInertWorldObjectsHolderProfiler(HolderTickTarget, patch);
 		}
 
 		private static void Walk(List<WorldObject> objects, bool due)

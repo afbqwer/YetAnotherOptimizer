@@ -14,8 +14,17 @@ namespace YaOpt.Helpers
 	/// Locks YaOpt optimizations while WOWGAG's Performance Patch has an overlapping patch attached.
 	/// </summary>
 	/// <remarks>
-	/// The state is read from Harmony patch info, so toggling a GPP feature on or off is reflected by
-	/// the actual patch presence rather than by its saved setting value.
+	/// <para>
+	/// The state is read from Harmony patch info, so it follows what is actually attached rather than the
+	/// saved setting value. That is deliberate - a patch can be installed by a feature this mod has no
+	/// setting for - but it also defines the blind spot: GPP decides at load time whether to install and
+	/// afterwards only re-checks its setting inside the hook, so turning a feature off mid-session leaves
+	/// the patch attached and Harmony's patch info keeps reporting it. Only a restart removes it.
+	/// </para>
+	/// <para>
+	/// Where a whitelist is needed, key it to the patch method rather than to the owner: GPP has several
+	/// patches on some methods of interest and they share one owner string.
+	/// </para>
 	/// </remarks>
 	internal static class GppCompatibility
 	{
@@ -30,6 +39,7 @@ namespace YaOpt.Helpers
 		private const string ConnDedupType = "GUIPerformancePatch.GppConnDedup";
 		private const string ForbidCacheType = "GUIPerformancePatch.GppForbidCache";
 		private const string EmptyWorldObjectType = "GUIPerformancePatch.GppWorldObjTick";
+		private const string TickProfilerType = "GUIPerformancePatch.GppTicks";
 
 		private const string ParallelReason = "WOWGAG's Performance Patch (parallel pawn ticking)";
 
@@ -257,6 +267,37 @@ namespace YaOpt.Helpers
 			return target != null && target.Name == "Tick" &&
 				target.DeclaringType == typeof(WorldObject) &&
 				target.GetParameters().Length == 0;
+		}
+
+		/// <summary>
+		/// Whitelists GPP's tick profiler on <c>WorldObjectsHolderTick</c>, which measures the loop instead of
+		/// owning it.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The pair is <c>Start</c> and <c>Stop</c> around a stopwatch and nothing else: <c>Start</c> writes 0
+		/// when the probe is off, <c>Stop</c> returns immediately on that 0, and this build's probe is off.
+		/// Neither touches the object list, and a prefix that returns void cannot skip the method. When our
+		/// prefix does skip it, their <c>__state</c> stays 0 and their postfix does nothing, so the two
+		/// coexist in either direction.
+		/// </para>
+		/// <para>
+		/// This matters because the pair is installed unconditionally, while the loop takeover next door
+		/// (<c>GppWorldIdle</c>) is installed only when its setting is on at load. Treating the profiler as a
+		/// conflict made the buckets unusable for anyone running GPP, even with every GPP tick feature off,
+		/// and left nothing in the report that a reader could act on.
+		/// </para>
+		/// </remarks>
+		internal static bool IsInertWorldObjectsHolderProfiler(MethodBase target, Patch patch)
+		{
+			if (target == null || target.Name != nameof(WorldObjectsHolder.WorldObjectsHolderTick))
+				return false;
+
+			var method = patch?.PatchMethod;
+			if (method?.DeclaringType?.FullName != TickProfilerType)
+				return false;
+
+			return method.Name == "PreWObjects" || method.Name == "PostWObjects";
 		}
 
 		private static bool SetBan(string settingId, bool conflict, string reason)
