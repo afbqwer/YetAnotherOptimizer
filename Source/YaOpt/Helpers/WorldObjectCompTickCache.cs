@@ -112,7 +112,7 @@ namespace YaOpt.Helpers
 		// The vanilla comp list is read through the publicized reference; only List<T>._version needs an
 		// accessor, because Krafs.Publicizer does not cover System.Private.CoreLib.
 		[UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_version")]
-		private static extern ref int UVersion<T>(List<T> list);
+		internal static extern ref int UVersion<T>(List<T> list);
 
 		/// <summary>
 		/// Proves the runtime paths the walk depends on: the injected stamp, the publicized
@@ -179,6 +179,29 @@ namespace YaOpt.Helpers
 			for (var i = 0; i < calls.Length; i++)
 				calls[i].CompTick();
 			return true;
+		}
+
+		/// <summary>
+		/// Whether this object's comp phase would call anything, building the plan when it is stale.
+		/// </summary>
+		/// <remarks>
+		/// Used by the tick scheduler to decide whether an object can be visited only on its interval
+		/// tick: a false answer means <c>WorldObject.Tick</c> reaches no comp body, so a skipped tick is
+		/// indistinguishable from a tick that ran. It never ticks a comp itself, and it bypasses
+		/// <see cref="WorldObjectCompTickGate"/> on purpose - that gate decides whether the replacement
+		/// bodies use the plan, while the plan's content is a fact about the types either way.
+		/// </remarks>
+		internal static bool HasTickComps(WorldObject worldObject)
+		{
+			var comps = worldObject.comps;
+			if (comps == null || comps.Count == 0)
+				return false;
+
+			ref var stamp = ref PrepatcherFields.WorldObjectCompTick(worldObject);
+			if (!ReferenceEquals(stamp.Source, comps) || stamp.Version != UVersion(comps))
+				Rebuild(ref stamp, comps);
+
+			return stamp.TickComps.Length > 0;
 		}
 
 		/// <summary>Replacement body for <c>WorldObject.TickInterval</c>.</summary>

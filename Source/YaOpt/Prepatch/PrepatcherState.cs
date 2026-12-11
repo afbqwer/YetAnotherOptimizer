@@ -105,6 +105,12 @@ namespace YaOpt.Prepatch
 		internal static bool WorldObjectCompTickActive;
 
 		/// <summary>
+		/// True when the phase-bucket world-object loop may run. Mirrors
+		/// <see cref="WorldObjectTickScheduler.Active"/>, which the holder prefix reads.
+		/// </summary>
+		internal static bool WorldObjectTickBucketActive;
+
+		/// <summary>
 		/// Set when <c>RegionAndRoomQuery.RegionAt</c> and <c>RegionGrid.GetValidRegionAt</c> were
 		/// replaced at load time. One flag covers both because they are one option: the fast path in
 		/// <c>RegionAt</c> reads the grid directly and no longer calls <c>GetValidRegionAt</c>.
@@ -349,6 +355,8 @@ namespace YaOpt.Prepatch
 
 		private static bool _warnedWorldObjectTickInactive;
 
+		private static bool _warnedWorldObjectTickBucketInactive;
+
 		internal static void MarkListerPatched()
 		{
 			ListerPatched = true;
@@ -490,6 +498,9 @@ namespace YaOpt.Prepatch
 				DateTriggerTickPatched = false;
 				BasePreceptTickPatched = false;
 				WorldObjectCompTickActive = false;
+				WorldObjectTickBucketActive = false;
+				WorldObjectTickScheduler.Active = false;
+				WorldObjectTickScheduler.Forget();
 				return;
 			}
 
@@ -890,6 +901,35 @@ namespace YaOpt.Prepatch
 					"the raw tick access or the empty base comp bodies could not be verified") +
 					"; the optimization stays inactive.");
 			}
+
+			// The holder prefix is the only part of this that is an ordinary Harmony patch, so its gate is
+			// recomputed on every refresh rather than settled at load time. It shares the comp cache's probe:
+			// without a trustworthy "this object's comp phase is empty" answer a skipped tick is not provably
+			// a tick that would have done nothing.
+			WorldObjectTickBucketActive = ComputeWorldObjectTickBucketActive(settings, out var bucketReason);
+			WorldObjectTickScheduler.Active = WorldObjectTickBucketActive;
+
+			// The settings row marks an option whose replacement is not in charge; without this the ring
+			// would go quiet on a conflict with nothing on screen to say so.
+			var bucketSkipReason = bucketReason ?? string.Empty;
+			if (settings.OptWorldObjectTickBuckets.RuntimeSkipReason != bucketSkipReason)
+			{
+				settings.OptWorldObjectTickBuckets.RuntimeSkipReason = bucketSkipReason;
+				YaOptGlobal.InvalidateMarkers();
+			}
+
+			// The ring holds strong references to the objects it bucketed, so it must not keep them while it
+			// is not the one ticking: a conflict or a settings change would otherwise pin a closed save.
+			if (!WorldObjectTickBucketActive)
+				WorldObjectTickScheduler.Forget();
+
+			if (settings.OptWorldObjectTickBuckets.Enabled && !WorldObjectTickBucketActive &&
+				!_warnedWorldObjectTickBucketInactive)
+			{
+				_warnedWorldObjectTickBucketInactive = true;
+				YaOptMod.Warning("Conflict: OptWorldObjectTickBuckets: world-object tick buckets inactive: " +
+					bucketReason + "; the vanilla loop runs unchanged.");
+			}
 		}
 
 		/// <summary>
@@ -994,6 +1034,43 @@ namespace YaOpt.Prepatch
 				HasInjectedAccessorField(nameof(PrepatcherFields.WorldObjectCompTick),
 					typeof(WorldObject)) &&
 				WorldObjectCompTickCache.Resolve();
+		}
+
+		/// <summary>
+		/// Whether the phase-bucket world-object loop may take over, and why not when it may not.
+		/// </summary>
+		/// <remarks>
+		/// The comp-cache probe is shared rather than repeated: the bucket walk asks
+		/// <c>WorldObjectCompTickCache.HasTickComps</c> which objects do per-tick comp work, and that answer is
+		/// only meaningful once the empty base bodies and the injected stamp are both verified. A conflict is
+		/// answered last so the message names the patch instead of the probe whenever both would apply.
+		/// </remarks>
+		internal static bool ComputeWorldObjectTickBucketActive(YaOptSettings settings, out string reason)
+		{
+			reason = null;
+			if (settings != null && !settings.OptWorldObjectTickBuckets.Enabled)
+				return false;
+			if (!WorldObjectCompTickCache.Resolve())
+			{
+				reason = "the empty world-object comp bodies could not be verified, so a skipped tick is not " +
+					"provably a tick that would have run nothing";
+				return false;
+			}
+
+			// The plan answers "does this object's comp phase reach any code", and that answer stops being
+			// trustworthy the moment someone patches the phase methods it treats as empty - including with a
+			// postfix, which leaves the original body intact and so passes the emptiness check above. The
+			// comp skip already asks this; the ring has to ask it too, because a call diluted to one in
+			// fifteen is as lost as a call that never happened.
+			var compConflict = WorldObjectCompTickCache.FindConflict();
+			if (compConflict != null)
+			{
+				reason = compConflict;
+				return false;
+			}
+
+			reason = WorldObjectTickScheduler.DescribeForeignConflict();
+			return reason == null;
 		}
 
 		/// <summary>

@@ -19,6 +19,7 @@ The 1.6 parallel tick/work-giver implementation, lock-injection framework, old P
   - `ParallelPreDrawHelper` now contains only the active fast `RecacheRequested` path.
   - `ThreadLocal/ThreadLocalHelper.cs` only creates per-thread scratch sets.
   - `ThreadSafe/GreedySpinLock.cs` and `LockException.cs` support `TransientPool<T>`; the old lock-injection framework is gone.
+  - `WorldObjectTickScheduler` replaces the `WorldObjectsHolderTick` loop with a 15-phase ring; membership is derived from the ID hash, so it holds no per-object state. Objects that do per-tick work stay on the every-tick path.
 - `Probes/`: All diagnostic probe sources (`AiTickProbe`, `NeedTickProbe`, `TickListProbe`, `PreceptTickProbe`, `PatherTickProbe`, `PathfinderWaitProbe`, `WorldObjectsHolderTickProbe`, `Temp_XmlLoadTimingProbe`). Every file is `#if`-gated by its probe build symbol and compiled out of normal builds; probe call sites stay in `Patches/` and `Helpers/`.
 - `YaOptMod.cs`: Mod entry point, settings loading, early patching and logging.
 - `YaOptGlobal.cs`: Shared state, soft-dependency lookups, main-thread marker and option snapshots.

@@ -109,6 +109,13 @@
 		<!-- Need tick probe reads IsFrozen to split frozen from live bodies before the timer starts.
 		     Read only, never overridden here, so the virtual slot can be publicized the same way. -->
 		<Publicize Include="Assembly-CSharp:RimWorld.Need.IsFrozen" />
+		<!-- The world-object tick scheduler reads the two period getters to decide whether an object can be
+		     skipped, and resolves Tick and TickInterval only to detect a type that overrides them. All four
+		     are read or reflected, never overridden here, so the virtual slots can be publicized. -->
+		<Publicize Include="Assembly-CSharp:RimWorld.Planet.WorldObject.UpdateRateTicks" />
+		<Publicize Include="Assembly-CSharp:RimWorld.Planet.WorldObject.UpdateRateTickOffset" />
+		<Publicize Include="Assembly-CSharp:RimWorld.Planet.WorldObject.Tick" />
+		<Publicize Include="Assembly-CSharp:RimWorld.Planet.WorldObject.TickInterval" />
 	</ItemGroup>
 
 	</Project>

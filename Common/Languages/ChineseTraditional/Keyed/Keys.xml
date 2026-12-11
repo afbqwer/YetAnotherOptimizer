@@ -203,6 +203,8 @@
 	<YaOpt.Setting.Option.SkipIdleIdeoTick.Desc>地圖上沒有小人持有某個文化時，跳過它的每 tick 戒律更新。玩家主文化始終更新；持有者進入地圖後最多 250 tick 恢復，期間到期的更新會被延後。</YaOpt.Setting.Option.SkipIdleIdeoTick.Desc>
 	<YaOpt.Setting.Option.EmptyWorldObjectTick>世界物體空CompTick跳過</YaOpt.Setting.Option.EmptyWorldObjectTick>
 	<YaOpt.Setting.Option.EmptyWorldObjectTick.Desc>世界物體的 Tick 與 TickInterval 只呼叫真正重寫了該階段的 comp，其餘 comp 直接跳過。派系定居點通常帶 5 個 comp 且沒有一個重寫 CompTick，原版每 tick 會為它們空轉 5 次虛呼叫。</YaOpt.Setting.Option.EmptyWorldObjectTick.Desc>
+	<YaOpt.Setting.Option.WorldObjectTickBuckets>世界物體Tick分桶</YaOpt.Setting.Option.WorldObjectTickBuckets>
+	<YaOpt.Setting.Option.WorldObjectTickBuckets.Desc>只造訪本 tick 到期的世界物體。原版每 tick 對全部世界物體呼叫 DoTick，再由各自判斷是否到期；預設週期為 15 時，15 次造訪裡有 14 次不執行任何程式碼。定居點也走這條路徑。真正每 tick 有活兒的物件仍走每 tick 路徑：遠行隊與運輸船、遺跡、帶 tick comp 的物件；世界圖打開時也整體回退原版。</YaOpt.Setting.Option.WorldObjectTickBuckets.Desc>
 	<YaOpt.Setting.Option.BedThrottle>床鋪檢查最佳化</YaOpt.Setting.Option.BedThrottle>
 	<YaOpt.Setting.Option.BedThrottle.Desc>最佳化臥床角色的床鋪可用性檢測，原版臥床角色每幀都會檢測當前床鋪是否可用，雖然很有必要，但卻包含了一些運算量較大的計算，比如判斷因病臥床的角色是否痊癒等。節流後每15幀（0.25秒）才會進行一次完整檢測，其他14幀只會進行簡單的快速檢測，如判斷床鋪是否被毀。</YaOpt.Setting.Option.BedThrottle.Desc>
 	<YaOpt.Setting.Option.BedThrottle.Compatibility>與[WG] WOWGAG's Performance Patch的「床位可用性判定間隔」（Tick標籤頁）重複，只生效一個。本項每15幀做一次完整檢測、其餘幀只做快速檢測，比長時間不檢測更安全。床鋪意外不可用極罕見。</YaOpt.Setting.Option.BedThrottle.Compatibility>

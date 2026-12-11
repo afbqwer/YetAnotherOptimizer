@@ -2685,6 +2685,63 @@ namespace YaOpt
 		};
 
 		/// <summary>
+		/// Visits only the world objects whose interval phase is due this tick, instead of every object.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// <c>WorldObjectsHolderTick</c> copies the whole list and calls <c>DoTick</c> on every element, and
+		/// <c>WorldObject.DoTick</c> then decides for itself whether the interval phase is due. Vanilla's
+		/// condition is <c>(TicksGame + ID.HashOffset()) % UpdateRateTicks == 0</c>, so the phase is a
+		/// constant per object: with the default period of 15 the same 1/15 of the list is due every tick.
+		/// Since the other 14/15 reach no code at all once the comp phase is known to be empty, the holder can
+		/// keep 15 buckets and walk one of them, which turns 431 visits into about 48. Measured on the save
+		/// that motivated this: 28 us of a 745 us tick, of which only the visited part is real.
+		/// </para>
+		/// <para>
+		/// <c>DoTick</c> itself is not modified, and a visit does not go through it: for a bucketed object the
+		/// method reduces to <c>Tick()</c> plus <c>TickInterval(delta)</c>, because the rest is the holder tail
+		/// and the bookkeeping only that tail reads. The visit runs those two phases itself with the period as
+		/// the delta, which is exactly what vanilla passes on a phase tick, so the delta is right by
+		/// construction. Vanilla's phase only staggers objects across ticks, so the slot is used for that and
+		/// nothing else: a shifted slot changes when an object is visited, never whether its phase runs.
+		/// </para>
+		/// <para>
+		/// What stays on the every-tick path is whatever does per-tick work: a type that overrides
+		/// <c>Tick</c> (<c>Site</c> and its hostile-threat scan), an object with a comp that overrides
+		/// <c>CompTick</c> (<c>ImportantPawnComp</c> drives its held pawn that way), a period other than 15, and
+		/// any holder whose tail would reach a content list that is actually ticked - which in practice means
+		/// caravans and travelling transporters. Settlements are inside the ring: <c>Settlement</c> is a
+		/// <c>MapParent</c>, its own non-virtual <c>GetDirectlyHeldThings</c> is null, the map it adds is
+		/// skipped by owner, and its trader's stock is empty until the player trades. While the world map is
+		/// drawn every object runs its interval phase on every call by design, so that state stays vanilla.
+		/// </para>
+		/// <para>
+		/// Because the visit supplies the delta itself, a load or a rate change costs one period at most and
+		/// never a wrong delta: the first visit after a rebuild is a normal phase tick. The schedule is derived
+		/// from the ID and the tick, so it holds no per-object state, survives a save unchanged, and stays
+		/// deterministic.
+		/// </para>
+		/// <para>
+		/// A foreign patch on <c>WorldObjectsHolderTick</c>, <c>WorldObject.DoTick</c>, <c>WorldObject.Tick</c>
+		/// or <c>WorldObject.TickInterval</c> turns the option off: the first two mean someone else owns the
+		/// loop, the last two mean someone is relying on a call per object per tick. So does a patch on
+		/// <c>WorldObjectComp.CompTick</c> or <c>CompTickInterval</c>, including a postfix, because the answer
+		/// "this object's comp phase reaches no code" is what the ring rests on and a diluted call is as lost
+		/// as one that never happened. With it off the vanilla five-line method runs untouched.
+		/// </para>
+		/// </remarks>
+		/// <seealso cref="Patches.RimWorld_Planet_WorldObjectsHolder_WorldObjectsHolderTick"/>
+		/// <seealso cref="Helpers.WorldObjectTickScheduler"/>
+		public OptimizationOption OptWorldObjectTickBuckets { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.WorldObjectTickBuckets",
+			Desc = "YaOpt.Setting.Option.WorldObjectTickBuckets.Desc",
+			Category = OptimizationCategory.Tps,
+			SubCategory = "MapAndWorld",
+			Default = true
+		};
+
+		/// <summary>
 		/// Optimizes plant sway effect updates.
 		/// Vanilla updates wind strength parameters for all plant materials every logic tick, which is unnecessary.
 		/// This optimization restricts these updates to render frames only.
