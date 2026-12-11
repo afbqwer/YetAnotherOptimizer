@@ -244,6 +244,9 @@
 	<YaOpt.Setting.Option.EmptyContainedTick>空转容器物品跳过</YaOpt.Setting.Option.EmptyContainedTick>
 	<YaOpt.Setting.Option.EmptyContainedTick.Desc>容器遍历时不再对“无事可做”的物品调用 DoTick：该物品是 Never ticker、本身不是容器、且未销毁。殖民者的背包、搬运、装备与衣着每 tick 都要遍历，其中绝大多数是普通物品，原版只是跑一遍检查后返回。已销毁的物品仍会被移除，容器仍会 tick 自己的内容。</YaOpt.Setting.Option.EmptyContainedTick.Desc>
 	<YaOpt.Setting.Option.EmptyContainedTick.Compatibility>当其他 mod 修改了 Thing.DoTick 时自动关闭，因为跳过会让该补丁对容器内物品失效。</YaOpt.Setting.Option.EmptyContainedTick.Compatibility>
+	<YaOpt.Setting.Option.EmptyThingOwnerTick>空容器 tick 跳过</YaOpt.Setting.Option.EmptyThingOwnerTick>
+	<YaOpt.Setting.Option.EmptyThingOwnerTick.Desc>空容器不再进入 tick 主体：判据就是原版先读的那个数量，不记忆状态。施工中的空框架、空的衣着/装备/背包位都适用。</YaOpt.Setting.Option.EmptyThingOwnerTick.Desc>
+	<YaOpt.Setting.Option.EmptyThingOwnerTick.Compatibility>整体替换 ThingOwner.DoTick 的 mod 不受影响。</YaOpt.Setting.Option.EmptyThingOwnerTick.Compatibility>
 	<YaOpt.Setting.Option.MinifiedTickRate>微缩物免查相机</YaOpt.Setting.Option.MinifiedTickRate>
 	<YaOpt.Setting.Option.MinifiedTickRate.Desc>微缩物直接报告原版允许的最慢更新率，不再查询是否在屏幕上。更新率只决定 TickInterval 多久跑一次，Tick 本身每 tick 照跑；而该 def 上的两个 comp（Forbiddable、Styleable）都不重写 CompTick 或 CompTickInterval，所以省下的只是一次空走。只精确匹配 def 为 MinifiedThing 的物体，自定义 minifiedDef 与子类保持原版。</YaOpt.Setting.Option.MinifiedTickRate.Desc>
 	<YaOpt.Setting.Option.MinifiedTickRate.Compatibility>当其他 mod 修改了 Thing.UpdateRateTicks 时自动关闭，因为替代实现会顶掉该补丁。</YaOpt.Setting.Option.MinifiedTickRate.Compatibility>
@@ -569,4 +572,12 @@
 	<YaOpt.Message.WriteFailed>无法写入 {0} 的设置文件；本次改动只在当前会话生效。</YaOpt.Message.WriteFailed>
 	<YaOpt.Message.ParallelOff>已关掉 {0} 的并行 tick 并保存其设置。</YaOpt.Message.ParallelOff>
 	<YaOpt.Setting.Arbitration.Stopped>{0} 已把该开关重新打开 {1} 次，已停止自动关闭。</YaOpt.Setting.Arbitration.Stopped>
+	<YaOpt.Setting.Option.PortraitRebuildThrottle>肖像重建限速</YaOpt.Setting.Option.PortraitRebuildThrottle>
+	<YaOpt.Setting.Option.PortraitRebuildThrottle.Desc>肖像被标脏后每个窗口最多重建一次，连续受伤或每帧标脏的 mod 不再让殖民者栏每次读取都重画。代价：受击闪光按窗口频率重绘（250 毫秒约每秒 4 次）。</YaOpt.Setting.Option.PortraitRebuildThrottle.Desc>
+	<YaOpt.Setting.Option.PortraitRebuildThrottle.WindowMs>重建窗口：{0} 毫秒</YaOpt.Setting.Option.PortraitRebuildThrottle.WindowMs>
+	<YaOpt.Setting.Option.HediffPortraitSkip>无可见 Hediff 的肖像跳过</YaOpt.Setting.Option.HediffPortraitSkip>
+	<YaOpt.Setting.Option.HediffPortraitSkip.Desc>角色身上没有看得见的 Hediff 时跳过这次肖像标脏。伤口是画进肖像的，所以显示伤口或设了伤口锚点的 def 一律照旧；拿不准的也算。默认关闭。</YaOpt.Setting.Option.HediffPortraitSkip.Desc>
+	<YaOpt.Setting.Option.HediffPortraitSkip.Compatibility>同一条调用被其他 mod 改写时自动关闭。</YaOpt.Setting.Option.HediffPortraitSkip.Compatibility>
+	<YaOpt.Setting.Option.HediffPortraitSkip.Aggressive>同时信任其他 mod 的 hediff 类</YaOpt.Setting.Option.HediffPortraitSkip.Aggressive>
+	<YaOpt.Setting.Option.HediffPortraitSkip.Aggressive.Desc>在同样的 def 证明之上，额外信任其他 mod 的 Hediff 类；残余风险是 def 不声明、代码里自己画东西的那种类。</YaOpt.Setting.Option.HediffPortraitSkip.Aggressive.Desc>
 </LanguageData>

@@ -107,6 +107,17 @@ namespace YaOpt.Helpers
 			return parameters.Length == 3 && parameters[0].ParameterType == typeof(Pawn);
 		}
 
+		private static bool HasGenerateInitialHediffsSignature(MethodInfo method)
+		{
+			if (method == null || !method.IsStatic || method.DeclaringType != typeof(PawnGenerator))
+				return false;
+
+			var parameters = method.GetParameters();
+			return parameters.Length == 2
+				&& parameters[0].ParameterType == typeof(Pawn)
+				&& parameters[1].ParameterType == typeof(PawnGenerationRequest);
+		}
+
 		private static bool CheckRelations()
 		{
 			var target = AccessTools.Method(typeof(PawnGenerator), "GeneratePawnRelations");
@@ -285,8 +296,10 @@ namespace YaOpt.Helpers
 			var graphicsDirty = AccessTools.Method(typeof(PawnRenderer),
 				nameof(PawnRenderer.SetAllGraphicsDirty));
 			var generateGenes = AccessTools.Method(typeof(PawnGenerator), "GenerateGenes");
+			var generateInitialHediffs = AccessTools.Method(typeof(PawnGenerator), "GenerateInitialHediffs");
 			if (dirtyCache == null || notifyWorkTypes == null || graphicsDirty == null
 				|| !HasGenerateGenesSignature(generateGenes)
+				|| !HasGenerateInitialHediffsSignature(generateInitialHediffs)
 				|| dirtyCache.GetParameters().Length != 0
 				|| notifyWorkTypes.GetParameters().Length != 0
 				|| graphicsDirty.GetParameters().Length != 0)

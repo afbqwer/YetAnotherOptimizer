@@ -681,6 +681,45 @@ namespace YaOpt.Settings
 			listing.Outdent();
 		}
 
+		public static void PortraitRebuildThrottlePostDraw(SettingsPanel panel, Listing_Standard listing,
+			OptimizationOption option)
+		{
+			if (!option.Enabled)
+				return;
+
+			listing.Indent();
+			listing.Gap(1);
+			var result = (int)listing.SliderLabeled(
+				"YaOpt.Setting.Option.PortraitRebuildThrottle.WindowMs".Translate(
+					panel._settings.PortraitRebuildWindowMs),
+				panel._settings.PortraitRebuildWindowMs, SettingDefaults.PortraitRebuildThrottle.MinWindowMs,
+				SettingDefaults.PortraitRebuildThrottle.MaxWindowMs);
+			panel._settings.PortraitRebuildWindowMs = result / 50 * 50;
+			listing.Outdent();
+		}
+
+		public static void HediffPortraitSkipPostDraw(SettingsPanel panel, Listing_Standard listing,
+			OptimizationOption option)
+		{
+			if (!option.Enabled)
+				return;
+
+			listing.Indent();
+			listing.Gap(1);
+			var oldValue = panel._settings.HediffPortraitSkipAggressive;
+			DrawCheckboxLabeled(listing,
+				"YaOpt.Setting.Option.HediffPortraitSkip.Aggressive".Translate(),
+				oldValue, false, out var mouseOver, out var result, -12);
+			if (mouseOver)
+			{
+				panel._lastMouseOverOption = null;
+				panel._showingDesc = "YaOpt.Setting.Option.HediffPortraitSkip.Aggressive.Desc".Translate();
+			}
+			if (oldValue != result)
+				panel._settings.HediffPortraitSkipAggressive = result;
+			listing.Outdent();
+		}
+
 		public static void FightTargetReusePostDraw(SettingsPanel panel,
 			Listing_Standard listing, OptimizationOption option)
 		{

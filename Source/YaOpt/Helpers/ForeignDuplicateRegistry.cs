@@ -299,7 +299,9 @@ namespace YaOpt.Helpers
 				ParallelAxis = GppParallelAxis.PawnTick,
 				SelfSettingId = "OptSkipEmptyContainedTick",
 				SelfPatch = "Patches/Verse_ThingOwner_DoTick.Transpiler",
-				SelfParameters = "skips Never, non-holder, non-destroyed entries at the ThingOwner.DoTick call site",
+				SelfParameters = "container half only: at the ThingOwner.DoTick call site, skips a Never non-holder " +
+					"entry and a Rare/Long entry that is not on its hash phase. The frame half - a Never holder whose " +
+					"directly held things are all empty - is not implemented on this branch.",
 				Target = "Verse.Thing.DoTick",
 				ForeignField = "skipIdleFrameTick",
 				ForeignFeature = "idle held-thing tick skip",
@@ -308,16 +310,47 @@ namespace YaOpt.Helpers
 				DefaultOwner = DuplicateOwner.Foreign,
 				Surgical = false,
 				ReportOnly = true,
-				Rationale = "E2 kept, but on a measured reason rather than on coverage. The half that could be added " +
-					"- Rare/Long entries inside a ThingOwner - is reachable only through pawn inventory, " +
-					"equipment and the handful of Rare-ticking buildings; food and resources in a stockpile are " +
-					"spawned and travel through TickList's Rare bucket instead, and caravans tick through " +
-					"WorldObject.TickInterval and never reach ThingOwner.DoTick. That leaves tens of entries per " +
-					"tick, and the saving per entry is about 1-2 ns because the vanilla gate being replaced is the " +
-					"hash-phase test itself. The frame half stays negative at any realistic list length, since " +
-					"TickList's Normal interval is 1 and the entry tax is paid by every entry every tick. The same " +
-					"field drives both halves, so switching it off cannot be done one half at a time; the row is a " +
-					"report rather than a yield."
+				Rationale = "Read-only row, and the ownership claim it used to carry is withdrawn. Our half is the " +
+					"container half: it skips the entries vanilla only phase-tests, through vanilla's own " +
+					"IsHashIntervalTick so the phase stays theirs and cannot drift. The frame half is deliberately not " +
+					"built: it is a per-entry tax on the whole normal list against a saving that shows only on idle " +
+					"frames, so its net is no better than flat - same tax, same price - and paying that price is not " +
+					"worth the code. GPP's skipIdleFrameTick is a single field that drives both of their layers, their " +
+					"Thing.DoTick rewrite for the container layer and their Never-holder skip for the frame layer; " +
+					"asking for ownership would retire both of their layers at once and we would be unable to put the " +
+					"frame half back. Since neither half is worth a claim, this row reports the overlap and writes " +
+					"nothing: with their field on, their transpiler owns Thing.DoTick, our install-time check sees it " +
+					"and our container skip declines - which is the correct outcome now, not a coverage loss, because " +
+					"both routes do the same work for the same benefit. The empty-owner skip that does pay is a " +
+					"separate row (thing.empty-owner-skip), because it lives on ThingOwner.DoTick and composes with " +
+					"their rewrite instead of competing for it."
+			},
+			new DuplicateCapability
+			{
+				Name = "thing.empty-owner-skip",
+				ParallelAxis = GppParallelAxis.PawnTick,
+				SelfSettingId = "OptSkipEmptyThingOwnerTick",
+				SelfPatch = "Patches/Verse_ThingOwner_DoTick_Empty",
+				SelfParameters = "bool prefix on ThingOwner.DoTick: an owner whose Count is zero returns before the " +
+					"body, which has no entry for its loop to visit. No state, no invalidation, no entry-type test.",
+				Target = "Verse.ThingOwner.DoTick",
+				ForeignField = "skipIdleFrameTick",
+				ForeignFeature = "idle held-thing tick skip (their GPP container layer)",
+				ForeignParameters = "their field swaps ThingOwner.DoTick for ContentsTick",
+				Relation = DuplicateRelation.Trample,
+				DefaultOwner = DuplicateOwner.Contested,
+				Surgical = false,
+				ReportOnly = true,
+				Rationale = "Report row, no claim. GPP's skipIdleFrameTick drives their replacement of " +
+					"ThingOwner.DoTick, so both sides leave an empty owner unticked. They do not conflict: their " +
+					"replacement is a body rewrite or a transpiler on the same method, and a Harmony prefix still runs " +
+					"around a rewritten body, so our early return composes with theirs and stays correct - an empty " +
+					"owner has nothing for either body to visit. That composition is the reason this row needs no " +
+					"ownership question and no install-time retreat: if their field goes away, our prefix keeps " +
+					"covering empty owners; if it stays, the same call is skipped once by us and would have been a " +
+					"no-op for them. The one caveat recorded here rather than in code: a bool prefix also suppresses " +
+					"foreign postfixes on ThingOwner.DoTick for empty owners, and vanilla's own body for an empty " +
+					"owner is a field read plus a Count read, so nothing observable is lost."
 			},
 			new DuplicateCapability
 			{
@@ -349,8 +382,12 @@ namespace YaOpt.Helpers
 				Name = "hediff.dirtycache",
 				ParallelAxis = GppParallelAxis.PawnTick,
 				SelfSettingId = "OptPawnGenerationIndex",
-				SelfPatch = "Patches/MultiTargets_GeneNotificationBatch + PawnGenerationIndexCompat.CheckGeneBatch",
-				SelfParameters = "batches the per-gene DirtyCache/worker/graphics calls into one each during generation",
+				SelfPatch = "Patches/MultiTargets_GeneNotificationBatch + PawnGenerationIndexCompat.CheckGeneBatch " +
+					"+ Patches/Verse_HediffSet_DirtyCache_PortraitGate.Transpiler",
+				SelfParameters = "batches the per-gene DirtyCache/worker/graphics calls into one each during " +
+					"generation (gene pass and hediff pass); portrait gate: replaces PortraitsCache.SetDirty with a " +
+					"static test that skips it only while every hediff on the pawn is cosmetic-neutral " +
+					"(OptHediffPortraitSkip)",
 				Target = "Verse.HediffSet.DirtyCache",
 				ForeignField = string.Empty,
 				ForeignFeature = "generation bumps and portrait-dirty skip",
@@ -361,16 +398,21 @@ namespace YaOpt.Helpers
 				ReportOnly = true,
 				Rationale = "Not the same feature: GPP bumps monotonic generation counters and skips portrait " +
 					"dirtying on the invalidation hub we batch. GppPawnGen has no switch of its own (it is " +
-					"installed from GppBedUsableRate.cs:253 and GppNeedCache.cs:425). The existing " +
-					"install-time retreat stays unchanged."
+					"installed from GppBedUsableRate.cs:253 and GppNeedCache.cs:425). Our portrait gate rewrites " +
+					"the same SetDirty instruction their Transpile does, so it retreats at install time when a " +
+					"foreign transpiler or skipping prefix is on this method; that retreat is the only case where " +
+					"this row costs us coverage, and it is exactly the case where two owners would rewrite one " +
+					"instruction."
 			},
 			new DuplicateCapability
 			{
 				Name = "portrait.set-dirty",
 				ParallelAxis = GppParallelAxis.PawnTick,
 				SelfSettingId = "OptPortraitSetDirtyDedup",
-				SelfPatch = "Patches/RimWorld_PortraitsCache_SetDirty",
-				SelfParameters = "collapses repeats inside one frame",
+				SelfPatch = "Patches/RimWorld_PortraitsCache_SetDirty + Patches/RimWorld_PortraitsCache_Get_RebuildThrottle",
+				SelfParameters = "collapses repeats inside one frame on the mark side; caps rebuilds of one pawn to " +
+					"one per window on the read side (OptPortraitRebuildThrottle, suppressed rebuilds keep the entry " +
+					"dirty so the update is only delayed)",
 				Target = "Verse.PortraitsCache.SetDirty",
 				ForeignField = "skipHediffPortraitDirty",
 				ForeignFeature = "portrait dirty skip",
@@ -379,7 +421,8 @@ namespace YaOpt.Helpers
 				DefaultOwner = DuplicateOwner.Contested,
 				Surgical = true,
 				Rationale = "Same direction, different work: dropping either side only saves less, so no " +
-					"arbitration is worth the risk."
+					"arbitration is worth the risk. Our read-side throttle sits on PortraitsCache.Get and only " +
+					"spaces out rebuilds, so it composes with a mark-side skip rather than competing with one."
 			},
 			new DuplicateCapability
 			{

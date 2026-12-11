@@ -11,8 +11,9 @@ namespace YaOpt.Helpers
 	/// fur, conflict and need logic. Only the global parts are batched: the heavy health capacity and
 	/// summary recompute, the work-settings recalculation and the graphics dirty call. Health caches that
 	/// other gene code may read are still rebuilt in the lightweight path; wide invalidations that only
-	/// matter after generation runs once when the batch closes. The batch is opened only for
-	/// <c>PawnGenerator.GenerateGenes</c>, never for runtime gene edits.
+	/// matter after generation runs once when the batch closes. The batch is opened only for the two
+	/// generation passes <c>PawnGenerator.GenerateGenes</c> and
+	/// <c>PawnGenerator.GenerateInitialHediffs</c>, never for runtime gene or hediff edits.
 	/// </remarks>
 	/// <seealso cref="YaOpt.YaOptSettings.OptPawnGenerationIndex"/>
 	/// <seealso cref="PawnGenerationIndexCompat"/>
@@ -34,11 +35,29 @@ namespace YaOpt.Helpers
 		private static bool _graphicsDirty;
 
 		/// <summary>
-		/// Opens a batch for a fresh pawn generation. Returns false for nested or non-gene pawns.
+		/// Opens a batch for the gene generation pass. Returns false for nested or non-gene pawns.
 		/// </summary>
 		internal static bool Begin(Pawn pawn)
 		{
-			if (_active || pawn?.genes == null)
+			return Begin(pawn, requireGenes: true);
+		}
+
+		/// <summary>
+		/// Opens a batch around one generation pass.
+		/// </summary>
+		/// <param name="pawn">The pawn being generated.</param>
+		/// <param name="requireGenes">
+		/// True for the gene pass, which mirrors the vanilla early-out in
+		/// <see cref="PawnGenerator.GenerateGenes"/> and only accepts pawns that carry a gene tracker.
+		/// The hediff pass passes false so pawns without a gene tracker (animals, non-biotech races)
+		/// batch their generated hediffs as well.
+		/// </param>
+		internal static bool Begin(Pawn pawn, bool requireGenes)
+		{
+			if (_active || pawn == null)
+				return false;
+
+			if (requireGenes && pawn.genes == null)
 				return false;
 
 			_active = true;
@@ -59,12 +78,18 @@ namespace YaOpt.Helpers
 			var workTypesDirty = _workTypesDirty;
 			var graphicsDirty = _graphicsDirty;
 
+			// Clear the batch state before any flush call. The interceptors in
+			// MultiTargets_GeneNotificationBatch read _active, so with it already false the flush
+			// DirtyCache() below is let through to the original vanilla body instead of being
+			// captured and deferred a second time.
 			_active = false;
 			_pawn = null;
 			_hediffDirty = false;
 			_workTypesDirty = false;
 			_graphicsDirty = false;
 
+			// _hediffDirty is only raised by MarkHediffDirty, so an unchanged health set never reaches
+			// this flush; vanilla would have had nothing to invalidate either.
 			if (hediffDirty && pawn?.health?.hediffSet != null)
 				pawn.health.hediffSet.DirtyCache();
 			if (pawn == null)
@@ -91,8 +116,11 @@ namespace YaOpt.Helpers
 		}
 
 		/// <summary>
-		/// Runs the cache-rebuilding half of <see cref="HediffSet.DirtyCache"/> and leaves the wide
-		/// graphics, portrait, atlas, capacity and summary invalidation for the final flush.
+		/// Runs the health-rebuilding half of <see cref="HediffSet.DirtyCache"/> inline: the three
+		/// missing-part/thought/need indexes, the seven cached answers, the damage-factor list, the
+		/// capacity levels and the summary health. Only the wide presentation invalidations - wound
+		/// overlay cache, portrait cache, atlas frame set and meditation-focus availability cache -
+		/// are left for the final flush, which runs them once instead of after every added hediff.
 		/// </summary>
 		internal static void MarkHediffDirty(HediffSet hediffSet)
 		{

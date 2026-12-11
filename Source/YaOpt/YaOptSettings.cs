@@ -321,6 +321,117 @@ namespace YaOpt
 		};
 
 		/// <summary>
+		/// Caps how often one pawn's portrait is rebuilt when the dirty flag keeps coming back.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The cost on this path is not the dirty mark - that is a handful of dictionary lookups - but the
+		/// <c>RenderPortrait</c> that the next <c>PortraitsCache.Get</c> runs, which prepares a render tree and
+		/// renders the pawn into a render texture. A settled colony reads every colonist's portrait sixty
+		/// times a second, so an episode of repeated invalidation (a burst of wounds, a mod that dirties the
+		/// pawn every frame) turns straight into one camera render per read.
+		/// </para>
+		/// <para>
+		/// The throttle works on the read side and never drops an update: a suppressed rebuild leaves the
+		/// cached entry dirty, so the next read after the window renders the current appearance. The window is
+		/// therefore the worst-case staleness, not a lost repaint.
+		/// </para>
+		/// </remarks>
+		/// <seealso cref="Patches.RimWorld_PortraitsCache_Get_RebuildThrottle"/>
+		/// <seealso cref="Helpers.PortraitRebuildThrottle"/>
+		public OptimizationOption OptPortraitRebuildThrottle { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.PortraitRebuildThrottle",
+			Desc = "YaOpt.Setting.Option.PortraitRebuildThrottle.Desc",
+			Category = OptimizationCategory.Fps,
+			SubCategory = "Interface",
+			FuncPostDraw = SettingsPanel.PortraitRebuildThrottlePostDraw,
+			FuncReset = SettingDefaults.PortraitRebuildThrottle.Reset,
+			FuncExposeData = (settings) =>
+			{
+				var window = settings.PortraitRebuildWindowMs;
+				Scribe_Values.Look(ref window, "OptPortraitRebuildThrottle_WindowMs",
+					SettingDefaults.PortraitRebuildThrottle.WindowMs);
+				settings.PortraitRebuildWindowMs = window;
+			}
+		};
+
+		/// <summary>
+		/// The minimum real-time interval between two portrait rebuilds of one pawn, in milliseconds. Zero
+		/// disables the throttle.
+		/// </summary>
+		public int PortraitRebuildWindowMs
+		{
+			get => _portraitRebuildWindowMs;
+			set => _portraitRebuildWindowMs = math.clamp(value, 0, 1000);
+		}
+
+		/// <summary>
+		/// Skips the portrait invalidation that <c>HediffSet.DirtyCache</c> raises for a pawn whose hediffs
+		/// cannot change how it looks.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// <c>DirtyCache</c> ends with <c>PortraitsCache.SetDirty(pawn)</c>, and the notify methods behind it
+		/// run on every hediff change - a wound's bleed rate crossing an integer boundary is enough. On the
+		/// next read that mark costs a full portrait render. A pawn whose every hediff is invisible in the
+		/// portrait cannot have changed appearance through its health, so the mark turns into a render of a
+		/// picture that is already correct.
+		/// </para>
+		/// <para>
+		/// The test is static and fail-closed: a hediff def is only ever called neutral when its class is a
+		/// permitted vanilla one, it declares no render nodes and no added-part definition, and it washes
+		/// neither skin nor hair. Anything unknown - a modded hediff class, a hediff that draws something on
+		/// the body - answers "not neutral" and the invalidation runs exactly as in vanilla. <c>displayWound</c>
+		/// and <c>woundAnchorRange</c> are appearance: wounds are drawn into the portrait by
+		/// <c>PawnRenderNodeWorker_OverlayWounds</c>, which is why vanilla's own <c>Hediff_Injury.PostRemoved</c>
+		/// calls <c>SetDirty</c> itself.
+		/// </para>
+		/// <para>
+		/// Off by default. It is a correctness trade, not a pure win, and a set that stops being all-neutral
+		/// still needs its one invalidation: the gate remembers the previous verdict per pawn and forces a
+		/// mark on a change of verdict.
+		/// </para>
+		/// </remarks>
+		/// <seealso cref="Patches.Verse_HediffSet_DirtyCache_PortraitGate"/>
+		/// <seealso cref="Helpers.HediffAppearanceClassifier"/>
+		public OptimizationOption OptHediffPortraitSkip { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.HediffPortraitSkip",
+			Desc = "YaOpt.Setting.Option.HediffPortraitSkip.Desc",
+			NoteCompatibility = "YaOpt.Setting.Option.HediffPortraitSkip.Compatibility",
+			Category = OptimizationCategory.Fps,
+			SubCategory = "Interface",
+			Default = false,
+			FuncPostDraw = SettingsPanel.HediffPortraitSkipPostDraw,
+			FuncReset = SettingDefaults.HediffPortraitSkip.Reset,
+			FuncExposeData = (settings) =>
+			{
+				var aggressive = settings.HediffPortraitSkipAggressive;
+				Scribe_Values.Look(ref aggressive, "OptHediffPortraitSkip_Aggressive",
+					SettingDefaults.HediffPortraitSkip.Aggressive);
+				settings.HediffPortraitSkipAggressive = aggressive;
+			}
+		};
+
+		/// <summary>
+		/// Whether <see cref="OptHediffPortraitSkip"/> accepts more than <c>Hediff_Injury</c> as neutral.
+		/// </summary>
+		/// <remarks>
+		/// Conservative (the shipped sub-default) accepts only vanilla hediff and comp classes whose def
+		/// declares no visual channel and draws no wound, so diseases, addictions, drug highs and the three
+		/// wound-free injury defs all qualify while every injury that shows a wound stays appearance-affecting.
+		/// Aggressive additionally trusts a hediff or comp class from another assembly on the same def-data
+		/// proof. Both tiers remember the previous verdict per pawn and force one invalidation when a set
+		/// changes between all-invisible and not.
+		/// </remarks>
+		public bool HediffPortraitSkipAggressive
+		{
+			get => _hediffPortraitSkipAggressive;
+			set => _hediffPortraitSkipAggressive = value;
+		}
+
+		/// <summary>
 		/// Caches pawn name labels and their measured widths for a short period.
 		/// Vanilla rebuilds the label string and measures it at least twice per rendered pawn per frame.
 		/// </summary>
@@ -610,6 +721,12 @@ namespace YaOpt
 
 		[Unsaved]
 		private int _portraitPauseRefreshMs = SettingDefaults.PortraitPauseGuard.RefreshMs;
+
+		[Unsaved]
+		private int _portraitRebuildWindowMs = SettingDefaults.PortraitRebuildThrottle.WindowMs;
+
+		[Unsaved]
+		private bool _hediffPortraitSkipAggressive = SettingDefaults.HediffPortraitSkip.Aggressive;
 
 		/// <summary>
 		/// Fixes a bug where <see cref="PawnRenderNodeProperties.Worker"/>
@@ -2832,6 +2949,38 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.EmptyContainedTick",
 			Desc = "YaOpt.Setting.Option.EmptyContainedTick.Desc",
 			NoteCompatibility = "YaOpt.Setting.Option.EmptyContainedTick.Compatibility",
+			Category = OptimizationCategory.Tps,
+			SubCategory = "ThingsAndRooms",
+			Default = true
+		};
+
+		/// <summary>
+		/// Returns early from <c>ThingOwner.DoTick</c> while the owner holds nothing at all.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// <c>Thing.DoTick</c> walks the holders it can reach and calls <c>DoTick</c> on each of their directly
+		/// held things, so an empty container pays the virtual call, the <c>dontTickContents</c> test, the
+		/// <c>Count</c> read and the loop setup every tick. A colony keeps a lot of them: a construction frame
+		/// that has no materials yet, a wandering pawn's carry tracker, an empty stockpile entry, an empty
+		/// apparel, equipment or inventory slot of a pawn that carries nothing.
+		/// </para>
+		/// <para>
+		/// An empty owner has no entry for the loop body to visit, so the body is provably a no-op and the
+		/// prefix only removes the loop around it. The test is the same <c>Count</c> vanilla reads first, so
+		/// there is no state to keep, nothing to invalidate and no way to lose a tick; an empty owner saves the
+		/// loop setup, and a populated one pays the read twice. Its value is that it is unconditional: unlike
+		/// <see cref="OptSkipEmptyContainedTick"/> it does not inspect an entry's ticker type, so a mod that
+		/// rewrites <c>ThingOwner.DoTick</c> wholesale - which forces the per-entry skip to decline - leaves
+		/// this test installable and correct, because a prefix still runs around a replaced body.
+		/// </para>
+		/// </remarks>
+		/// <seealso cref="Patches.Verse_ThingOwner_DoTick_Empty"/>
+		public OptimizationOption OptSkipEmptyThingOwnerTick { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.EmptyThingOwnerTick",
+			Desc = "YaOpt.Setting.Option.EmptyThingOwnerTick.Desc",
+			NoteCompatibility = "YaOpt.Setting.Option.EmptyThingOwnerTick.Compatibility",
 			Category = OptimizationCategory.Tps,
 			SubCategory = "ThingsAndRooms",
 			Default = true

@@ -63,6 +63,39 @@ namespace YaOpt.Settings
 		}
 
 		/// <summary>
+		/// <see cref="YaOptSettings.OptPortraitRebuildThrottle"/>. A quarter of a second is the same order as
+		/// the one-second portrait cache duration and well under the flash animation, so a rebuilt portrait
+		/// still looks immediate while repeated invalidation collapses to at most four renders per second.
+		/// </summary>
+		internal static class PortraitRebuildThrottle
+		{
+			internal const int WindowMs = 250;
+
+			internal const int MinWindowMs = 0;
+
+			internal const int MaxWindowMs = 1000;
+
+			internal static void Reset(YaOptSettings settings)
+			{
+				settings.PortraitRebuildWindowMs = WindowMs;
+			}
+		}
+
+		/// <summary>
+		/// <see cref="YaOptSettings.OptHediffPortraitSkip"/>. Conservative by default: only injuries, the
+		/// class that produces nearly all of the notify traffic, are treated as cosmetic-neutral.
+		/// </summary>
+		internal static class HediffPortraitSkip
+		{
+			internal const bool Aggressive = false;
+
+			internal static void Reset(YaOptSettings settings)
+			{
+				settings.HediffPortraitSkipAggressive = Aggressive;
+			}
+		}
+
+		/// <summary>
 		/// <see cref="YaOptSettings.OptIdleThrottle"/>. The two dynamic switches pick a range
 		/// from the colonist count; with them off the minimum of each range is used.
 		/// </summary>

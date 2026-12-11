@@ -242,6 +242,9 @@
 	<YaOpt.Setting.Option.EmptyContainedTick>Empty Contained Tick Skip</YaOpt.Setting.Option.EmptyContainedTick>
 	<YaOpt.Setting.Option.EmptyContainedTick.Desc>Stops the contents walk from calling DoTick on a stored thing that has nothing to do: a Never ticker that is not a container and is not destroyed. Every pawn's inventory, carried items, equipment and apparel are walked each tick, and all but a few entries are ordinary items that vanilla only checks and returns from. Destroyed entries are still removed and containers still tick their contents.</YaOpt.Setting.Option.EmptyContainedTick.Desc>
 	<YaOpt.Setting.Option.EmptyContainedTick.Compatibility>Switches itself off when another mod patches Thing.DoTick, because the skip would stop that patch from running for stored things.</YaOpt.Setting.Option.EmptyContainedTick.Compatibility>
+	<YaOpt.Setting.Option.EmptyThingOwnerTick>Empty Container Tick Skip</YaOpt.Setting.Option.EmptyThingOwnerTick>
+	<YaOpt.Setting.Option.EmptyThingOwnerTick.Desc>Skips the tick body of an empty container: the test is the count vanilla reads first, and nothing is remembered.</YaOpt.Setting.Option.EmptyThingOwnerTick.Desc>
+	<YaOpt.Setting.Option.EmptyThingOwnerTick.Compatibility>Safe when a mod replaces ThingOwner.DoTick.</YaOpt.Setting.Option.EmptyThingOwnerTick.Compatibility>
 	<YaOpt.Setting.Option.MinifiedTickRate>Minified Tick Rate Without Camera</YaOpt.Setting.Option.MinifiedTickRate>
 	<YaOpt.Setting.Option.MinifiedTickRate.Desc>Reports the vanilla maximum update rate for a minified thing instead of asking whether it is on screen. That rate only decides how often TickInterval runs; Tick itself still runs every tick. The two comps the def carries (Forbiddable, Styleable) override neither CompTick nor CompTickInterval, so what is saved is an empty walk. Matched on the def being MinifiedThing exactly; custom minifiedDef items and subclasses keep the vanilla rate.</YaOpt.Setting.Option.MinifiedTickRate.Desc>
 	<YaOpt.Setting.Option.MinifiedTickRate.Compatibility>Switches itself off when another mod patches Thing.UpdateRateTicks, because the substitute would answer in place of that patch.</YaOpt.Setting.Option.MinifiedTickRate.Compatibility>
@@ -569,4 +572,12 @@
 	<YaOpt.Message.ParallelOff>Turned {0}'s parallel ticking off and saved its settings.</YaOpt.Message.ParallelOff>
 	<YaOpt.Message.ParallelOffFailed>{0}'s parallel ticking is still on; nothing was changed.</YaOpt.Message.ParallelOffFailed>
 	<YaOpt.Setting.Arbitration.Stopped>{0} turned that switch back on {1} times; automatic arbitration stopped there.</YaOpt.Setting.Arbitration.Stopped>
+	<YaOpt.Setting.Option.PortraitRebuildThrottle>Portrait Rebuild Throttle</YaOpt.Setting.Option.PortraitRebuildThrottle>
+	<YaOpt.Setting.Option.PortraitRebuildThrottle.Desc>Each pawn rebuilds at most once per window, so bursts of invalidation stop redrawing on every read. Cost: the hit flash redraws at the window rate.</YaOpt.Setting.Option.PortraitRebuildThrottle.Desc>
+	<YaOpt.Setting.Option.PortraitRebuildThrottle.WindowMs>Rebuild Window: {0} ms</YaOpt.Setting.Option.PortraitRebuildThrottle.WindowMs>
+	<YaOpt.Setting.Option.HediffPortraitSkip>Portrait Skip Without Visible Hediffs</YaOpt.Setting.Option.HediffPortraitSkip>
+	<YaOpt.Setting.Option.HediffPortraitSkip.Desc>Skips the portrait mark while no hediff on the pawn shows in it. A def that shows or anchors a wound still marks, and so does anything unknown. Off by default.</YaOpt.Setting.Option.HediffPortraitSkip.Desc>
+	<YaOpt.Setting.Option.HediffPortraitSkip.Compatibility>Off when another mod rewrites the same call.</YaOpt.Setting.Option.HediffPortraitSkip.Compatibility>
+	<YaOpt.Setting.Option.HediffPortraitSkip.Aggressive>Also trust hediff classes from other mods</YaOpt.Setting.Option.HediffPortraitSkip.Aggressive>
+	<YaOpt.Setting.Option.HediffPortraitSkip.Aggressive.Desc>Also trusts hediff classes from other mods on the same def check; a class that draws in its own code without declaring it is the remaining risk.</YaOpt.Setting.Option.HediffPortraitSkip.Aggressive.Desc>
 </LanguageData>
