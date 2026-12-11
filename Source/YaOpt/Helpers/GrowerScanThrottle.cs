@@ -102,6 +102,11 @@ namespace YaOpt.Helpers
 		private static readonly Dictionary<WorkGiverDef, ConditionalWeakTable<object, SettableState>> _tables =
 			new Dictionary<WorkGiverDef, ConditionalWeakTable<object, SettableState>>();
 
+		/// <summary>Giver whose table was resolved last, and that table.</summary>
+		private static WorkGiverDef _tableCacheFor;
+
+		private static ConditionalWeakTable<object, SettableState> _tableCache;
+
 		private static int _scanDepth;
 
 		/// <summary>
@@ -194,11 +199,17 @@ namespace YaOpt.Helpers
 
 		private static ConditionalWeakTable<object, SettableState> TableFor(WorkGiverDef def)
 		{
+			if (_tableCache != null && ReferenceEquals(def, _tableCacheFor))
+				return _tableCache;
+
 			if (!_tables.TryGetValue(def, out var table))
 			{
 				table = new ConditionalWeakTable<object, SettableState>();
 				_tables[def] = table;
 			}
+
+			_tableCacheFor = def;
+			_tableCache = table;
 			return table;
 		}
 
@@ -385,22 +396,30 @@ namespace YaOpt.Helpers
 
 			// Only the first asked cell pays for the owner lookup, and a cell this map attributes to a
 			// different settable must not count: a giver's own neighbour fan-out goes through the same
-			// method from cells around the winning target. A cell no settable claims is assumed to belong,
-			// which keeps a modded settable type that this lookup does not know about from silently losing
-			// its throttle.
+			// method from cells around the winning target. A Building or a Zone is always found by that
+			// lookup, so a cell it cannot place is provably not one of ours; a settable of any other type
+			// keeps the benefit of the doubt, or it would silently lose its throttle.
 			var map = pawn?.Map;
 			if (map == null)
 				return;
 			var owner = cell.GetPlantToGrowSettable(map);
-			if (owner != null && !ReferenceEquals(owner, _pendingSettable))
+			if (owner != null)
+			{
+				if (!ReferenceEquals(owner, _pendingSettable))
+					return;
+			}
+			else if (_pendingSettable is Building || _pendingSettable is Zone)
+			{
 				return;
+			}
 
 			_pendingAsked = true;
 		}
 
 		/// <summary>
 		/// Marks that a per-cell job check succeeded during this tick's scan, so the settable will not be
-		/// throttled while it still has work.
+		/// throttled while it still has work. A cell the map cannot attribute to a settable is credited to the
+		/// one being walked, so a modded settable type still records its hits instead of looking empty forever.
 		/// </summary>
 		internal static void NoteFound(WorkGiver giver, Pawn pawn, IntVec3 cell)
 		{
@@ -417,10 +436,21 @@ namespace YaOpt.Helpers
 			}
 
 			var settable = cell.GetPlantToGrowSettable(pawn.Map);
-			if (settable == null)
-				return;
-			if (!TableFor(giver.def).TryGetValue(settable, out var state))
-				return;
+			SettableState state;
+			if (settable != null)
+			{
+				if (!TableFor(giver.def).TryGetValue(settable, out state))
+					return;
+			}
+			else
+			{
+				// The cell belongs to no settable this map can place, which is what a modded settable type
+				// looks like. The settable vanilla is walking right now is the only candidate it can be, and
+				// crediting it can only hold a window back, never grant one.
+				state = _pendingState;
+				if (state == null)
+					return;
+			}
 			if (state.ScanTick == GenTicks.TicksGame)
 				state.Found = true;
 		}
