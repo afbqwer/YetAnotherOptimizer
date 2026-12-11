@@ -29,7 +29,9 @@ namespace YaOpt.Helpers
 	/// <c>ExtraRequirements</c> before <c>CanReach</c>, <c>IsForbidden</c>, <c>IsBurning</c> and
 	/// <c>ContainsStaticFire</c>, so a settable can pass the gate and still yield no cell at all, as with
 	/// an unreachable or burning field. Only <see cref="NoteCellAsked" /> proves that vanilla went on to
-	/// ask about a cell of that settable, so the verdict is committed there and nowhere else.
+	/// ask about a cell of that settable, and the verdict is settled once the walk of that settable is
+	/// over, never at entry: a settable whose scan finds work, or that vanilla rejects before the first
+	/// cell, must not pay for a coverage check it can never use.
 	/// </para>
 	/// <para>
 	/// The throttle is global per (giver, settable), not per pawn, so a stable field is skipped by every
@@ -110,14 +112,30 @@ namespace YaOpt.Helpers
 		/// </summary>
 		[ThreadStatic] private static bool _giverScanStarted;
 
-		/// <summary>Settable entered most recently, waiting for vanilla to ask about its first cell.</summary>
+		/// <summary>
+		/// Settable entered most recently, held open until vanilla has walked all of its cells so the coverage
+		/// check runs only when the scan actually produced nothing.
+		/// </summary>
 		[ThreadStatic] private static SettableState _pendingState;
 
 		/// <summary>Settable that <see cref="_pendingState" /> belongs to, used to reject foreign cells.</summary>
 		[ThreadStatic] private static IPlantToGrowSettable _pendingSettable;
 
-		/// <summary>Whether the pawn that entered <see cref="_pendingState" /> covered the whole settable.</summary>
-		[ThreadStatic] private static bool _pendingCovered;
+		/// <summary>Giver that entered the pending settable, kept for its skill gate.</summary>
+		[ThreadStatic] private static WorkGiver _pendingGiver;
+
+		/// <summary>Pawn that entered the pending settable, kept because coverage is decided per pawn.</summary>
+		[ThreadStatic] private static Pawn _pendingPawn;
+
+		/// <summary>
+		/// Closest-cell distance as it stood when the pending settable was entered. Vanilla can only shrink it
+		/// on a hit, and a hit cancels the window, so this is the cutoff its cells were filtered with even if a
+		/// later re-check of the winning target has moved the live value on.
+		/// </summary>
+		[ThreadStatic] private static float _pendingBestDist;
+
+		/// <summary>Whether vanilla asked about any cell of the pending settable during this scan.</summary>
+		[ThreadStatic] private static bool _pendingAsked;
 
 		/// <summary>True only while <c>JobGiver_Work.TryIssueJobPackage</c> is running.</summary>
 		internal static bool InScan => _scanDepth > 0;
@@ -136,9 +154,9 @@ namespace YaOpt.Helpers
 			_scanDepth--;
 			if (_scanDepth == 0)
 			{
-				_pendingState = null;
-				_pendingSettable = null;
-				_pendingCovered = false;
+				// The last settable of the scan has no following entry to settle it.
+				SettlePending();
+				ClearScanState();
 			}
 		}
 
@@ -159,9 +177,12 @@ namespace YaOpt.Helpers
 		{
 			_bestDist = InitialBestDist;
 			_giverScanStarted = false;
+			_pendingGiver = null;
 			_pendingState = null;
 			_pendingSettable = null;
-			_pendingCovered = false;
+			_pendingPawn = null;
+			_pendingBestDist = InitialBestDist;
+			_pendingAsked = false;
 		}
 
 		private static ConditionalWeakTable<object, SettableState> TableFor(WorkGiverDef def)
@@ -277,15 +298,22 @@ namespace YaOpt.Helpers
 		}
 
 		/// <summary>
-		/// Postfix for <c>WorkGiver_Grower.ExtraRequirements</c>. When the vanilla gate passed, marks the
-		/// start of this tick's scan and decides whether this pawn's scan would cover the whole settable.
+		/// Postfix for <c>WorkGiver_Grower.ExtraRequirements</c>. When the vanilla gate passed, settles the
+		/// settable of the previous call, marks the start of this tick's scan and snapshots the settable
+		/// vanilla is about to walk.
 		/// </summary>
+		/// <remarks>
+		/// <c>PotentialWorkCellsGlobal</c> is a lazy iterator, so vanilla only reaches the next settable after
+		/// the cell loop of the current one has finished. That boundary is the earliest point where the result
+		/// of the current settable's scan is known, and the coverage check is deferred there.
+		/// </remarks>
 		internal static void NoteScanStarted(WorkGiver giver, IPlantToGrowSettable settable, Pawn pawn,
 			bool ran)
 		{
 			if (!InScan || !ran || giver?.def == null || settable == null)
 				return;
 
+			SettlePending();
 			BeginGiverScan(giver.def);
 			_giverScanStarted = true;
 
@@ -298,31 +326,61 @@ namespace YaOpt.Helpers
 				state.Eligible = false;
 			}
 
-			// Vanilla is about to ask about this settable's cells. Decide now, while both the pawn and the
-			// entry cutoff are in hand, because the cutoff can only shrink from here and a shrink only
-			// happens on a hit, which cancels the window anyway.
+			_pendingGiver = giver;
 			_pendingState = state;
 			_pendingSettable = settable;
-			_pendingCovered = pawn != null && CanAuthorize(giver, settable, pawn)
-				&& Coverage(settable, pawn, _bestDist);
+			_pendingPawn = pawn;
+			_pendingBestDist = _bestDist;
+			_pendingAsked = false;
 		}
 
 		/// <summary>
-		/// Prefix for the per-cell job check of every throttled giver. Vanilla reaches it only for a cell of
-		/// a settable that passed <c>ExtraRequirements</c> and every settable-level rejection, so this is
-		/// the only place that proves a settable was scanned at all, and it is where the coverage verdict
-		/// taken in <see cref="NoteScanStarted" /> is committed.
+		/// Resolves the settable entered last, now that vanilla has walked all of its cells. Only a settable
+		/// that vanilla actually asked about, and whose walk reached every cell vanilla was willing to ask
+		/// about with no hit, may authorise a window; everything else settles for the cost of a few tests.
 		/// </summary>
-		internal static void NoteCellAsked(Pawn pawn, IntVec3 cell)
+		private static void SettlePending()
 		{
 			var state = _pendingState;
 			if (state == null)
 				return;
 
-			// Only the first asked cell may commit, and a cell this map attributes to a different settable
-			// must not: a giver's own neighbour fan-out goes through the same method from cells around the
-			// winning target. A cell no settable claims is assumed to belong, which keeps a modded settable
-			// type that this lookup does not know about from silently losing its throttle.
+			var giver = _pendingGiver;
+			var settable = _pendingSettable;
+			var pawn = _pendingPawn;
+			var bestDist = _pendingBestDist;
+			var asked = _pendingAsked;
+			_pendingGiver = null;
+			_pendingState = null;
+			_pendingSettable = null;
+			_pendingPawn = null;
+			_pendingBestDist = InitialBestDist;
+			_pendingAsked = false;
+
+			// A hit cancels the window by itself, and a settable vanilla never asked about is not a scan.
+			if (!asked || state.Found || pawn == null || settable == null)
+				return;
+
+			if (CanAuthorize(giver, settable, pawn) && Coverage(settable, pawn, bestDist))
+				state.Eligible = true;
+		}
+
+		/// <summary>
+		/// Prefix for the per-cell job check of every throttled giver. Vanilla reaches it only for a cell of
+		/// a settable that passed <c>ExtraRequirements</c> and every settable-level rejection, so this is
+		/// the only place that proves a settable was scanned at all. It records that fact; the coverage
+		/// verdict itself is settled in <see cref="SettlePending" /> once the walk is over.
+		/// </summary>
+		internal static void NoteCellAsked(Pawn pawn, IntVec3 cell)
+		{
+			if (_pendingAsked || _pendingState == null)
+				return;
+
+			// Only the first asked cell pays for the owner lookup, and a cell this map attributes to a
+			// different settable must not count: a giver's own neighbour fan-out goes through the same
+			// method from cells around the winning target. A cell no settable claims is assumed to belong,
+			// which keeps a modded settable type that this lookup does not know about from silently losing
+			// its throttle.
 			var map = pawn?.Map;
 			if (map == null)
 				return;
@@ -330,11 +388,7 @@ namespace YaOpt.Helpers
 			if (owner != null && !ReferenceEquals(owner, _pendingSettable))
 				return;
 
-			_pendingState = null;
-			_pendingSettable = null;
-			if (_pendingCovered)
-				state.Eligible = true;
-			_pendingCovered = false;
+			_pendingAsked = true;
 		}
 
 		/// <summary>
