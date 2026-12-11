@@ -84,6 +84,11 @@
 //   - The ledger is plain static, not [ThreadStatic]. WorldObjectsHolderTick runs inside
 //     World.WorldTick on the Unity main thread and never from a worker. A nested call is detected
 //     and left unmeasured instead.
+//   - The probe sees DoTick call sites, and the tick buckets never reach one: they call Tick and
+//     TickInterval directly on the objects that are due. With the buckets active the per-call
+//     columns are therefore empty by construction while HOLDER keeps reporting the real cost, and
+//     CopyItems (snapshotted in the prefix) is what proves the holder was not empty. The dump says
+//     which of the two it is instead of blaming an empty holder.
 
 using System;
 using System.Collections.Generic;
@@ -478,7 +483,9 @@ namespace YaOpt.Helpers
 					(frameMs > 0 ? (holderMs * 100.0 / frameMs).ToString("F2") : "0.00") + "%), " +
 					(holderMs / WindowTicks).ToString("F4") + " ms/tick avg, " +
 					(frame.Frames > 0 ? (frame.DoTickCalls * 1.0 / frame.Frames).ToString("F1") : "0.0") +
-					" objects/frame avg");
+					" DoTick/frame, " +
+					(frame.Frames > 0 ? (frame.CopyItems * 1.0 / frame.Frames).ToString("F1") : "0.0") +
+					" in the holder");
 
 				AppendPhases(sb, frame, floorNs);
 				AppendTopDefs(sb);
@@ -518,8 +525,20 @@ namespace YaOpt.Helpers
 			}
 			if (frame.DoTickCalls == 0)
 			{
-				sb.AppendLine("[YaOpt-WorldObjectsProbe]   no world objects in this window " +
-					"(the holder was empty every tick)");
+				// An empty holder and a skipped loop read the same from the loop's side and mean opposite
+				// things, so print which one it was. CopyItems is snapshotted in the prefix, before the body
+				// can clear anything: non-zero means the objects were there and the body never ran.
+				if (frame.CopyItems == 0)
+				{
+					sb.AppendLine("[YaOpt-WorldObjectsProbe]   the holder was empty every tick (nothing to measure)");
+					return;
+				}
+
+				sb.AppendLine("[YaOpt-WorldObjectsProbe]   the loop was taken over: " +
+					(frame.CopyItems * 1.0 / frame.Frames).ToString("F1") + " objects/frame were waiting, " +
+					"but DoTick never ran. The tick buckets call Tick and TickInterval directly - that is the " +
+					"optimisation, not a fault - so the per-call columns are empty here by construction and " +
+					"MAIN above is the ring's own cost.");
 				return;
 			}
 
