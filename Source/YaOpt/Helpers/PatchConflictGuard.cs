@@ -343,7 +343,13 @@ namespace YaOpt.Helpers
 		/// When false only transpilers and boolean prefixes at or below normal priority count as
 		/// conflicts; when true every foreign patch, postfixes included, does.
 		/// </param>
-		internal static string FindForeignConflict(MethodBase target, bool includeAll = false)
+		/// <param name="ignore">
+		/// Optional veto for a single patch: true means the caller has already established that this patch
+		/// survives its transformation and must not count. Only the caller can answer that, because it depends
+		/// on what the caller's skip leaves undone.
+		/// </param>
+		internal static string FindForeignConflict(MethodBase target, bool includeAll = false,
+			Func<Patch, bool> ignore = null)
 		{
 			if (target == null || YaOptMod.Instance == null)
 				return null;
@@ -358,13 +364,18 @@ namespace YaOpt.Helpers
 
 			foreach (var patch in info.Transpilers)
 			{
-				if (patch.owner != harmonyId && patch.owner != earlyId)
-					return patch.owner + " (transpiler)";
+				if (patch.owner == harmonyId || patch.owner == earlyId)
+					continue;
+				if (ignore != null && ignore(patch))
+					continue;
+				return patch.owner + " (transpiler)";
 			}
 
 			foreach (var patch in info.Prefixes)
 			{
 				if (patch.owner == harmonyId || patch.owner == earlyId)
+					continue;
+				if (ignore != null && ignore(patch))
 					continue;
 				if (includeAll || (patch.priority <= Priority.Normal && patch.PatchMethod.ReturnType == typeof(bool)))
 					return patch.owner + " (prefix)";
@@ -374,8 +385,11 @@ namespace YaOpt.Helpers
 			{
 				foreach (var patch in info.Postfixes)
 				{
-					if (patch.owner != harmonyId && patch.owner != earlyId)
-						return patch.owner + " (postfix)";
+					if (patch.owner == harmonyId || patch.owner == earlyId)
+						continue;
+					if (ignore != null && ignore(patch))
+						continue;
+					return patch.owner + " (postfix)";
 				}
 			}
 

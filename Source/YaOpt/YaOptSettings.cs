@@ -2709,17 +2709,20 @@ namespace YaOpt
 		/// What stays on the every-tick path is whatever does per-tick work: a type that overrides
 		/// <c>Tick</c> (<c>Site</c> and its hostile-threat scan), an object with a comp that overrides
 		/// <c>CompTick</c> (<c>ImportantPawnComp</c> drives its held pawn that way), a period other than 15, and
-		/// any holder whose tail would reach a content list that is actually ticked - which in practice means
-		/// caravans and travelling transporters. Settlements are inside the ring: <c>Settlement</c> is a
-		/// <c>MapParent</c>, its own non-virtual <c>GetDirectlyHeldThings</c> is null, the map it adds is
-		/// skipped by owner, and its trader's stock is empty until the player trades. While the world map is
-		/// drawn every object runs its interval phase on every call by design, so that state stays vanilla.
+		/// any holder whose tail would reach a content list that is actually ticked. Settlements and caravans
+		/// are both inside the ring: <c>Settlement</c> is a <c>MapParent</c> whose own non-virtual
+		/// <c>GetDirectlyHeldThings</c> is null, the map it adds is skipped by owner, and its trader's stock is
+		/// created with <c>dontTickContents</c>, so even a full stock ticks nothing; a caravan's <c>pawns</c> is
+		/// skipped by the caravan-owner rule, and all of a caravan's per-tick work is in its interval phase.
+		/// While the world map is drawn every object runs its interval phase on every call by design, so that
+		/// state stays vanilla.
 		/// </para>
 		/// <para>
-		/// Because the visit supplies the delta itself, a load or a rate change costs one period at most and
-		/// never a wrong delta: the first visit after a rebuild is a normal phase tick. The schedule is derived
-		/// from the ID and the tick, so it holds no per-object state, survives a save unchanged, and stays
-		/// deterministic.
+		/// Because the visit supplies the delta itself, a load or a rate change costs one period at most. The
+		/// one exception is vanilla's first fire after a load, which passes whatever countdown it had reached:
+		/// a reader that scales by the delta advances up to 14 ticks further, once per object. The schedule is
+		/// derived from the ID and the tick, so it holds no per-object state, survives a save unchanged, and
+		/// stays deterministic.
 		/// </para>
 		/// <para>
 		/// A foreign patch on <c>WorldObjectsHolderTick</c>, <c>WorldObject.DoTick</c>, <c>WorldObject.Tick</c>
