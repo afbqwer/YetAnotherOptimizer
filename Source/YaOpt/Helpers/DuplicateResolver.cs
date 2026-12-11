@@ -74,11 +74,12 @@ namespace YaOpt.Helpers
 		private static readonly HashSet<string> TakenOverLogged =
 			new HashSet<string>(StringComparer.Ordinal);
 
+		/// <summary>
+		/// Every capability still waiting for an answer. The window asks about all of them at once, so the
+		/// queue is drained on the first pass rather than one item per dialog.
+		/// </summary>
 		private static readonly List<DuplicateCapability> PendingPrompts =
-			new List<DuplicateCapability>(4);
-
-		private static readonly List<DuplicateCapability> PendingParallelPrompts =
-			new List<DuplicateCapability>(2);
+			new List<DuplicateCapability>(8);
 
 		/// <summary>Methods each capability's patch classes were attached to, as of the first patch pass.</summary>
 		private static readonly Dictionary<string, List<MethodBase>> Targets =
@@ -187,7 +188,9 @@ namespace YaOpt.Helpers
 
 				if (GppParallel.Blocks(cap.ParallelAxis))
 				{
-					// E3: the foreign side keeps it while its workers are running.
+					// The parallel rule: the foreign side keeps it while its workers are running, and there is
+					// no "ours anyway" path - our caches are written for the serial tick, so the only way to
+					// our side is to turn their parallel options off first.
 					if (saved.HasValue)
 					{
 						if (saved.Value == DuplicateOwner.Self)
@@ -203,6 +206,11 @@ namespace YaOpt.Helpers
 					{
 						ApplyParallelDefault(cap);
 					}
+
+					// Worth showing, because the answer the player would give is being refused: the row is
+					// listed with our side greyed out and the parallel switch offered as the way through.
+					if (!AlreadyQueued(cap) && !YaOptGlobal.IsMultiplayer)
+						PendingPrompts.Add(cap);
 					continue;
 				}
 
@@ -232,9 +240,49 @@ namespace YaOpt.Helpers
 		/// </summary>
 		internal static void SetChoice(DuplicateCapability cap, DuplicateOwner choice)
 		{
+			if (!ApplyChoice(cap, choice))
+				return;
+
+			_pendingPatch = true;
+			YaOptGlobal.InvalidateMarkers();
+		}
+
+		/// <summary>
+		/// Applies every answer from the summary window in one go: one set of writes, one re-patch.
+		/// </summary>
+		internal static void ApplyChoices(List<DuplicateChoice> choices)
+		{
+			if (choices == null || choices.Count == 0)
+				return;
+
+			var applied = 0;
+			for (var i = 0; i < choices.Count; i++)
+			{
+				if (ApplyChoice(choices[i].Capability, choices[i].Owner))
+					applied++;
+			}
+
+			if (applied == 0)
+				return;
+
+			_pendingPatch = true;
+			YaOptGlobal.InvalidateMarkers();
+		}
+
+		private static bool ApplyChoice(DuplicateCapability cap, DuplicateOwner choice)
+		{
 			var settings = YaOptGlobal.Settings;
 			if (settings == null || cap == null)
-				return;
+				return false;
+
+			// The parallel rule outranks a "let us run" answer. Their implementation is written for its own
+			// concurrency and ours is not, so while their workers tick our targets the capability has to stay
+			// on their side; the answer is refused instead of stored, and the row stays unanswered.
+			if (choice == DuplicateOwner.Self && GppParallel.Blocks(cap.ParallelAxis))
+			{
+				RejectSelfWhileParallel(cap);
+				return false;
+			}
 
 			settings.SetDuplicateChoice(cap.Name, choice);
 			ParallelHeld.Remove(cap.Name);
@@ -250,20 +298,7 @@ namespace YaOpt.Helpers
 				if (option != null && !option.IsLockedOff)
 					option.Enabled = true;
 
-				if (GppParallel.Blocks(cap.ParallelAxis))
-				{
-					// The dialog asked for confirmation before reaching here; without the parallel
-					// switch turned off first, writing theirs off would break their workers.
-					SetNote(cap, "YaOpt.Setting.Note.Parallel".Translate(GppToggle.GppModName,
-						GppParallel.Describe()));
-					YaOptMod.Warning("Kept " + cap.Name + " on our side while " + GppToggle.GppModName +
-						" runs parallel ticks (" + GppParallel.Describe() + "); turn their parallel option " +
-						"off if you want our implementation to actually run.");
-				}
-				else
-				{
-					WriteForeignOff(cap);
-				}
+				WriteForeignOff(cap);
 			}
 			else if (choice == DuplicateOwner.Foreign)
 			{
@@ -282,32 +317,25 @@ namespace YaOpt.Helpers
 				SetNote(cap, null);
 			}
 
-			_pendingPatch = true;
-			YaOptGlobal.InvalidateMarkers();
+			return true;
 		}
 
 		/// <summary>
-		/// Records that the player insisted on our side while the foreign parallel ticks are running. The
-		/// capability is left unresolved and the log keeps one line, which is the honest outcome: we cannot
-		/// promise our caches are safe on their threads.
+		/// Refuses our side while the foreign parallel ticks are running: the answer is not stored, our
+		/// option stays on their side, and the row keeps asking until the parallel switch is turned off.
 		/// </summary>
-		internal static void RecordParallelContest(DuplicateCapability cap)
+		private static void RejectSelfWhileParallel(DuplicateCapability cap)
 		{
-			var settings = YaOptGlobal.Settings;
-			if (settings == null || cap == null)
+			ApplyParallelDefault(cap);
+			SetNote(cap, "YaOpt.Setting.Note.ParallelMustYield".Translate(GppToggle.GppModName,
+				GppParallel.Describe()));
+
+			if (!ParallelHeld.Add(cap.Name))
 				return;
 
-			settings.SetDuplicateChoice(cap.Name, DuplicateOwner.Contested);
-			ParallelHeld.Remove(cap.Name);
-			ParallelDefaults.Remove(cap.Name);
-			ApplyForeign(cap);
-			SetNote(cap, "YaOpt.Setting.Note.ParallelContested".Translate(GppToggle.GppModName,
-				GppParallel.Describe()));
-			YaOptMod.Warning("Capability " + cap.Name + " stays contested: " + GppToggle.GppModName +
-				" runs parallel ticks (" + GppParallel.Describe() + ") and our implementation is not written " +
-				"for concurrent access.");
-			_pendingPatch = true;
-			YaOptGlobal.InvalidateMarkers();
+			YaOptMod.Warning("Refused our side for " + cap.Name + ": " + GppToggle.GppModName +
+				" runs parallel ticks (" + GppParallel.Describe() + "). Turn their parallel options off first; " +
+				"our caches are written for the serial tick and would be reached from worker threads.");
 		}
 
 		/// <summary>
@@ -321,6 +349,22 @@ namespace YaOpt.Helpers
 
 			if (!GppParallel.TryDisable(Gpp, out var anyWasOn))
 				return false;
+
+			// Every capability the parallel rule held back is queued again, so the window can ask about them
+			// once their targets are no longer ticked from worker threads.
+			var settings = YaOptGlobal.Settings;
+			var caps = ForeignDuplicateRegistry.Capabilities;
+			for (var i = 0; i < caps.Length; i++)
+			{
+				var cap = caps[i];
+				if (cap.ParallelAxis == GppParallelAxis.None)
+					continue;
+				ParallelHeld.Remove(cap.Name);
+				if (settings != null && settings.GetDuplicateChoice(cap.Name).HasValue)
+					continue;
+				if (!AlreadyQueued(cap))
+					PendingPrompts.Add(cap);
+			}
 
 			_pendingPersist = true;
 			_persistFor = "YaOpt.Message.ParallelOff".Translate(GppToggle.GppModName).ToString();
@@ -367,9 +411,7 @@ namespace YaOpt.Helpers
 			{
 				SurvivalCheck();
 				if (PendingPrompts.Count > 0)
-					ShowNextPrompt(false);
-				else if (PendingParallelPrompts.Count > 0)
-					ShowNextPrompt(true);
+					ShowPrompt();
 			}
 		}
 
@@ -426,19 +468,43 @@ namespace YaOpt.Helpers
 			YaOptGlobal.InvalidateMarkers();
 		}
 
-		private static void ShowNextPrompt(bool parallel)
+		/// <summary>
+		/// Opens one window listing every capability that is still waiting for an answer.
+		/// </summary>
+		/// <remarks>
+		/// Asked one row at a time this used to interrupt the player once per capability, and each answer
+		/// triggered its own re-patch. The window now takes the whole queue and returns every answer in one
+		/// call, so a save with eight shared features costs one dialog and one patch pass.
+		/// </remarks>
+		private static void ShowPrompt()
 		{
-			var queue = parallel ? PendingParallelPrompts : PendingPrompts;
-			var cap = queue[0];
-			queue.RemoveAt(0);
-
 			var settings = YaOptGlobal.Settings;
+			var queued = PendingPrompts.Count;
 			if (settings == null)
+			{
+				PendingPrompts.Clear();
 				return;
-			if (!parallel && settings.GetDuplicateChoice(cap.Name).HasValue)
+			}
+
+			var rows = new List<DuplicateCapability>(queued);
+			for (var i = 0; i < queued; i++)
+			{
+				var cap = PendingPrompts[i];
+
+				// A capability the player already answered is never asked again, and a capability whose own
+				// option a hard ban settles cannot be honoured, so neither belongs in the list.
+				if (settings.GetDuplicateChoice(cap.Name).HasValue || cap.LockedByCounterpart)
+					continue;
+				if (rows.Contains(cap))
+					continue;
+				rows.Add(cap);
+			}
+
+			PendingPrompts.Clear();
+			if (rows.Count == 0)
 				return;
 
-			Find.WindowStack.Add(new DuplicateChoiceDialog(cap, parallel));
+			Find.WindowStack.Add(new DuplicateChoiceDialog(rows));
 		}
 
 		private static void Apply(DuplicateCapability cap, DuplicateOwner choice)
@@ -528,8 +594,8 @@ namespace YaOpt.Helpers
 		}
 
 		/// <summary>
-		/// The player asked for our side, but the foreign parallel ticks are running: keep the answer,
-		/// change nothing, and put one dialog and one log line in front of the player.
+		/// The player asked for our side, but the foreign parallel ticks are running: the answer is put on
+		/// hold, our option stays off, and the row keeps showing why until their parallel switch is off.
 		/// </summary>
 		private static void HoldForParallel(DuplicateCapability cap)
 		{
@@ -543,8 +609,8 @@ namespace YaOpt.Helpers
 					"written for concurrent access.");
 			}
 
-			if (!YaOptGlobal.IsMultiplayer && !AlreadyQueuedParallel(cap))
-				PendingParallelPrompts.Add(cap);
+			if (!YaOptGlobal.IsMultiplayer && !AlreadyQueued(cap))
+				PendingPrompts.Add(cap);
 		}
 
 		/// <summary>
@@ -863,16 +929,6 @@ namespace YaOpt.Helpers
 			return false;
 		}
 
-		private static bool AlreadyQueuedParallel(DuplicateCapability cap)
-		{
-			for (var i = 0; i < PendingParallelPrompts.Count; i++)
-			{
-				if (PendingParallelPrompts[i] == cap)
-					return true;
-			}
-			return false;
-		}
-
 		private static bool IsArbitrable(DuplicateCapability cap)
 		{
 			return !cap.ReportOnly && cap.Relation == DuplicateRelation.Duplicate;
@@ -903,5 +959,13 @@ namespace YaOpt.Helpers
 					&& Find.WindowStack != null;
 			}
 		}
+	}
+
+	/// <summary>One row of the summary window: a capability and the owner the player picked for it.</summary>
+	internal struct DuplicateChoice
+	{
+		internal DuplicateCapability Capability;
+
+		internal DuplicateOwner Owner;
 	}
 }

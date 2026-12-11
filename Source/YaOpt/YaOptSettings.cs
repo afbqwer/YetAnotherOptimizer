@@ -4080,6 +4080,46 @@ namespace YaOpt
 		}
 
 		/// <summary>
+		/// Raises every default this mod lowered for a patch that is no longer there.
+		/// </summary>
+		/// <remarks>
+		/// The detection pass only ever records conflicts; nothing cleared them when the other mod's feature
+		/// was switched off, so the option stayed off for the rest of the session with the reason gone and the
+		/// checkbox showing a state nobody chose. Ids whose patch is still detected are recorded again in the
+		/// same pass and are skipped here, so this cannot undo a reason that still exists.
+		/// </remarks>
+		/// <returns>How many defaults were raised.</returns>
+		internal int ReleaseStaleConflictDefaults()
+		{
+			var applied = _conflictDefaultsApplied;
+			if (applied == null || applied.Count == 0)
+				return 0;
+
+			var raised = 0;
+			for (var i = applied.Count - 1; i >= 0; i--)
+			{
+				var settingId = applied[i];
+				if (!string.IsNullOrEmpty(settingId)
+					&& CompatibilityDefines.CachedPatchConflicts.Contains(settingId))
+					continue;
+
+				applied.RemoveAt(i);
+				raised++;
+
+				var option = FindOption(settingId);
+				if (option == null || option.IsLockedOff)
+					continue;
+
+				option.RestoreConflictDefault();
+				YaOptMod.Debug("Enabled " + settingId + " again: the patch its default was lowered for is gone.");
+			}
+
+			if (raised > 0)
+				YaOptGlobal.InvalidateMarkers();
+			return raised;
+		}
+
+		/// <summary>
 		/// Looks an option up by <see cref="OptimizationOption.SettingId"/>. Linear over the registered
 		/// options; used by the arbitration pass and its dialog, never from a hot path.
 		/// </summary>

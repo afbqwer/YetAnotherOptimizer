@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using RimWorld;
 using UnityEngine;
 using Verse;
 using YaOpt.Helpers;
@@ -5,184 +7,333 @@ using YaOpt.Helpers;
 namespace YaOpt.Settings
 {
 	/// <summary>
-	/// Asks once, per capability, who should own a feature YaOpt and another mod both implement.
+	/// Asks about every shared capability in one window: one row per capability, one Apply for all answers.
 	/// </summary>
 	/// <remarks>
 	/// <para>
 	/// Shown from <see cref="DuplicateResolver.Tick"/> only after the game is running: a window cannot be
 	/// opened from a static constructor (no UI loop, <see cref="Scribe.mode"/> still loading, localization
-	/// table not ready). The window closes only through one of its buttons, so "undecided" is a recorded
-	/// answer rather than a dismissed dialog.
+	/// table not ready). It closes only through Apply, so "decide later" stays a recorded answer instead of a
+	/// dismissed dialog.
 	/// </para>
 	/// <para>
-	/// The dialog never decides anything itself; <see cref="DuplicateResolver.SetChoice"/> performs the
-	/// write and queues the re-patch, which keeps every side effect on the main thread outside OnGUI.
+	/// The window never decides anything itself; <see cref="DuplicateResolver.ApplyChoices"/> performs the
+	/// writes and queues one re-patch for the whole batch, which keeps every side effect on the main thread
+	/// outside OnGUI.
 	/// </para>
 	/// <para>
-	/// When the other mod's parallel ticks are running, choosing our side is not a silent yes: the body
-	/// gains the parallel paragraph and the "let us run" button becomes a confirmation that offers to turn
-	/// their parallel axes off first. Insisting anyway records the capability as contested.
+	/// Rows whose capability sits on a parallel axis are grouped in a section at the top. Their "let us run"
+	/// radio is greyed out while that axis is on, because our caches are written for the serial tick; the
+	/// section offers the one way through, which is turning their parallel options off.
 	/// </para>
 	/// </remarks>
 	internal sealed class DuplicateChoiceDialog : Window
 	{
-		private readonly DuplicateCapability _capability;
+		/// <summary>Everything the window needs about one capability, measured once per width.</summary>
+		private sealed class Row
+		{
+			internal DuplicateCapability Cap;
+			internal DuplicateOwner Selection;
+			internal bool Blocked;
+			internal string SelfName;
+			internal string Title;
+			internal float Height;
+		}
 
-		private readonly bool _parallelBlocked;
+		private const float RowGap = 10f;
+
+		private const float RadioLine = 26f;
+
+		private readonly List<Row> _rows = new List<Row>(8);
 
 		private Vector2 _scroll;
 
-		private bool _confirming;
+		private float _contentHeight;
 
-		internal DuplicateChoiceDialog(DuplicateCapability capability)
-			: this(capability, false)
-		{
-		}
+		private bool _anyBlocked;
 
-		internal DuplicateChoiceDialog(DuplicateCapability capability, bool parallelBlocked)
+		internal DuplicateChoiceDialog(IReadOnlyList<DuplicateCapability> capabilities)
 		{
-			_capability = capability;
-			_parallelBlocked = parallelBlocked;
 			forcePause = true;
 			absorbInputAroundWindow = true;
 			closeOnCancel = false;
 			doCloseX = false;
 			onlyOneOfTypeAllowed = true;
 			layer = WindowLayer.Dialog;
+
+			var settings = YaOptGlobal.Settings;
+			for (var i = 0; i < capabilities.Count; i++)
+			{
+				var cap = capabilities[i];
+				if (cap == null)
+					continue;
+
+				var option = settings?.FindOption(cap.SelfSettingId);
+				var selfName = option != null ? option.Name.Translate().ToString() : cap.SelfSettingId;
+				var blocked = GppParallel.Blocks(cap.ParallelAxis);
+
+				_rows.Add(new Row
+				{
+					Cap = cap,
+					// While their workers run there is one honest answer, so it is the one shown as selected.
+					Selection = blocked ? DuplicateOwner.Foreign : cap.DefaultOwner,
+					Blocked = blocked,
+					SelfName = selfName,
+					Title = "YaOpt.Duplicate.RowTitle".Translate(selfName, cap.Target).ToString()
+				});
+				_anyBlocked |= blocked;
+			}
 		}
 
-		public override Vector2 InitialSize =>
-			new Vector2(820f, _parallelBlocked || _confirming ? 600f : 520f);
+		public override Vector2 InitialSize => new Vector2(980f, 680f);
 
 		public override void DoWindowContents(Rect inRect)
 		{
-			var cap = _capability;
-			var settings = YaOptGlobal.Settings;
-			var option = settings?.FindOption(cap.SelfSettingId);
-
 			Text.Font = GameFont.Medium;
-			Widgets.Label(new Rect(0f, 0f, inRect.width, 40f),
+			Widgets.Label(new Rect(0f, 0f, inRect.width, 34f),
 				"YaOpt.Duplicate.Title".Translate(GppToggle.GppModName).ToString());
 			Text.Font = GameFont.Small;
 
-			var bodyRect = new Rect(0f, 46f, inRect.width, inRect.height - 46f - 46f);
-			// Tall enough for the longest rationale, so the scrollbar is always usable instead of
-			// clipping the reason the player is being asked to weigh.
-			var view = new Rect(0f, 0f, bodyRect.width - 20f, 1300f);
-			Widgets.BeginScrollView(bodyRect, ref _scroll, view);
+			var listRect = new Rect(0f, 40f, inRect.width, inRect.height - 40f - 46f);
+			var width = listRect.width - 20f;
 
-			var listing = new Listing_Standard();
-			listing.Begin(view);
+			Measure(width);
 
-			var selfName = option?.Name?.Translate().ToString() ?? cap.SelfSettingId;
-			listing.Label("YaOpt.Duplicate.Self".Translate(selfName).ToString());
-			listing.Label(cap.SelfPatch);
-			listing.Label(cap.SelfParameters);
-			listing.GapLine();
+			var view = new Rect(0f, 0f, width, _contentHeight);
+			Widgets.BeginScrollView(listRect, ref _scroll, view);
 
-			listing.Label("YaOpt.Duplicate.Foreign".Translate(GppToggle.GppModName, cap.ForeignFeature).ToString());
-			if (!string.IsNullOrEmpty(cap.ForeignField))
-				listing.Label(cap.ForeignField + " — " + cap.ForeignParameters);
-			else
-				listing.Label(cap.ForeignParameters);
-			listing.Label("YaOpt.Duplicate.Target".Translate(cap.Target).ToString());
-			listing.GapLine();
+			var y = 0f;
+			if (_anyBlocked)
+				y = DrawParallelSection(width, y);
 
-			var recommended = cap.DefaultOwner == DuplicateOwner.Foreign
-				? GppToggle.GppModName
-				: selfName;
-			listing.Label("YaOpt.Duplicate.Default".Translate(recommended, cap.Rationale).ToString());
-			listing.Gap();
-
-			if (_parallelBlocked)
+			for (var i = 0; i < _rows.Count; i++)
 			{
-				// E3, stated in the dialog itself so the rule is not buried in the design document.
-				listing.Label("YaOpt.Duplicate.Parallel".Translate(
-					GppToggle.GppModName, GppParallel.Describe()).ToString());
-				listing.Label("YaOpt.Duplicate.ParallelWarning".Translate(selfName).ToString());
-				listing.GapLine();
+				var row = _rows[i];
+				DrawRow(row, new Rect(0f, y, width, row.Height), width);
+				y += row.Height + RowGap;
 			}
 
-			if (cap.Surgical && !string.IsNullOrEmpty(cap.ForeignField))
-			{
-				listing.Label("YaOpt.Duplicate.Effect".Translate(
-					GppToggle.GppModName, cap.ForeignField).ToString());
-			}
-			else
-			{
-				listing.Label("YaOpt.Duplicate.NoWrite".Translate(GppToggle.GppModName).ToString());
-			}
-
-			listing.Gap();
-			listing.Label("YaOpt.Duplicate.UndecidedHint".Translate().ToString());
-
-			listing.End();
 			Widgets.EndScrollView();
 
-			var y = inRect.height - 38f;
-
-			if (_confirming)
-			{
-				DrawContestButtons(cap, inRect.width, y);
-				return;
-			}
-
-			var width = (inRect.width - 20f) / 3f;
-			if (Widgets.ButtonText(new Rect(0f, y, width, 34f),
-				"YaOpt.Duplicate.ChooseSelf".Translate().ToString()))
-			{
-				if (_parallelBlocked)
-					_confirming = true;
-				else
-					Choose(cap, DuplicateOwner.Self);
-			}
-			if (Widgets.ButtonText(new Rect(width + 10f, y, width, 34f),
-				"YaOpt.Duplicate.ChooseForeign".Translate().ToString()))
-			{
-				Choose(cap, DuplicateOwner.Foreign);
-			}
-			if (Widgets.ButtonText(new Rect((width + 10f) * 2f, y, width, 34f),
-				"YaOpt.Duplicate.ChooseUndecided".Translate().ToString()))
-			{
-				Choose(cap, DuplicateOwner.Contested);
-			}
+			DrawFooter(inRect);
 		}
 
 		/// <summary>
-		/// The three outcomes of insisting on our side while their workers are running: turn their parallel
-		/// off first (we then own it), keep theirs (recorded as contested), or step back.
+		/// Row heights depend on the rationale, which wraps differently per row width, so they are measured
+		/// with the same calls the draw pass makes instead of being fixed numbers.
 		/// </summary>
-		private void DrawContestButtons(DuplicateCapability cap, float width, float y)
+		private void Measure(float width)
 		{
-			var third = (width - 20f) / 3f;
+			var total = 0f;
+			if (_anyBlocked)
+				total += ParallelSectionHeight(width) + RowGap;
 
-			if (Widgets.ButtonText(new Rect(0f, y, third, 34f),
+			for (var i = 0; i < _rows.Count; i++)
+			{
+				var row = _rows[i];
+				var y = 0f;
+				y += Text.CalcHeight(row.Title, width) + 2f;
+				y += Text.CalcHeight(SelfLine(row), width) + Text.CalcHeight(row.Cap.SelfParameters, width) + 2f;
+				y += Text.CalcHeight(ForeignLine(row), width) + Text.CalcHeight(ForeignParameters(row), width) + 2f;
+				y += Text.CalcHeight(DefaultLine(row), width) + 2f;
+				y += Text.CalcHeight(EffectLine(row), width) + 4f;
+				if (row.Blocked)
+					y += Text.CalcHeight(BlockedLine(), width) + 2f;
+				y += RadioLine;
+				row.Height = y;
+				total += row.Height + RowGap;
+			}
+
+			_contentHeight = total + 8f;
+		}
+
+		private string SelfLine(Row row)
+		{
+			return "YaOpt.Duplicate.Self".Translate(row.SelfName, row.Cap.SelfPatch).ToString();
+		}
+
+		private string ForeignLine(Row row)
+		{
+			return "YaOpt.Duplicate.Foreign".Translate(GppToggle.GppModName, row.Cap.ForeignFeature).ToString();
+		}
+
+		private string ForeignParameters(Row row)
+		{
+			var field = string.IsNullOrEmpty(row.Cap.ForeignField) ? null : row.Cap.ForeignField;
+			return field == null
+				? row.Cap.ForeignParameters
+				: field + " - " + row.Cap.ForeignParameters;
+		}
+
+		private string DefaultLine(Row row)
+		{
+			var recommended = row.Cap.DefaultOwner == DuplicateOwner.Foreign ? GppToggle.GppModName : row.SelfName;
+			return "YaOpt.Duplicate.Default".Translate(recommended, row.Cap.Rationale).ToString();
+		}
+
+		private string EffectLine(Row row)
+		{
+			return row.Cap.Surgical && !string.IsNullOrEmpty(row.Cap.ForeignField)
+				? "YaOpt.Duplicate.Effect".Translate(GppToggle.GppModName, row.Cap.ForeignField).ToString()
+				: "YaOpt.Duplicate.NoWrite".Translate(GppToggle.GppModName).ToString();
+		}
+
+		private static string BlockedLine()
+		{
+			return "YaOpt.Duplicate.ParallelBlocked".Translate().ToString();
+		}
+
+		private float ParallelSectionHeight(float width)
+		{
+			return Text.CalcHeight(ParallelRuleText(), width) + 6f
+				+ Text.CalcHeight(ParallelHoldText(), width) + 8f
+				+ 30f;
+		}
+
+		private static string ParallelRuleText()
+		{
+			return "YaOpt.Duplicate.ParallelRule".Translate().ToString();
+		}
+
+		private static string ParallelHoldText()
+		{
+			return "YaOpt.Duplicate.Parallel".Translate(GppToggle.GppModName, GppParallel.Describe()).ToString();
+		}
+
+		private float DrawParallelSection(float width, float y)
+		{
+			var rule = ParallelRuleText();
+			var height = Text.CalcHeight(rule, width);
+			Widgets.Label(new Rect(0f, y, width, height), rule);
+			y += height + 4f;
+
+			var hold = ParallelHoldText();
+			height = Text.CalcHeight(hold, width);
+			Widgets.Label(new Rect(0f, y, width, height), hold);
+			y += height + 6f;
+
+			if (Widgets.ButtonText(new Rect(0f, y, Mathf.Min(360f, width), 30f),
 				"YaOpt.Duplicate.ParallelDisable".Translate(GppToggle.GppModName).ToString()))
 			{
+				// Turning their parallel off re-queues every held capability; closing here lets the resolver
+				// reopen the window with those rows live instead of showing a stale "blocked" state.
 				if (DuplicateResolver.DisableForeignParallel())
-					DuplicateResolver.SetChoice(cap, DuplicateOwner.Self);
+					Close();
 				else
-					DuplicateResolver.RecordParallelContest(cap);
-				Close();
+					Messages.Message("YaOpt.Message.ParallelOffFailed".Translate(GppToggle.GppModName),
+						MessageTypeDefOf.NegativeEvent, false);
+			}
+			y += 34f;
+
+			Widgets.DrawLineHorizontal(0f, y, width);
+			return y + 6f;
+		}
+
+		private void DrawRow(Row row, Rect rect, float width)
+		{
+			var y = rect.y;
+
+			Text.Font = GameFont.Small;
+			GUI.color = Color.white;
+			var height = Text.CalcHeight(row.Title, width);
+			Widgets.Label(new Rect(0f, y, width, height), row.Title);
+			y += height + 2f;
+
+			height = Text.CalcHeight(SelfLine(row), width);
+			Widgets.Label(new Rect(0f, y, width, height), SelfLine(row));
+			y += height;
+			height = Text.CalcHeight(row.Cap.SelfParameters, width);
+			Widgets.Label(new Rect(8f, y, width - 8f, height), row.Cap.SelfParameters);
+			y += height + 2f;
+
+			height = Text.CalcHeight(ForeignLine(row), width);
+			Widgets.Label(new Rect(0f, y, width, height), ForeignLine(row));
+			y += height;
+			height = Text.CalcHeight(ForeignParameters(row), width);
+			Widgets.Label(new Rect(8f, y, width - 8f, height), ForeignParameters(row));
+			y += height + 2f;
+
+			height = Text.CalcHeight(DefaultLine(row), width);
+			Text.Font = GameFont.Tiny;
+			Widgets.Label(new Rect(0f, y, width, height), DefaultLine(row));
+			Text.Font = GameFont.Small;
+			y += height + 2f;
+
+			height = Text.CalcHeight(EffectLine(row), width);
+			Widgets.Label(new Rect(0f, y, width, height), EffectLine(row));
+			y += height + 4f;
+
+			if (row.Blocked)
+			{
+				var blocked = BlockedLine();
+				height = Text.CalcHeight(blocked, width);
+				var prev = GUI.color;
+				GUI.color = new Color(1f, 0.85f, 0.6f);
+				Widgets.Label(new Rect(0f, y, width, height), blocked);
+				GUI.color = prev;
+				y += height + 2f;
 			}
 
-			if (Widgets.ButtonText(new Rect(third + 10f, y, third, 34f),
-				"YaOpt.Duplicate.ParallelKeep".Translate().ToString()))
-			{
-				DuplicateResolver.RecordParallelContest(cap);
-				Close();
-			}
+			DrawRadios(row, new Rect(0f, y, width, RadioLine));
 
-			if (Widgets.ButtonText(new Rect((third + 10f) * 2f, y, third, 34f),
-				"YaOpt.Duplicate.ParallelBack".Translate().ToString()))
+			var lineY = rect.y + rect.height;
+			Widgets.DrawLineHorizontal(0f, lineY, width);
+		}
+
+		private void DrawRadios(Row row, Rect rect)
+		{
+			var cell = (rect.width - 16f) / 3f;
+			DrawRadio(row, new Rect(0f, rect.y, cell, rect.height), DuplicateOwner.Self,
+				"YaOpt.Duplicate.ChooseSelf".Translate().ToString());
+			DrawRadio(row, new Rect(cell + 8f, rect.y, cell, rect.height), DuplicateOwner.Foreign,
+				"YaOpt.Duplicate.ChooseForeign".Translate().ToString());
+			DrawRadio(row, new Rect((cell + 8f) * 2f, rect.y, cell, rect.height), DuplicateOwner.Contested,
+				"YaOpt.Duplicate.ChooseUndecided".Translate().ToString());
+		}
+
+		private void DrawRadio(Row row, Rect rect, DuplicateOwner owner, string label)
+		{
+			var disabled = owner == DuplicateOwner.Self && row.Blocked;
+			var prev = GUI.color;
+			if (disabled)
+				GUI.color = new Color(1f, 1f, 1f, 0.4f);
+
+			if (Widgets.RadioButton(rect.x, rect.y + 3f, row.Selection == owner) && !disabled)
+				row.Selection = owner;
+
+			Widgets.Label(new Rect(rect.x + 26f, rect.y + 4f, rect.width - 26f, rect.height), label);
+			GUI.color = prev;
+		}
+
+		private void DrawFooter(Rect inRect)
+		{
+			var y = inRect.height - 38f;
+
+			Text.Font = GameFont.Tiny;
+			Widgets.Label(new Rect(0f, y + 4f, inRect.width - 200f, 30f),
+				"YaOpt.Duplicate.ApplyHint".Translate().ToString());
+			Text.Font = GameFont.Small;
+
+			if (Widgets.ButtonText(new Rect(inRect.width - 190f, y, 190f, 34f),
+				"YaOpt.Duplicate.Apply".Translate(_rows.Count).ToString()))
 			{
-				_confirming = false;
+				Apply();
 			}
 		}
 
-		private void Choose(DuplicateCapability cap, DuplicateOwner choice)
+		private void Apply()
 		{
-			DuplicateResolver.SetChoice(cap, choice);
+			var choices = new List<DuplicateChoice>(_rows.Count);
+			for (var i = 0; i < _rows.Count; i++)
+			{
+				choices.Add(new DuplicateChoice
+				{
+					Capability = _rows[i].Cap,
+					Owner = _rows[i].Selection
+				});
+			}
+
+			DuplicateResolver.ApplyChoices(choices);
 			Close();
 		}
 	}

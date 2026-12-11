@@ -308,11 +308,41 @@ namespace YaOpt.Helpers
 				DefaultOwner = DuplicateOwner.Foreign,
 				Surgical = false,
 				ReportOnly = true,
-				Rationale = "E2: GPP covers more (GppHeldTick.cs:218-264 also samples unspawned Rare/Long and " +
-					"sits one level up), and the same field also drives GppFrameTick " +
-					"(GppPatchToggle.cs:1028 and :1357), so switching it off would silently disable the " +
-					"TickList frame skip. Our transpiler already declines at install when GPP is attached; " +
-					"that path is left exactly as it is."
+				Rationale = "E2 kept, but on a measured reason rather than on coverage. The half that could be added " +
+					"- Rare/Long entries inside a ThingOwner - is reachable only through pawn inventory, " +
+					"equipment and the handful of Rare-ticking buildings; food and resources in a stockpile are " +
+					"spawned and travel through TickList's Rare bucket instead, and caravans tick through " +
+					"WorldObject.TickInterval and never reach ThingOwner.DoTick. That leaves tens of entries per " +
+					"tick, and the saving per entry is about 1-2 ns because the vanilla gate being replaced is the " +
+					"hash-phase test itself. The frame half stays negative at any realistic list length, since " +
+					"TickList's Normal interval is 1 and the entry tax is paid by every entry every tick. The same " +
+					"field drives both halves, so switching it off cannot be done one half at a time; the row is a " +
+					"report rather than a yield."
+			},
+			new DuplicateCapability
+			{
+				Name = "comp.empty-tick",
+				ParallelAxis = GppParallelAxis.PawnTick,
+				SelfSettingId = "OptSkipEmptyCompTick",
+				SelfPatch = "Helpers/ThingCompTickCache + Prepatch/ThingCompTickGate",
+				SelfParameters = "walks only the comps that override the phase, behind a three-word (list, _version, stamp) check",
+				Target = "Verse.ThingWithComps.CompTick / CompTickInterval / CompTickRare / CompTickLong",
+				ForeignField = "skipThingEmptyCompTick",
+				ForeignFeature = "empty comp-tick skip",
+				ForeignParameters = "a bool prefix owns all four phases and runs its own loop",
+				Relation = DuplicateRelation.Duplicate,
+				DefaultOwner = DuplicateOwner.Foreign,
+				Surgical = true,
+				LockedByCounterpart = true,
+				Rationale = "Parallel-safety class, not a speed contest. Their prefix is a bool prefix on the four " +
+					"phase methods, so it takes the loop over wholesale; ours writes a per-thing stamp without " +
+					"synchronization, which is only safe on the serial tick. When their parallel pawn tick puts " +
+					"comp ticks on worker threads our walk must stay off, and ThingCompTickCache.FindConflict " +
+					"bans OptSkipEmptyCompTick while their prefix is attached. Read-only row: it never offers a " +
+					"choice the ban could not honour. With their field off nothing attaches, the ban clears, and " +
+					"our option runs on its shipped default. The field has other readers " +
+					"(GppFluffyList17, GppRefuelLazy17, GppSpaceportsSettings17) that only compensate for the " +
+					"skip, so switching it off leaves them consistent."
 			},
 			new DuplicateCapability
 			{

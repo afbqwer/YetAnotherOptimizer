@@ -32,7 +32,7 @@ namespace YaOpt.Helpers
 				if (_bannedByThis && _appliedReason == conflict)
 					return false;
 
-				CompatibilityDefines.Ban(SettingId, conflict);
+				CompatibilityDefines.Ban(SettingId, conflict, "world-object-tick");
 				_bannedByThis = true;
 				_appliedReason = conflict;
 				return true;
@@ -43,7 +43,7 @@ namespace YaOpt.Helpers
 
 			_bannedByThis = false;
 			_appliedReason = null;
-			return CompatibilityDefines.Unban(SettingId);
+			return CompatibilityDefines.Unban(SettingId, "world-object-tick");
 		}
 	}
 }

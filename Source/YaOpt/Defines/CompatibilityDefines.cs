@@ -30,6 +30,9 @@ namespace YaOpt.Defines
 
 		public static readonly Dictionary<string, string> CachedBannedBy = new Dictionary<string, string>();
 
+		/// <summary>Which detector placed each ban, so one detector cannot lift another detector's ban.</summary>
+		public static readonly Dictionary<string, string> CachedBanAuthority = new Dictionary<string, string>();
+
 		/// <summary>
 		/// Options a detected foreign patch disabled by default. Unlike a ban they can be enabled.
 		/// </summary>
@@ -46,13 +49,19 @@ namespace YaOpt.Defines
 		/// <summary>
 		/// Locks an option off because of a known mod or XML conflict.
 		/// </summary>
-		public static void Ban(string settingId, string reason)
+		/// <param name="authority">
+		/// Which detector placed the ban. <see cref="Unban"/> only lifts a ban this same detector placed, so
+		/// two detectors on one option cannot take turns cancelling each other. Null means "XML data or a
+		/// one-shot check", and only a null-authority unban can lift it.
+		/// </param>
+		public static void Ban(string settingId, string reason, string authority = null)
 		{
 			CachedPatchConflicts.Remove(settingId);
 			CachedPatchConflictsBy.Remove(settingId);
 			var added = CachedBannedOptimizations.Add(settingId);
 			var changed = !CachedBannedBy.TryGetValue(settingId, out var previous) || previous != reason;
 			CachedBannedBy[settingId] = reason;
+			CachedBanAuthority[settingId] = authority;
 			if (added || changed)
 				LogConflict(settingId, "banned: " + reason);
 			YaOptGlobal.InvalidateMarkers();
@@ -61,14 +70,21 @@ namespace YaOpt.Defines
 		/// <summary>
 		/// Clears a hard ban after the external conflict disappears.
 		/// </summary>
-		/// <returns>True when the option was actually banned.</returns>
-		public static bool Unban(string settingId)
+		/// <returns>True when the option was actually banned by <paramref name="authority"/>.</returns>
+		public static bool Unban(string settingId, string authority = null)
 		{
-			var removed = CachedBannedOptimizations.Remove(settingId);
+			if (!CachedBannedOptimizations.Contains(settingId))
+				return false;
+
+			CachedBanAuthority.TryGetValue(settingId, out var placedBy);
+			if (placedBy != authority)
+				return false;
+
+			CachedBannedOptimizations.Remove(settingId);
 			CachedBannedBy.Remove(settingId);
-			if (removed)
-				YaOptGlobal.InvalidateMarkers();
-			return removed;
+			CachedBanAuthority.Remove(settingId);
+			YaOptGlobal.InvalidateMarkers();
+			return true;
 		}
 
 		/// <summary>

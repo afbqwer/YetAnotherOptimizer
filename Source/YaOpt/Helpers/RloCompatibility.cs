@@ -59,13 +59,13 @@ namespace YaOpt.Helpers
 			var hasReason = CompatibilityDefines.CachedBannedBy.TryGetValue(settingId, out var existingReason);
 			if (!conflict)
 			{
-				return hasReason && existingReason == Reason && CompatibilityDefines.Unban(settingId);
+				return hasReason && existingReason == Reason && CompatibilityDefines.Unban(settingId, "rlo");
 			}
 
 			if (hasReason)
 				return false;
 
-			CompatibilityDefines.Ban(settingId, Reason);
+			CompatibilityDefines.Ban(settingId, Reason, "rlo");
 			return true;
 		}
 

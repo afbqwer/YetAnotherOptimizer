@@ -52,6 +52,11 @@ namespace YaOpt.Settings
 
 		private bool _default = true;
 
+		/// <summary>The default this option shipped with, remembered only while a conflict has it lowered.</summary>
+		private bool _defaultBeforeConflict = true;
+
+		private bool _defaultLowered;
+
 		public bool IsLockedOff => (Flags & OptimizationFlags.LockedOff) != 0;
 
 		/// <summary>
@@ -111,8 +116,35 @@ namespace YaOpt.Settings
 			if (IsLockedOff)
 				return;
 
+			if (!_defaultLowered)
+			{
+				_defaultBeforeConflict = _default;
+				_defaultLowered = true;
+			}
+
 			_default = false;
 			_enabled = false;
+		}
+
+		/// <summary>
+		/// Undoes <see cref="SetDefaultOff"/> once the foreign patch that caused it is gone.
+		/// </summary>
+		/// <remarks>
+		/// A lowered default is a statement about a patch, not a player preference. When the patch disappears
+		/// nothing else would ever raise it again - neither the checkbox nor the saved file can tell "off
+		/// because of a conflict" from "off because the player chose so" - so the option would stay off for
+		/// the rest of the session with no reason shown. The shipped value is remembered on the way down
+		/// precisely so it can be restored here.
+		/// </remarks>
+		internal void RestoreConflictDefault()
+		{
+			if (!_defaultLowered)
+				return;
+
+			_defaultLowered = false;
+			_default = _defaultBeforeConflict;
+			if (!IsLockedOff)
+				_enabled = _defaultBeforeConflict;
 		}
 
 		public string Name { get; set; } = string.Empty;

@@ -34,7 +34,7 @@ namespace YaOpt.Helpers
 
 				// A patch on Verb.VerbTick cannot be preserved while the call it lives on is skipped, so this
 				// is a hard ban rather than an enableable default.
-				CompatibilityDefines.Ban(SettingId, conflict);
+				CompatibilityDefines.Ban(SettingId, conflict, "verb-tick");
 				_bannedByThis = true;
 				_appliedReason = conflict;
 				return true;
@@ -45,7 +45,7 @@ namespace YaOpt.Helpers
 
 			_bannedByThis = false;
 			_appliedReason = null;
-			return CompatibilityDefines.Unban(SettingId);
+			return CompatibilityDefines.Unban(SettingId, "verb-tick");
 		}
 	}
 }

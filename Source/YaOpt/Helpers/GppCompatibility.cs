@@ -303,14 +303,14 @@ namespace YaOpt.Helpers
 		private static bool SetBan(string settingId, bool conflict, string reason)
 		{
 			if (!conflict)
-				return CompatibilityDefines.Unban(settingId);
+				return CompatibilityDefines.Unban(settingId, "gpp");
 
 			if (CompatibilityDefines.CachedBannedOptimizations.Contains(settingId) &&
 				CompatibilityDefines.CachedBannedBy.TryGetValue(settingId, out var existing) &&
 				existing == reason)
 				return false;
 
-			CompatibilityDefines.Ban(settingId, reason);
+			CompatibilityDefines.Ban(settingId, reason, "gpp");
 			return true;
 		}
 	}
