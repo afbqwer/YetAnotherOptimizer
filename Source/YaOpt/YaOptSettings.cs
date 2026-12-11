@@ -834,7 +834,11 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.MeditationTick.Desc",
 			NoteCompatibility = "YaOpt.Setting.Option.MeditationTick.Compatibility",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Gameplay"
+			SubCategory = "Gameplay",
+			// E1: the other mod strips this patch at load and every 250 ticks, so the checkbox would claim
+			// something that is not running. Off is the honest shipped default; a player who wants ours
+			// gets it from the duplicate dialog, which turns their switch off first.
+			Default = false
 		};
 
 		/// <summary>
@@ -852,7 +856,11 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.BedThrottle.Desc",
 			NoteCompatibility = "YaOpt.Setting.Option.BedThrottle.Compatibility",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Gameplay"
+			SubCategory = "Gameplay",
+			// E1: same reason as the meditation row - the counterpart strips this patch at load and on its
+			// 250-tick recheck, and its 60-tick answer is invalidated by every state setter ours only
+			// approximates. Shipped off so the row cannot claim a patch that is not installed.
+			Default = false
 		};
 
 		/// <summary>
@@ -4110,6 +4118,31 @@ namespace YaOpt
 			if (_duplicateChoices == null)
 				_duplicateChoices = new Dictionary<string, int>(StringComparer.Ordinal);
 			_duplicateChoices[capability] = (int)choice;
+		}
+
+		/// <summary>
+		/// True while the only reason this option is off is a default the arbitration applied. Used to tell
+		/// "we lowered it and may raise it again" apart from "the player turned it off".
+		/// </summary>
+		internal bool IsPatchConflictDefaulted(string settingId)
+		{
+			return _conflictDefaultsApplied != null
+				&& !string.IsNullOrEmpty(settingId)
+				&& _conflictDefaultsApplied.Contains(settingId);
+		}
+
+		/// <summary>Forgets one answered capability, so the question is asked again.</summary>
+		internal void ClearDuplicateChoice(string capability)
+		{
+			if (string.IsNullOrEmpty(capability) || _duplicateChoices == null)
+				return;
+			_duplicateChoices.Remove(capability);
+		}
+
+		/// <summary>Forgets every answered capability; used when the whole page is reset.</summary>
+		internal void ClearDuplicateChoices()
+		{
+			_duplicateChoices?.Clear();
 		}
 
 		public void DoSettingsWindowContents(Rect inRect)

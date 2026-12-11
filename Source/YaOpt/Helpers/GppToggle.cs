@@ -45,6 +45,8 @@ namespace YaOpt.Helpers
 
 		private bool _resolved;
 
+		private bool _warnedMissing;
+
 		public string ModId => GppModId;
 
 		public bool IsPresent
@@ -94,6 +96,33 @@ namespace YaOpt.Helpers
 			}
 		}
 
+		public bool TryReadListCount(string field, out int count)
+		{
+			count = 0;
+			if (string.IsNullOrEmpty(field))
+				return false;
+
+			Resolve();
+			var settings = _settings;
+			if (settings == null)
+				return false;
+
+			try
+			{
+				var info = settings.GetType().GetField(field,
+					BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+				if (info == null || !(info.GetValue(settings) is ICollection<string> list))
+					return false;
+				count = list.Count;
+				return true;
+			}
+			catch (Exception ex)
+			{
+				YaOptMod.Debug("GppToggle: reading the length of " + field + " failed: " + ex.GetType().Name);
+				return false;
+			}
+		}
+
 		public bool TrySetOff(string field)
 		{
 			if (string.IsNullOrEmpty(field))
@@ -118,6 +147,7 @@ namespace YaOpt.Helpers
 
 		public bool TryPersist()
 		{
+			Resolve();
 			var settings = _settings;
 			if (settings == null)
 				return false;
@@ -159,14 +189,22 @@ namespace YaOpt.Helpers
 			return info;
 		}
 
+		/// <summary>
+		/// Resolves the settings object once, and only records success. A null result here means our mod was
+		/// constructed before the foreign one, so the caller is allowed to ask again from the patch pass
+		/// instead of being locked out by a flag that claims a failed lookup was final.
+		/// </summary>
 		private void Resolve()
 		{
 			if (_resolved)
 				return;
-			_resolved = true;
 
 			if (!YaOptGlobal.HasMod(GppModId))
+			{
+				// Absence is final: the mod list is fixed for the session.
+				_resolved = true;
 				return;
+			}
 
 			try
 			{
@@ -182,9 +220,21 @@ namespace YaOpt.Helpers
 						: AccessTools.Property(facade, "Settings")?.GetValue(null, null) as ModSettings;
 				}
 
-				// A null here means our mod was constructed before GPP's; the startup pass runs again
-				// from the static constructor, which is still ahead of GPP's batched install.
+				if (settings == null)
+				{
+					// Stays unresolved so a later pass can try again; warned once so a mod that is present
+					// but exposes no settings does not spam the log every pass.
+					if (!_warnedMissing)
+					{
+						_warnedMissing = true;
+						YaOptMod.Warning(GppModName + " is loaded but its settings object could not be reached " +
+							"yet; duplicate arbitration will retry on the next patch pass.");
+					}
+					return;
+				}
+
 				_settings = settings;
+				_resolved = true;
 			}
 			catch (Exception ex)
 			{

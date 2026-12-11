@@ -570,6 +570,10 @@ namespace YaOpt.Settings
 				// they hold are still the player's and still get persisted.
 				option.FuncReset?.Invoke(_settings);
 			}
+
+			// Resetting the page also forgets who owns the capabilities on it, otherwise a choice nobody
+			// remembers making would keep overriding the shipped default.
+			DuplicateResolver.ForgetChoicesFor(category);
 			CheckIfOptionChanged();
 		}
 

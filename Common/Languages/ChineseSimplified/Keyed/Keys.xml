@@ -550,6 +550,20 @@
 	<YaOpt.Duplicate.ChooseSelf>让我们</YaOpt.Duplicate.ChooseSelf>
 	<YaOpt.Duplicate.ChooseForeign>让对方</YaOpt.Duplicate.ChooseForeign>
 	<YaOpt.Duplicate.ChooseUndecided>暂不决定</YaOpt.Duplicate.ChooseUndecided>
+	<YaOpt.Duplicate.Parallel>{0} 正在跑并行 tick（{1}）。它的实现是按这套并发写的；我们的实现假设的是单线程串行 tick。</YaOpt.Duplicate.Parallel>
+	<YaOpt.Duplicate.ParallelWarning>要启用 {0} 的并行多线程，建议关闭我们对应的这项优化并保留对方那一项——对方的实现考虑了自身并发，我们的没有。在对方并行运行期间坚持用我们的实现，可能会让它的工作线程访问到我们按单线程设计的缓存。</YaOpt.Duplicate.ParallelWarning>
+	<YaOpt.Duplicate.ParallelDisable>先关掉对方的并行，改用我们的</YaOpt.Duplicate.ParallelDisable>
+	<YaOpt.Duplicate.ParallelKeep>保留对方的并行（记为争议）</YaOpt.Duplicate.ParallelKeep>
+	<YaOpt.Duplicate.ParallelBack>返回</YaOpt.Duplicate.ParallelBack>
 	<YaOpt.Setting.Note.Arbitration>兼容仲裁：{0}</YaOpt.Setting.Note.Arbitration>
+	<YaOpt.Setting.Note.Parallel>因 {0} 的并行 tick 正在运行（{1}），这项交给对方：对方实现考虑了该并发，我们的没有。</YaOpt.Setting.Note.Parallel>
+	<YaOpt.Setting.Note.ParallelHeld>你选了我们的实现，但 {0} 正在跑并行 tick（{1}）。要让我们的实现真正运行，请先关掉对方的并行。</YaOpt.Setting.Note.ParallelHeld>
+	<YaOpt.Setting.Note.ParallelContested>已记为争议：{0} 正在跑并行 tick（{1}），而我们的实现没有考虑并发访问。</YaOpt.Setting.Note.ParallelContested>
+	<YaOpt.Setting.Note.TakenOver>未在运行：{0} 在运行时接管了该方法（{1}），把我们的补丁从它上面摘掉了。</YaOpt.Setting.Note.TakenOver>
+	<YaOpt.Setting.Note.LockedPair>在 {0} 存在期间锁定：它占用了同一个目标（{1}），两者只能跑一个。</YaOpt.Setting.Note.LockedPair>
+	<YaOpt.Setting.Note.PatchGone>已启用，但我们的补丁已不在目标方法上——{0} 会把它摘掉并每 250 tick 复查一次。</YaOpt.Setting.Note.PatchGone>
+	<YaOpt.Message.ForeignOff>已在 {0} 中关掉 {1} 并保存其设置。</YaOpt.Message.ForeignOff>
+	<YaOpt.Message.WriteFailed>无法写入 {0} 的设置文件；本次改动只在当前会话生效。</YaOpt.Message.WriteFailed>
+	<YaOpt.Message.ParallelOff>已关掉 {0} 的并行 tick 并保存其设置。</YaOpt.Message.ParallelOff>
 	<YaOpt.Setting.Arbitration.Stopped>{0} 已把该开关重新打开 {1} 次，已停止自动关闭。</YaOpt.Setting.Arbitration.Stopped>
 </LanguageData>

@@ -550,6 +550,20 @@
 	<YaOpt.Duplicate.ChooseSelf>Let us run</YaOpt.Duplicate.ChooseSelf>
 	<YaOpt.Duplicate.ChooseForeign>Let them run</YaOpt.Duplicate.ChooseForeign>
 	<YaOpt.Duplicate.ChooseUndecided>Decide later</YaOpt.Duplicate.ChooseUndecided>
+	<YaOpt.Duplicate.Parallel>{0} is running its parallel ticks ({1}). Its implementation was written for that concurrency; ours assumes the serial, single-threaded tick.</YaOpt.Duplicate.Parallel>
+	<YaOpt.Duplicate.ParallelWarning>To use {0}'s parallel multithreading, leave the matching optimization off and keep theirs: their implementation accounts for its own concurrency, ours does not. Keeping ours while their parallel ticks run can reach our caches from worker threads.</YaOpt.Duplicate.ParallelWarning>
+	<YaOpt.Duplicate.ParallelDisable>Turn their parallel off, let us run</YaOpt.Duplicate.ParallelDisable>
+	<YaOpt.Duplicate.ParallelKeep>Keep their parallel (record as contested)</YaOpt.Duplicate.ParallelKeep>
+	<YaOpt.Duplicate.ParallelBack>Back</YaOpt.Duplicate.ParallelBack>
 	<YaOpt.Setting.Note.Arbitration>Duplicate arbitration: {0}</YaOpt.Setting.Note.Arbitration>
+	<YaOpt.Setting.Note.Parallel>Kept on {0}'s side because its parallel ticks are running ({1}): that implementation accounts for the concurrency, ours does not.</YaOpt.Setting.Note.Parallel>
+	<YaOpt.Setting.Note.ParallelHeld>You chose our side, but {0} runs parallel ticks ({1}). Turn that off for ours to run.</YaOpt.Setting.Note.ParallelHeld>
+	<YaOpt.Setting.Note.ParallelContested>Recorded as contested: {0} runs parallel ticks ({1}) and our implementation is not written for concurrent access.</YaOpt.Setting.Note.ParallelContested>
+	<YaOpt.Setting.Note.TakenOver>Not running: {0} takes this method over at runtime ({1}), which removes our patch from it.</YaOpt.Setting.Note.TakenOver>
+	<YaOpt.Setting.Note.LockedPair>Locked while {0} is present: it claims the same target ({1}) and only one of the two can run.</YaOpt.Setting.Note.LockedPair>
+	<YaOpt.Setting.Note.PatchGone>Enabled, but our patch is no longer attached to its target - {0} removes it and rechecks every 250 ticks.</YaOpt.Setting.Note.PatchGone>
+	<YaOpt.Message.ForeignOff>Turned {1} off in {0} and saved its settings.</YaOpt.Message.ForeignOff>
+	<YaOpt.Message.WriteFailed>Could not save {0}'s settings file; the change applies to this session only.</YaOpt.Message.WriteFailed>
+	<YaOpt.Message.ParallelOff>Turned {0}'s parallel ticking off and saved its settings.</YaOpt.Message.ParallelOff>
 	<YaOpt.Setting.Arbitration.Stopped>{0} turned that switch back on {1} times; automatic arbitration stopped there.</YaOpt.Setting.Arbitration.Stopped>
 </LanguageData>

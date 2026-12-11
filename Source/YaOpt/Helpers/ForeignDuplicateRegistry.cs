@@ -12,7 +12,37 @@ namespace YaOpt.Helpers
 		Trample,
 
 		/// <summary>The foreign mod already steps aside at runtime; nothing to switch off.</summary>
-		Yielded
+		Yielded,
+
+		/// <summary>
+		/// The foreign mod takes this method over and strips our patch from it at runtime. Nothing of ours
+		/// runs there while its switch is on, so the row is a report: it must be visible without pretending
+		/// we are the owner.
+		/// </summary>
+		TakenOver
+	}
+
+	/// <summary>
+	/// Which of GPP's parallel features would put our implementation of a capability on a worker thread.
+	/// When that axis is on, the foreign side keeps the capability: its implementation was written for its
+	/// own concurrency model, ours assumes the serial single-threaded tick.
+	/// </summary>
+	internal enum GppParallelAxis
+	{
+		/// <summary>Not affected by any parallel axis.</summary>
+		None = 0,
+
+		/// <summary>Pawn / thing / comp ticking, driven by <c>parPawnTick</c>.</summary>
+		PawnTick = 1,
+
+		/// <summary>The work scan, driven by <c>parWork</c>.</summary>
+		WorkScan = 2,
+
+		/// <summary>
+		/// Render state that ticked code writes into (render trees, silhouettes, portraits, draw caches).
+		/// Unsafe as soon as ticks run on worker threads, which is <c>parPawnTick</c>.
+		/// </summary>
+		Render = 3
 	}
 
 	/// <summary>
@@ -62,6 +92,12 @@ namespace YaOpt.Helpers
 		internal DuplicateOwner DefaultOwner;
 
 		/// <summary>
+		/// Which parallel axis of the foreign mod makes our side unsafe. <see cref="GppParallelAxis.None"/>
+		/// means the capability is not affected by their parallel ticking.
+		/// </summary>
+		internal GppParallelAxis ParallelAxis;
+
+		/// <summary>
 		/// True only when <see cref="ForeignField"/> drives this capability and nothing else. A field
 		/// that gates several features can never be switched off automatically.
 		/// </summary>
@@ -73,6 +109,13 @@ namespace YaOpt.Helpers
 		/// alter behaviour that is deliberately left alone.
 		/// </summary>
 		internal bool ReportOnly;
+
+		/// <summary>
+		/// True for rows whose ownership is settled by an existing hard ban rather than by a choice. The
+		/// row is read-only: no dialog, no write, and the ban in <see cref="GppCompatibility"/> stays the
+		/// single authority, so the table can never claim an ownership the checkbox cannot deliver.
+		/// </summary>
+		internal bool LockedByCounterpart;
 
 		/// <summary>Why the default owner was chosen; quoted in the dialog and in this file's table.</summary>
 		internal string Rationale;
@@ -100,6 +143,7 @@ namespace YaOpt.Helpers
 			new DuplicateCapability
 			{
 				Name = "bed.usable-check",
+				ParallelAxis = GppParallelAxis.PawnTick,
 				SelfSettingId = "OptBedThrottle",
 				SelfPatch = "Patches/RimWorld_Toils_Bed_BedNoLongerUsable.Prefix",
 				SelfParameters = "every 15 ticks the vanilla body runs; the other 14 ticks answer from CanUseBedNowLight",
@@ -119,6 +163,7 @@ namespace YaOpt.Helpers
 			new DuplicateCapability
 			{
 				Name = "meditation.tick",
+				ParallelAxis = GppParallelAxis.PawnTick,
 				SelfSettingId = "OptMeditationTick",
 				SelfPatch = "Patches/RimWorld_JobDriver_Meditate_MeditationTick",
 				SelfParameters = "every 100 ticks, with 0.018, comfort and psyfocus scaled by RATIO=100",
@@ -136,22 +181,29 @@ namespace YaOpt.Helpers
 			new DuplicateCapability
 			{
 				Name = "laydown.override-check",
-				SelfSettingId = string.Empty,
-				SelfPatch = string.Empty,
-				SelfParameters = string.Empty,
-				Target = "RimWorld.Toils_LayDown (laying-down toil)",
+				ParallelAxis = GppParallelAxis.PawnTick,
+				SelfSettingId = "OptIdleThrottle",
+				SelfPatch = "Patches/RimWorld_Toils_LayDown_LayDown.Transpiler",
+				SelfParameters = "replaces the laying-down toil's 211-tick get-up check with IdleHelper.GetUpInterval()",
+				Target = "Toils_LayDown.LayDown(...) compiler-generated tickAction",
 				ForeignField = "layDownOverrideRate",
 				ForeignFeature = "laying-down override check (60 ticks)",
-				ForeignParameters = "every 60 ticks",
-				Relation = DuplicateRelation.Trample,
+				ForeignParameters = "resolves the same tickAction delegate and ticks it every 60 ticks",
+				Relation = DuplicateRelation.TakenOver,
 				DefaultOwner = DuplicateOwner.Foreign,
 				Surgical = true,
-				Rationale = "YaOpt patches ApplyBedRelatedEffects, not this toil, so GPP's TakeOver on the " +
-					"toil lambda finds nothing. Registered so a future patch here cannot be stripped silently."
+				Rationale = "Not a lookalike on a different method: GPP resolves the very lambda this transpiler " +
+					"rewrites - FindTarget() unwraps Toils_LayDown.LayDown(...).tickAction, VanillaInterval is 211 " +
+					"(GppLayDownOverrideRate.cs:77, :187-199) - and then calls TakeOver(target, " +
+					"\"YetAnotherOptimizer\", \"YetAnotherOptimizer.Early\") (:165 and :336), which strips our " +
+					"transpiler from that lambda while layDownOverrideRate is on. Our get-up throttle therefore " +
+					"does not run at all, and the OptIdleThrottle settings row has to say so instead of showing " +
+					"an ordinary tick."
 			},
 			new DuplicateCapability
 			{
 				Name = "wander.expiry",
+				ParallelAxis = GppParallelAxis.WorkScan,
 				SelfSettingId = "OptIdleThrottle",
 				SelfPatch = "Patches/Verse_AI_JobGiver_Wander_TryGiveJob",
 				SelfParameters = "our idle throttle owns the wander expiry check",
@@ -168,6 +220,7 @@ namespace YaOpt.Helpers
 			new DuplicateCapability
 			{
 				Name = "render.recache",
+				ParallelAxis = GppParallelAxis.Render,
 				SelfSettingId = string.Empty,
 				SelfPatch = "Helpers/ParallelPreDrawHelper (fast recache path)",
 				SelfParameters = "fast RecacheRequested path",
@@ -183,6 +236,7 @@ namespace YaOpt.Helpers
 			new DuplicateCapability
 			{
 				Name = "worldmap.submesh",
+				ParallelAxis = GppParallelAxis.None,
 				SelfSettingId = "OptWorldMapSubMeshCache",
 				SelfPatch = "Patches/WorldMap/Verse_WorldDrawLayerBase_GetSubMesh",
 				SelfParameters = "per-layer material to submesh index cache, invalidated by ClearSubMeshes and Dispose",
@@ -201,6 +255,7 @@ namespace YaOpt.Helpers
 			new DuplicateCapability
 			{
 				Name = "silhouette.cache",
+				ParallelAxis = GppParallelAxis.Render,
 				SelfSettingId = "OptSilhouette",
 				SelfPatch = "Patches/Verse_SilhouetteUtility_GetCachedSilhouetteData",
 				SelfParameters = "prefix returns the cached Mesh+Material through an IEquatable key (no ValueTuple boxing)",
@@ -218,6 +273,7 @@ namespace YaOpt.Helpers
 			new DuplicateCapability
 			{
 				Name = "corpse.render-reuse",
+				ParallelAxis = GppParallelAxis.Render,
 				SelfSettingId = "OptReuseCorpseRender",
 				SelfPatch = "Patches/Verse_PawnRenderTree_ParallelPreDraw_CorpseCache",
 				SelfParameters = "reuses corpse render data inside the existing pre-draw pass",
@@ -226,15 +282,21 @@ namespace YaOpt.Helpers
 				ForeignFeature = "corpse render reuse",
 				ForeignParameters = "one entry, one target",
 				Relation = DuplicateRelation.Duplicate,
-				DefaultOwner = DuplicateOwner.Self,
+				DefaultOwner = DuplicateOwner.Foreign,
 				Surgical = true,
-				Rationale = "Same semantics on both sides; the field drives only GppRenderOpt " +
-					"(GppPatchToggle.cs:886) and Apply17 does not reset it, so it can be switched off " +
-					"without collateral loss."
+				LockedByCounterpart = true,
+				Rationale = "Read-only row: the ownership is already settled by the hard ban, so this table " +
+					"offers no choice that the checkbox could not honour. GppCompatibility.Refresh bans " +
+					"OptReuseCorpseRender while GppRenderOpt is attached to PawnRenderTree.ParallelPreDraw, " +
+					"and the ban is the only authority (the tooltip says the same sentence). With GPP's " +
+					"reuseCorpseRender off, nothing attaches, the ban clears and our option runs on its " +
+					"shipped default; with it on, theirs runs alone. Same semantics on both sides, so no " +
+					"coverage is lost either way; the field drives only GppRenderOpt (GppPatchToggle.cs:886)."
 			},
 			new DuplicateCapability
 			{
 				Name = "thing.idle-tick",
+				ParallelAxis = GppParallelAxis.PawnTick,
 				SelfSettingId = "OptSkipEmptyContainedTick",
 				SelfPatch = "Patches/Verse_ThingOwner_DoTick.Transpiler",
 				SelfParameters = "skips Never, non-holder, non-destroyed entries at the ThingOwner.DoTick call site",
@@ -255,6 +317,7 @@ namespace YaOpt.Helpers
 			new DuplicateCapability
 			{
 				Name = "hediff.dirtycache",
+				ParallelAxis = GppParallelAxis.PawnTick,
 				SelfSettingId = "OptPawnGenerationIndex",
 				SelfPatch = "Patches/MultiTargets_GeneNotificationBatch + PawnGenerationIndexCompat.CheckGeneBatch",
 				SelfParameters = "batches the per-gene DirtyCache/worker/graphics calls into one each during generation",
@@ -274,6 +337,7 @@ namespace YaOpt.Helpers
 			new DuplicateCapability
 			{
 				Name = "portrait.set-dirty",
+				ParallelAxis = GppParallelAxis.PawnTick,
 				SelfSettingId = "OptPortraitSetDirtyDedup",
 				SelfPatch = "Patches/RimWorld_PortraitsCache_SetDirty",
 				SelfParameters = "collapses repeats inside one frame",
@@ -290,6 +354,7 @@ namespace YaOpt.Helpers
 			new DuplicateCapability
 			{
 				Name = "stat-utility.list",
+				ParallelAxis = GppParallelAxis.None,
 				SelfSettingId = "OptFrameWorkToBuildCache",
 				SelfPatch = "Patches/RimWorld_StatUtility_SetStatValueInList",
 				SelfParameters = "caches the work-to-build stat lookup per frame",
@@ -306,6 +371,7 @@ namespace YaOpt.Helpers
 			new DuplicateCapability
 			{
 				Name = "grower.sow-scan",
+				ParallelAxis = GppParallelAxis.WorkScan,
 				SelfSettingId = "OptGrowerScanThrottle",
 				SelfPatch = "Patches/RimWorld_JobGiver_Work_TryIssueJobPackage",
 				SelfParameters = "throttles how often the whole work scan reprioritizes, which is what bounds sow scans",
@@ -323,6 +389,7 @@ namespace YaOpt.Helpers
 			new DuplicateCapability
 			{
 				Name = "wind.sway",
+				ParallelAxis = GppParallelAxis.Render,
 				SelfSettingId = "OptWindUpdate",
 				SelfPatch = "Patches/Verse_WindManager_WindManagerTick + WindHelper.UpdateWindForMaterials",
 				SelfParameters = "cuts the tick's SetFloat loop and re-applies sway from DrawDynamicThings " +
@@ -341,6 +408,7 @@ namespace YaOpt.Helpers
 			new DuplicateCapability
 			{
 				Name = "draw.dynamic",
+				ParallelAxis = GppParallelAxis.Render,
 				SelfSettingId = "OptParallelMaterialUpdate",
 				SelfPatch = "Patches/Verse_DynamicDrawManager_DrawDynamicThings_ParallelMaterialUpdate",
 				SelfParameters = "parallel material property updates",

@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
+using HarmonyLib;
 using RimWorld;
 using Verse;
 using YaOpt.Defines;
@@ -24,6 +26,13 @@ namespace YaOpt.Helpers
 	/// recheck can strip our patch in between, so the reassert counter below exists for that case.
 	/// </para>
 	/// <para>
+	/// Two rules outrank the shipped default. E3: while the other mod's parallel ticking is on, its side
+	/// keeps every capability that would otherwise run our code on its worker threads, because our caches
+	/// assume the serial tick. And a saved player choice outranks both defaults, except that a choice of
+	/// "let us run" cannot be carried out while that parallel axis is on - it is held and reported instead
+	/// of silently writing the other mod's switch off.
+	/// </para>
+	/// <para>
 	/// Nothing here runs per tick beyond a few boolean checks; the dialog and the settings flush are
 	/// deferred to <see cref="Tick"/>, which is called from the UIRoot update patch.
 	/// </para>
@@ -36,6 +45,12 @@ namespace YaOpt.Helpers
 		/// </summary>
 		internal const int MaxReassert = 3;
 
+		/// <summary>First survival check, in ticks of play, after a load or a new game.</summary>
+		private const int SurvivalFirstTick = 300;
+
+		/// <summary>Repeat interval for the survival check.</summary>
+		private const int SurvivalInterval = 2500;
+
 		private static readonly GppToggle Gpp = new GppToggle();
 
 		private static readonly Dictionary<string, int> Reasserts =
@@ -44,14 +59,42 @@ namespace YaOpt.Helpers
 		private static readonly HashSet<string> Stopped =
 			new HashSet<string>(StringComparer.Ordinal);
 
+		/// <summary>
+		/// Capabilities whose own option we turned off because the parallel rule applied. Kept apart from
+		/// the persisted conflict defaults so switching parallel back off can restore them without
+		/// guessing whether the player turned the option off by hand.
+		/// </summary>
+		private static readonly HashSet<string> ParallelDefaults =
+			new HashSet<string>(StringComparer.Ordinal);
+
+		/// <summary>Capabilities already warned about once, so the log gets one line each.</summary>
+		private static readonly HashSet<string> ParallelHeld =
+			new HashSet<string>(StringComparer.Ordinal);
+
+		private static readonly HashSet<string> TakenOverLogged =
+			new HashSet<string>(StringComparer.Ordinal);
+
 		private static readonly List<DuplicateCapability> PendingPrompts =
 			new List<DuplicateCapability>(4);
+
+		private static readonly List<DuplicateCapability> PendingParallelPrompts =
+			new List<DuplicateCapability>(2);
+
+		/// <summary>Methods each capability's patch classes were attached to, as of the first patch pass.</summary>
+		private static readonly Dictionary<string, List<MethodBase>> Targets =
+			new Dictionary<string, List<MethodBase>>(16, StringComparer.Ordinal);
+
+		private static bool _snapshotTaken;
 
 		private static bool _earlyResolved;
 
 		private static bool _pendingPatch;
 
 		private static bool _pendingPersist;
+
+		private static string _persistFor;
+
+		private static int _survivalCheckedAt = -1;
 
 		/// <summary>Foreign switch adapter, exposed so the dialog can name the mod and field.</summary>
 		internal static IForeignToggle Foreign => Gpp;
@@ -74,6 +117,10 @@ namespace YaOpt.Helpers
 			var settings = YaOptGlobal.Settings;
 			if (settings == null)
 				return;
+			if (!Gpp.IsPresent)
+				return;
+
+			GppParallel.Refresh(Gpp);
 
 			var caps = ForeignDuplicateRegistry.Capabilities;
 			for (var i = 0; i < caps.Length; i++)
@@ -81,13 +128,13 @@ namespace YaOpt.Helpers
 				var cap = caps[i];
 				if (!IsArbitrable(cap))
 					continue;
-				if (!Gpp.IsPresent)
-					continue;
 
 				var saved = settings.GetDuplicateChoice(cap.Name);
 				if (saved.HasValue)
 				{
-					Apply(cap, saved.Value);
+					// A "let us run" answer cannot be carried out while their workers tick our targets.
+					if (saved.Value != DuplicateOwner.Self || !GppParallel.Blocks(cap.ParallelAxis))
+						Apply(cap, saved.Value);
 					continue;
 				}
 
@@ -108,14 +155,60 @@ namespace YaOpt.Helpers
 			if (settings == null || !Gpp.IsPresent)
 				return;
 
+			// Recorded here, before the foreign mod can re-strip anything, so the survival check later has
+			// the exact method identities Harmony installed.
+			SnapshotTargets();
+			GppParallel.Refresh(Gpp);
+
 			var caps = ForeignDuplicateRegistry.Capabilities;
 			for (var i = 0; i < caps.Length; i++)
 			{
 				var cap = caps[i];
+
+				// Report rows carry no decision: they only make a stripped patch visible.
+				if (cap.Relation == DuplicateRelation.TakenOver)
+				{
+					ReportTakenOver(cap);
+					continue;
+				}
+
+				// Rows whose ownership an existing hard ban already settles stay read-only, so the table
+				// never offers a choice the checkbox cannot carry out.
+				if (cap.LockedByCounterpart)
+				{
+					ReportLocked(cap);
+					continue;
+				}
+
 				if (!IsArbitrable(cap))
 					continue;
 
 				var saved = settings.GetDuplicateChoice(cap.Name);
+
+				if (GppParallel.Blocks(cap.ParallelAxis))
+				{
+					// E3: the foreign side keeps it while its workers are running.
+					if (saved.HasValue)
+					{
+						if (saved.Value == DuplicateOwner.Self)
+							HoldForParallel(cap);
+						else if (saved.Value == DuplicateOwner.Foreign)
+							ApplyForeign(cap);
+					}
+					else if (cap.DefaultOwner == DuplicateOwner.Foreign)
+					{
+						ApplyForeign(cap);
+					}
+					else
+					{
+						ApplyParallelDefault(cap);
+					}
+					continue;
+				}
+
+				// Parallel is gone: whatever we lowered because of it goes back to its normal default.
+				ReleaseParallelDefault(cap);
+
 				if (saved.HasValue)
 				{
 					Apply(cap, saved.Value);
@@ -144,26 +237,95 @@ namespace YaOpt.Helpers
 				return;
 
 			settings.SetDuplicateChoice(cap.Name, choice);
+			ParallelHeld.Remove(cap.Name);
+
 			if (choice == DuplicateOwner.Self)
 			{
 				Reasserts.Remove(cap.Name);
 				Stopped.Remove(cap.Name);
+				ParallelDefaults.Remove(cap.Name);
 				ClearOwnConflict(cap);
 
 				var option = settings.FindOption(cap.SelfSettingId);
 				if (option != null && !option.IsLockedOff)
 					option.Enabled = true;
 
-				WriteForeignOff(cap);
+				if (GppParallel.Blocks(cap.ParallelAxis))
+				{
+					// The dialog asked for confirmation before reaching here; without the parallel
+					// switch turned off first, writing theirs off would break their workers.
+					SetNote(cap, "YaOpt.Setting.Note.Parallel".Translate(GppToggle.GppModName,
+						GppParallel.Describe()));
+					YaOptMod.Warning("Kept " + cap.Name + " on our side while " + GppToggle.GppModName +
+						" runs parallel ticks (" + GppParallel.Describe() + "); turn their parallel option " +
+						"off if you want our implementation to actually run.");
+				}
+				else
+				{
+					WriteForeignOff(cap);
+				}
 			}
 			else if (choice == DuplicateOwner.Foreign)
 			{
+				// Switching sides drops every trace of the "we run" bookkeeping, so a later change of
+				// mind starts from zero instead of inheriting a spent reassert budget.
+				Reasserts.Remove(cap.Name);
+				Stopped.Remove(cap.Name);
+				ParallelDefaults.Remove(cap.Name);
 				ApplyForeign(cap);
+			}
+			else
+			{
+				Reasserts.Remove(cap.Name);
+				Stopped.Remove(cap.Name);
+				ParallelDefaults.Remove(cap.Name);
+				SetNote(cap, null);
 			}
 
 			_pendingPatch = true;
-			_pendingPersist = true;
 			YaOptGlobal.InvalidateMarkers();
+		}
+
+		/// <summary>
+		/// Records that the player insisted on our side while the foreign parallel ticks are running. The
+		/// capability is left unresolved and the log keeps one line, which is the honest outcome: we cannot
+		/// promise our caches are safe on their threads.
+		/// </summary>
+		internal static void RecordParallelContest(DuplicateCapability cap)
+		{
+			var settings = YaOptGlobal.Settings;
+			if (settings == null || cap == null)
+				return;
+
+			settings.SetDuplicateChoice(cap.Name, DuplicateOwner.Contested);
+			ParallelHeld.Remove(cap.Name);
+			ParallelDefaults.Remove(cap.Name);
+			ApplyForeign(cap);
+			SetNote(cap, "YaOpt.Setting.Note.ParallelContested".Translate(GppToggle.GppModName,
+				GppParallel.Describe()));
+			YaOptMod.Warning("Capability " + cap.Name + " stays contested: " + GppToggle.GppModName +
+				" runs parallel ticks (" + GppParallel.Describe() + ") and our implementation is not written " +
+				"for concurrent access.");
+			_pendingPatch = true;
+			YaOptGlobal.InvalidateMarkers();
+		}
+
+		/// <summary>
+		/// Turns the foreign parallel axes off on the player's behalf, then re-runs arbitration so the
+		/// capabilities that were blocked by them can go back to our side.
+		/// </summary>
+		internal static bool DisableForeignParallel()
+		{
+			if (YaOptGlobal.IsMultiplayer)
+				return false;
+
+			if (!GppParallel.TryDisable(Gpp, out var anyWasOn))
+				return false;
+
+			_pendingPersist = true;
+			_persistFor = "YaOpt.Message.ParallelOff".Translate(GppToggle.GppModName).ToString();
+			_pendingPatch = true;
+			return anyWasOn;
 		}
 
 		/// <summary>
@@ -174,7 +336,18 @@ namespace YaOpt.Helpers
 			if (_pendingPersist && SafeForSettings)
 			{
 				_pendingPersist = false;
-				Gpp.TryPersist();
+				var target = _persistFor;
+				_persistFor = null;
+				if (Gpp.TryPersist())
+				{
+					if (!string.IsNullOrEmpty(target))
+						Messages.Message(target, MessageTypeDefOf.TaskCompletion, false);
+				}
+				else
+				{
+					Messages.Message("YaOpt.Message.WriteFailed".Translate(GppToggle.GppModName),
+						MessageTypeDefOf.NegativeEvent, false);
+				}
 			}
 
 			if (_pendingPatch && SafeForSettings)
@@ -190,8 +363,14 @@ namespace YaOpt.Helpers
 				}
 			}
 
-			if (PendingPrompts.Count > 0 && SafeForDialog)
-				ShowNextPrompt();
+			if (SafeForDialog)
+			{
+				SurvivalCheck();
+				if (PendingPrompts.Count > 0)
+					ShowNextPrompt(false);
+				else if (PendingParallelPrompts.Count > 0)
+					ShowNextPrompt(true);
+			}
 		}
 
 		/// <summary>
@@ -210,16 +389,56 @@ namespace YaOpt.Helpers
 			return Reasserts.TryGetValue(cap.Name, out var count) ? count : 0;
 		}
 
-		private static void ShowNextPrompt()
+		/// <summary>Whether the player already answered this capability, in any session.</summary>
+		internal static bool HasDecision(string capability)
 		{
-			var cap = PendingPrompts[0];
-			PendingPrompts.RemoveAt(0);
-
 			var settings = YaOptGlobal.Settings;
-			if (settings == null || settings.GetDuplicateChoice(cap.Name).HasValue)
+			return settings != null && settings.GetDuplicateChoice(capability).HasValue;
+		}
+
+		/// <summary>
+		/// Forgets the answers for every capability whose own option belongs to <paramref name="category"/>.
+		/// Called when the player resets that settings tab, so the questions come back instead of staying
+		/// answered by a choice nobody remembers making.
+		/// </summary>
+		internal static void ForgetChoicesFor(OptimizationCategory category)
+		{
+			var settings = YaOptGlobal.Settings;
+			if (settings == null)
 				return;
 
-			Find.WindowStack.Add(new DuplicateChoiceDialog(cap));
+			var caps = ForeignDuplicateRegistry.Capabilities;
+			for (var i = 0; i < caps.Length; i++)
+			{
+				var cap = caps[i];
+				var option = settings.FindOption(cap.SelfSettingId);
+				if (option == null || (option.Category & category) <= 0)
+					continue;
+
+				settings.ClearDuplicateChoice(cap.Name);
+				Reasserts.Remove(cap.Name);
+				Stopped.Remove(cap.Name);
+				ParallelDefaults.Remove(cap.Name);
+				ParallelHeld.Remove(cap.Name);
+				SetNote(cap, null);
+			}
+
+			YaOptGlobal.InvalidateMarkers();
+		}
+
+		private static void ShowNextPrompt(bool parallel)
+		{
+			var queue = parallel ? PendingParallelPrompts : PendingPrompts;
+			var cap = queue[0];
+			queue.RemoveAt(0);
+
+			var settings = YaOptGlobal.Settings;
+			if (settings == null)
+				return;
+			if (!parallel && settings.GetDuplicateChoice(cap.Name).HasValue)
+				return;
+
+			Find.WindowStack.Add(new DuplicateChoiceDialog(cap, parallel));
 		}
 
 		private static void Apply(DuplicateCapability cap, DuplicateOwner choice)
@@ -231,9 +450,34 @@ namespace YaOpt.Helpers
 					break;
 				case DuplicateOwner.Self:
 					ClearOwnConflict(cap);
+					ReassertOurSide(cap);
 					WriteForeignOff(cap);
 					break;
 			}
+		}
+
+		/// <summary>
+		/// Puts our option back on when the only reason it was off is a default this resolver applied.
+		/// </summary>
+		/// <remarks>
+		/// Without this, a capability the conflict or the parallel rule lowered would stay off after the
+		/// reason disappeared: the saved answer keeps saying "let us run" while the option it names is
+		/// disabled, which is exactly the contradictory state this pass exists to prevent.
+		/// </remarks>
+		private static void ReassertOurSide(DuplicateCapability cap)
+		{
+			if (string.IsNullOrEmpty(cap.SelfSettingId))
+				return;
+
+			var settings = YaOptGlobal.Settings;
+			if (settings == null || !settings.IsPatchConflictDefaulted(cap.SelfSettingId))
+				return;
+
+			var option = settings.FindOption(cap.SelfSettingId);
+			if (option == null || option.IsLockedOff)
+				return;
+
+			option.Enabled = true;
 		}
 
 		/// <summary>
@@ -245,6 +489,97 @@ namespace YaOpt.Helpers
 			if (string.IsNullOrEmpty(cap.SelfSettingId))
 				return;
 			CompatibilityDefines.PatchConflict(cap.SelfSettingId, ConflictReason(cap));
+		}
+
+		/// <summary>
+		/// E3 default: the foreign side keeps a capability because its parallel workers are running.
+		/// </summary>
+		private static void ApplyParallelDefault(DuplicateCapability cap)
+		{
+			if (string.IsNullOrEmpty(cap.SelfSettingId))
+				return;
+
+			CompatibilityDefines.PatchConflict(cap.SelfSettingId,
+				"YaOpt.Setting.Note.Parallel".Translate(GppToggle.GppModName, GppParallel.Describe()));
+			ParallelDefaults.Add(cap.Name);
+		}
+
+		/// <summary>
+		/// Undoes <see cref="ApplyParallelDefault"/> once the parallel axes are off again.
+		/// </summary>
+		private static void ReleaseParallelDefault(DuplicateCapability cap)
+		{
+			if (!ParallelDefaults.Remove(cap.Name))
+				return;
+
+			var settings = YaOptGlobal.Settings;
+			if (settings == null)
+				return;
+
+			CompatibilityDefines.ClearPatchConflict(cap.SelfSettingId);
+			settings.ClearPatchConflictDefault(cap.SelfSettingId);
+
+			var option = settings.FindOption(cap.SelfSettingId);
+			if (option != null && !option.IsLockedOff)
+				option.Enabled = true;
+
+			SetNote(cap, null);
+			YaOptGlobal.InvalidateMarkers();
+		}
+
+		/// <summary>
+		/// The player asked for our side, but the foreign parallel ticks are running: keep the answer,
+		/// change nothing, and put one dialog and one log line in front of the player.
+		/// </summary>
+		private static void HoldForParallel(DuplicateCapability cap)
+		{
+			SetNote(cap, "YaOpt.Setting.Note.ParallelHeld".Translate(GppToggle.GppModName,
+				GppParallel.Describe()));
+
+			if (ParallelHeld.Add(cap.Name))
+			{
+				YaOptMod.Warning("Held " + cap.Name + " on the foreign side: " + GppToggle.GppModName +
+					" runs parallel ticks (" + GppParallel.Describe() + ") and our implementation is not " +
+					"written for concurrent access.");
+			}
+
+			if (!YaOptGlobal.IsMultiplayer && !AlreadyQueuedParallel(cap))
+				PendingParallelPrompts.Add(cap);
+		}
+
+		/// <summary>
+		/// Makes a runtime takeover visible: the capability is registered, so the fact that the other mod
+		/// strips our patch from that method cannot stay a registry comment.
+		/// </summary>
+		private static void ReportTakenOver(DuplicateCapability cap)
+		{
+			if (string.IsNullOrEmpty(cap.ForeignField))
+				return;
+			if (!Gpp.TryReadOn(cap.ForeignField, out var on) || !on)
+			{
+				SetNote(cap, null);
+				return;
+			}
+
+			SetNote(cap, "YaOpt.Setting.Note.TakenOver".Translate(GppToggle.GppModName, cap.ForeignField));
+			if (TakenOverLogged.Add(cap.Name))
+			{
+				YaOptMod.Warning("Our patch for " + cap.Name + " is stripped at runtime by " +
+					GppToggle.GppModName + " (" + cap.ForeignField + "); " + cap.SelfSettingId +
+					" therefore does not apply to " + cap.Target + ".");
+			}
+		}
+
+		/// <summary>
+		/// States, in the option's own row, that the counterpart's presence is what locks this capability.
+		/// </summary>
+		private static void ReportLocked(DuplicateCapability cap)
+		{
+			var option = YaOptGlobal.Settings?.FindOption(cap.SelfSettingId);
+			var note = option != null && option.IsLockedOff
+				? "YaOpt.Setting.Note.LockedPair".Translate(GppToggle.GppModName, cap.Target).ToString()
+				: null;
+			SetNote(cap, note);
 		}
 
 		private static void ClearOwnConflict(DuplicateCapability cap)
@@ -261,6 +596,11 @@ namespace YaOpt.Helpers
 		private static bool WriteForeignOff(DuplicateCapability cap)
 		{
 			if (!cap.Surgical || string.IsNullOrEmpty(cap.ForeignField))
+				return false;
+
+			// Their settings file is per machine; writing it from one client of a multiplayer session
+			// would change nobody else's behaviour and only desync the local UI.
+			if (YaOptGlobal.IsMultiplayer)
 				return false;
 
 			if (!Gpp.TryReadOn(cap.ForeignField, out var on))
@@ -295,7 +635,202 @@ namespace YaOpt.Helpers
 			Stopped.Remove(cap.Name);
 			SetNote(cap, null);
 			_pendingPersist = true;
+			_persistFor = "YaOpt.Message.ForeignOff".Translate(GppToggle.GppModName, cap.ForeignField)
+				.ToString();
 			return true;
+		}
+
+		/// <summary>
+		/// Checks, a few hundred ticks into play, whether the patches our own table says are running are
+		/// still attached. GPP keeps re-stripping its takeover targets every 250 ticks, so a row that says
+		/// "enabled" while nothing of ours is attached has to become visible.
+		/// </summary>
+		/// <remarks>
+		/// The targets are recorded once, from the patch pass, by asking Harmony which of our patch classes
+		/// own which method. That beats hardcoding a method name per row: the identity is whatever Harmony
+		/// actually installed, including transpilers on compiler-generated lambdas that no name can reach.
+		/// </remarks>
+		private static void SurvivalCheck()
+		{
+			var now = Find.TickManager?.TicksGame ?? 0;
+			if (_survivalCheckedAt < 0)
+			{
+				_survivalCheckedAt = now + SurvivalFirstTick;
+				return;
+			}
+			if (now < _survivalCheckedAt)
+				return;
+			_survivalCheckedAt = now + SurvivalInterval;
+
+			if (!Gpp.IsPresent)
+				return;
+
+			var settings = YaOptGlobal.Settings;
+			if (settings == null)
+				return;
+
+			var caps = ForeignDuplicateRegistry.Capabilities;
+			for (var i = 0; i < caps.Length; i++)
+			{
+				var cap = caps[i];
+				if (string.IsNullOrEmpty(cap.SelfSettingId))
+					continue;
+
+				var option = settings.FindOption(cap.SelfSettingId);
+				if (option == null || !option.Applied || option.IsLockedOff)
+					continue;
+
+				var owned = TargetsOf(cap);
+				if (owned == null || owned.Count == 0)
+					continue;
+
+				var lost = false;
+				for (var j = 0; j < owned.Count; j++)
+				{
+					if (!StillOurs(owned[j]))
+					{
+						lost = true;
+						break;
+					}
+				}
+
+				var reason = lost
+					? "YaOpt.Setting.Note.PatchGone".Translate(GppToggle.GppModName).ToString()
+					: string.Empty;
+				if (option.RuntimeSkipReason != reason)
+					option.RuntimeSkipReason = reason;
+			}
+		}
+
+		/// <summary>
+		/// Records, once per session, which methods each registered capability's patch classes own.
+		/// </summary>
+		private static void SnapshotTargets()
+		{
+			if (_snapshotTaken)
+				return;
+			_snapshotTaken = true;
+
+			var caps = ForeignDuplicateRegistry.Capabilities;
+			try
+			{
+				var ours = new HashSet<string>(StringComparer.Ordinal);
+				if (YaOptMod.Instance?.Harmony != null)
+					ours.Add(YaOptMod.Instance.Harmony.Id);
+				if (YaOptMod.Instance?.EarlyHarmony != null)
+					ours.Add(YaOptMod.Instance.EarlyHarmony.Id);
+
+				foreach (var method in Harmony.GetAllPatchedMethods())
+				{
+					var info = Harmony.GetPatchInfo(method);
+					if (info == null)
+						continue;
+
+					for (var i = 0; i < caps.Length; i++)
+					{
+						var cap = caps[i];
+						var className = PatchClassName(cap);
+						if (className == null)
+							continue;
+						if (!OwnsClass(info, className, ours))
+							continue;
+
+						if (!Targets.TryGetValue(cap.Name, out var list))
+						{
+							list = new List<MethodBase>(2);
+							Targets[cap.Name] = list;
+						}
+						if (!list.Contains(method))
+							list.Add(method);
+					}
+				}
+			}
+			catch (Exception ex)
+			{
+				YaOptMod.Warning("Could not snapshot patched targets for the survival check: " +
+					ex.GetType().Name);
+			}
+		}
+
+		private static bool OwnsClass(HarmonyLib.Patches info, string className, HashSet<string> ours)
+		{
+			if (info.Owners == null)
+				return false;
+			var anyOurs = false;
+			foreach (var owner in info.Owners)
+			{
+				if (ours.Contains(owner))
+				{
+					anyOurs = true;
+					break;
+				}
+			}
+			if (!anyOurs)
+				return false;
+
+			if (Matches(info.Transpilers, className, ours)
+				|| Matches(info.Prefixes, className, ours)
+				|| Matches(info.Postfixes, className, ours))
+				return true;
+			return false;
+		}
+
+		private static bool Matches(IEnumerable<Patch> patches, string className, HashSet<string> ours)
+		{
+			if (patches == null)
+				return false;
+			foreach (var patch in patches)
+			{
+				if (patch?.PatchMethod?.DeclaringType == null)
+					continue;
+				if (!ours.Contains(patch.owner))
+					continue;
+				if (patch.PatchMethod.DeclaringType.Name == className)
+					return true;
+			}
+			return false;
+		}
+
+		/// <summary>
+		/// The patch class name a registry row names, e.g. <c>Patches/Verse_ThingOwner_DoTick.Transpiler</c>
+		/// answers <c>Verse_ThingOwner_DoTick</c>. A multi-target row names its primary class first.
+		/// </summary>
+		private static string PatchClassName(DuplicateCapability cap)
+		{
+			var patch = cap.SelfPatch;
+			if (string.IsNullOrEmpty(patch))
+				return null;
+
+			var plus = patch.IndexOf(" + ", StringComparison.Ordinal);
+			if (plus > 0)
+				patch = patch.Substring(0, plus);
+			var slash = patch.LastIndexOf('/');
+			if (slash >= 0)
+				patch = patch.Substring(slash + 1);
+			var dot = patch.IndexOf('.');
+			if (dot > 0)
+				patch = patch.Substring(0, dot);
+			return patch.Length == 0 ? null : patch;
+		}
+
+		private static List<MethodBase> TargetsOf(DuplicateCapability cap)
+		{
+			return Targets.TryGetValue(cap.Name, out var list) ? list : null;
+		}
+
+		/// <summary>
+		/// True while Harmony still lists one of our ids among the method's patch owners.
+		/// </summary>
+		private static bool StillOurs(MethodBase method)
+		{
+			var info = Harmony.GetPatchInfo(method);
+			if (info?.Owners == null)
+				return false;
+			var harmonyId = YaOptMod.Instance?.Harmony?.Id;
+			if (harmonyId != null && info.Owners.Contains(harmonyId))
+				return true;
+			var earlyId = YaOptMod.Instance?.EarlyHarmony?.Id;
+			return earlyId != null && info.Owners.Contains(earlyId);
 		}
 
 		private static void SetNote(DuplicateCapability cap, string note)
@@ -323,6 +858,16 @@ namespace YaOpt.Helpers
 			for (var i = 0; i < PendingPrompts.Count; i++)
 			{
 				if (PendingPrompts[i] == cap)
+					return true;
+			}
+			return false;
+		}
+
+		private static bool AlreadyQueuedParallel(DuplicateCapability cap)
+		{
+			for (var i = 0; i < PendingParallelPrompts.Count; i++)
+			{
+				if (PendingParallelPrompts[i] == cap)
 					return true;
 			}
 			return false;

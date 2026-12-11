@@ -20,6 +20,12 @@ namespace YaOpt.Helpers
 		/// <summary>Reads one switch. Returns false when the field is missing or not a bool.</summary>
 		bool TryReadOn(string field, out bool on);
 
+		/// <summary>
+		/// Reads the element count of a list field. Used only to report how many of the foreign mod's own
+		/// parallel paths it has demoted; a missing field answers false rather than throwing.
+		/// </summary>
+		bool TryReadListCount(string field, out int count);
+
 		/// <summary>Writes false. Only called for surgical fields, on the main thread.</summary>
 		bool TrySetOff(string field);
 
