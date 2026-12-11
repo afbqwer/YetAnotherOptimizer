@@ -266,7 +266,7 @@
 	<YaOpt.Setting.Option.FightTargetReuse.Desc>同一攻擊者以相同參數再次索敵、且校驗條件未改變時，只要上次選中的目標仍已生成、存活、處於敵對狀態且在射程內，就直接復用它。原版每次呼叫都會重掃全部候選並重新計算視線，即使上次的選擇仍然有效。出現新的或更好的目標時，最多會延遲一個間隔才切換，因此結果可能與原版不同。</YaOpt.Setting.Option.FightTargetReuse.Desc>
 	<YaOpt.Setting.Option.FightTargetReuse.Ticks>復用間隔：{0} 刻</YaOpt.Setting.Option.FightTargetReuse.Ticks>
 	<YaOpt.Setting.Option.GrowerScanThrottle>種植掃描節流</YaOpt.Setting.Option.GrowerScanThrottle>
-	<YaOpt.Setting.Option.GrowerScanThrottle.Desc>生長區或種植建築確認沒有工作後，短時間內跳過重複掃描。收穫窗口不會晚於成熟，播種窗口為獨立的固定延遲，兩者上限均為 3600 刻（約一分鐘）。</YaOpt.Setting.Option.GrowerScanThrottle.Desc>
+	<YaOpt.Setting.Option.GrowerScanThrottle.Desc>生長區或種植建築確認沒有工作後，短時間內跳過重複掃描。收穫窗口不會晚於成熟，播種窗口為獨立的固定延遲，兩者上限均為 3600 刻（約一分鐘）。不支援多執行緒工作掃描：平行掃描同一工作類型會得到錯誤的跳過判斷。</YaOpt.Setting.Option.GrowerScanThrottle.Desc>
 	<YaOpt.Setting.Option.GrowerScanThrottle.SowTicks>播種窗口：{0} 刻</YaOpt.Setting.Option.GrowerScanThrottle.SowTicks>
 	<YaOpt.Setting.Option.VqeReactivateDroneGlobalSearch>VQE 無人機重啟全域搜尋</YaOpt.Setting.Option.VqeReactivateDroneGlobalSearch>
 	<YaOpt.Setting.Option.VqeReactivateDroneGlobalSearch.Desc>只改變 VQE - Drone Factory 重啟無人機 giver 的自動工作掃描路徑，直接使用 mod 的待機倉列表，不再先搜尋附近所有人造建築。強制與緊急任務保持原樣。</YaOpt.Setting.Option.VqeReactivateDroneGlobalSearch.Desc>
