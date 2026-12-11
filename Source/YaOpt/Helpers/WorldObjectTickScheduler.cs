@@ -356,7 +356,13 @@ namespace YaOpt.Helpers
 				if (!due)
 				{
 					// Every-tick object: vanilla, including its own period and countdown.
+#if YAOPT_WORLDOBJECTS_PROBE
+					var stamp = WorldObjectsHolderTickProbe.RingStart();
 					worldObject.DoTick();
+					WorldObjectsHolderTickProbe.RingAfterDoTick(stamp, worldObject);
+#else
+					worldObject.DoTick();
+#endif
 					continue;
 				}
 
@@ -365,8 +371,19 @@ namespace YaOpt.Helpers
 				// the tail is a no-op for this object, and nothing else reads that bookkeeping. Vanilla's
 				// Destroyed test sits between the phases and the tail and guards only the tail, so there is
 				// nothing left here for it to do.
+				//
+				// The probe call sites are the only way it can see this path at all: it instruments the DoTick
+				// call site inside the vanilla loop, which the ring never reaches.
+#if YAOPT_WORLDOBJECTS_PROBE
+				var start = WorldObjectsHolderTickProbe.RingStart();
+				worldObject.Tick();
+				start = WorldObjectsHolderTickProbe.RingAfterTick(start, worldObject);
+				worldObject.TickInterval(_period);
+				WorldObjectsHolderTickProbe.RingAfterInterval(start, worldObject);
+#else
 				worldObject.Tick();
 				worldObject.TickInterval(_period);
+#endif
 				worldObject.tickDelta = 0;
 			}
 		}
