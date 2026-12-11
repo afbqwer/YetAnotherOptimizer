@@ -177,6 +177,9 @@ namespace YaOpt.Helpers
 		private static WorldObjectDef _worstDoTickDef;
 		private static int _worstDoTickAt;
 
+		private static int _rateSample = -1;
+		private static bool _worldSelectedSample;
+
 		/// <summary>True when the loop was rewritten to call the wrapper.</summary>
 		internal static bool Instrumented => _instrumented;
 
@@ -206,6 +209,14 @@ namespace YaOpt.Helpers
 			_copyItems = holder != null ? holder.worldObjects.Count : 0;
 			_copyEnd = 0;
 			_lastEnd = 0;
+
+			// Ask the object for the rate instead of restating the vanilla expression. The period is a
+			// setting here and an override point for other mods, so a literal 15 in the dump is a guess
+			// that stops matching the run it describes - and it reads as a bug when the interval count
+			// then disagrees with it.
+			var first = holder != null && holder.worldObjects.Count > 0 ? holder.worldObjects[0] : null;
+			_rateSample = first != null ? first.UpdateRateTicks : -1;
+			_worldSelectedSample = WorldRendererUtility.WorldSelected;
 
 			ref var frame = ref Frame();
 			frame.Frames++;
@@ -450,9 +461,12 @@ namespace YaOpt.Helpers
 					" (patched=" + (PrepatcherState.WorldObjectCompTickPatched ? "yes" : "no") +
 					", active=" + (PrepatcherState.WorldObjectCompTickActive ? "yes" : "no") + ")" +
 					"; fastTickInterval=" + On(YaOptGlobal.Settings?.OptFastTickInterval) +
-					"; worldSelected=" + (WorldRendererUtility.WorldSelected
-						? "yes (UpdateRateTicks=1)"
-						: "no (UpdateRateTicks=15)") +
+					"; slowWorldObjectTick=" + On(YaOptGlobal.Settings?.OptSlowWorldObjectTick) +
+					" (patched=" + (PrepatcherState.WorldObjectPeriodPatched ? "yes" : "no") +
+					", active=" + (WorldObjectPeriodGate.Active ? "yes" : "no") +
+					", period=" + (YaOptGlobal.Settings?.WorldObjectTickPeriod.ToString() ?? "n/a") + ")" +
+					"; worldSelected=" + (_worldSelectedSample ? "yes" : "no") +
+					"; UpdateRateTicks=" + (_rateSample >= 0 ? _rateSample.ToString() : "n/a (holder empty)") +
 					"; fastEcology=" + (DebugSettings.fastEcology ? "on" : "off") +
 					"; instrumented=" + (_instrumented ? "yes (copy stamp + DoTick wrapper)" : "no (transpiler fallback)") +
 					"; timer floor=" + floorNs.ToString("F1") + " ns/pair");
