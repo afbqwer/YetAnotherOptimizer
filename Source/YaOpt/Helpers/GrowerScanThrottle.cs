@@ -55,6 +55,13 @@ namespace YaOpt.Helpers
 	/// giver that does not derive from the vanilla sow class is treated as sowing when its type or def
 	/// name contains <c>Sow</c>; everything else uses the growth-derived harvest window.
 	/// </para>
+	/// <para>
+	/// The scan cursor is plain static state rather than thread-local, because work scans are serial on the
+	/// main thread and the cursor is read once per cell. A second scan running concurrently would interleave
+	/// cursors and could authorise a window for a settable that was never walked, so the setting says the
+	/// same thing to the player: this optimization is not compatible with mods that scan a work type in
+	/// parallel.
+	/// </para>
 	/// </remarks>
 	/// <seealso cref="YaOptSettings.OptGrowerScanThrottle"/>
 	/// <seealso cref="YaOptSettings.GrowerSowThrottleTicks"/>
@@ -95,47 +102,47 @@ namespace YaOpt.Helpers
 		private static readonly Dictionary<WorkGiverDef, ConditionalWeakTable<object, SettableState>> _tables =
 			new Dictionary<WorkGiverDef, ConditionalWeakTable<object, SettableState>>();
 
-		[ThreadStatic] private static int _scanDepth;
+		private static int _scanDepth;
 
 		/// <summary>
-		/// Nearest job-bearing cell so far in the giver scan running on this thread, mirroring the
-		/// <c>closestDistSquared</c> local that <c>JobGiver_Work</c> keeps for the same scan.
+		/// Nearest job-bearing cell so far in the giver scan, mirroring the <c>closestDistSquared</c> local
+		/// that <c>JobGiver_Work</c> keeps for the same scan.
 		/// </summary>
-		[ThreadStatic] private static float _bestDist;
+		private static float _bestDist;
 
-		[ThreadStatic] private static WorkGiverDef _scanGiverDef;
+		private static WorkGiverDef _scanGiverDef;
 
 		/// <summary>
 		/// False until the running giver scan has entered its first settable. Hits seen before that come
 		/// from the emergency priority-work re-check, which asks about a single cell outside the cell loop,
 		/// and must not narrow the scan's distance.
 		/// </summary>
-		[ThreadStatic] private static bool _giverScanStarted;
+		private static bool _giverScanStarted;
 
 		/// <summary>
 		/// Settable entered most recently, held open until vanilla has walked all of its cells so the coverage
 		/// check runs only when the scan actually produced nothing.
 		/// </summary>
-		[ThreadStatic] private static SettableState _pendingState;
+		private static SettableState _pendingState;
 
 		/// <summary>Settable that <see cref="_pendingState" /> belongs to, used to reject foreign cells.</summary>
-		[ThreadStatic] private static IPlantToGrowSettable _pendingSettable;
+		private static IPlantToGrowSettable _pendingSettable;
 
 		/// <summary>Giver that entered the pending settable, kept for its skill gate.</summary>
-		[ThreadStatic] private static WorkGiver _pendingGiver;
+		private static WorkGiver _pendingGiver;
 
 		/// <summary>Pawn that entered the pending settable, kept because coverage is decided per pawn.</summary>
-		[ThreadStatic] private static Pawn _pendingPawn;
+		private static Pawn _pendingPawn;
 
 		/// <summary>
 		/// Closest-cell distance as it stood when the pending settable was entered. Vanilla can only shrink it
 		/// on a hit, and a hit cancels the window, so this is the cutoff its cells were filtered with even if a
 		/// later re-check of the winning target has moved the live value on.
 		/// </summary>
-		[ThreadStatic] private static float _pendingBestDist;
+		private static float _pendingBestDist;
 
 		/// <summary>Whether vanilla asked about any cell of the pending settable during this scan.</summary>
-		[ThreadStatic] private static bool _pendingAsked;
+		private static bool _pendingAsked;
 
 		/// <summary>True only while <c>JobGiver_Work.TryIssueJobPackage</c> is running.</summary>
 		internal static bool InScan => _scanDepth > 0;
