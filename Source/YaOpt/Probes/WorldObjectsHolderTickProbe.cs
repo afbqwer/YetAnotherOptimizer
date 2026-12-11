@@ -90,6 +90,13 @@
 //     exists only in probe builds, and a window that ran that way prints "mode bucket path" with the
 //     two phases apart. The DoTick columns stay empty there by construction, not because nothing ran;
 //     CopyItems (snapshotted in the prefix) is what proves the holder was not empty.
+//   - The bucket path prints its own CHECK line: objects copied per frame against walks per frame, with
+//     the number expected from the scheduler's membership and period beside it. That is what separates
+//     "the ring visited one fifteenth of the list" from "the ring visited nothing".
+//   - A window can contain both paths: the ring stands down when a mod patches the loop mid-session, and
+//     takes over when the world view closes. Such a window prints "mode mixed" and both blocks, because
+//     neither block's leftover belongs to the other and a single-mode reading makes a negative object
+//     difference look like broken accounting.
 
 using System;
 using System.Collections.Generic;
@@ -163,6 +170,9 @@ namespace YaOpt.Helpers
 			internal long IntervalCalls;
 			internal long RingTicks;
 			internal long RingCalls;
+			internal long RingTickTicks;
+			internal long RingIntervalTicks;
+			internal long RingMax;
 			internal long Max;
 		}
 
@@ -197,6 +207,20 @@ namespace YaOpt.Helpers
 		// Carries the Tick half of a ring walk to the Interval half, so the two phases can be reported
 		// apart while the def row gets the pair as one number.
 		private static long _ringTickElapsed;
+
+		/// <summary>Same buckets as the DoTick histogram, so the two are readable side by side.</summary>
+		private static readonly string[] HistogramNames =
+			{ "<1us", "1-4us", "4-16us", "16-64us", "64-256us", ">256us" };
+
+		private static long[] _ringHistogram;
+
+		// The single most expensive walk of the window, with its two phases kept apart: a settlement whose
+		// stock exists spends its time inside TickInterval, an every-tick object inside DoTick.
+		private static long _worstRingWalk;
+		private static WorldObjectDef _worstRingWalkDef;
+		private static int _worstRingWalkAt;
+		private static long _worstRingWalkTick;
+		private static long _worstRingWalkInterval;
 
 		/// <summary>True when the loop was rewritten to call the wrapper.</summary>
 		internal static bool Instrumented => _instrumented;
@@ -421,15 +445,27 @@ namespace YaOpt.Helpers
 			if (elapsed < 0)
 				elapsed = 0;
 
+			var tick = _ringTickElapsed;
+			var pair = elapsed + tick;
+
 			ref var frame = ref Frame();
 			frame.RingIntervalTicks += elapsed;
 			frame.RingWalkCalls++;
 
-			var pair = elapsed + _ringTickElapsed;
 			if (pair > frame.MaxRingWalk)
 				frame.MaxRingWalk = pair;
 
-			AddRing(worldObject, pair);
+			if (pair > _worstRingWalk)
+			{
+				_worstRingWalk = pair;
+				_worstRingWalkDef = worldObject.def;
+				_worstRingWalkAt = _windowTicks + 1;
+				_worstRingWalkTick = tick;
+				_worstRingWalkInterval = elapsed;
+			}
+
+			AddHistogram(RingHistogram(), pair);
+			AddRing(worldObject, tick, elapsed);
 		}
 
 		/// <summary>Times the DoTick the ring runs for an object that has to be visited every tick.</summary>
@@ -445,12 +481,23 @@ namespace YaOpt.Helpers
 			ref var frame = ref Frame();
 			frame.RingDoTickTicks += elapsed;
 			frame.RingDoTickCalls++;
-			AddRing(worldObject, elapsed);
+			AddRing(worldObject, 0, elapsed);
 		}
 
-		private static void AddRing(WorldObject worldObject, long elapsed)
+		private static long[] RingHistogram()
+		{
+			var histogram = _ringHistogram;
+			if (histogram != null)
+				return histogram;
+			histogram = new long[HistogramBuckets];
+			_ringHistogram = histogram;
+			return histogram;
+		}
+
+		private static void AddRing(WorldObject worldObject, long tick, long interval)
 		{
 			var def = worldObject.def;
+			var elapsed = tick + interval;
 			if (def == null || def.index < 0)
 			{
 				_unkeyedCalls++;
@@ -466,6 +513,10 @@ namespace YaOpt.Helpers
 			ref var row = ref rows[index];
 			row.RingTicks += elapsed;
 			row.RingCalls++;
+			row.RingTickTicks += tick;
+			row.RingIntervalTicks += interval;
+			if (elapsed > row.RingMax)
+				row.RingMax = elapsed;
 			if (row.Def == null)
 			{
 				row.Def = def;
@@ -601,6 +652,12 @@ namespace YaOpt.Helpers
 					sb.AppendLine("[YaOpt-WorldObjectsProbe] WORST DoTick: " +
 						(_worstDoTickDef?.defName ?? "?") + " at tick " + _worstDoTickAt + ", " +
 						(_worstDoTick / PerUs).ToString("F1") + " us");
+				if (_worstRingWalk > 0)
+					sb.AppendLine("[YaOpt-WorldObjectsProbe] WORST ring walk: " +
+						(_worstRingWalkDef?.defName ?? "?") + " at tick " + _worstRingWalkAt + ", " +
+						(_worstRingWalk / PerUs).ToString("F1") + " us (Tick " +
+						(_worstRingWalkTick / PerUs).ToString("F2") + " us, TickInterval " +
+						(_worstRingWalkInterval / PerUs).ToString("F2") + " us)");
 
 				YaOptMod.Log(sb.ToString());
 			}
@@ -628,32 +685,46 @@ namespace YaOpt.Helpers
 				return;
 			}
 
-			// The bucket path first: when it ran, the DoTick columns below are empty by construction, not
-			// because nothing happened.
-			if (frame.RingWalkCalls > 0 || frame.RingDoTickCalls > 0)
-			{
+			var ring = frame.RingWalkCalls > 0 || frame.RingDoTickCalls > 0;
+			var vanilla = frame.DoTickCalls > 0;
+
+			// Both paths can run inside one window: the ring stands down when a mod patches the loop, takes
+			// over when the world view closes, and a slider move rebuilds it. Each block then covers its own
+			// share, and neither block's leftover belongs to the other, so both are printed instead of
+			// picking one. Reading a mixed window as a single mode is what makes an object difference of
+			// -310 look like broken accounting.
+			if (ring && vanilla)
+				sb.AppendLine("[YaOpt-WorldObjectsProbe]   mode       mixed (both paths ran in this window; " +
+					"each block below covers its own share)");
+			else if (ring)
+				sb.AppendLine("[YaOpt-WorldObjectsProbe]   mode       bucket path (the loop was taken over)");
+
+			if (ring)
 				AppendRingPhases(sb, frame, floorNs);
+			if (vanilla)
+				AppendVanillaPhases(sb, frame, ring);
+			if (ring || vanilla)
 				return;
-			}
-			if (frame.DoTickCalls == 0)
+
+			// An empty holder and a skipped loop read the same from the loop's side and mean opposite
+			// things, so print which one it was. CopyItems is snapshotted in the prefix, before the body
+			// can clear anything: non-zero means the objects were there and the body never ran.
+			if (frame.CopyItems == 0)
 			{
-				// An empty holder and a skipped loop read the same from the loop's side and mean opposite
-				// things, so print which one it was. CopyItems is snapshotted in the prefix, before the body
-				// can clear anything: non-zero means the objects were there and the body never ran.
-				if (frame.CopyItems == 0)
-				{
-					sb.AppendLine("[YaOpt-WorldObjectsProbe]   the holder was empty every tick (nothing to measure)");
-					return;
-				}
-
-				sb.AppendLine("[YaOpt-WorldObjectsProbe]   the loop was skipped with " +
-					(frame.CopyItems * 1.0 / frame.Frames).ToString("F1") + " objects/frame waiting, and the " +
-					"bucket path reported nothing: the scheduler walked no object and called no DoTick. Either " +
-					"the ring is empty (every object on the every-tick path would still call DoTick) or the " +
-					"probe hooks are missing.");
+				sb.AppendLine("[YaOpt-WorldObjectsProbe]   the holder was empty every tick (nothing to measure)");
 				return;
 			}
 
+			sb.AppendLine("[YaOpt-WorldObjectsProbe]   the loop was skipped with " +
+				(frame.CopyItems * 1.0 / frame.Frames).ToString("F1") + " objects/frame waiting, and the " +
+				"bucket path reported nothing: the scheduler walked no object and called no DoTick. Either " +
+				"the ring is empty (every object on the every-tick path would still call DoTick) or the " +
+				"probe hooks are missing.");
+		}
+
+		/// <summary>Prints the vanilla loop's split, for a window that ran it.</summary>
+		private static void AppendVanillaPhases(StringBuilder sb, FrameRow frame, bool mixed)
+		{
 			var accounted = frame.DoTickTicks + frame.PreludeTicks + frame.GapTicks;
 			var unaccounted = frame.MainTicks - accounted;
 			if (unaccounted < 0)
@@ -663,7 +734,9 @@ namespace YaOpt.Helpers
 				" ms (" + frame.DoTickCalls + " calls, " + Us(frame.DoTickTicks, frame.DoTickCalls) +
 				" us/call, max " + (frame.MaxDoTick / PerUs).ToString("F1") + " us); " +
 				"prelude " + Ms(frame.PreludeTicks) + " ms; gap " + Ms(frame.GapTicks) + " ms; " +
-				"unaccounted " + Ms(unaccounted) + " ms");
+				(mixed
+					? "unaccounted not reported (main also holds the bucket path)"
+					: "unaccounted " + Ms(unaccounted) + " ms"));
 
 			// The two phase rows are inclusive of Tick and of the holder fan-out, so the difference
 			// between their per-call figures is the TickInterval body, not the whole interval call.
@@ -677,22 +750,22 @@ namespace YaOpt.Helpers
 				(frame.MaxIntervalCall / PerUs).ToString("F1") + " us");
 
 			var hist = frame.Histogram;
-			if (hist != null && frame.DoTickCalls > 0)
+			if (hist != null)
 			{
-				var names = new[] { "<1us", "1-4us", "4-16us", "16-64us", "64-256us", ">256us" };
 				sb.Append("[YaOpt-WorldObjectsProbe]   DoTick histogram:");
-				for (var i = 0; i < names.Length && i < hist.Length; i++)
-					sb.Append(" " + names[i] + "=" + hist[i]);
+				for (var i = 0; i < HistogramNames.Length && i < hist.Length; i++)
+					sb.Append(" " + HistogramNames[i] + "=" + hist[i]);
 				sb.AppendLine();
 			}
 
 			// The copy is the loop's own source, so these two volumes are the same number unless
-			// something rewrote the list mid-loop.
+			// something rewrote the list mid-loop, or the other path held part of the window.
 			var copied = frame.Frames > 0 ? frame.CopyItems * 1.0 / frame.Frames : 0.0;
 			var ticked = frame.Frames > 0 ? frame.DoTickCalls * 1.0 / frame.Frames : 0.0;
 			sb.AppendLine("[YaOpt-WorldObjectsProbe] CHECK: copied " + copied.ToString("F1") +
 				" objects/frame, ticked " + ticked.ToString("F1") + " (difference " +
 				(ticked - copied).ToString("F1") + ")" +
+				(mixed ? "; the rest went through the bucket path" : string.Empty) +
 				(_unkeyedCalls > 0
 					? "; unkeyed " + _unkeyedCalls + " calls (" + Ms(_unkeyedTicks) +
 						" ms, world object with no def)"
@@ -714,7 +787,6 @@ namespace YaOpt.Helpers
 			var walks = frame.RingWalkCalls;
 			var perFrame = frame.Frames > 0 ? walks * 1.0 / frame.Frames : 0.0;
 
-			sb.AppendLine("[YaOpt-WorldObjectsProbe]   mode       bucket path (the loop was taken over)");
 			sb.AppendLine("[YaOpt-WorldObjectsProbe]   ring walk  " + Ms(pair).PadLeft(8) +
 				" ms " + perFrame.ToString("F2").PadLeft(8) + " walks/frame  " +
 				Us(pair, walks).PadLeft(6) + " us/walk  max " + (frame.MaxRingWalk / PerUs).ToString("F1") + " us");
@@ -730,14 +802,45 @@ namespace YaOpt.Helpers
 					Us(frame.RingDoTickTicks, frame.RingDoTickCalls).PadLeft(6) + " us/call");
 			}
 
-			// What is left of the measured loop is the walk itself: index, list access, the two calls and
-			// the tickDelta reset. Printed rather than folded away, so a broken accounting shows up here.
-			var unaccounted = frame.MainTicks - pair - frame.RingDoTickTicks;
-			if (unaccounted < 0)
-				unaccounted = 0;
-			sb.AppendLine("[YaOpt-WorldObjectsProbe]   loop overhead " + Ms(unaccounted) + " ms; " +
-				"copied " + (frame.Frames > 0 ? (frame.CopyItems * 1.0 / frame.Frames).ToString("F1") : "0.0") +
-				" objects/frame were offered to it");
+			var ringHist = _ringHistogram;
+			if (ringHist != null && walks > 0)
+			{
+				sb.Append("[YaOpt-WorldObjectsProbe]   walk histogram:");
+				for (var i = 0; i < HistogramNames.Length && i < ringHist.Length; i++)
+					sb.Append(" " + HistogramNames[i] + "=" + ringHist[i]);
+				sb.AppendLine();
+			}
+
+			// Only meaningful when nothing else ran: in a mixed window MainTicks also holds the vanilla
+			// loop, and subtracting one path's cost from it would report the other path as overhead.
+			if (frame.DoTickCalls == 0)
+			{
+				// What is left of the measured loop is the walk itself: index, list access, the two calls and
+				// the tickDelta reset. Printed rather than folded away, so a broken accounting shows up here.
+				var unaccounted = frame.MainTicks - pair - frame.RingDoTickTicks;
+				if (unaccounted < 0)
+					unaccounted = 0;
+				sb.AppendLine("[YaOpt-WorldObjectsProbe]   loop overhead " + Ms(unaccounted) + " ms; " +
+					"copied " + (frame.Frames > 0 ? (frame.CopyItems * 1.0 / frame.Frames).ToString("F1") : "0.0") +
+					" objects/frame were offered to it");
+			}
+
+			// The volume half of the claim: how much of the copied list the ring actually visited. Expected
+			// is members divided by period, so a ring that walks nothing, or one that walks the whole list,
+			// reads as a mismatch instead of as an unexplained fast window.
+			var copied = frame.Frames > 0 ? frame.CopyItems * 1.0 / frame.Frames : 0.0;
+			var held = WorldObjectTickScheduler.RingCount;
+			var period = WorldObjectTickScheduler.Interval;
+			var expected = period > 0 ? held * 1.0 / period : 0.0;
+			sb.AppendLine("[YaOpt-WorldObjectsProbe] CHECK: copied " + copied.ToString("F1") +
+				" objects/frame, walked " + perFrame.ToString("F2") + " through the ring (expected " +
+				expected.ToString("F2") + " from " + held + " members at period " + period + "), " +
+				WorldObjectTickScheduler.EveryTickCount + " on the every-tick path, so " +
+				(copied - perFrame).ToString("F1") + " objects/frame were skipped" +
+				(_unkeyedCalls > 0
+					? "; unkeyed " + _unkeyedCalls + " walks (" + Ms(_unkeyedTicks) +
+						" ms, world object with no def)"
+					: string.Empty));
 		}
 
 		/// <summary>Ranks defs by the cost the bucket path charged them.</summary>
@@ -762,7 +865,7 @@ namespace YaOpt.Helpers
 
 			sb.AppendLine("[YaOpt-WorldObjectsProbe] TOP WORLD OBJECT DEFS by ring walk (Tick + TickInterval, ranked):");
 			sb.AppendLine("[YaOpt-WorldObjectsProbe]   " + "def".PadRight(38) +
-				"      ms  share   walks  us/walk");
+				"      ms  share   walks  us/walk  max_us " + "tick_ms".PadLeft(8) + "  int_ms");
 			for (var i = 0; i < order.Count && i < MaxRows; i++)
 			{
 				var index = order[i];
@@ -771,7 +874,9 @@ namespace YaOpt.Helpers
 				sb.AppendLine("[YaOpt-WorldObjectsProbe]   " + Pad(name, 38) + " " +
 					Ms(row.RingTicks).PadLeft(7) + " " +
 					(total > 0 ? (row.RingTicks * 100.0 / total).ToString("F1") : "0.0").PadLeft(5) + "% " +
-					row.RingCalls.ToString().PadLeft(7) + " " + Us(row.RingTicks, row.RingCalls).PadLeft(8));
+					row.RingCalls.ToString().PadLeft(7) + " " + Us(row.RingTicks, row.RingCalls).PadLeft(8) + " " +
+					(row.RingMax / PerUs).ToString("F1").PadLeft(7) + " " +
+					Ms(row.RingTickTicks).PadLeft(8) + " " + Ms(row.RingIntervalTicks));
 			}
 			if (order.Count > MaxRows)
 				sb.AppendLine("[YaOpt-WorldObjectsProbe]   ... " + (order.Count - MaxRows) + " more def(s)");
@@ -883,6 +988,11 @@ namespace YaOpt.Helpers
 			_worstDoTick = 0;
 			_worstDoTickDef = null;
 			_worstDoTickAt = 0;
+			_worstRingWalk = 0;
+			_worstRingWalkDef = null;
+			_worstRingWalkAt = 0;
+			_worstRingWalkTick = 0;
+			_worstRingWalkInterval = 0;
 
 			ref var frame = ref Frame();
 			frame.Frames = 0;
@@ -914,6 +1024,8 @@ namespace YaOpt.Helpers
 			_ringTickElapsed = 0;
 			if (frame.Histogram != null)
 				Array.Clear(frame.Histogram, 0, frame.Histogram.Length);
+			if (_ringHistogram != null)
+				Array.Clear(_ringHistogram, 0, _ringHistogram.Length);
 
 			// Def rows keep their Def key and name: a new window reuses them instead of resolving
 			// the same defName again, the same rule the precept and tick-list probes follow.
@@ -927,6 +1039,13 @@ namespace YaOpt.Helpers
 					defs[i].IntervalTicks = 0;
 					defs[i].IntervalCalls = 0;
 					defs[i].Max = 0;
+					// The ring columns are cleared here too: a window that never took the bucket path must
+					// not print a table left over from the one that did.
+					defs[i].RingTicks = 0;
+					defs[i].RingCalls = 0;
+					defs[i].RingTickTicks = 0;
+					defs[i].RingIntervalTicks = 0;
+					defs[i].RingMax = 0;
 				}
 			}
 		}

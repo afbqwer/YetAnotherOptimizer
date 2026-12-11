@@ -117,6 +117,23 @@ namespace YaOpt.Helpers
 		/// </summary>
 		internal static int Interval => _period;
 
+#if YAOPT_WORLDOBJECTS_PROBE
+		/// <summary>
+		/// How many objects the current ring holds, for the probe's volume cross-check.
+		/// </summary>
+		/// <remarks>
+		/// Probe-only by design: the expected walks per tick is this divided by <see cref="Interval"/>, so a
+		/// window that walked nothing - or the whole list - is visible as a number instead of as an
+		/// unexplained fast tick.
+		/// </remarks>
+		internal static int RingCount => _ringCount;
+
+		/// <summary>
+		/// How many objects the current ring visits every tick, for the probe's volume cross-check.
+		/// </summary>
+		internal static int EveryTickCount => Always.Count;
+#endif
+
 		/// <summary>
 		/// Puts <see cref="_period"/> back in step with the settings.
 		/// </summary>
