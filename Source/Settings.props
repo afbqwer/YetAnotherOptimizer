@@ -44,5 +44,12 @@
          Off in normal builds. Enable per build with -p:YaOptWorldObjectsProbe=true, or set it in the
          gitignored UserSettings.props. It must never be on for a shipped assembly. -->
     <YaOptWorldObjectsProbe Condition="'$(YaOptWorldObjectsProbe)' == ''">false</YaOptWorldObjectsProbe>
+
+    <!-- Region/BFS probe (Probes/RegionBfsProbe.cs): region traversals split into walk, processor and
+         entry predicate; cell floods by caller; the region/room rebuild by phase; region generation,
+         dirtying and the room stat recompute. Off in normal builds. Enable per build with
+         -p:YaOptRegionProbe=true, or set it in the gitignored UserSettings.props. It must never be on
+         for a shipped assembly. -->
+    <YaOptRegionProbe Condition="'$(YaOptRegionProbe)' == ''">false</YaOptRegionProbe>
   </PropertyGroup>
 </Project>
