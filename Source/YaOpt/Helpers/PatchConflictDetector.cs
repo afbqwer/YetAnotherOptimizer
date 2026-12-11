@@ -134,14 +134,22 @@ namespace YaOpt.Helpers
 		}
 
 		/// <summary>
-		/// The <c>WorldObject.UpdateRateTicks</c> getter body is replaced at load time, so a foreign transpiler
-		/// written against the vanilla expression has nothing left to match, and a postfix would answer a
-		/// period the ring was never built for. Either way the period stops being ours to choose.
+		/// Nothing foreign may touch the <c>WorldObject.UpdateRateTicks</c> getter, whose body this mod replaces
+		/// while mod assemblies load.
 		/// </summary>
 		/// <remarks>
-		/// A postfix is the common shape here - raising the same period is exactly what this option does - so
-		/// the two would multiply instead of replacing each other, and the shorter of the two would silently be
-		/// what the game runs at.
+		/// <para>
+		/// Both foreign shapes win over the replacement, and neither multiplies with it. A postfix receives the
+		/// answer in <c>__result</c> and overwrites it; a transpiler that rewrites every <c>ret</c> - which is
+		/// what GPP's does, rather than matching the vanilla expression - routes the answer through a call of
+		/// its own that can overwrite it just the same. Either way the number the game reads is theirs, so this
+		/// option would show as enabled while doing nothing. That is why a conflict turns it off rather than
+		/// merging the two periods.
+		/// </para>
+		/// <para>
+		/// Replacing the body first does not make them skip it: a Prepatcher body swap is invisible to
+		/// <c>Harmony.GetPatchInfo</c>, so a transpiler written for the vanilla getter still installs.
+		/// </para>
 		/// </remarks>
 		private static void CheckSlowWorldObjectTick()
 		{

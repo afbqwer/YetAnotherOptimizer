@@ -40,7 +40,7 @@ namespace YaOpt.Helpers
 				if (patch.owner != harmonyId && patch.owner != earlyId &&
 					(compatiblePatch == null || !compatiblePatch(target, patch)))
 				{
-					results.Add(Describe(patch.owner, "transpiler", target));
+					results.Add(Describe(patch, "transpiler", target));
 				}
 			}
 
@@ -51,7 +51,7 @@ namespace YaOpt.Helpers
 				if (compatiblePatch != null && compatiblePatch(target, patch))
 					continue;
 				if (includeAll || (patch.priority <= Priority.Normal && patch.PatchMethod.ReturnType == typeof(bool)))
-					results.Add(Describe(patch.owner, "prefix", target));
+					results.Add(Describe(patch, "prefix", target));
 			}
 
 			if (includeAll)
@@ -61,7 +61,7 @@ namespace YaOpt.Helpers
 					if (patch.owner != harmonyId && patch.owner != earlyId &&
 						(compatiblePatch == null || !compatiblePatch(target, patch)))
 					{
-						results.Add(Describe(patch.owner, "postfix", target));
+						results.Add(Describe(patch, "postfix", target));
 					}
 				}
 			}
@@ -86,7 +86,7 @@ namespace YaOpt.Helpers
 				if (patch.owner != harmonyId && patch.owner != earlyId &&
 					(compatiblePatch == null || !compatiblePatch(target, patch)))
 				{
-					results.Add(Describe(patch.owner, "transpiler", target));
+					results.Add(Describe(patch, "transpiler", target));
 				}
 			}
 
@@ -97,7 +97,7 @@ namespace YaOpt.Helpers
 				if (compatiblePatch != null && compatiblePatch(target, patch))
 					continue;
 
-				results.Add(Describe(patch.owner, "prefix", target));
+				results.Add(Describe(patch, "prefix", target));
 			}
 		}
 
@@ -122,7 +122,7 @@ namespace YaOpt.Helpers
 				if (compatiblePatch != null && compatiblePatch(target, patch))
 					continue;
 
-				results.Add(Describe(patch.owner, "postfix", target));
+				results.Add(Describe(patch, "postfix", target));
 			}
 		}
 
@@ -153,7 +153,7 @@ namespace YaOpt.Helpers
 				if (patch.owner != harmonyId && patch.owner != earlyId &&
 					(compatiblePatch == null || !compatiblePatch(target, patch)))
 				{
-					results.Add(Describe(patch.owner, "transpiler", target));
+					results.Add(Describe(patch, "transpiler", target));
 				}
 			}
 		}
@@ -189,7 +189,7 @@ namespace YaOpt.Helpers
 				if (patch.owner != harmonyId && patch.owner != earlyId &&
 					(compatiblePatch == null || !compatiblePatch(target, patch)))
 				{
-					results.Add(Describe(patch.owner, "transpiler", target));
+					results.Add(Describe(patch, "transpiler", target));
 				}
 			}
 
@@ -202,7 +202,7 @@ namespace YaOpt.Helpers
 				if (compatiblePatch != null && compatiblePatch(target, patch))
 					continue;
 
-				results.Add(Describe(patch.owner, "prefix", target));
+				results.Add(Describe(patch, "prefix", target));
 			}
 		}
 
@@ -230,7 +230,7 @@ namespace YaOpt.Helpers
 				if (patch.owner == harmonyId || patch.owner == earlyId)
 					continue;
 				if (compatiblePatch == null || !compatiblePatch(target, patch))
-					results.Add(Describe(patch.owner, "transpiler", target));
+					results.Add(Describe(patch, "transpiler", target));
 			}
 
 			foreach (var patch in info.Prefixes)
@@ -240,7 +240,7 @@ namespace YaOpt.Helpers
 				if (patch.priority <= Priority.Normal &&
 					(compatiblePatch == null || !compatiblePatch(target, patch)))
 				{
-					results.Add(Describe(patch.owner, "prefix", target));
+					results.Add(Describe(patch, "prefix", target));
 				}
 			}
 		}
@@ -269,7 +269,7 @@ namespace YaOpt.Helpers
 				if (patch.owner != harmonyId && patch.owner != earlyId &&
 					(compatiblePatch == null || !compatiblePatch(target, patch)))
 				{
-					results.Add(Describe(patch.owner, "transpiler", target));
+					results.Add(Describe(patch, "transpiler", target));
 				}
 			}
 
@@ -280,14 +280,33 @@ namespace YaOpt.Helpers
 				if (patch.priority <= prefixPriority &&
 					(compatiblePatch == null || !compatiblePatch(target, patch)))
 				{
-					results.Add(Describe(patch.owner, "prefix", target));
+					results.Add(Describe(patch, "prefix", target));
 				}
 			}
 		}
 
-		private static string Describe(string owner, string kind, MethodBase target)
+		/// <summary>
+		/// Formats one foreign patch for the settings tooltip and the log.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The patch method is named, not just the owner, because one mod routinely has several patches on
+		/// the same method and the owner string cannot tell them apart. A presence check that reports only
+		/// the owner is unusable in a report: the reader is told the feature is blocked and cannot see which
+		/// half of a two-patch mod did it.
+		/// </para>
+		/// <para>
+		/// GPP is the case that forced this. It has a loop takeover on <c>WorldObjectsHolderTick</c> whose
+		/// installation follows a setting, and a pair of empty profiling stubs on the same method that is
+		/// installed unconditionally, and both report the same owner. Turning the feature off removes the
+		/// first on the next launch and leaves the second, so the owner alone reads as "still patched".
+		/// </para>
+		/// </remarks>
+		private static string Describe(Patch patch, string kind, MethodBase target)
 		{
-			return owner + " (" + kind + ") → " + target.DeclaringType?.Name + "." + target.Name;
+			var method = patch.PatchMethod;
+			var name = method?.DeclaringType != null ? method.DeclaringType.Name + "." + method.Name + " " : "";
+			return patch.owner + ": " + name + "(" + kind + ") → " + target.DeclaringType?.Name + "." + target.Name;
 		}
 
 		/// <summary>
