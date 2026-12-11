@@ -30,7 +30,6 @@ namespace YaOpt
 			// installed its patches. The early index build only applies the duplicate-provider bans.
 
 			TypeSearcher.Init(); // Must init before patcher. Some patchers depend it.
-			DebugHelper.Init();
 			Patcher.Init();
 
 			start = StartupTiming.Now();

@@ -2,7 +2,6 @@ using RimWorld;
 using System;
 using System.Collections.Generic;
 using System.Reflection;
-using System.Runtime.InteropServices;
 using Unity.Mathematics;
 using UnityEngine;
 using Verse;
@@ -15,10 +14,6 @@ namespace YaOpt
 {
 	public class YaOptSettings : ModSettings
 	{
-		/// <summary>
-		/// Read once. Every option row asks its show predicate on every redraw of the settings page.
-		/// </summary>
-		private static readonly bool IsWindowsPlatform = RuntimeInformation.IsOSPlatform(OSPlatform.Windows);
 
 		public OptimizationOption DebugOutput { get; } = new OptimizationOption
 		{
@@ -47,57 +42,6 @@ namespace YaOpt
 			Flags = OptimizationFlags.IgnoreEnableAll | OptimizationFlags.IgnoreDisableAll | OptimizationFlags.NoSnapshot,
 			FuncShow = (_) => false,
 			Default = false
-		};
-
-		/// <summary>
-		/// The native crash reporter, backed by YaOpt.NativeVEH.dll.
-		/// </summary>
-		/// <remarks>
-		/// The VEH callback must be pure native code: on CoreCLR a managed callback (a marshaled
-		/// delegate or an [UnmanagedCallersOnly] method) fail-fasts the process with
-		/// ExecutionEngineException 0x80131506 when entered from a cooperative-mode thread, and a
-		/// stack overflow is always exactly that. The shim records the fault site for native
-		/// faults the CLR never surfaces to managed code - access violation, illegal instruction,
-		/// stack overflow, in-page error, privileged instruction - to
-		/// YaOpt_Crash_&lt;pid&gt;.log in the save data folder, then lets the CLR fail-fast
-		/// proceed. CLR fail-fast (0xC0000409) is unreachable from user mode and still requires a
-		/// dump. Source: Source/NativeVEH/YaOptVeh.c.
-		/// </remarks>
-		public OptimizationOption VectoredExceptionHandler { get; } = new OptimizationOption
-		{
-			Name = "YaOpt.Setting.Option.VectoredExceptionHandler",
-			Desc = "YaOpt.Setting.Option.VectoredExceptionHandler.Desc",
-			Category = OptimizationCategory.Main,
-			SubCategory = "Diagnostics",
-			Flags = OptimizationFlags.IgnoreEnableAll | OptimizationFlags.IgnoreDisableAll,
-			FuncShow = (_) => IsWindowsPlatform
-		};
-
-		/// <summary>
-		/// Managed half of the crash report: appends the UnhandledException stack to the shared
-		/// crash log and surfaces the previous run's report at startup.
-		/// </summary>
-		public OptimizationOption EnhancedCrashLog { get; } = new OptimizationOption
-		{
-			Name = "YaOpt.Setting.Option.EnhancedCrashLog",
-			Desc = "YaOpt.Setting.Option.EnhancedCrashLog.Desc",
-			Category = OptimizationCategory.Main,
-			SubCategory = "Diagnostics",
-			Flags = OptimizationFlags.IgnoreEnableAll | OptimizationFlags.IgnoreDisableAll
-		};
-
-		/// <summary>
-		/// Redirects the process stderr to the managed crash log so runtime-fatal text survives
-		/// an instant exit. Skipped when gpp is loaded or stderr is already owned by a file/console.
-		/// </summary>
-		public OptimizationOption FatalStderrCapture { get; } = new OptimizationOption
-		{
-			Name = "YaOpt.Setting.Option.FatalStderrCapture",
-			Desc = "YaOpt.Setting.Option.FatalStderrCapture.Desc",
-			Category = OptimizationCategory.Main,
-			SubCategory = "Diagnostics",
-			Flags = OptimizationFlags.IgnoreEnableAll | OptimizationFlags.IgnoreDisableAll,
-			FuncShow = (_) => IsWindowsPlatform
 		};
 
 		/// <summary>

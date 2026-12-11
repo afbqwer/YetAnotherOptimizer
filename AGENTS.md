@@ -30,7 +30,6 @@ The 1.6 parallel tick/work-giver implementation, lock-injection framework, old P
 
 ### 1.2 Other Source Directories
 
-- `Source/NativeVEH/`: Native crash-reporting shim. It is not a managed mod assembly and must stay outside `Assemblies/`.
 - `Source/YaOpt.Unity` and `Source/YaOpt.OtherMod.*`: Exist only on the `1.6` branch.
 
 ## 2. Directory Structure
@@ -38,8 +37,7 @@ The 1.6 parallel tick/work-giver implementation, lock-injection framework, old P
 ```
 Root
 ├── 1.7/                        # Release directory
-│   ├── Assemblies/             # YaOpt.dll
-│   └── Native/                 # YaOpt.NativeVEH.dll
+│   └── Assemblies/             # YaOpt.dll
 ├── Common/
 │   ├── Defs/                   # Setting-gated XML patches and active CompatibilityDef data
 │   └── Languages/              # ChineseSimplified, ChineseTraditional, English
@@ -51,7 +49,6 @@ Root
 │   │   ├── Prepatch/
 │   │   ├── Probes/
 │   │   └── Settings/
-│   ├── NativeVEH/
 │   ├── Settings.props
 │   └── YaOpt.sln
 ├── About/
@@ -130,8 +127,7 @@ The project compiles against a publicized `Assembly-CSharp` (`Krafs.Publicizer`)
 - Build with `dotnet build Source/YaOpt.sln -c Release`. Ship Release builds only.
 - Game references come from the local install when one is found (`RimWorldDir`, `RIMWORLD_DIR` or the four levels above the project). Without one the project uses `Krafs.Rimworld.Ref`, pinned by `RimWorldRefVersion` in `Source/Settings.props` to the game version this branch targets. Force a side with `-p:UseGameAssemblies=true|false`; the build prints which it used.
 - Output: `1.7/Assemblies/YaOpt.dll`.
-- Build the native shim with `Source/NativeVEH/build.bat`; output: `1.7/Native/YaOpt.NativeVEH.dll`. The script prefers `cl.exe` on `PATH` and falls back to the hardcoded MSVC root.
-- `.github/workflows/build.yml` builds the managed assembly on Linux (no game install), the native shim on Windows (MSVC), and packages the mod folder. It runs on version tag pushes (`v*`, `[0-9]*`) and publishes the zip as a release asset; the tag must equal `<modVersion>` in `About/About.xml`. Manual dispatch builds the artifacts without a release. Nothing needs to be committed to `1.7/`: the folder holds build output only.
+- `.github/workflows/build.yml` builds the managed assembly on Linux (no game install) and packages the mod folder. It runs on version tag pushes (`v*`, `[0-9]*`) and publishes the zip as a release asset; the tag must equal `<modVersion>` in `About/About.xml`. Manual dispatch builds the artifacts without a release. Nothing needs to be committed to `1.7/`: the folder holds build output only.
 - `DEBUG` enables diagnostic patches and profiling output.
 - In-game verification is still required for save loading, map changes and long-running stability. See `1.7-MIGRATION-AUDIT.md` for the remaining smoke-test checklist.
 

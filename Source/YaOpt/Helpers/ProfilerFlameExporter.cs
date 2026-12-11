@@ -33,6 +33,8 @@ namespace YaOpt.Helpers
 
 		private const string ExporterName = "YetAnotherOptimizer";
 
+		private const string LogFolderName = "Logs";
+
 		private const int ChunkOrderShift = 20;
 
 		private readonly struct Interval
@@ -562,8 +564,19 @@ namespace YaOpt.Helpers
 
 		private static string GetExportDirectory()
 		{
-			// Same Logs folder as the crash report, next to Player.log.
-			return CrashLogEnhancer.LogFolder;
+			// Next to Player.log, in the Logs subfolder of the save data folder. Falls back to the
+			// folder root when the subfolder cannot be created, so the export never fails silently.
+			var root = GenFilePaths.SaveDataFolderPath;
+			try
+			{
+				var dir = Path.Combine(root, LogFolderName);
+				Directory.CreateDirectory(dir);
+				return dir;
+			}
+			catch (Exception)
+			{
+				return root;
+			}
 		}
 
 		private static string FormatMilliseconds(long nanoseconds)

@@ -44,9 +44,7 @@ The build needs the game's `Assembly-CSharp.dll`, `UnityStubs.dll`, `Waylith.dll
 
 Add `-p:UseGameAssemblies=true` or `false` to force a side; the build prints which one it used. Output goes to `1.7/Assemblies/YaOpt.dll`.
 
-The native crash-reporter shim is a separate Windows-only build through `Source/NativeVEH/build.bat` (MSVC), producing `1.7/Native/YaOpt.NativeVEH.dll`.
-
-GitHub Actions runs all of it when a version tag is pushed (`v2.1.2` or `2.1.2`): the managed assembly on Linux without a game install, the shim on Windows, and a packaged `YetAnotherOptimizer-<version>.zip`. That zip is attached to the GitHub release for the tag; the tag must match `<modVersion>` in `About/About.xml`. Running the workflow manually builds the same artifacts without publishing a release.
+GitHub Actions runs all of it when a version tag is pushed (`v2.1.2` or `2.1.2`): the managed assembly on Linux without a game install, and a packaged `YetAnotherOptimizer-<version>.zip`. That zip is attached to the GitHub release for the tag; the tag must match `<modVersion>` in `About/About.xml`. Running the workflow manually builds the same artifacts without publishing a release.
 
 The last 1.6 release, including its source and binaries, is preserved on the `1.6` branch.
 

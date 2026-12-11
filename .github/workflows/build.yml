@@ -4,7 +4,7 @@ name: Build and Release
 # (game reference assemblies) whenever it cannot find a local game folder, which is exactly the
 # situation on a runner. The same solution therefore builds here and on a developer machine.
 #
-# A tag push (v2.1.2 or 2.1.2) builds both binaries, zips the mod folder and attaches that zip to
+# A tag push (v2.1.2 or 2.1.2) builds the assembly, zips the mod folder and attaches that zip to
 # the GitHub release for the tag. A manual run does the same work but stops at the artifacts,
 # because there is no tag to publish against.
 on:
@@ -69,30 +69,9 @@ jobs:
           path: 1.7/Assemblies/YaOpt.dll
           if-no-files-found: error
 
-  native:
-    name: Native shim
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      # The shim installs a Windows vectored exception handler, so it needs MSVC rather than the
-      # .NET SDK. This action puts cl.exe and the Windows SDK on PATH for build.bat.
-      - uses: ilammy/msvc-dev-cmd@v1
-
-      - name: Build YaOpt.NativeVEH.dll
-        working-directory: Source/NativeVEH
-        shell: cmd
-        run: build.bat
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: YaOpt.NativeVEH.dll
-          path: 1.7/Native/YaOpt.NativeVEH.dll
-          if-no-files-found: error
-
   package:
     name: Mod package
-    needs: [managed, native]
+    needs: [managed]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -103,11 +82,6 @@ jobs:
         with:
           name: YaOpt.dll
           path: 1.7/Assemblies
-
-      - uses: actions/download-artifact@v4
-        with:
-          name: YaOpt.NativeVEH.dll
-          path: 1.7/Native
 
       - name: Read mod version
         id: meta
