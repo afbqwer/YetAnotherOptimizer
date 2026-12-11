@@ -20,20 +20,25 @@ namespace YaOpt.Helpers
 	/// yielded for a window, so vanilla skips its cells and its reachability check entirely.
 	/// </para>
 	/// <para>
-	/// A "no work" result only counts when the scan actually covered the whole settable. Vanilla
-	/// <c>JobGiver_Work</c> stops asking <c>HasJobOnCell</c> about every cell at or beyond the nearest cell
-	/// that already produced a job, so a farther settable that still has work is never looked at while a
-	/// nearer one has any. The conclusion is therefore stored with the scanning pawn position and the
-	/// nearest job-bearing cell of that scan, and a window is only armed when every cell of the settable is
-	/// strictly closer than that, which is exactly the set of cells vanilla evaluated.
+	/// A "no work" result only counts when the scan really asked about every cell of the settable, which
+	/// takes two independent facts. First, <c>JobGiver_Work.ProcessCell</c> stops asking
+	/// <c>HasJobOnCell</c> at the nearest cell that already produced a job, and skips a cell that is
+	/// forbidden for the pawn, which for a cell means "outside the pawn's allowed area". Both are replayed
+	/// by <see cref="Coverage" /> from the pawn position and the scan's nearest job-bearing cell, so the
+	/// comparison is against exactly the cells vanilla was willing to ask about. Second, vanilla calls
+	/// <c>ExtraRequirements</c> before <c>CanReach</c>, <c>IsForbidden</c>, <c>IsBurning</c> and
+	/// <c>ContainsStaticFire</c>, so a settable can pass the gate and still yield no cell at all, as with
+	/// an unreachable or burning field. Only <see cref="NoteCellAsked" /> proves that vanilla went on to
+	/// ask about a cell of that settable, so the verdict is committed there and nowhere else.
 	/// </para>
 	/// <para>
 	/// The throttle is global per (giver, settable), not per pawn, so a stable field is skipped by every
-	/// pawn's scan and the saving scales with the pawn count. To keep that safe, only a pawn that could
-	/// actually do the work may <em>extend</em> the window: a sow scan by a pawn below the crop's
-	/// <c>sowMinSkill</c> can still find cut work but cannot push the window out, so a capable pawn
-	/// always gets a clean evaluation once the window expires. All windows are capped at
-	/// <see cref="MaxWindowTicks"/> (one real minute), so any missed event self-heals quickly.
+	/// pawn's scan and the saving scales with the pawn count. To keep that safe, the verdict is bound to
+	/// the pawn that reached it: only a pawn that could actually do the work <em>and</em> whose own scan
+	/// covered every cell may authorise a window. A sow scan by a pawn below the crop's
+	/// <c>sowMinSkill</c> can still find cut work but cannot push the window out, and one pawn's coverage
+	/// is never combined with another pawn's ability. All windows are capped at
+	/// <see cref="MaxWindowTicks" /> (one real minute), so any missed event self-heals quickly.
 	/// </para>
 	/// <para>
 	/// Both the harvest and sow givers are throttled. The sow window is a fixed, player-tunable delay
@@ -75,16 +80,14 @@ namespace YaOpt.Helpers
 			public int NextScanTick;
 			public int ScanTick;
 			public bool Found;
-			public bool Capable;
-
-			/// <summary>Position of the pawn whose scan produced this state, kept to replay its cell filter.</summary>
-			public IntVec3 ScanPos;
 
 			/// <summary>
-			/// Distance from <see cref="ScanPos" /> to the nearest cell that produced a job during that scan.
-			/// Negative when the scan could not be measured, which never authorises a window.
+			/// Set when a pawn that could do the work asked about every cell vanilla was willing to ask
+			/// about, and none of them produced a job. Decided per pawn in <see cref="NoteScanStarted" />
+			/// and committed by <see cref="NoteCellAsked" />, so one pawn's coverage is never combined with
+			/// another pawn's ability.
 			/// </summary>
-			public float ScanBestDist;
+			public bool Eligible;
 		}
 
 		private static readonly Dictionary<WorkGiverDef, ConditionalWeakTable<object, SettableState>> _tables =
@@ -100,6 +103,22 @@ namespace YaOpt.Helpers
 
 		[ThreadStatic] private static WorkGiverDef _scanGiverDef;
 
+		/// <summary>
+		/// False until the running giver scan has entered its first settable. Hits seen before that come
+		/// from the emergency priority-work re-check, which asks about a single cell outside the cell loop,
+		/// and must not narrow the scan's distance.
+		/// </summary>
+		[ThreadStatic] private static bool _giverScanStarted;
+
+		/// <summary>Settable entered most recently, waiting for vanilla to ask about its first cell.</summary>
+		[ThreadStatic] private static SettableState _pendingState;
+
+		/// <summary>Settable that <see cref="_pendingState" /> belongs to, used to reject foreign cells.</summary>
+		[ThreadStatic] private static IPlantToGrowSettable _pendingSettable;
+
+		/// <summary>Whether the pawn that entered <see cref="_pendingState" /> covered the whole settable.</summary>
+		[ThreadStatic] private static bool _pendingCovered;
+
 		/// <summary>True only while <c>JobGiver_Work.TryIssueJobPackage</c> is running.</summary>
 		internal static bool InScan => _scanDepth > 0;
 
@@ -107,16 +126,20 @@ namespace YaOpt.Helpers
 		{
 			_scanDepth++;
 			if (_scanDepth == 1)
-			{
-				_bestDist = InitialBestDist;
-				_scanGiverDef = null;
-			}
+				ClearScanState();
 		}
 
 		internal static void ExitScan()
 		{
-			if (_scanDepth > 0)
-				_scanDepth--;
+			if (_scanDepth == 0)
+				return;
+			_scanDepth--;
+			if (_scanDepth == 0)
+			{
+				_pendingState = null;
+				_pendingSettable = null;
+				_pendingCovered = false;
+			}
 		}
 
 		/// <summary>
@@ -129,7 +152,16 @@ namespace YaOpt.Helpers
 			if (ReferenceEquals(_scanGiverDef, def))
 				return;
 			_scanGiverDef = def;
+			ClearScanState();
+		}
+
+		private static void ClearScanState()
+		{
 			_bestDist = InitialBestDist;
+			_giverScanStarted = false;
+			_pendingState = null;
+			_pendingSettable = null;
+			_pendingCovered = false;
 		}
 
 		private static ConditionalWeakTable<object, SettableState> TableFor(WorkGiverDef def)
@@ -166,7 +198,7 @@ namespace YaOpt.Helpers
 			if (state.ScanTick != 0 && !state.Found && now > state.ScanTick)
 			{
 				state.ScanTick = 0;
-				if (state.Capable && AllCellsScanned(state, settable))
+				if (state.Eligible)
 				{
 					var window = WindowFor(giver, settable);
 					if (window > 0)
@@ -182,24 +214,26 @@ namespace YaOpt.Helpers
 		}
 
 		/// <summary>
-		/// True when every cell of the settable is closer to the scanning pawn than the nearest cell that
-		/// produced a job in that scan. Vanilla <c>JobGiver_Work</c> never asks <c>HasJobOnCell</c> about a cell
-		/// at or beyond that distance, so an empty result only describes the whole settable under this
-		/// condition; without it a farther settable that still has work is recorded as having none.
+		/// True when vanilla's per-cell filter would have reached every cell of the settable. Replays
+		/// <c>JobGiver_Work.ProcessCell</c>, which asks about a cell only when it is strictly closer than
+		/// the scan's nearest job-bearing cell and not forbidden for the pawn. Everything that does not
+		/// vary per cell is resolved once, before the loop.
 		/// </summary>
-		private static bool AllCellsScanned(SettableState state, IPlantToGrowSettable settable)
+		private static bool Coverage(IPlantToGrowSettable settable, Pawn pawn, float bestDist)
 		{
-			var bestDist = state.ScanBestDist;
 			if (bestDist <= 0f)
 				return false;
 
-			var pos = state.ScanPos;
+			if (!TryGetCellFilter(pawn, out var area))
+				return false;
+
+			var pos = pawn.Position;
 			var cells = settable.Cells;
 			if (cells is IReadOnlyList<IntVec3> list)
 			{
 				for (var i = 0; i < list.Count; i++)
 				{
-					if ((list[i] - pos).LengthHorizontalSquared >= bestDist)
+					if (!WithinScanFilter(list[i], pos, bestDist, area))
 						return false;
 				}
 				return true;
@@ -207,16 +241,44 @@ namespace YaOpt.Helpers
 
 			foreach (var cell in cells)
 			{
-				if ((cell - pos).LengthHorizontalSquared >= bestDist)
+				if (!WithinScanFilter(cell, pos, bestDist, area))
 					return false;
 			}
 			return true;
 		}
 
 		/// <summary>
+		/// Resolves the per-cell part of <c>ForbidUtility.IsForbidden(IntVec3, Pawn)</c> that applies to the
+		/// whole settable. Returns false when that filter cannot be replayed cheaply, which must never
+		/// authorise a window.
+		/// </summary>
+		private static bool TryGetCellFilter(Pawn pawn, out Area area)
+		{
+			area = null;
+			if (!ForbidUtility.CaresAboutForbidden(pawn, cellTarget: true))
+				return true;
+
+			// The squad leash makes every cell beyond a radius forbidden and is not a reusable predicate;
+			// those pawns are also skipped by the grower givers in practice, so just stay conservative.
+			if (pawn.mindState.maxDistToSquadFlag > 0f)
+				return false;
+
+			area = pawn.playerSettings?.EffectiveAreaRestrictionInPawnCurrentMap;
+			if (area != null && area.TrueCount <= 0)
+				area = null;
+			return true;
+		}
+
+		private static bool WithinScanFilter(IntVec3 cell, IntVec3 pos, float bestDist, Area area)
+		{
+			if ((cell - pos).LengthHorizontalSquared >= bestDist)
+				return false;
+			return area == null || area[cell];
+		}
+
+		/// <summary>
 		/// Postfix for <c>WorkGiver_Grower.ExtraRequirements</c>. When the vanilla gate passed, marks the
-		/// start of this tick's scan and accumulates whether any participating pawn could authorise an
-		/// extension.
+		/// start of this tick's scan and decides whether this pawn's scan would cover the whole settable.
 		/// </summary>
 		internal static void NoteScanStarted(WorkGiver giver, IPlantToGrowSettable settable, Pawn pawn,
 			bool ran)
@@ -225,6 +287,7 @@ namespace YaOpt.Helpers
 				return;
 
 			BeginGiverScan(giver.def);
+			_giverScanStarted = true;
 
 			var state = GetOrCreate(giver.def, settable);
 			var now = GenTicks.TicksGame;
@@ -232,24 +295,46 @@ namespace YaOpt.Helpers
 			{
 				state.ScanTick = now;
 				state.Found = false;
-				state.Capable = false;
+				state.Eligible = false;
 			}
 
-			// Snapshot what vanilla is about to filter on. From here on it only looks at cells closer than
-			// _bestDist, which stays at the initial value until a cell of this or an earlier settable yields a
-			// job, so this pair describes exactly the cells the scan is about to evaluate.
-			if (pawn != null)
-			{
-				state.ScanPos = pawn.Position;
-				state.ScanBestDist = _bestDist;
-			}
-			else
-			{
-				state.ScanBestDist = -1f;
-			}
+			// Vanilla is about to ask about this settable's cells. Decide now, while both the pawn and the
+			// entry cutoff are in hand, because the cutoff can only shrink from here and a shrink only
+			// happens on a hit, which cancels the window anyway.
+			_pendingState = state;
+			_pendingSettable = settable;
+			_pendingCovered = pawn != null && CanAuthorize(giver, settable, pawn)
+				&& Coverage(settable, pawn, _bestDist);
+		}
 
-			if (!state.Capable && CanAuthorize(giver, settable, pawn))
-				state.Capable = true;
+		/// <summary>
+		/// Prefix for the per-cell job check of every throttled giver. Vanilla reaches it only for a cell of
+		/// a settable that passed <c>ExtraRequirements</c> and every settable-level rejection, so this is
+		/// the only place that proves a settable was scanned at all, and it is where the coverage verdict
+		/// taken in <see cref="NoteScanStarted" /> is committed.
+		/// </summary>
+		internal static void NoteCellAsked(Pawn pawn, IntVec3 cell)
+		{
+			var state = _pendingState;
+			if (state == null)
+				return;
+
+			// Only the first asked cell may commit, and a cell this map attributes to a different settable
+			// must not: a giver's own neighbour fan-out goes through the same method from cells around the
+			// winning target. A cell no settable claims is assumed to belong, which keeps a modded settable
+			// type that this lookup does not know about from silently losing its throttle.
+			var map = pawn?.Map;
+			if (map == null)
+				return;
+			var owner = cell.GetPlantToGrowSettable(map);
+			if (owner != null && !ReferenceEquals(owner, _pendingSettable))
+				return;
+
+			_pendingState = null;
+			_pendingSettable = null;
+			if (_pendingCovered)
+				state.Eligible = true;
+			_pendingCovered = false;
 		}
 
 		/// <summary>
@@ -262,9 +347,13 @@ namespace YaOpt.Helpers
 				return;
 
 			BeginGiverScan(giver.def);
-			var dist = (cell - pawn.Position).LengthHorizontalSquared;
-			if (dist < _bestDist)
-				_bestDist = dist;
+
+			if (_giverScanStarted)
+			{
+				var dist = (cell - pawn.Position).LengthHorizontalSquared;
+				if (dist < _bestDist)
+					_bestDist = dist;
+			}
 
 			var settable = cell.GetPlantToGrowSettable(pawn.Map);
 			if (settable == null)
@@ -291,7 +380,7 @@ namespace YaOpt.Helpers
 				state.NextScanTick = 0;
 				state.ScanTick = 0;
 				state.Found = false;
-				state.Capable = false;
+				state.Eligible = false;
 			}
 		}
 

@@ -37,6 +37,11 @@ namespace YaOpt.Patches.Compatibility.MorePlants
 			}
 		}
 
+		static void Prefix(Pawn pawn, IntVec3 c)
+		{
+			GrowerScanThrottle.NoteCellAsked(pawn, c);
+		}
+
 		static void Postfix(WorkGiver __instance, Pawn pawn, IntVec3 c, bool __result)
 		{
 			if (__result)
@@ -88,6 +93,11 @@ namespace YaOpt.Patches.Compatibility.MorePlants
 				if (method != null)
 					yield return method;
 			}
+		}
+
+		static void Prefix(Pawn pawn, IntVec3 c)
+		{
+			GrowerScanThrottle.NoteCellAsked(pawn, c);
 		}
 
 		static void Postfix(WorkGiver __instance, Pawn pawn, IntVec3 c, Job __result)

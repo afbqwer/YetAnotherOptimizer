@@ -6,8 +6,8 @@ using YaOpt.Helpers;
 namespace YaOpt.Patches
 {
 	/// <summary>
-	/// Records that a harvest cell produced a job during this tick's scan so the settable is not
-	/// throttled while it still has harvestable plants.
+	/// Records that the harvest giver asked about a cell, and whether that cell produced a job, so a
+	/// settable is only throttled after a scan that really covered it.
 	/// </summary>
 	/// <seealso cref="GrowerScanThrottle"/>
 	[HarmonyPatch(typeof(WorkGiver_GrowerHarvest), nameof(WorkGiver_GrowerHarvest.HasJobOnCell))]
@@ -16,6 +16,11 @@ namespace YaOpt.Patches
 		static bool Prepare()
 		{
 			return YaOptGlobal.Settings.OptGrowerScanThrottle.Enabled == true;
+		}
+
+		static void Prefix(Pawn pawn, IntVec3 c)
+		{
+			GrowerScanThrottle.NoteCellAsked(pawn, c);
 		}
 
 		static void Postfix(WorkGiver_GrowerHarvest __instance, Pawn pawn, IntVec3 c, bool __result)
