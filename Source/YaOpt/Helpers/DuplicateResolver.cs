@@ -957,6 +957,12 @@ namespace YaOpt.Helpers
 				return;
 			_snapshotTaken = true;
 
+			// The survival check is the only reader, and it returns before touching these targets when the
+			// foreign mod is absent. Absence is final for the session, so a mod list without it never pays
+			// this full-table scan.
+			if (!YaOptGlobal.HasMod(GppToggle.GppModId))
+				return;
+
 			var caps = ForeignDuplicateRegistry.Capabilities;
 			try
 			{
@@ -966,29 +972,34 @@ namespace YaOpt.Helpers
 				if (YaOptMod.Instance?.EarlyHarmony != null)
 					ours.Add(YaOptMod.Instance.EarlyHarmony.Id);
 
+				// Class name to the rows that name it, built once. PatchClassName cuts substrings, so asking
+				// it per method would allocate one string per row per patched method.
+				var byClass = new Dictionary<string, List<DuplicateCapability>>(caps.Length,
+					StringComparer.Ordinal);
+				for (var i = 0; i < caps.Length; i++)
+				{
+					var className = PatchClassName(caps[i]);
+					if (className == null)
+						continue;
+					if (!byClass.TryGetValue(className, out var rows))
+					{
+						rows = new List<DuplicateCapability>(1);
+						byClass[className] = rows;
+					}
+					rows.Add(caps[i]);
+				}
+
 				foreach (var method in Harmony.GetAllPatchedMethods())
 				{
 					var info = Harmony.GetPatchInfo(method);
 					if (info == null)
 						continue;
 
-					for (var i = 0; i < caps.Length; i++)
-					{
-						var cap = caps[i];
-						var className = PatchClassName(cap);
-						if (className == null)
-							continue;
-						if (!OwnsClass(info, className, ours))
-							continue;
-
-						if (!Targets.TryGetValue(cap.Name, out var list))
-						{
-							list = new List<MethodBase>(2);
-							Targets[cap.Name] = list;
-						}
-						if (!list.Contains(method))
-							list.Add(method);
-					}
+					// One walk over this method's patches, not one walk over the whole capability table per
+					// method: Patches.Owners rebuilds a hash set and a read-only list on every access.
+					CollectTargets(info.Prefixes, ours, byClass, method);
+					CollectTargets(info.Postfixes, ours, byClass, method);
+					CollectTargets(info.Transpilers, ours, byClass, method);
 				}
 
 				// A row whose own side is a helper or a Prepatcher replacement leaves no Harmony record to
@@ -1010,43 +1021,43 @@ namespace YaOpt.Helpers
 			}
 		}
 
-		private static bool OwnsClass(HarmonyLib.Patches info, string className, HashSet<string> ours)
-		{
-			if (info.Owners == null)
-				return false;
-			var anyOurs = false;
-			foreach (var owner in info.Owners)
-			{
-				if (ours.Contains(owner))
-				{
-					anyOurs = true;
-					break;
-				}
-			}
-			if (!anyOurs)
-				return false;
-
-			if (Matches(info.Transpilers, className, ours)
-				|| Matches(info.Prefixes, className, ours)
-				|| Matches(info.Postfixes, className, ours))
-				return true;
-			return false;
-		}
-
-		private static bool Matches(IEnumerable<Patch> patches, string className, HashSet<string> ours)
+		/// <summary>
+		/// Adds the method to every row whose patch class owns one of these patches.
+		/// </summary>
+		/// <remarks>
+		/// Only the three collections the registry names are read, matching the row-side meaning of
+		/// <c>SelfPatch</c>: a row points at a prefix, postfix or transpiler class.
+		/// </remarks>
+		private static void CollectTargets(IReadOnlyList<Patch> patches, HashSet<string> ours,
+			Dictionary<string, List<DuplicateCapability>> byClass, MethodBase method)
 		{
 			if (patches == null)
-				return false;
-			foreach (var patch in patches)
+				return;
+
+			for (var i = 0; i < patches.Count; i++)
 			{
-				if (patch?.PatchMethod?.DeclaringType == null)
+				var patch = patches[i];
+				if (patch == null || !ours.Contains(patch.owner))
 					continue;
-				if (!ours.Contains(patch.owner))
+
+				var owner = patch.PatchMethod?.DeclaringType;
+				if (owner == null)
 					continue;
-				if (patch.PatchMethod.DeclaringType.Name == className)
-					return true;
+				if (!byClass.TryGetValue(owner.Name, out var rows))
+					continue;
+
+				for (var j = 0; j < rows.Count; j++)
+				{
+					var cap = rows[j];
+					if (!Targets.TryGetValue(cap.Name, out var list))
+					{
+						list = new List<MethodBase>(2);
+						Targets[cap.Name] = list;
+					}
+					if (!list.Contains(method))
+						list.Add(method);
+				}
 			}
-			return false;
 		}
 
 		/// <summary>
