@@ -559,9 +559,27 @@ namespace YaOpt.Helpers
 		/// Starts the window in which the compatibility detectors are re-run after a switch write, so a
 		/// ban that was only restating "their patch is attached" is lifted once they detach it.
 		/// </summary>
+		/// <summary>
+		/// Tick counter that also works on the main menu. <c>Find.TickManager</c> resolves through the
+		/// current map, so reading it outside a loaded game throws instead of returning null - and the
+		/// dialog can be answered from the menu, which is precisely where a write is cleanest.
+		/// </summary>
+		private static int NowTicks()
+		{
+			try
+			{
+				var manager = Find.TickManager;
+				return manager?.TicksGame ?? 0;
+			}
+			catch (NullReferenceException)
+			{
+				return 0;
+			}
+		}
+
 		private static void RequestRecheck()
 		{
-			var now = Find.TickManager?.TicksGame ?? 0;
+			var now = NowTicks();
 			_recheckUntilTick = now + RecheckWindow;
 			_nextRecheckTick = now;
 		}
@@ -576,7 +594,7 @@ namespace YaOpt.Helpers
 			if (_recheckUntilTick < 0)
 				return;
 
-			var now = Find.TickManager?.TicksGame ?? 0;
+			var now = NowTicks();
 			if (now > _recheckUntilTick)
 			{
 				_recheckUntilTick = -1;
@@ -941,7 +959,7 @@ namespace YaOpt.Helpers
 		/// </remarks>
 		private static void SurvivalCheck()
 		{
-			var now = Find.TickManager?.TicksGame ?? 0;
+			var now = NowTicks();
 			if (_survivalCheckedAt < 0)
 			{
 				_survivalCheckedAt = now + SurvivalFirstTick;
