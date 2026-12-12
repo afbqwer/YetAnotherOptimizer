@@ -89,8 +89,6 @@ namespace YaOpt.Helpers
 		/// </summary>
 		private static bool _forcePrompt;
 
-		private static bool _pendingPatch;
-
 		private static bool _pendingPersist;
 
 		private static string _persistFor;
@@ -278,7 +276,9 @@ namespace YaOpt.Helpers
 			if (applied == 0 && !sigChanged && !forcePersist)
 				return;
 
-			_pendingPatch = true;
+			// Deliberately no re-patch here. This batch is answered on the main menu, where the patch table
+			// has not been built for a colony yet: the pass that matters runs when the game actually starts
+			// (Patcher.CheckAndRePatchOnLoadGame), so patching now would only be undone by it.
 			YaOptGlobal.InvalidateMarkers();
 
 			// The menu has no settings window behind it, and the game only writes mod settings when one closes,
@@ -418,7 +418,9 @@ namespace YaOpt.Helpers
 
 			_pendingPersist = true;
 			_persistFor = "YaOpt.Message.ParallelOff".Translate(GppToggle.GppModName).ToString();
-			_pendingPatch = true;
+
+			// No re-patch: the pass that matters runs when the game actually starts, and their parallel
+			// switches are already re-read by GppParallel.Refresh inside TryDisable.
 
 			// The dialog closed itself on this answer, so let the next menu frame scan the table again:
 			// every row that was blocked is answerable now and has to show up live instead of staying
@@ -540,8 +542,8 @@ namespace YaOpt.Helpers
 		}
 
 		/// <summary>
-		/// Consumes the deferred foreign-settings write and the re-patch. Both entry points call it behind
-		/// their own state guard: <see cref="SafeForSettings"/> in game, <see cref="SafeForMenu"/> here.
+		/// Consumes the deferred foreign-settings write. Both entry points call it behind their own state
+		/// guard: <see cref="SafeForSettings"/> in game, <see cref="SafeForMenu"/> here.
 		/// </summary>
 		private static void FlushPending()
 		{
@@ -559,19 +561,6 @@ namespace YaOpt.Helpers
 				{
 					Messages.Message("YaOpt.Message.WriteFailed".Translate(GppToggle.GppModName),
 						MessageTypeDefOf.NegativeEvent, false);
-				}
-			}
-
-			if (_pendingPatch)
-			{
-				_pendingPatch = false;
-				try
-				{
-					Patcher.TryPatch(true, false);
-				}
-				catch (Exception ex)
-				{
-					YaOptMod.Warning("Re-patching after a duplicate-choice change failed: " + ex);
 				}
 			}
 		}
