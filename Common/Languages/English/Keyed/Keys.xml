@@ -239,12 +239,6 @@
 	<YaOpt.Setting.Option.FastListerRemove.Compatibility>Duplicates [WG] WOWGAG's Performance Patch's "Faster thing list removal" (Tick rate tab). This one's index lookup is faster than the other's end-of-list scan, so turn theirs off and restart to use this.</YaOpt.Setting.Option.FastListerRemove.Compatibility>
 	<YaOpt.Setting.Option.FastSpawnedThingsRemove>Fast Spawned Thing Removal</YaOpt.Setting.Option.FastSpawnedThingsRemove>
 	<YaOpt.Setting.Option.FastSpawnedThingsRemove.Desc>Indexes the map's spawned-things container so despawn removal uses an O(1) dictionary lookup and swap-remove instead of a linear search plus list shift. The index is built lazily and falls back to vanilla behavior if it ever becomes stale.</YaOpt.Setting.Option.FastSpawnedThingsRemove.Desc>
-	<YaOpt.Setting.Option.EmptyContainedTick>Empty Contained Tick Skip</YaOpt.Setting.Option.EmptyContainedTick>
-	<YaOpt.Setting.Option.EmptyContainedTick.Desc>Stops the contents walk from calling DoTick on a stored thing that has nothing to do: a Never ticker that is not a container and is not destroyed. Every pawn's inventory, carried items, equipment and apparel are walked each tick, and all but a few entries are ordinary items that vanilla only checks and returns from. Destroyed entries are still removed and containers still tick their contents.</YaOpt.Setting.Option.EmptyContainedTick.Desc>
-	<YaOpt.Setting.Option.EmptyContainedTick.Compatibility>Switches itself off when another mod patches Thing.DoTick, because the skip would stop that patch from running for stored things.</YaOpt.Setting.Option.EmptyContainedTick.Compatibility>
-	<YaOpt.Setting.Option.EmptyThingOwnerTick>Empty Container Tick Skip</YaOpt.Setting.Option.EmptyThingOwnerTick>
-	<YaOpt.Setting.Option.EmptyThingOwnerTick.Desc>Skips the tick body of an empty container: the test is the count vanilla reads first, and nothing is remembered.</YaOpt.Setting.Option.EmptyThingOwnerTick.Desc>
-	<YaOpt.Setting.Option.EmptyThingOwnerTick.Compatibility>Safe when a mod replaces ThingOwner.DoTick.</YaOpt.Setting.Option.EmptyThingOwnerTick.Compatibility>
 	<YaOpt.Setting.Option.MinifiedTickRate>Minified Tick Rate Without Camera</YaOpt.Setting.Option.MinifiedTickRate>
 	<YaOpt.Setting.Option.MinifiedTickRate.Desc>Reports the vanilla maximum update rate for a minified thing instead of asking whether it is on screen. That rate only decides how often TickInterval runs; Tick itself still runs every tick. The two comps the def carries (Forbiddable, Styleable) override neither CompTick nor CompTickInterval, so what is saved is an empty walk. Matched on the def being MinifiedThing exactly; custom minifiedDef items and subclasses keep the vanilla rate.</YaOpt.Setting.Option.MinifiedTickRate.Desc>
 	<YaOpt.Setting.Option.MinifiedTickRate.Compatibility>Switches itself off when another mod patches Thing.UpdateRateTicks, because the substitute would answer in place of that patch.</YaOpt.Setting.Option.MinifiedTickRate.Compatibility>
@@ -550,6 +544,10 @@
 	<YaOpt.Duplicate.Default>Suggested default: let {0} handle it. Reason: {1}</YaOpt.Duplicate.Default>
 	<YaOpt.Duplicate.Effect>Choosing "let us run" writes {1} = false in {0}; to undo, tick it again in its own settings.</YaOpt.Duplicate.Effect>
 	<YaOpt.Duplicate.NoWrite>That feature has no switch we can turn off on its own in {0}, so "let us run" leaves both active.</YaOpt.Duplicate.NoWrite>
+	<YaOpt.Duplicate.NoSelfName>no YaOpt side</YaOpt.Duplicate.NoSelfName>
+	<YaOpt.Duplicate.RetireSelf>YaOpt side: none - this row only turns theirs off.</YaOpt.Duplicate.RetireSelf>
+	<YaOpt.Duplicate.RetireDefault>Suggested: turn theirs off. Reason: {0}</YaOpt.Duplicate.RetireDefault>
+	<YaOpt.Duplicate.ChooseRetire>Turn theirs off</YaOpt.Duplicate.ChooseRetire>
 	<YaOpt.Duplicate.UndecidedHint>With "decide later" both run at once, this row stays marked as unresolved, and the question is never asked again.</YaOpt.Duplicate.UndecidedHint>
 	<YaOpt.Duplicate.ChooseSelf>Let us run</YaOpt.Duplicate.ChooseSelf>
 	<YaOpt.Duplicate.ChooseForeign>Let them run</YaOpt.Duplicate.ChooseForeign>

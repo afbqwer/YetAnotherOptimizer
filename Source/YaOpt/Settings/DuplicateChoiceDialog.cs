@@ -69,7 +69,9 @@ namespace YaOpt.Settings
 					continue;
 
 				var option = settings?.FindOption(cap.SelfSettingId);
-				var selfName = option != null ? option.Name.Translate().ToString() : cap.SelfSettingId;
+				var selfName = option != null
+					? option.Name.Translate().ToString()
+					: "YaOpt.Duplicate.NoSelfName".Translate().ToString();
 				var blocked = GppParallel.Blocks(cap.ParallelAxis);
 
 				_rows.Add(new Row
@@ -149,7 +151,9 @@ namespace YaOpt.Settings
 
 		private string SelfLine(Row row)
 		{
-			return "YaOpt.Duplicate.Self".Translate(row.SelfName, row.Cap.SelfPatch).ToString();
+			return row.Cap.RetireForeign
+				? "YaOpt.Duplicate.RetireSelf".Translate().ToString()
+				: "YaOpt.Duplicate.Self".Translate(row.SelfName, row.Cap.SelfPatch).ToString();
 		}
 
 		private string ForeignLine(Row row)
@@ -167,13 +171,17 @@ namespace YaOpt.Settings
 
 		private string DefaultLine(Row row)
 		{
+			// A retirement row has no side of ours to recommend, so it names the action instead of an owner.
+			if (row.Cap.RetireForeign)
+				return "YaOpt.Duplicate.RetireDefault".Translate(row.Cap.Rationale).ToString();
+
 			var recommended = row.Cap.DefaultOwner == DuplicateOwner.Foreign ? GppToggle.GppModName : row.SelfName;
 			return "YaOpt.Duplicate.Default".Translate(recommended, row.Cap.Rationale).ToString();
 		}
 
 		private string EffectLine(Row row)
 		{
-			return row.Cap.Surgical && !string.IsNullOrEmpty(row.Cap.ForeignField)
+			return (row.Cap.Surgical || row.Cap.RetireForeign) && !string.IsNullOrEmpty(row.Cap.ForeignField)
 				? "YaOpt.Duplicate.Effect".Translate(GppToggle.GppModName, row.Cap.ForeignField).ToString()
 				: "YaOpt.Duplicate.NoWrite".Translate(GppToggle.GppModName).ToString();
 		}
@@ -284,7 +292,9 @@ namespace YaOpt.Settings
 		{
 			var cell = (rect.width - 16f) / 3f;
 			DrawRadio(row, new Rect(0f, rect.y, cell, rect.height), DuplicateOwner.Self,
-				"YaOpt.Duplicate.ChooseSelf".Translate().ToString());
+				row.Cap.RetireForeign
+					? "YaOpt.Duplicate.ChooseRetire".Translate().ToString()
+					: "YaOpt.Duplicate.ChooseSelf".Translate().ToString());
 			DrawRadio(row, new Rect(cell + 8f, rect.y, cell, rect.height), DuplicateOwner.Foreign,
 				"YaOpt.Duplicate.ChooseForeign".Translate().ToString());
 			DrawRadio(row, new Rect((cell + 8f) * 2f, rect.y, cell, rect.height), DuplicateOwner.Contested,

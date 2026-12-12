@@ -2927,66 +2927,6 @@ namespace YaOpt
 		};
 
 		/// <summary>
-		/// Skips <see cref="Thing.DoTick"/> for a contained thing whose tick body is empty.
-		/// </summary>
-		/// <remarks>
-		/// <para>
-		/// <c>ThingOwner.DoTick</c> calls <c>DoTick</c> on every entry unconditionally. A spawned pawn owns
-		/// four containers - inventory, carry tracker, equipment and apparel - so each pawn pays 15-25 calls
-		/// per tick, and nearly all of those entries are <c>TickerType.Never</c> and not a holder. Vanilla
-		/// still runs the destroyed check, the <c>cached</c> initialisation, the ticker type dispatch and the
-		/// holder check on each of them before returning.
-		/// </para>
-		/// <para>
-		/// Only the call is skipped: a destroyed entry still reaches the caller's contents removal, and a
-		/// holder still reaches its contents. Declines when a mod patches <c>Thing.DoTick</c>, because the
-		/// skip would silence that patch for every stored item.
-		/// </para>
-		/// </remarks>
-		/// <seealso cref="Patches.Verse_ThingOwner_DoTick"/>
-		public OptimizationOption OptSkipEmptyContainedTick { get; } = new OptimizationOption
-		{
-			Name = "YaOpt.Setting.Option.EmptyContainedTick",
-			Desc = "YaOpt.Setting.Option.EmptyContainedTick.Desc",
-			NoteCompatibility = "YaOpt.Setting.Option.EmptyContainedTick.Compatibility",
-			Category = OptimizationCategory.Tps,
-			SubCategory = "ThingsAndRooms",
-			Default = true
-		};
-
-		/// <summary>
-		/// Returns early from <c>ThingOwner.DoTick</c> while the owner holds nothing at all.
-		/// </summary>
-		/// <remarks>
-		/// <para>
-		/// <c>Thing.DoTick</c> walks the holders it can reach and calls <c>DoTick</c> on each of their directly
-		/// held things, so an empty container pays the virtual call, the <c>dontTickContents</c> test, the
-		/// <c>Count</c> read and the loop setup every tick. A colony keeps a lot of them: a construction frame
-		/// that has no materials yet, a wandering pawn's carry tracker, an empty stockpile entry, an empty
-		/// apparel, equipment or inventory slot of a pawn that carries nothing.
-		/// </para>
-		/// <para>
-		/// An empty owner has no entry for the loop body to visit, so the body is provably a no-op and the
-		/// prefix only removes the loop around it. The test is the same <c>Count</c> vanilla reads first, so
-		/// there is no state to keep, nothing to invalidate and no way to lose a tick; an empty owner saves the
-		/// loop setup, and a populated one pays the read twice. Its value is that it is unconditional: unlike
-		/// <see cref="OptSkipEmptyContainedTick"/> it does not inspect an entry's ticker type, so a mod that
-		/// rewrites <c>ThingOwner.DoTick</c> wholesale - which forces the per-entry skip to decline - leaves
-		/// this test installable and correct, because a prefix still runs around a replaced body.
-		/// </para>
-		/// </remarks>
-		/// <seealso cref="Patches.Verse_ThingOwner_DoTick_Empty"/>
-		public OptimizationOption OptSkipEmptyThingOwnerTick { get; } = new OptimizationOption
-		{
-			Name = "YaOpt.Setting.Option.EmptyThingOwnerTick",
-			Desc = "YaOpt.Setting.Option.EmptyThingOwnerTick.Desc",
-			NoteCompatibility = "YaOpt.Setting.Option.EmptyThingOwnerTick.Compatibility",
-			Category = OptimizationCategory.Tps,
-			SubCategory = "ThingsAndRooms",
-			Default = true
-		};
-
-		/// <summary>
 		/// Answers <see cref="Thing.UpdateRateTicks"/> for a minified thing without the camera test.
 		/// </summary>
 		/// <remarks>

@@ -217,6 +217,19 @@ namespace YaOpt.Helpers
 				// Parallel is gone: whatever we lowered because of it goes back to its normal default.
 				ReleaseParallelDefault(cap);
 
+				// A retirement row has no YaOpt side, so "both on" cannot describe it: it is queued whenever the
+				// switch it wants turned off is still on and the player has not answered yet. A saved "we run"
+				// answer reasserts that write through Apply, exactly like any other row.
+				if (cap.RetireForeign)
+				{
+					if (saved.HasValue)
+						Apply(cap, saved.Value);
+					else if (!AlreadyQueued(cap) && !YaOptGlobal.IsMultiplayer
+						&& Gpp.TryReadOn(cap.ForeignField, out var retireOn) && retireOn)
+						PendingPrompts.Add(cap);
+					continue;
+				}
+
 				if (saved.HasValue)
 				{
 					Apply(cap, saved.Value);
@@ -659,9 +672,14 @@ namespace YaOpt.Helpers
 		/// Writes the foreign switch off, honouring the reassert cap. Returns false when the switch could
 		/// not be written, in which case the capability stays contested.
 		/// </summary>
+		/// <remarks>
+		/// A <see cref="DuplicateCapability.RetireForeign"/> row writes its whole field even though that
+		/// field is not surgical: every layer behind it is unwanted there, which is why the write is the
+		/// row's purpose rather than a side effect on an unrelated feature.
+		/// </remarks>
 		private static bool WriteForeignOff(DuplicateCapability cap)
 		{
-			if (!cap.Surgical || string.IsNullOrEmpty(cap.ForeignField))
+			if ((!cap.Surgical && !cap.RetireForeign) || string.IsNullOrEmpty(cap.ForeignField))
 				return false;
 
 			// Their settings file is per machine; writing it from one client of a multiplayer session
@@ -858,8 +876,8 @@ namespace YaOpt.Helpers
 		}
 
 		/// <summary>
-		/// The patch class name a registry row names, e.g. <c>Patches/Verse_ThingOwner_DoTick.Transpiler</c>
-		/// answers <c>Verse_ThingOwner_DoTick</c>. A multi-target row names its primary class first.
+		/// The patch class name a registry row names, e.g. <c>Patches/Verse_Thing_DoTick_TickDue.Transpiler</c>
+		/// answers <c>Verse_Thing_DoTick_TickDue</c>. A multi-target row names its primary class first.
 		/// </summary>
 		private static string PatchClassName(DuplicateCapability cap)
 		{

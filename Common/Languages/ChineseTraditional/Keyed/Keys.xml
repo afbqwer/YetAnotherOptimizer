@@ -241,12 +241,6 @@
 	<YaOpt.Setting.Option.FastListerRemove.Compatibility>與[WG] WOWGAG's Performance Patch的「加快物品清單移除」（Tick標籤頁）重複。本項的索引查找快於對方的清單末尾掃描，建議關掉對方那項並重新啟動以啟用本項。</YaOpt.Setting.Option.FastListerRemove.Compatibility>
 	<YaOpt.Setting.Option.FastSpawnedThingsRemove>已生成物體快速移除</YaOpt.Setting.Option.FastSpawnedThingsRemove>
 	<YaOpt.Setting.Option.FastSpawnedThingsRemove.Desc>為地圖的已生成物體容器建立索引，使 DeSpawn 時的移除從「線性查找 + 列表搬移」變為 O(1) 的字典查找與交換移除。索引按需構建，若檢測到索引與列表不一致會自動回退原版邏輯。</YaOpt.Setting.Option.FastSpawnedThingsRemove.Desc>
-	<YaOpt.Setting.Option.EmptyContainedTick>空轉容器物品跳過</YaOpt.Setting.Option.EmptyContainedTick>
-	<YaOpt.Setting.Option.EmptyContainedTick.Desc>容器走訪時不再對「無事可做」的物品呼叫 DoTick：該物品是 Never ticker、本身不是容器、且未銷毀。殖民者的背包、搬運、裝備與衣著每 tick 都要走訪，其中絕大多數是普通物品，原版只是跑一遍檢查後返回。已銷毀的物品仍會被移除，容器仍會 tick 自己的內容。</YaOpt.Setting.Option.EmptyContainedTick.Desc>
-	<YaOpt.Setting.Option.EmptyContainedTick.Compatibility>當其他 mod 修改了 Thing.DoTick 時自動關閉，因為跳過會讓該補丁對容器內物品失效。</YaOpt.Setting.Option.EmptyContainedTick.Compatibility>
-	<YaOpt.Setting.Option.EmptyThingOwnerTick>空容器 tick 跳過</YaOpt.Setting.Option.EmptyThingOwnerTick>
-	<YaOpt.Setting.Option.EmptyThingOwnerTick.Desc>空容器不再進入 tick 主體：判據就是原版先讀的那個數量，不記憶狀態。施工中的空框架、空的衣著／裝備／背包位都適用。</YaOpt.Setting.Option.EmptyThingOwnerTick.Desc>
-	<YaOpt.Setting.Option.EmptyThingOwnerTick.Compatibility>整體替換 ThingOwner.DoTick 的 mod 不受影響。</YaOpt.Setting.Option.EmptyThingOwnerTick.Compatibility>
 	<YaOpt.Setting.Option.MinifiedTickRate>微縮物免查相機</YaOpt.Setting.Option.MinifiedTickRate>
 	<YaOpt.Setting.Option.MinifiedTickRate.Desc>微縮物直接回報原版允許的最慢更新率，不再查詢是否在螢幕上。更新率只決定 TickInterval 多久跑一次，Tick 本身每 tick 照跑；而該 def 上的兩個 comp（Forbiddable、Styleable）都不重寫 CompTick 或 CompTickInterval，所以省下的只是一次空走。只精確匹配 def 為 MinifiedThing 的物體，自訂 minifiedDef 與子類別維持原版。</YaOpt.Setting.Option.MinifiedTickRate.Desc>
 	<YaOpt.Setting.Option.MinifiedTickRate.Compatibility>當其他 mod 修改了 Thing.UpdateRateTicks 時自動關閉，因為替代實作會頂掉該補丁。</YaOpt.Setting.Option.MinifiedTickRate.Compatibility>
@@ -550,6 +544,10 @@
 	<YaOpt.Duplicate.Default>預設建議：由 {0} 負責。原因：{1}</YaOpt.Duplicate.Default>
 	<YaOpt.Duplicate.Effect>選擇「讓我們」會寫入 {0} 的 {1}；要回復，在它的設定裡重新勾選即可。</YaOpt.Duplicate.Effect>
 	<YaOpt.Duplicate.NoWrite>這一項無法單獨關閉 {0} 的對應開關，選擇「讓我們」只會讓兩者同時生效。</YaOpt.Duplicate.NoWrite>
+	<YaOpt.Duplicate.NoSelfName>不提供</YaOpt.Duplicate.NoSelfName>
+	<YaOpt.Duplicate.RetireSelf>YaOpt 側：不提供實作，這一列只用來關掉對方的開關。</YaOpt.Duplicate.RetireSelf>
+	<YaOpt.Duplicate.RetireDefault>建議：關掉對方的這項。原因：{0}</YaOpt.Duplicate.RetireDefault>
+	<YaOpt.Duplicate.ChooseRetire>關掉對方的這項</YaOpt.Duplicate.ChooseRetire>
 	<YaOpt.Duplicate.UndecidedHint>選擇「暫不決定」後兩者會同時生效，本項會一直顯示為未解決，並且不再詢問。</YaOpt.Duplicate.UndecidedHint>
 	<YaOpt.Duplicate.ChooseSelf>讓我們</YaOpt.Duplicate.ChooseSelf>
 	<YaOpt.Duplicate.ChooseForeign>讓對方</YaOpt.Duplicate.ChooseForeign>

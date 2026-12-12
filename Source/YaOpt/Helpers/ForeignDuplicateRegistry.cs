@@ -117,6 +117,19 @@ namespace YaOpt.Helpers
 		/// </summary>
 		internal bool LockedByCounterpart;
 
+		/// <summary>
+		/// True for a row with no implementation of ours whose whole action is turning the foreign switch off.
+		/// </summary>
+		/// <remarks>
+		/// <see cref="Surgical"/> cannot express this: it asks whether the switch drives one capability and
+		/// nothing else, and these switches drive several layers of the same capability. Here all of those
+		/// layers are wanted gone, so a whole-field write is the point of the row, not a collateral cost. The
+		/// row therefore carries no <see cref="SelfSettingId"/>, is queued whenever the switch it retires is
+		/// on, and is presented in the summary window as "turn theirs off" rather than as a choice between
+		/// two implementations.
+		/// </remarks>
+		internal bool RetireForeign;
+
 		/// <summary>Why the default owner was chosen; quoted in the dialog and in this file's table.</summary>
 		internal string Rationale;
 	}
@@ -296,61 +309,39 @@ namespace YaOpt.Helpers
 			new DuplicateCapability
 			{
 				Name = "thing.idle-tick",
-				ParallelAxis = GppParallelAxis.PawnTick,
-				SelfSettingId = "OptSkipEmptyContainedTick",
-				SelfPatch = "Patches/Verse_ThingOwner_DoTick.Transpiler",
-				SelfParameters = "container half only: at the ThingOwner.DoTick call site, skips a Never non-holder " +
-					"entry and a Rare/Long entry that is not on its hash phase. The frame half - a Never holder whose " +
-					"directly held things are all empty - is not implemented on this branch.",
-				Target = "Verse.Thing.DoTick",
+				ParallelAxis = GppParallelAxis.None,
+				SelfSettingId = string.Empty,
+				SelfPatch = string.Empty,
+				SelfParameters = string.Empty,
+				Target = "Verse.Thing.DoTick / Verse.ThingOwner.DoTick / Verse.TickList.Tick",
 				ForeignField = "skipIdleFrameTick",
 				ForeignFeature = "idle held-thing tick skip",
-				ForeignParameters = "transpiles Thing.DoTick itself; Never plus sampled Rare/Long",
+				ForeignParameters = "transpiles Thing.DoTick (Never plus a hash-sampled Rare/Long test) and " +
+					"replaces ThingOwner.DoTick; the same field also drives its TickList construction-frame skip",
 				Relation = DuplicateRelation.Duplicate,
 				DefaultOwner = DuplicateOwner.Foreign,
 				Surgical = false,
-				ReportOnly = true,
-				Rationale = "Read-only row, and the ownership claim it used to carry is withdrawn. Our half is the " +
-					"container half: it skips the entries vanilla only phase-tests, through vanilla's own " +
-					"IsHashIntervalTick so the phase stays theirs and cannot drift. The frame half is deliberately not " +
-					"built: it is a per-entry tax on the whole normal list against a saving that shows only on idle " +
-					"frames, so its net is no better than flat - same tax, same price - and paying that price is not " +
-					"worth the code. GPP's skipIdleFrameTick is a single field that drives both of their layers, their " +
-					"Thing.DoTick rewrite for the container layer and their Never-holder skip for the frame layer; " +
-					"asking for ownership would retire both of their layers at once and we would be unable to put the " +
-					"frame half back. Since neither half is worth a claim, this row reports the overlap and writes " +
-					"nothing: with their field on, their transpiler owns Thing.DoTick, our install-time check sees it " +
-					"and our container skip declines - which is the correct outcome now, not a coverage loss, because " +
-					"both routes do the same work for the same benefit. The empty-owner skip that does pay is a " +
-					"separate row (thing.empty-owner-skip), because it lives on ThingOwner.DoTick and composes with " +
-					"their rewrite instead of competing for it."
-			},
-			new DuplicateCapability
-			{
-				Name = "thing.empty-owner-skip",
-				ParallelAxis = GppParallelAxis.PawnTick,
-				SelfSettingId = "OptSkipEmptyThingOwnerTick",
-				SelfPatch = "Patches/Verse_ThingOwner_DoTick_Empty",
-				SelfParameters = "bool prefix on ThingOwner.DoTick: an owner whose Count is zero returns before the " +
-					"body, which has no entry for its loop to visit. No state, no invalidation, no entry-type test.",
-				Target = "Verse.ThingOwner.DoTick",
-				ForeignField = "skipIdleFrameTick",
-				ForeignFeature = "idle held-thing tick skip (their GPP container layer)",
-				ForeignParameters = "their field swaps ThingOwner.DoTick for ContentsTick",
-				Relation = DuplicateRelation.Trample,
-				DefaultOwner = DuplicateOwner.Contested,
-				Surgical = false,
-				ReportOnly = true,
-				Rationale = "Report row, no claim. GPP's skipIdleFrameTick drives their replacement of " +
-					"ThingOwner.DoTick, so both sides leave an empty owner unticked. They do not conflict: their " +
-					"replacement is a body rewrite or a transpiler on the same method, and a Harmony prefix still runs " +
-					"around a rewritten body, so our early return composes with theirs and stays correct - an empty " +
-					"owner has nothing for either body to visit. That composition is the reason this row needs no " +
-					"ownership question and no install-time retreat: if their field goes away, our prefix keeps " +
-					"covering empty owners; if it stays, the same call is skipped once by us and would have been a " +
-					"no-op for them. The one caveat recorded here rather than in code: a bool prefix also suppresses " +
-					"foreign postfixes on ThingOwner.DoTick for empty owners, and vanilla's own body for an empty " +
-					"owner is a field read plus a Count read, so nothing observable is lost."
+				RetireForeign = true,
+				Rationale = "Retire by writing the setting, not by parking a patch in front of their method. Two " +
+					"reasons, kept apart. First, the feature is negative on its own. Their container half replaces " +
+					"ThingOwner.DoTick with a loop whose Rare/Long test goes through Gen.HashOffset(int) - an " +
+					"overload the Prepatcher never replaces, it free-patches only HashOffsetTicks(Thing) - so every " +
+					"Rare/Long entry recomputes HashCombineInt; our own version of that same layer, a vanilla " +
+					"IsHashIntervalTick at the call site, measured -2 to +6 ns per tick because it swaps one " +
+					"equivalent phase decision for another, and their version pays more than that for the same " +
+					"decision. Their frame half taxes every entry of TickList's Normal list with a tickerType test " +
+					"to skip 1 frame in 1024, which is negative for everyone. Second, the field occupies " +
+					"Thing.DoTick, so any per-entry decision that wants that route has to decline while it is on: " +
+					"the container skip shipped in the previous commit declined exactly there (\"Empty contained " +
+					"tick skip declined, ... is attached to Thing.DoTick\") and that is why it was removed. That " +
+					"decline left with the patch, so nothing is lost today; retiring the field removes a fuse that " +
+					"would burn the next time a per-entry test is written on that method. One field drives their " +
+					"container layer and their frame layer, so one write retires both at once, which is the result " +
+					"this row wants. This field raises no ban and lowers no option: our other Thing.DoTick patches " +
+					"are unaffected either way, since Verse_Thing_DoTick and Verse_Thing_DoTick_TickDue restore the " +
+					"vanilla instructions when the shape differs, and PatchConflictDetector.CheckFastThingPhase " +
+					"deliberately watches only Gen.HashOffset(Thing) and Gen.HashOffsetTicks(Thing), never " +
+					"Thing.DoTick itself."
 			},
 			new DuplicateCapability
 			{
