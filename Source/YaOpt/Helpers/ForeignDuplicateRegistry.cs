@@ -341,7 +341,7 @@ namespace YaOpt.Helpers
 				Key = "WindSway",
 				ParallelAxis = GppParallelAxis.Render,
 				SelfSettingId = "OptWindUpdate",
-				SelfPatch = "Patches/Verse_WindManager_WindManagerTick + WindHelper.UpdateWindForMaterials",
+				SelfPatch = "Patches/MultiTargets_WindMaterialDeferral + WindHelper.UpdateFor",
 				Target = "Verse.WindManager.WindManagerTick",
 				ForeignFields = new[] { "windSwayPerFrame" },
 				Relation = DuplicateRelation.Duplicate,
