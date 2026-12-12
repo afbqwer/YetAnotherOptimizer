@@ -222,6 +222,27 @@ namespace YaOpt.Helpers
 		private static long _worstRingWalkTick;
 		private static long _worstRingWalkInterval;
 
+		/// <summary>The game tick whose holder frame the bucket path measured itself, or -1.</summary>
+		/// <remarks>
+		/// The bucket path runs inside this mod's own prefix, and that prefix returns false. Harmony keeps
+		/// calling the prefixes that follow it, so the probe's prefix can run after the walk instead of
+		/// before it - and a frame opened at that point has nothing left to enclose. The walk therefore
+		/// opens its own frame; this field is the latch that stops the prefix from opening a second, empty
+		/// one for the same tick, which would double <see cref="FrameRow.Frames"/> and halve every per-frame
+		/// figure in the window.
+		/// </remarks>
+		private static int _ringFrameTick = -1;
+
+		/// <summary>Frames the bucket path opened itself, i.e. the prefix did not cover the walk.</summary>
+		private static int _ringOwnedFrames;
+
+		/// <summary>Holder frames skipped because the walk had already measured that tick.</summary>
+		private static int _suppressedFrames;
+
+		/// <summary>How often the walk asked for a timestamp, and how often no frame was open.</summary>
+		private static int _ringStartCalls;
+		private static int _ringStartMisses;
+
 		/// <summary>True when the loop was rewritten to call the wrapper.</summary>
 		internal static bool Instrumented => _instrumented;
 
@@ -235,6 +256,18 @@ namespace YaOpt.Helpers
 		/// <summary>Opens one WorldObjectsHolderTick frame and snapshots the copy volume.</summary>
 		internal static void EnterFrame(WorldObjectsHolder holder)
 		{
+			if (_ringFrameTick == GenTicks.TicksGame)
+			{
+				// The walk already measured this tick. Opening a second frame here would count the same
+				// holder tick twice and add a frame whose work is zero, so it is dropped instead - and the
+				// count of drops is printed, because they are the symptom of the prefix running after the
+				// walk, not a normal event.
+				_suppressedFrames++;
+				_active = false;
+				_depth = 0;
+				return;
+			}
+
 			_depth++;
 			if (_depth != 1)
 			{
@@ -418,7 +451,61 @@ namespace YaOpt.Helpers
 		/// </remarks>
 		internal static long RingStart()
 		{
-			return _active ? Stopwatch.GetTimestamp() : 0;
+			_ringStartCalls++;
+			if (_active)
+				return Stopwatch.GetTimestamp();
+
+			_ringStartMisses++;
+			return 0;
+		}
+
+		/// <summary>
+		/// Opens the measurement frame from the walk itself, when no frame is open yet.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The probe's prefix is not guaranteed to run before the walk: the bucket path is inside a prefix
+		/// of this mod that returns false, and Harmony carries on with the prefixes after it. A frame opened
+		/// there encloses nothing, which is how a window with the ring running reported zero walks and a
+		/// main phase of 0.02 ms - the cost of two timestamps, not of the loop.
+		/// </para>
+		/// <para>
+		/// So the walk opens its own frame when the prefix did not. Sampling happens before the frame's
+		/// start stamp so the probe's own reads are not charged to the loop.
+		/// </para>
+		/// </remarks>
+		/// <returns>True when this call opened the frame, which the caller must close.</returns>
+		internal static bool RingFrameEnter(List<WorldObject> objects)
+		{
+			// A nested bucket path cannot happen - the walk runs once per holder tick - but a frame
+			// already open means the prefix did its job and this call has nothing to add.
+			if (_active || _depth != 0)
+				return false;
+
+			_ringFrameTick = GenTicks.TicksGame;
+			_ringOwnedFrames++;
+
+			_calls = 0;
+			_copyItems = objects != null ? objects.Count : 0;
+			_copyEnd = 0;
+			_lastEnd = 0;
+			_rateSample = objects != null && objects.Count > 0 ? objects[0].UpdateRateTicks : -1;
+			_worldSelectedSample = WorldRendererUtility.WorldSelected;
+
+			_active = true;
+			_depth = 1;
+			ref var frame = ref Frame();
+			frame.Frames++;
+			_frameStart = Stopwatch.GetTimestamp();
+			return true;
+		}
+
+		/// <summary>Closes a frame <see cref="RingFrameEnter"/> opened.</summary>
+		internal static void RingFrameLeave(bool opened)
+		{
+			if (!opened || !_active)
+				return;
+			LeaveFrame();
 		}
 
 		/// <summary>Closes the Tick half and opens the interval half of one ring walk.</summary>
@@ -674,7 +761,10 @@ namespace YaOpt.Helpers
 				" ms " + PerFrame(frame.CopyTicks, frame.Frames).PadLeft(8) + " us  items " +
 				frame.CopyItems + " (" + RawNs(frame.CopyTicks, frame.CopyItems) + " ns/object raw, " +
 				NetNs(frame.CopyTicks, frame.CopyItems, floorNs) + " ns net, max frame " +
-				Ms(frame.MaxCopy) + " ms)");
+				Ms(frame.MaxCopy) + " ms" +
+				(frame.CopyTicks == 0 && frame.CopyItems > 0
+					? "; no copy ran at all, because the bucket path skips the body"
+					: string.Empty) + ")");
 			sb.AppendLine("[YaOpt-WorldObjectsProbe]   main       " + Ms(frame.MainTicks).PadLeft(8) +
 				" ms " + PerFrame(frame.MainTicks, frame.Frames).PadLeft(8) + " us");
 
@@ -719,7 +809,10 @@ namespace YaOpt.Helpers
 				(frame.CopyItems * 1.0 / frame.Frames).ToString("F1") + " objects/frame waiting, and the " +
 				"bucket path reported nothing: the scheduler walked no object and called no DoTick. Either " +
 				"the ring is empty (every object on the every-tick path would still call DoTick) or the " +
-				"probe hooks are missing.");
+				"probe hooks are missing." +
+				" The walk asked for a timestamp " + _ringStartCalls + " times, " + _ringStartMisses +
+				" of them with no frame open (" + _ringOwnedFrames + " frames opened from the walk, " +
+				_suppressedFrames + " holder frames suppressed).");
 		}
 
 		/// <summary>Prints the vanilla loop's split, for a window that ran it.</summary>
@@ -840,6 +933,10 @@ namespace YaOpt.Helpers
 				(_unkeyedCalls > 0
 					? "; unkeyed " + _unkeyedCalls + " walks (" + Ms(_unkeyedTicks) +
 						" ms, world object with no def)"
+					: string.Empty) +
+				(_ringOwnedFrames > 0
+					? "; the walk opened its own frame " + _ringOwnedFrames + " times (" +
+						_suppressedFrames + " holder frames suppressed)"
 					: string.Empty));
 		}
 
@@ -993,6 +1090,11 @@ namespace YaOpt.Helpers
 			_worstRingWalkAt = 0;
 			_worstRingWalkTick = 0;
 			_worstRingWalkInterval = 0;
+			_ringFrameTick = -1;
+			_ringOwnedFrames = 0;
+			_suppressedFrames = 0;
+			_ringStartCalls = 0;
+			_ringStartMisses = 0;
 
 			ref var frame = ref Frame();
 			frame.Frames = 0;

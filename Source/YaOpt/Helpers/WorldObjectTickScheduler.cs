@@ -248,12 +248,29 @@ namespace YaOpt.Helpers
 			// objects - it walks whatever order the list happens to hold, and that order changes as soon as
 			// one is added or removed - so any fixed choice is as good as the next, and unlike an index merge
 			// it costs nothing. Order inside each run is the holder's own.
-			if (Always.Count > 0)
-				Walk(Always, due: false);
+#if YAOPT_WORLDOBJECTS_PROBE
+			// The probe's frame is opened here, not by its own prefix on the holder method. That prefix runs
+			// after this one - Harmony keeps calling the prefixes that follow a prefix which returned false -
+			// so a frame it opens encloses nothing of the walk, which is why a window with the ring running
+			// used to report zero walks. RingFrameEnter returns false when a frame is already open, so this
+			// costs nothing when the ordering happens to be the other way.
+			var probeFrame = WorldObjectsHolderTickProbe.RingFrameEnter(worldObjects);
+			try
+			{
+#endif
+				if (Always.Count > 0)
+					Walk(Always, due: false);
 
-			var bucket = _buckets[tick % _period];
-			if (bucket.Count > 0)
-				Walk(bucket, due: true);
+				var bucket = _buckets[tick % _period];
+				if (bucket.Count > 0)
+					Walk(bucket, due: true);
+#if YAOPT_WORLDOBJECTS_PROBE
+			}
+			finally
+			{
+				WorldObjectsHolderTickProbe.RingFrameLeave(probeFrame);
+			}
+#endif
 			return true;
 		}
 
