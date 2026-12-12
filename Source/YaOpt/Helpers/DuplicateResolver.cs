@@ -854,16 +854,34 @@ namespace YaOpt.Helpers
 		}
 
 		/// <summary>
-		/// True while the live foreign state still says what the saved answer assumed: "ours" means every
-		/// listed switch is off, "theirs" means at least one is on.
+		/// True while the live state still says what the saved answer assumed: "ours" means every listed
+		/// switch is off, "theirs" means at least one is on and our own option is still down.
 		/// </summary>
+		/// <remarks>
+		/// The our-side half of a "theirs" answer matters as much as their switches: lowering our default
+		/// was half of that answer, so a player who switches our option back on has produced a state both
+		/// sides describe as theirs, and the saved answer would keep the row silent forever while the two
+		/// implementations run side by side.
+		/// </remarks>
 		private static bool SavedChoiceHolds(DuplicateCapability cap, DuplicateOwner choice)
 		{
 			var fields = cap.ForeignFields;
-			if (fields == null || fields.Length == 0)
-				return true;
-			var anyOn = AnyForeignOn(cap);
-			return choice == DuplicateOwner.Self ? !anyOn : anyOn;
+			var anyOn = fields != null && fields.Length > 0 && AnyForeignOn(cap);
+
+			if (choice == DuplicateOwner.Self)
+				return !anyOn;
+			if (!anyOn)
+				return false;
+			return !OurSideRuns(cap);
+		}
+
+		/// <summary>True while our own option for this row would actually install its patch.</summary>
+		private static bool OurSideRuns(DuplicateCapability cap)
+		{
+			if (string.IsNullOrEmpty(cap.SelfSettingId))
+				return false;
+			var option = YaOptGlobal.Settings?.FindOption(cap.SelfSettingId);
+			return option != null && !option.IsLockedOff && option.Enabled;
 		}
 
 		/// <summary>
