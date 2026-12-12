@@ -163,6 +163,11 @@ namespace YaOpt.Patches
 
 					// A note written before this install may describe a state this install just changed.
 					DuplicateResolver.ClearRuntimeSkipReasons();
+
+					// A saved answer applied again during this pass sets their switch, and the file write
+					// behind it waits for a safe moment. This is that moment when the pass ran in game; at
+					// startup the menu hook does it.
+					DuplicateResolver.FlushPendingIfSafe();
 				}
 				_hasPatched = true;
 				YaOptMod.Debug("Patcher complated");

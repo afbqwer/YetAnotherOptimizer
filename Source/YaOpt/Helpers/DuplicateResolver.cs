@@ -447,18 +447,11 @@ namespace YaOpt.Helpers
 		}
 
 		/// <summary>
-		/// Per-frame entry point while a colony runs. Flushes deferred work; it never opens the question
-		/// window.
+		/// Flushes a queued foreign settings write at the first safe moment. Called when a patch pass
+		/// finishes, which is where a saved answer can be applied again while the game already runs.
 		/// </summary>
-		/// <remarks>
-		/// Asking while a colony runs would be a half-fix presented as a fix: the foreign switches are read
-		/// when their patches install, so a write here only dismantles a station that is already attached,
-		/// and it has to race that mod's own recheck. The question belongs on the main menu
-		/// (<see cref="TickMenu"/>), where the answer reaches the next launch's install gate.
-		/// </remarks>
-		internal static void Tick()
+		internal static void FlushPendingIfSafe()
 		{
-			// One bool, before the three guards: the queue is empty for all but the frame after a click.
 			if (!_pendingPersist)
 				return;
 
