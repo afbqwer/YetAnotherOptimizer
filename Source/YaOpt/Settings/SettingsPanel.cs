@@ -879,7 +879,7 @@ namespace YaOpt.Settings
 			listing.Gap(1);
 			var result = (int)listing.SliderLabeled(
 				"YaOpt.Setting.Option.FightTargetReuse.Ticks".Translate(panel._settings.FightTargetReuseTicks),
-				panel._settings.FightTargetReuseTicks, 15, 600);
+				panel._settings.FightTargetReuseTicks, 15, 120);
 			panel._settings.FightTargetReuseTicks = result / 5 * 5;
 			listing.Outdent();
 		}
