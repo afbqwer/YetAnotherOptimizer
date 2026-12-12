@@ -651,4 +651,5 @@
 	<YaOpt.Duplicate.SelectAllSelf>All ours</YaOpt.Duplicate.SelectAllSelf>
 	<YaOpt.Duplicate.SelectAllForeign>All theirs</YaOpt.Duplicate.SelectAllForeign>
 		<YaOpt.Duplicate.SelectAllLater>All later</YaOpt.Duplicate.SelectAllLater>
+		<YaOpt.Duplicate.Close>Close</YaOpt.Duplicate.Close>
 </LanguageData>

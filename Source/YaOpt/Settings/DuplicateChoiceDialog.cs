@@ -135,6 +135,7 @@ namespace YaOpt.Settings
 		private string _allSelf;
 		private string _allForeign;
 		private string _allLater;
+		private string _closeLabel;
 		private string _parallelRule;
 		private string _parallelHold;
 		private string _parallelDisable;
@@ -182,6 +183,7 @@ namespace YaOpt.Settings
 			_allSelf = "YaOpt.Duplicate.SelectAllSelf".Translate().ToString();
 			_allForeign = "YaOpt.Duplicate.SelectAllForeign".Translate().ToString();
 			_allLater = "YaOpt.Duplicate.SelectAllLater".Translate().ToString();
+			_closeLabel = "YaOpt.Duplicate.Close".Translate().ToString();
 			_applyKey = "YaOpt.Duplicate.Apply";
 			_parallelRule = "YaOpt.Duplicate.ParallelRule".Translate().ToString();
 			_parallelHold = "YaOpt.Duplicate.Parallel".Translate(GppToggle.GppModName).ToString();
@@ -672,14 +674,21 @@ namespace YaOpt.Settings
 			GUI.color = Color.white;
 			Text.Font = GameFont.Small;
 
-			if (Widgets.ButtonText(selfRect, _allSelf))
-				SetAll(DuplicateOwner.Self);
-			if (Widgets.ButtonText(foreignRect, _allForeign))
-				SetAll(DuplicateOwner.Foreign);
-			if (Widgets.ButtonText(laterRect, _allLater))
-				SetAll(DuplicateOwner.Contested);
+			if (clickable > 0)
+			{
+				if (Widgets.ButtonText(selfRect, _allSelf))
+					SetAll(DuplicateOwner.Self);
+				if (Widgets.ButtonText(foreignRect, _allForeign))
+					SetAll(DuplicateOwner.Foreign);
+				if (Widgets.ButtonText(laterRect, _allLater))
+					SetAll(DuplicateOwner.Contested);
+			}
 
-			if (Widgets.ButtonText(applyRect, _applyKey.Translate(clickable).ToString()))
+			// Nothing answerable means no question: this table was opened on purpose from the settings page,
+			// so the only honest action is leaving. "Apply (0)" would promise a decision that is not there,
+			// and the bulk buttons would all do nothing.
+			var applyLabel = clickable > 0 ? _applyKey.Translate(clickable).ToString() : _closeLabel;
+			if (Widgets.ButtonText(applyRect, applyLabel))
 			{
 				Apply();
 			}

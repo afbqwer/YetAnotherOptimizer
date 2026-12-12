@@ -651,4 +651,5 @@
 	<YaOpt.Duplicate.SelectAllSelf>全部选 YaOpt</YaOpt.Duplicate.SelectAllSelf>
 	<YaOpt.Duplicate.SelectAllForeign>全部选对方</YaOpt.Duplicate.SelectAllForeign>
 		<YaOpt.Duplicate.SelectAllLater>全部稍后</YaOpt.Duplicate.SelectAllLater>
+		<YaOpt.Duplicate.Close>关闭</YaOpt.Duplicate.Close>
 </LanguageData>
