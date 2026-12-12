@@ -398,22 +398,6 @@ namespace YaOpt.Helpers
 				Surgical = true,
 				WritesField = true
 			},
-			// 17. ability.idle-tick: retirement row, no YaOpt side.
-			new DuplicateCapability
-			{
-				Name = "ability.idle-tick",
-				Key = "IdleAbilityTick",
-				ParallelAxis = GppParallelAxis.PawnTick,
-				SelfSettingId = string.Empty,
-				Category = OptimizationCategory.Tps,
-				SelfPatch = string.Empty,
-				ForeignFields = new[] { "skipIdleAbilityTick" },
-				Relation = DuplicateRelation.Duplicate,
-				DefaultOwner = DuplicateOwner.Self,
-				Surgical = true,
-				RetireForeign = true,
-				WritesField = true
-			},
 			// 18. lister.remove-tail
 			new DuplicateCapability
 			{

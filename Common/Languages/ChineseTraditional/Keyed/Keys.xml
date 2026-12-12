@@ -601,8 +601,6 @@
 	<YaOpt.Duplicate.Row.WorldObjSlowTick.Tip>YaOpt 延長世界地圖物件的 Tick 週期；對方透過自己的設定放慢相同的 Tick。 延長世界地圖上據點與旅隊的更新間隔。在據點較多的存檔中每秒計算次數會提高，但貿易庫存與移動的更新會相應延後。</YaOpt.Duplicate.Row.WorldObjSlowTick.Tip>
 	<YaOpt.Duplicate.Row.EmptyGeneTick.Foreign>略過空的基因 Tick</YaOpt.Duplicate.Row.EmptyGeneTick.Foreign>
 	<YaOpt.Duplicate.Row.EmptyGeneTick.Tip>YaOpt 跳過不重寫任何階段的基因元件 Tick；對方在基因一側做相同跳過。 原版每 Tick 都會檢查角色的每個基因是否生效，然後呼叫基因 Tick，但基礎基因 Tick 什麼也不做。沒有任何基因在 Tick 中有事要做時，略過這項檢查。結果不會改變。</YaOpt.Duplicate.Row.EmptyGeneTick.Tip>
-	<YaOpt.Duplicate.Row.IdleAbilityTick.Foreign>略過無事可做的能力 Tick</YaOpt.Duplicate.Row.IdleAbilityTick.Foreign>
-	<YaOpt.Duplicate.Row.IdleAbilityTick.Tip>退役行：本能力沒有對應的 YaOpt 選項；這裡的動作是關掉對方開關。 原版每 Tick 都會為角色擁有的每個能力檢查施放、冷卻與效果。當角色沒有在準備施放、該能力沒有進行中的效果或連發、且本 Tick 也不是冷卻結束的時刻時，該能力無事可做，因此略過。結果不會改變。</YaOpt.Duplicate.Row.IdleAbilityTick.Tip>
 	<YaOpt.Duplicate.Row.ListerRemoveTail.Foreign>加快物品清單移除</YaOpt.Duplicate.Row.ListerRemoveTail.Foreign>
 	<YaOpt.Duplicate.Row.ListerRemoveTail.Tip>YaOpt 按下標查找移除清單條目；對方從清單尾部移除。 物品消失時，從地圖物品清單的末尾而不是開頭查找該物品。子彈、煙霧等剛產生就消失的物品位於清單末尾，因此能立即找到。結果不會改變。</YaOpt.Duplicate.Row.ListerRemoveTail.Tip>
 	<YaOpt.Duplicate.Row.ConnectivityDedup.Foreign>去除路徑連通性更新的重複</YaOpt.Duplicate.Row.ConnectivityDedup.Foreign>
@@ -635,4 +633,6 @@
 	<YaOpt.Setting.Option.HediffPortraitSkip.Compatibility>同一條呼叫被其他 mod 改寫時自動關閉。</YaOpt.Setting.Option.HediffPortraitSkip.Compatibility>
 	<YaOpt.Setting.Option.HediffPortraitSkip.Aggressive>同時信任其他 mod 的 hediff 類</YaOpt.Setting.Option.HediffPortraitSkip.Aggressive>
 	<YaOpt.Setting.Option.HediffPortraitSkip.Aggressive.Desc>在同樣的 def 證明之上，額外信任其他 mod 的 Hediff 類；殘餘風險是 def 不宣告、程式碼裡自己畫東西的那種類。</YaOpt.Setting.Option.HediffPortraitSkip.Aggressive.Desc>
+	<YaOpt.Duplicate.SelectAllSelf>全部選 YaOpt</YaOpt.Duplicate.SelectAllSelf>
+	<YaOpt.Duplicate.SelectAllForeign>全部選對方</YaOpt.Duplicate.SelectAllForeign>
 </LanguageData>

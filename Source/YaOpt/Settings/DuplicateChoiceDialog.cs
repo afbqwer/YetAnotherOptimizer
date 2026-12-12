@@ -109,6 +109,8 @@ namespace YaOpt.Settings
 		private string _colStatus;
 		private string _applyHint;
 		private string _applyKey;
+		private string _allSelf;
+		private string _allForeign;
 		private string _parallelRule;
 		private string _parallelHold;
 		private string _parallelDisable;
@@ -148,6 +150,8 @@ namespace YaOpt.Settings
 			_colForeign = "YaOpt.Duplicate.ColumnForeign".Translate(GppToggle.GppModName).ToString();
 			_colStatus = "YaOpt.Duplicate.Column.Choose".Translate().ToString();
 			_applyHint = "YaOpt.Duplicate.ApplyHint".Translate().ToString();
+			_allSelf = "YaOpt.Duplicate.SelectAllSelf".Translate().ToString();
+			_allForeign = "YaOpt.Duplicate.SelectAllForeign".Translate().ToString();
 			_applyKey = "YaOpt.Duplicate.Apply";
 			_parallelRule = "YaOpt.Duplicate.ParallelRule".Translate().ToString();
 			_parallelHold = "YaOpt.Duplicate.Parallel".Translate(GppToggle.GppModName).ToString();
@@ -543,14 +547,35 @@ namespace YaOpt.Settings
 					clickable++;
 			}
 
+			// Two bulk buttons, so a player who wants one side everywhere does not have to click every row.
+			// They only move the radio selection; Apply still commits, so a bulk answer can be reviewed first.
+			const float bulkWidth = 132f;
+			var applyRect = new Rect(inRect.width - 190f, y, 190f, 34f);
+			var foreignRect = new Rect(applyRect.x - 8f - bulkWidth, y, bulkWidth, 34f);
+			var selfRect = new Rect(foreignRect.x - 8f - bulkWidth, y, bulkWidth, 34f);
+
 			Text.Font = GameFont.Tiny;
-			Widgets.Label(new Rect(0f, y + 6f, inRect.width - 200f, 30f), _summaryCount + "  " + _applyHint);
+			Widgets.Label(new Rect(0f, y + 6f, selfRect.x - 8f, 30f), _summaryCount + "  " + _applyHint);
 			Text.Font = GameFont.Small;
 
-			if (Widgets.ButtonText(new Rect(inRect.width - 190f, y, 190f, 34f),
-				_applyKey.Translate(clickable).ToString()))
+			if (Widgets.ButtonText(selfRect, _allSelf))
+				SetAll(DuplicateOwner.Self);
+			if (Widgets.ButtonText(foreignRect, _allForeign))
+				SetAll(DuplicateOwner.Foreign);
+
+			if (Widgets.ButtonText(applyRect, _applyKey.Translate(clickable).ToString()))
 			{
 				Apply();
+			}
+		}
+
+		/// <summary>Sets every drawn row to one side. Blocked rows are not drawn, so they cannot be touched.</summary>
+		private void SetAll(DuplicateOwner owner)
+		{
+			for (var i = 0; i < _rows.Count; i++)
+			{
+				if (_rows[i].Clickable)
+					_rows[i].Selection = owner;
 			}
 		}
 

@@ -601,8 +601,6 @@
 	<YaOpt.Duplicate.Row.WorldObjSlowTick.Tip>YaOpt lengthens the world-object tick period; theirs slows the same ticks through its own setting. Increases the interval at which settlements and caravans on the world map update. On saves with many settlements ticks per second go up, but trade stock and travel update that much later.</YaOpt.Duplicate.Row.WorldObjSlowTick.Tip>
 	<YaOpt.Duplicate.Row.EmptyGeneTick.Foreign>Skip empty gene ticks</YaOpt.Duplicate.Row.EmptyGeneTick.Foreign>
 	<YaOpt.Duplicate.Row.EmptyGeneTick.Tip>YaOpt skips ticks for gene components that override no phase; theirs runs the same skip on the gene side. Every tick, vanilla checks whether each of a character's genes is active and then calls the gene tick, but the base gene tick does nothing. When no gene has anything to do on tick, this check is skipped. Results are unchanged.</YaOpt.Duplicate.Row.EmptyGeneTick.Tip>
-	<YaOpt.Duplicate.Row.IdleAbilityTick.Foreign>Skip ability ticks with nothing to do</YaOpt.Duplicate.Row.IdleAbilityTick.Foreign>
-	<YaOpt.Duplicate.Row.IdleAbilityTick.Tip>Retirement row: there is no YaOpt option backing this capability; the action here is turning their switch off. Every tick, vanilla checks casting, cooldown and effects for each ability a character has. When the character is not preparing a cast, the ability has no ongoing effects or bursts, and its cooldown does not end on this tick, the ability has nothing to do and is skipped. Results are unchanged.</YaOpt.Duplicate.Row.IdleAbilityTick.Tip>
 	<YaOpt.Duplicate.Row.ListerRemoveTail.Foreign>Faster thing list removal</YaOpt.Duplicate.Row.ListerRemoveTail.Foreign>
 	<YaOpt.Duplicate.Row.ListerRemoveTail.Tip>YaOpt removes lister entries by index lookup; theirs removes them from the list tail. When a thing disappears, the map's thing lists are searched from the end instead of the beginning. Bullets, smoke and other short-lived things sit at the end of the list, so they are found at once. Results are unchanged.</YaOpt.Duplicate.Row.ListerRemoveTail.Tip>
 	<YaOpt.Duplicate.Row.ConnectivityDedup.Foreign>Deduplicate path connectivity updates</YaOpt.Duplicate.Row.ConnectivityDedup.Foreign>
@@ -635,4 +633,6 @@
 	<YaOpt.Setting.Option.HediffPortraitSkip.Compatibility>Off when another mod rewrites the same call.</YaOpt.Setting.Option.HediffPortraitSkip.Compatibility>
 	<YaOpt.Setting.Option.HediffPortraitSkip.Aggressive>Also trust hediff classes from other mods</YaOpt.Setting.Option.HediffPortraitSkip.Aggressive>
 	<YaOpt.Setting.Option.HediffPortraitSkip.Aggressive.Desc>Also trusts hediff classes from other mods on the same def check; a class that draws in its own code without declaring it is the remaining risk.</YaOpt.Setting.Option.HediffPortraitSkip.Aggressive.Desc>
+	<YaOpt.Duplicate.SelectAllSelf>All ours</YaOpt.Duplicate.SelectAllSelf>
+	<YaOpt.Duplicate.SelectAllForeign>All theirs</YaOpt.Duplicate.SelectAllForeign>
 </LanguageData>

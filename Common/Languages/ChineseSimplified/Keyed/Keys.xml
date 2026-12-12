@@ -601,8 +601,6 @@
 	<YaOpt.Duplicate.Row.WorldObjSlowTick.Tip>YaOpt 延长世界地图对象的刻周期；对方通过自己的设置放慢相同的刻。 延长世界地图上定居点与商队的更新间隔。在定居点较多的存档中每秒计算次数会提高，但贸易库存与移动的更新会相应延后。</YaOpt.Duplicate.Row.WorldObjSlowTick.Tip>
 	<YaOpt.Duplicate.Row.EmptyGeneTick.Foreign>跳过空的基因刻</YaOpt.Duplicate.Row.EmptyGeneTick.Foreign>
 	<YaOpt.Duplicate.Row.EmptyGeneTick.Tip>YaOpt 跳过不重写任何阶段的基因组件刻；对方在基因一侧做相同跳过。 原版每刻都会检查角色的每个基因是否生效，然后调用基因刻，但基础基因刻什么也不做。没有任何基因在刻中有事要做时，跳过这项检查。结果不会改变。</YaOpt.Duplicate.Row.EmptyGeneTick.Tip>
-	<YaOpt.Duplicate.Row.IdleAbilityTick.Foreign>跳过无事可做的能力刻</YaOpt.Duplicate.Row.IdleAbilityTick.Foreign>
-	<YaOpt.Duplicate.Row.IdleAbilityTick.Tip>退役行：本能力没有对应的 YaOpt 选项；这里的动作是关掉对方开关。 原版每刻都会为角色拥有的每个能力检查施放、冷却和效果。当角色没有在准备施放、该能力没有进行中的效果或连发、且本刻也不是冷却结束的时刻时，该能力无事可做，因此跳过。结果不会改变。</YaOpt.Duplicate.Row.IdleAbilityTick.Tip>
 	<YaOpt.Duplicate.Row.ListerRemoveTail.Foreign>加快物品列表移除</YaOpt.Duplicate.Row.ListerRemoveTail.Foreign>
 	<YaOpt.Duplicate.Row.ListerRemoveTail.Tip>YaOpt 按下标查找移除清单条目；对方从清单尾部移除。 物品消失时，从地图物品列表的末尾而不是开头查找该物品。子弹、烟雾等刚生成就消失的物品位于列表末尾，因此能立即找到。结果不会改变。</YaOpt.Duplicate.Row.ListerRemoveTail.Tip>
 	<YaOpt.Duplicate.Row.ConnectivityDedup.Foreign>去除路径连通性更新的重复</YaOpt.Duplicate.Row.ConnectivityDedup.Foreign>
@@ -635,4 +633,6 @@
 	<YaOpt.Setting.Option.HediffPortraitSkip.Compatibility>同一条调用被其他 mod 改写时自动关闭。</YaOpt.Setting.Option.HediffPortraitSkip.Compatibility>
 	<YaOpt.Setting.Option.HediffPortraitSkip.Aggressive>同时信任其他 mod 的 hediff 类</YaOpt.Setting.Option.HediffPortraitSkip.Aggressive>
 	<YaOpt.Setting.Option.HediffPortraitSkip.Aggressive.Desc>在同样的 def 证明之上，额外信任其他 mod 的 Hediff 类；残余风险是 def 不声明、代码里自己画东西的那种类。</YaOpt.Setting.Option.HediffPortraitSkip.Aggressive.Desc>
+	<YaOpt.Duplicate.SelectAllSelf>全部选 YaOpt</YaOpt.Duplicate.SelectAllSelf>
+	<YaOpt.Duplicate.SelectAllForeign>全部选对方</YaOpt.Duplicate.SelectAllForeign>
 </LanguageData>
