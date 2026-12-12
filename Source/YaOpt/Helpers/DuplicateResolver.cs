@@ -867,6 +867,33 @@ namespace YaOpt.Helpers
 		}
 
 		/// <summary>
+		/// Drops the stripped-patch note from every row this resolver owns, so a note written before the
+		/// last install cannot outlive a re-patch that may have restored the patches it complained about.
+		/// </summary>
+		/// <remarks>
+		/// The page asks again on its next open, so a note that still applies comes back within a frame of
+		/// the player looking at it, and one that no longer applies does not linger in the meantime.
+		/// </remarks>
+		internal static void ClearRuntimeSkipReasons()
+		{
+			var settings = YaOptGlobal.Settings;
+			if (settings == null)
+				return;
+
+			var caps = ForeignDuplicateRegistry.Capabilities;
+			for (var i = 0; i < caps.Length; i++)
+			{
+				var settingId = caps[i].SelfSettingId;
+				if (string.IsNullOrEmpty(settingId))
+					continue;
+
+				var option = settings.FindOption(settingId);
+				if (option != null && option.RuntimeSkipReason.Length != 0)
+					option.RuntimeSkipReason = string.Empty;
+			}
+		}
+
+		/// <summary>
 		/// Fills <see cref="OptimizationOption.RuntimeSkipReason" /> for options whose patches are no longer
 		/// attached. A row that says "enabled" while nothing of ours runs has to say so instead of silently
 		/// doing nothing.

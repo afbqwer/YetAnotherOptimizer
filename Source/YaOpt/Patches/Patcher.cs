@@ -160,6 +160,9 @@ namespace YaOpt.Patches
 					// Now that our own patches are in Harmony's tables, the survival check can be told
 					// which methods they own. Recording it before this point finds nothing.
 					DuplicateResolver.SnapshotTargets();
+
+					// A note written before this install may describe a state this install just changed.
+					DuplicateResolver.ClearRuntimeSkipReasons();
 				}
 				_hasPatched = true;
 				YaOptMod.Debug("Patcher complated");
