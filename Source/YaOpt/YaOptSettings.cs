@@ -4136,12 +4136,13 @@ namespace YaOpt
 		/// <summary>
 		/// The player's answer for each shared capability, keyed by <c>DuplicateCapability.Name</c> and
 		/// stored as the <see cref="YaOpt.Helpers.DuplicateOwner"/> value. A capability present here is
-		/// never asked about again; <c>Contested</c> ("later") is deliberately not stored - it means
-		/// undecided, so only Self and Foreign land in this dictionary.
+		/// not asked about again - <c>Contested</c> ("later") included, because a window that cannot be
+		/// cancelled needs "later" to be a real answer rather than a dismissal that comes back every launch.
 		/// </summary>
 		/// <remarks>
 		/// Absent from older configuration files, so <see cref="ExposeData"/> always restores a dictionary.
-		/// A legacy entry whose value is <c>Contested</c> is dropped on load and treated as undecided.
+		/// Answers are edited again from the settings page's recheck button, which opens the table over every
+		/// row that is still answerable, answered ones included.
 		/// </remarks>
 		private Dictionary<string, int> _duplicateChoices = new Dictionary<string, int>(StringComparer.Ordinal);
 
@@ -4233,25 +4234,17 @@ namespace YaOpt
 			Scribe_Values.Look(ref _duplicatePromptSignature, "duplicatePromptSignature", null, false);
 			Scribe_Values.Look(ref _suppressDuplicateDialog, "suppressDuplicateDialog", false);
 
-			// Legacy "later" answers were persisted as Contested (2). They are not a decision: drop them
-			// from the in-memory dictionary so the next Write() does not carry them back to disk.
-			if (Scribe.mode == LoadSaveMode.LoadingVars)
+			// An answered batch leaves no answerable row behind, so a stored signature that still lists a
+			// clickable row cannot describe a state the player answered - it is what an earlier build wrote
+			// when "later" was thrown away instead of stored, and trusting it would keep the question
+			// closed over rows nobody ever answered. Dropping it costs one prompt.
+			if (Scribe.mode == LoadSaveMode.LoadingVars && _duplicatePromptSignature != null
+				&& SignatureListsClickableRow(_duplicatePromptSignature))
 			{
-				var legacyLater = 0;
-				var staleKeys = new List<string>();
-				foreach (var pair in _duplicateChoices)
-				{
-					if (pair.Value == (int)DuplicateOwner.Contested)
-						staleKeys.Add(pair.Key);
-				}
-				for (var i = 0; i < staleKeys.Count; i++)
-				{
-					_duplicateChoices.Remove(staleKeys[i]);
-					legacyLater++;
-				}
-				if (legacyLater > 0)
-					YaOptMod.Log($"{legacyLater} legacy \"later\" answers treated as undecided");
+				_duplicatePromptSignature = null;
+				YaOptMod.Log("Discarded a prompt signature that still lists unanswered rows; asking again.");
 			}
+
 			if (YaOptGlobal.IsLibraryLoaded && Scribe.mode == LoadSaveMode.LoadingVars)
 			{
 				ValidateOptions();
@@ -4363,7 +4356,9 @@ namespace YaOpt
 
 		/// <summary>
 		/// The player's saved answer for a shared capability, or null when it was never answered.
-		/// A legacy <c>Contested</c> (2) value is treated as no answer.
+		/// <c>Contested</c> ("later") is an answer like the other two: the window cannot be cancelled, so
+		/// "later" is the closest thing to a dismissal and has to count as one, or it would be asked again
+		/// on every launch.
 		/// </summary>
 		internal DuplicateOwner? GetDuplicateChoice(string capability)
 		{
@@ -4371,9 +4366,7 @@ namespace YaOpt
 				return null;
 			if (!_duplicateChoices.TryGetValue(capability, out var value))
 				return null;
-			if (value == (int)DuplicateOwner.Contested)
-				return null;
-			if (value < (int)DuplicateOwner.Self || value > (int)DuplicateOwner.Foreign)
+			if (value < (int)DuplicateOwner.Self || value > (int)DuplicateOwner.Contested)
 				return null;
 			return (DuplicateOwner)value;
 		}
@@ -4382,13 +4375,6 @@ namespace YaOpt
 		{
 			if (string.IsNullOrEmpty(capability))
 				return;
-			// "Later" is undecided: removing the key instead of persisting a 2 keeps the saved answers
-			// from being mistaken for a settled owner on the next launch.
-			if (choice == DuplicateOwner.Contested)
-			{
-				_duplicateChoices?.Remove(capability);
-				return;
-			}
 			if (_duplicateChoices == null)
 				_duplicateChoices = new Dictionary<string, int>(StringComparer.Ordinal);
 			_duplicateChoices[capability] = (int)choice;
@@ -4431,6 +4417,30 @@ namespace YaOpt
 		internal void ClearDuplicatePromptSignature()
 		{
 			_duplicatePromptSignature = null;
+		}
+
+		/// <summary>
+		/// Reads the <c>name|clickable|fields|blocked|selfOn</c> segments and reports whether any of them
+		/// still says a row was answerable. Parsed by hand: this runs once on load, the format is ours and
+		/// fixed, and the settings object must not depend on the resolver for it.
+		/// </summary>
+		private static bool SignatureListsClickableRow(string signature)
+		{
+			var segments = signature.Split(';');
+			// Segment 0 is the row count, not a row.
+			for (var i = 1; i < segments.Length; i++)
+			{
+				var segment = segments[i];
+				var first = segment.IndexOf('|');
+				if (first < 0)
+					continue;
+				var second = segment.IndexOf('|', first + 1);
+				if (second <= first + 1)
+					continue;
+				if (segment.Substring(first + 1, second - first - 1) == "1")
+					return true;
+			}
+			return false;
 		}
 
 		/// <summary>

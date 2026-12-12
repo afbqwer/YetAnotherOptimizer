@@ -141,6 +141,10 @@ namespace YaOpt.Helpers
 						continue;
 					}
 
+					// "Later" names no side to carry out; it only keeps the row out of the queue.
+					if (saved.Value == DuplicateOwner.Contested)
+						continue;
+
 					// A "let us run" answer cannot be carried out while their workers tick our targets.
 					if (saved.Value != DuplicateOwner.Self || !GppParallel.Blocks(cap.ParallelAxis))
 						Apply(cap, saved.Value);
@@ -318,8 +322,9 @@ namespace YaOpt.Helpers
 				return false;
 			}
 
-			// "Later" is undecided: store nothing, change no switch, count no applied choice, and do not
-			// trigger a re-patch. It returns false so ApplyChoices does not treat it as settled.
+			// "Later" is a stored answer, not an applied one: it names no side, so nothing is written and no
+			// re-patch is asked for. It is persisted like the other answers, which is what keeps the row out
+			// of the automatic queue; the settings page's recheck button is how it gets revisited.
 			if (choice == DuplicateOwner.Contested)
 			{
 				settings.SetDuplicateChoice(cap.Name, choice);
@@ -588,13 +593,6 @@ namespace YaOpt.Helpers
 			}
 		}
 
-		/// <summary>Whether the player already answered this capability, in any session.</summary>
-		internal static bool HasDecision(string capability)
-		{
-			var settings = YaOptGlobal.Settings;
-			return settings != null && settings.GetDuplicateChoice(capability).HasValue;
-		}
-
 		/// <summary>
 		/// Forgets the answers for every capability whose own option belongs to <paramref name="category"/>.
 		/// Called when the player resets that settings tab, so the questions come back instead of staying
@@ -860,6 +858,10 @@ namespace YaOpt.Helpers
 		/// </remarks>
 		private static bool SavedChoiceHolds(DuplicateCapability cap, DuplicateOwner choice)
 		{
+			// "Later" assumed nothing about either side, so nothing can invalidate it.
+			if (choice == DuplicateOwner.Contested)
+				return true;
+
 			var fields = cap.ForeignFields;
 			var anyOn = fields != null && fields.Length > 0 && AnyForeignOn(cap);
 
@@ -1158,7 +1160,13 @@ namespace YaOpt.Helpers
 		/// The single source of truth for whether a row can be answered in the window. The dialog's
 		/// clickable flag is derived from the same set, so the two never disagree.
 		/// </summary>
-		private static bool IsClickable(DuplicateCapability cap)
+		/// <summary>
+		/// True when this row could be answered at all: arbitrable, not held by a parallel axis, and both
+		/// sides running it. Answered rows stay answerable - the settings page's recheck button opens the
+		/// table over them so a decision can be read and revised - which is why this is separate from
+		/// <see cref="IsClickable"/>.
+		/// </summary>
+		internal static bool IsAnswerable(DuplicateCapability cap)
 		{
 			if (YaOptGlobal.IsMultiplayer)
 				return false;
@@ -1167,18 +1175,29 @@ namespace YaOpt.Helpers
 			if (GppParallel.Blocks(cap.ParallelAxis))
 				return false;
 
-			var settings = YaOptGlobal.Settings;
-			if (settings == null)
-				return false;
-			if (settings.GetDuplicateChoice(cap.Name).HasValue)
-				return false;
-
 			// A retirement row has no our-side option, so its trigger is the foreign switch still on;
 			// every other row needs both sides running.
 			return cap.RetireForeign ? AnyForeignOn(cap) : BothOn(cap);
 		}
 
-		/// <summary>Every registry row that can be answered right now, in registry order.</summary>
+		/// <summary>
+		/// The rows that still need an answer, i.e. the automatic question's queue. An answered row is not
+		/// here - "later" included, since the window has no cancel button and "later" is the answer that
+		/// stands in for one.
+		/// </summary>
+		private static bool IsClickable(DuplicateCapability cap)
+		{
+			if (!IsAnswerable(cap))
+				return false;
+
+			var settings = YaOptGlobal.Settings;
+			if (settings == null)
+				return false;
+
+			return !settings.GetDuplicateChoice(cap.Name).HasValue;
+		}
+
+		/// <summary>Every registry row that still needs an answer, in registry order.</summary>
 		private static List<DuplicateCapability> CollectClickableRows()
 		{
 			var list = new List<DuplicateCapability>();

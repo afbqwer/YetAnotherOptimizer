@@ -8,7 +8,7 @@ using YaOpt.Helpers;
 namespace YaOpt.Settings
 {
 	/// <summary>
-	/// Compatibility-check window: one row per capability both sides can actually run, the waiting ones
+	/// Compatibility-check window: one row per capability both sides can actually run, every answerable one
 	/// pickable, the rest shown read-only with their current status. One Apply commits every answer at once.
 	/// </summary>
 	/// <remarks>
@@ -22,21 +22,25 @@ namespace YaOpt.Settings
 	/// <para>
 	/// The window never decides anything itself; <see cref="DuplicateResolver.ApplyChoices"/> performs the
 	/// writes and queues one re-patch for the whole batch, which keeps every side effect on the main thread
-	/// outside OnGUI. Read-only rows never reach that batch: only rows the resolver queued for an answer
-	/// are pickable.
+	/// outside OnGUI. Read-only rows never reach that batch: only answerable rows are pickable.
+	/// </para>
+	/// <para>
+	/// Answerable is a property of the live table, not of the queue that opened the window: a row answered
+	/// "later" keeps both sides running, so it stays pickable here and can be revised when the settings page
+	/// asks for the table again. The automatic question, by contrast, only queues rows with no answer at all.
 	/// </para>
 	/// <para>
 	/// Rows whose capability sits on a parallel axis are listed read-only with their own status, and a
-	/// banner at the top says why: our caches are written for the serial tick, so while that axis is on
+	/// banner above them says why: our caches are written for the serial tick, so while that axis is on
 	/// those rows are not this window's to give. The banner also offers the one way through, which is
 	/// turning their parallel options off.
 	/// </para>
 	/// <para>
-	/// Every pickable row starts on "ours", the side the mod already prefers by default, so applying an
-	/// untouched row still does what it always did: our optimization runs and that one foreign switch is
-	/// written off at the next launch. Rows a parallel axis covers need no answer from the player - that
-	/// rule already sends them to the other side, because their implementation is written for its workers
-	/// and ours is not.
+	/// Every pickable row starts on its saved answer, or on "ours" when there is none - the side the mod
+	/// already prefers, so applying an untouched row still does what it always did: our optimization runs
+	/// and that one foreign switch is written off at the next launch. Rows a parallel axis covers need no
+	/// answer from the player - that rule already sends them to the other side, because their implementation
+	/// is written for its workers and ours is not.
 	/// </para>
 	/// </remarks>
 	internal sealed class DuplicateChoiceDialog : Window
@@ -160,8 +164,9 @@ namespace YaOpt.Settings
 			onlyOneOfTypeAllowed = true;
 			layer = WindowLayer.Dialog;
 
-			// The resolver's queue is the single source of truth for what can be answered; the dialog asks
-			// it rather than re-deriving the ownership rules, so the two can never disagree.
+			// The resolver decides which rows the window opens for; which rows are editable comes from the
+			// live table below, so a row answered "later" - or one the recheck button asked to see - is
+			// still pickable even though it was not in the queue.
 			var pendingSet = new HashSet<string>(StringComparer.Ordinal);
 			for (var i = 0; i < pending.Count; i++)
 			{
@@ -219,7 +224,7 @@ namespace YaOpt.Settings
 				var saved = settings?.GetDuplicateChoice(cap.Name);
 				var foreignOn = ForeignAnyOn(foreign, cap);
 				var blocked = GppParallel.Blocks(cap.ParallelAxis);
-				var clickable = pendingSet.Contains(cap.Name);
+				var clickable = pendingSet.Contains(cap.Name) || DuplicateResolver.IsAnswerable(cap);
 				var status = DeriveStatus(cap, option, foreignOn, blocked, clickable);
 
 				string title;
