@@ -235,7 +235,7 @@ namespace YaOpt.Patches
 			PawnGenerationIndexCompat.Refresh();
 			PawnGearRebuildCompat.Refresh();
 			PatchConflictDetector.Refresh();
-			// Last, so every conflict recorded above is already in place: the arbitration pass reads the
+			// Last, so every conflict recorded above is already in place: the conflict-resolution pass reads the
 			// live option state and may lower a default. It must stay above CaptureAppliedOptions in
 			// TryPatch, which is where this method is called from.
 			DuplicateResolver.ResolveInPatchPass();

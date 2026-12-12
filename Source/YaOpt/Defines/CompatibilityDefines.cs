@@ -88,7 +88,7 @@ namespace YaOpt.Defines
 		}
 
 		/// <summary>
-		/// Removes a patch-conflict marker so an explicit arbitration choice can make the option usable
+		/// Removes a patch-conflict marker so an explicit compatibility choice can make the option usable
 		/// again. A hard ban is never cleared here: it answers a different question.
 		/// </summary>
 		internal static void ClearPatchConflict(string settingId)

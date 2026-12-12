@@ -356,7 +356,7 @@ namespace YaOpt.Settings
 							!string.IsNullOrEmpty(BeautyFastPath.FailReason);
 			// A sub-path can be closed by a foreign patch while the option itself stays usable.
 			var hasRuntimeSkip = !string.IsNullOrEmpty(option.RuntimeSkipReason);
-			// Duplicate arbitration speaks here too: the row may run while the other mod does as well.
+			// The compatibility check speaks here too: the row may run while the other mod does as well.
 			var hasArbitration = !string.IsNullOrEmpty(option.ArbitrationNote);
 			if (hasNoteS || hasNoteC || hasNoteMT || hasConflict || isSkipped || isBlocked ||
 				hasRuntimeSkip || hasArbitration || requiresRestart)

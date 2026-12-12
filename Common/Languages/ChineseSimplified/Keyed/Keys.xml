@@ -536,29 +536,63 @@
 	<YaOpt.Setting.Tab.Fps>FPS</YaOpt.Setting.Tab.Fps>
 	<YaOpt.Setting.Tab.Tps>TPS</YaOpt.Setting.Tab.Tps>
 	<YaOpt.Setting.Tab.Misc>其他</YaOpt.Setting.Tab.Misc>
-	<YaOpt.Duplicate.Title>YaOpt 与 {0} 有同一项优化</YaOpt.Duplicate.Title>
-	<YaOpt.Duplicate.RowTitle>{0} —— {1}</YaOpt.Duplicate.RowTitle>
-	<YaOpt.Duplicate.Self>YaOpt 侧：{0}（{1}）</YaOpt.Duplicate.Self>
-	<YaOpt.Duplicate.Foreign>对方侧：{0}（{1}）</YaOpt.Duplicate.Foreign>
-	<YaOpt.Duplicate.Target>共同目标：{0}</YaOpt.Duplicate.Target>
-	<YaOpt.Duplicate.Default>默认建议：由 {0} 负责。原因：{1}</YaOpt.Duplicate.Default>
-	<YaOpt.Duplicate.Effect>选择“让我们”会写入 {0} 的 {1}；要回退，在它的设置里重新勾选即可。</YaOpt.Duplicate.Effect>
-	<YaOpt.Duplicate.NoWrite>这一项无法单独关闭 {0} 的对应开关，选择“让我们”只会让两者同时生效。</YaOpt.Duplicate.NoWrite>
-	<YaOpt.Duplicate.NoSelfName>不提供</YaOpt.Duplicate.NoSelfName>
-	<YaOpt.Duplicate.RetireSelf>YaOpt 侧：不提供实现，这一行只用来关掉对方的开关。</YaOpt.Duplicate.RetireSelf>
-	<YaOpt.Duplicate.RetireDefault>建议：关掉对方的这项。原因：{0}</YaOpt.Duplicate.RetireDefault>
-	<YaOpt.Duplicate.ChooseRetire>关掉对方的这项</YaOpt.Duplicate.ChooseRetire>
-	<YaOpt.Duplicate.UndecidedHint>选择“暂不决定”后两者会同时生效，本项会一直显示为未解决，并且不再询问。</YaOpt.Duplicate.UndecidedHint>
-	<YaOpt.Duplicate.ChooseSelf>让我们</YaOpt.Duplicate.ChooseSelf>
-	<YaOpt.Duplicate.ChooseForeign>让对方</YaOpt.Duplicate.ChooseForeign>
-	<YaOpt.Duplicate.ChooseUndecided>暂不决定</YaOpt.Duplicate.ChooseUndecided>
-	<YaOpt.Duplicate.ApplyHint>一次应用会把所有行一起提交：只写一次设置、只重打一次补丁。“暂不决定”同样算一个答复。</YaOpt.Duplicate.ApplyHint>
+	<YaOpt.Duplicate.Title>兼容性检测</YaOpt.Duplicate.Title>
+	<YaOpt.Duplicate.Intro>YaOpt 与 {0} 有部分相同的优化。逐项选择由谁运行。改动写入对方设置，重启游戏后生效。</YaOpt.Duplicate.Intro>
+	<YaOpt.Duplicate.ColumnSelf>YaOpt</YaOpt.Duplicate.ColumnSelf>
+	<YaOpt.Duplicate.ColumnForeign>{0}</YaOpt.Duplicate.ColumnForeign>
+	<YaOpt.Duplicate.ColumnStatus>状态</YaOpt.Duplicate.ColumnStatus>
+	<YaOpt.Duplicate.ChooseSelf>YaOpt</YaOpt.Duplicate.ChooseSelf>
+	<YaOpt.Duplicate.ChooseForeign>对方</YaOpt.Duplicate.ChooseForeign>
+	<YaOpt.Duplicate.ChooseUndecided>稍后</YaOpt.Duplicate.ChooseUndecided>
+	<YaOpt.Duplicate.ChooseRetire>关掉对方</YaOpt.Duplicate.ChooseRetire>
 	<YaOpt.Duplicate.Apply>全部应用（{0}）</YaOpt.Duplicate.Apply>
-	<YaOpt.Duplicate.Parallel>{0} 正在跑并行 tick（{1}）。它的实现是按这套并发写的；我们的实现假设的是单线程串行 tick。</YaOpt.Duplicate.Parallel>
-	<YaOpt.Duplicate.ParallelRule>下面这几项落在并行轴上。对方并行 tick 开着时，它们必须留在对方那边：对方的实现按自身并发写，我们的缓存是单线程设计，对方的工作线程会访问到它。并行开启期间没有“坚持用我们的”这个选项——先关掉对方的并行，再回来选。</YaOpt.Duplicate.ParallelRule>
-	<YaOpt.Duplicate.ParallelBlocked>留在对方那边：在对方并行关闭之前，我们这一侧保持禁用。</YaOpt.Duplicate.ParallelBlocked>
-	<YaOpt.Duplicate.ParallelDisable>关掉对方的并行，然后再问一次</YaOpt.Duplicate.ParallelDisable>
-	<YaOpt.Setting.Note.Arbitration>兼容仲裁：{0}</YaOpt.Setting.Note.Arbitration>
+	<YaOpt.Duplicate.ApplyHint>改动会写入对方设置，重启游戏后生效。</YaOpt.Duplicate.ApplyHint>
+	<YaOpt.Duplicate.ParallelRule>下面几项落在并行轴上；对方并行开启期间，只能由对方运行。</YaOpt.Duplicate.ParallelRule>
+	<YaOpt.Duplicate.Parallel>{0} 正在运行并行加速。先关闭并行，才能选择由 YaOpt 运行。</YaOpt.Duplicate.Parallel>
+	<YaOpt.Duplicate.ParallelDisable>关闭对方的并行加速</YaOpt.Duplicate.ParallelDisable>
+	<YaOpt.Duplicate.TipField>设置项：{0}</YaOpt.Duplicate.TipField>
+	<YaOpt.Duplicate.NoOption>无对应选项</YaOpt.Duplicate.NoOption>
+	<YaOpt.Duplicate.SameName>（同名）</YaOpt.Duplicate.SameName>
+	<YaOpt.Duplicate.Status.NeedsChoice>需要你选</YaOpt.Duplicate.Status.NeedsChoice>
+	<YaOpt.Duplicate.Status.Foreign>由对方负责</YaOpt.Duplicate.Status.Foreign>
+	<YaOpt.Duplicate.Status.StepAside>我们让位</YaOpt.Duplicate.Status.StepAside>
+	<YaOpt.Duplicate.Status.LockedOff>已自动关闭</YaOpt.Duplicate.Status.LockedOff>
+	<YaOpt.Duplicate.Status.BothActive>两边都会生效</YaOpt.Duplicate.Status.BothActive>
+	<YaOpt.Duplicate.Status.NoteOnly>仅记录</YaOpt.Duplicate.Status.NoteOnly>
+	<YaOpt.Duplicate.Status.Ours>由 YaOpt 负责</YaOpt.Duplicate.Status.Ours>
+	<YaOpt.Duplicate.Row.BedUsable.Foreign>床铺可用率节流</YaOpt.Duplicate.Row.BedUsable.Foreign>
+	<YaOpt.Duplicate.Row.BedUsable.Tip>YaOpt 每 15 tick 运行一次原版检查，其余 tick 返回快速近似结果；对方每 60 tick 检查一次，换人、就医、囚犯或访客状态变化时立即刷新。对方开关开启时，由对方运行此项。</YaOpt.Duplicate.Row.BedUsable.Tip>
+	<YaOpt.Duplicate.Row.MeditationTick.Foreign>冥想速率节流</YaOpt.Duplicate.Row.MeditationTick.Foreign>
+	<YaOpt.Duplicate.Row.MeditationTick.Tip>两侧缩放相同的舒适度与凝神数值；对方每 60 tick 一次，YaOpt 每 100 tick 一次。冥想被打断时，对方损失的进度更少。</YaOpt.Duplicate.Row.MeditationTick.Tip>
+	<YaOpt.Duplicate.Row.LayDownCheck.Foreign>卧床起身检查</YaOpt.Duplicate.Row.LayDownCheck.Foreign>
+	<YaOpt.Duplicate.Row.LayDownCheck.Tip>仅记录：对方开关开启时，运行时会摘掉 YaOpt 的起身节流，YaOpt 选项在此处不运行。</YaOpt.Duplicate.Row.LayDownCheck.Tip>
+	<YaOpt.Duplicate.Row.WanderExpiry.Foreign>闲逛超时延长</YaOpt.Duplicate.Row.WanderExpiry.Foreign>
+	<YaOpt.Duplicate.Row.WanderExpiry.Tip>对方检测到 YaOpt 节流后自动退让，由 YaOpt 的闲置检查运行。</YaOpt.Duplicate.Row.WanderExpiry.Tip>
+	<YaOpt.Duplicate.Row.RenderRecache.Foreign>重算请求复用</YaOpt.Duplicate.Row.RenderRecache.Foreign>
+	<YaOpt.Duplicate.Row.RenderRecache.Tip>对方的复用路径检测到 YaOpt 的快速重算处理后，通过兼容通道退让。</YaOpt.Duplicate.Row.RenderRecache.Tip>
+	<YaOpt.Duplicate.Row.WorldSubMesh.Foreign>地形网格并行填充</YaOpt.Duplicate.Row.WorldSubMesh.Foreign>
+	<YaOpt.Duplicate.Row.WorldSubMesh.Tip>YaOpt 缓存图层材质到子网格的索引；对方并行填充地形网格顶点。两者改动的是同一环节的不同部分。</YaOpt.Duplicate.Row.WorldSubMesh.Tip>
+	<YaOpt.Duplicate.Row.SilhouetteCache.Foreign>剪影缓存复用</YaOpt.Duplicate.Row.SilhouetteCache.Foreign>
+	<YaOpt.Duplicate.Row.SilhouetteCache.Tip>两侧缓存相同的网格与材质，并各自处理失效；覆盖范围一致。</YaOpt.Duplicate.Row.SilhouetteCache.Tip>
+	<YaOpt.Duplicate.Row.CorpseRenderReuse.Foreign>尸体渲染复用</YaOpt.Duplicate.Row.CorpseRenderReuse.Foreign>
+	<YaOpt.Duplicate.Row.CorpseRenderReuse.Tip>这项和对方互斥，只能运行其中一个。关掉对方开关后，YaOpt 选项按默认运行。</YaOpt.Duplicate.Row.CorpseRenderReuse.Tip>
+	<YaOpt.Duplicate.Row.ThingIdleTick.Foreign>闲置物品 tick 跳过</YaOpt.Duplicate.Row.ThingIdleTick.Foreign>
+	<YaOpt.Duplicate.Row.ThingIdleTick.Tip>该开关在两层中跳过闲置物品的 tick，实测收益为负。关闭后两层一并停用。本行没有对应的 YaOpt 选项。</YaOpt.Duplicate.Row.ThingIdleTick.Tip>
+	<YaOpt.Duplicate.Row.EmptyCompTick.Foreign>空组件 tick 跳过</YaOpt.Duplicate.Row.EmptyCompTick.Foreign>
+	<YaOpt.Duplicate.Row.EmptyCompTick.Tip>这项和对方互斥，只能运行其中一个；对方的跳过以独立循环接管全部组件节拍，仅在其并行运行下安全。关掉对方开关后，YaOpt 选项按默认运行。</YaOpt.Duplicate.Row.EmptyCompTick.Tip>
+	<YaOpt.Duplicate.Row.HediffDirtyCache.Foreign>生成计数与肖像标脏跳过</YaOpt.Duplicate.Row.HediffDirtyCache.Foreign>
+	<YaOpt.Duplicate.Row.HediffDirtyCache.Tip>仅记录：这项涉及共享路径上的生成计数与肖像标脏。只写进对应设置选项的注记，窗口内不促成任何动作。</YaOpt.Duplicate.Row.HediffDirtyCache.Tip>
+	<YaOpt.Duplicate.Row.PortraitDirty.Foreign>肖像标脏跳过</YaOpt.Duplicate.Row.PortraitDirty.Foreign>
+	<YaOpt.Duplicate.Row.PortraitDirty.Tip>YaOpt 在读取侧限制肖像重建频率；对方在标记侧跳过外观无关的变化。两者可以并存。</YaOpt.Duplicate.Row.PortraitDirty.Tip>
+	<YaOpt.Duplicate.Row.StatUtilityList.Foreign>定义级属性缓存</YaOpt.Duplicate.Row.StatUtilityList.Foreign>
+	<YaOpt.Duplicate.Row.StatUtilityList.Tip>YaOpt 按帧缓存建造工作量查询；对方缓存定义级属性值。两者是同一链条的不同环节。</YaOpt.Duplicate.Row.StatUtilityList.Tip>
+	<YaOpt.Duplicate.Row.GrowerSowScan.Foreign>已种植单元格预过滤</YaOpt.Duplicate.Row.GrowerSowScan.Foreign>
+	<YaOpt.Duplicate.Row.GrowerSowScan.Tip>YaOpt 放宽整轮工作扫描的间隔；对方在播种工作提供者内跳过已有植物的单元格。两者叠加生效。</YaOpt.Duplicate.Row.GrowerSowScan.Tip>
+	<YaOpt.Duplicate.Row.WindSway.Foreign>逐帧风摆刷新</YaOpt.Duplicate.Row.WindSway.Foreign>
+	<YaOpt.Duplicate.Row.WindSway.Tip>YaOpt 移除 tick 内的材质循环，在绘制路径重新应用风摆；对方把风摆推迟到绘制阶段。两种做法下风摆数值都由绘制路径写入。</YaOpt.Duplicate.Row.WindSway.Tip>
+	<YaOpt.Duplicate.Row.DynamicDraw.Foreign>逐帧绘制位置复用</YaOpt.Duplicate.Row.DynamicDraw.Foreign>
+	<YaOpt.Duplicate.Row.DynamicDraw.Tip>对方复用本帧早先算出的位置；YaOpt 并行更新材质属性。同一循环内的不同工作。</YaOpt.Duplicate.Row.DynamicDraw.Tip>
+	<YaOpt.Setting.Note.Arbitration>兼容性检测：{0}</YaOpt.Setting.Note.Arbitration>
 	<YaOpt.Setting.Note.Parallel>因 {0} 的并行 tick 正在运行（{1}），这项交给对方：对方实现考虑了该并发，我们的没有。</YaOpt.Setting.Note.Parallel>
 	<YaOpt.Setting.Note.ParallelHeld>你选了我们的实现，但 {0} 正在跑并行 tick（{1}）。要先关掉对方的并行，我们的才会生效；在那之前这项仍留给对方。</YaOpt.Setting.Note.ParallelHeld>
 	<YaOpt.Setting.Note.ParallelMustYield>这项留在 {0} 那边：它的并行 tick 正在运行（{1}），并行期间我们这一侧不能启用。请先关掉对方的并行选项。</YaOpt.Setting.Note.ParallelMustYield>
@@ -566,10 +600,10 @@
 	<YaOpt.Setting.Note.TakenOver>未在运行：{0} 在运行时接管了该方法（{1}），把我们的补丁从它上面摘掉了。</YaOpt.Setting.Note.TakenOver>
 	<YaOpt.Setting.Note.LockedPair>在 {0} 存在期间锁定：它占用了同一个目标（{1}），两者只能跑一个。</YaOpt.Setting.Note.LockedPair>
 	<YaOpt.Setting.Note.PatchGone>已启用，但我们的补丁已不在目标方法上——{0} 会把它摘掉并每 250 tick 复查一次。</YaOpt.Setting.Note.PatchGone>
-	<YaOpt.Message.ForeignOff>已在 {0} 中关掉 {1} 并保存其设置。</YaOpt.Message.ForeignOff>
+	<YaOpt.Message.ForeignOff>已把 {0} 的 {1} 写为关闭并保存；重开游戏后生效。</YaOpt.Message.ForeignOff>
 	<YaOpt.Message.WriteFailed>无法写入 {0} 的设置文件；本次改动只在当前会话生效。</YaOpt.Message.WriteFailed>
 	<YaOpt.Message.ParallelOff>已关掉 {0} 的并行 tick 并保存其设置。</YaOpt.Message.ParallelOff>
-	<YaOpt.Setting.Arbitration.Stopped>{0} 已把该开关重新打开 {1} 次，已停止自动关闭。</YaOpt.Setting.Arbitration.Stopped>
+	<YaOpt.Setting.Arbitration.Stopped>{0} 已把该开关重新打开 {1} 次，兼容性检测停止自动关闭该开关。</YaOpt.Setting.Arbitration.Stopped>
 	<YaOpt.Setting.Option.PortraitRebuildThrottle>肖像重建限速</YaOpt.Setting.Option.PortraitRebuildThrottle>
 	<YaOpt.Setting.Option.PortraitRebuildThrottle.Desc>肖像被标脏后每个窗口最多重建一次，连续受伤或每帧标脏的 mod 不再让殖民者栏每次读取都重画。代价：受击闪光按窗口频率重绘（250 毫秒约每秒 4 次）。</YaOpt.Setting.Option.PortraitRebuildThrottle.Desc>
 	<YaOpt.Setting.Option.PortraitRebuildThrottle.WindowMs>重建窗口：{0} 毫秒</YaOpt.Setting.Option.PortraitRebuildThrottle.WindowMs>

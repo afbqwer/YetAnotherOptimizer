@@ -5,7 +5,7 @@ namespace YaOpt.Helpers
 	/// can be read and written safely by reflection; nothing here assumes a patch registry exists.
 	/// </summary>
 	/// <remarks>
-	/// <see cref="Surgical"/> is the deciding property for automatic arbitration: it is true only when
+	/// <see cref="Surgical"/> is the deciding property for automatic conflict resolution: it is true only when
 	/// the switch drives that one capability and nothing else. A field that gates several features is
 	/// not surgical, because turning it off costs the player unrelated optimizations.
 	/// </remarks>

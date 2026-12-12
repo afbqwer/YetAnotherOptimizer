@@ -76,7 +76,7 @@ namespace YaOpt.Helpers
 
 		/// <summary>
 		/// Turns both worker-spawning axes off, so the player can hand the capability back to us. Returns
-		/// true when at least one write landed; the caller persists and then re-runs arbitration.
+		/// true when at least one write landed; the caller persists and then re-runs the conflict check.
 		/// </summary>
 		internal static bool TryDisable(IForeignToggle toggle, out bool anyWasOn)
 		{

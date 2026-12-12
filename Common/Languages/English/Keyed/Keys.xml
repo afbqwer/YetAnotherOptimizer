@@ -536,40 +536,74 @@
 	<YaOpt.Setting.Tab.Fps>FPS</YaOpt.Setting.Tab.Fps>
 	<YaOpt.Setting.Tab.Tps>TPS</YaOpt.Setting.Tab.Tps>
 	<YaOpt.Setting.Tab.Misc>Misc</YaOpt.Setting.Tab.Misc>
-	<YaOpt.Duplicate.Title>YaOpt and {0} implement the same feature</YaOpt.Duplicate.Title>
-	<YaOpt.Duplicate.RowTitle>{0} - {1}</YaOpt.Duplicate.RowTitle>
-	<YaOpt.Duplicate.Self>YaOpt side: {0} ({1})</YaOpt.Duplicate.Self>
-	<YaOpt.Duplicate.Foreign>Other side: {0} ({1})</YaOpt.Duplicate.Foreign>
-	<YaOpt.Duplicate.Target>Shared target: {0}</YaOpt.Duplicate.Target>
-	<YaOpt.Duplicate.Default>Suggested default: let {0} handle it. Reason: {1}</YaOpt.Duplicate.Default>
-	<YaOpt.Duplicate.Effect>Choosing "let us run" writes {1} = false in {0}; to undo, tick it again in its own settings.</YaOpt.Duplicate.Effect>
-	<YaOpt.Duplicate.NoWrite>That feature has no switch we can turn off on its own in {0}, so "let us run" leaves both active.</YaOpt.Duplicate.NoWrite>
-	<YaOpt.Duplicate.NoSelfName>no YaOpt side</YaOpt.Duplicate.NoSelfName>
-	<YaOpt.Duplicate.RetireSelf>YaOpt side: none - this row only turns theirs off.</YaOpt.Duplicate.RetireSelf>
-	<YaOpt.Duplicate.RetireDefault>Suggested: turn theirs off. Reason: {0}</YaOpt.Duplicate.RetireDefault>
+	<YaOpt.Duplicate.Title>Compatibility Check</YaOpt.Duplicate.Title>
+	<YaOpt.Duplicate.Intro>YaOpt and {0} share some of the same optimizations. Pick who should run each one. Answers are written to the other mod's settings and take effect after a restart.</YaOpt.Duplicate.Intro>
+	<YaOpt.Duplicate.ColumnSelf>YaOpt</YaOpt.Duplicate.ColumnSelf>
+	<YaOpt.Duplicate.ColumnForeign>{0}</YaOpt.Duplicate.ColumnForeign>
+	<YaOpt.Duplicate.ColumnStatus>Status</YaOpt.Duplicate.ColumnStatus>
+	<YaOpt.Duplicate.ChooseSelf>YaOpt</YaOpt.Duplicate.ChooseSelf>
+	<YaOpt.Duplicate.ChooseForeign>Theirs</YaOpt.Duplicate.ChooseForeign>
+	<YaOpt.Duplicate.ChooseUndecided>Later</YaOpt.Duplicate.ChooseUndecided>
 	<YaOpt.Duplicate.ChooseRetire>Turn theirs off</YaOpt.Duplicate.ChooseRetire>
-	<YaOpt.Duplicate.UndecidedHint>With "decide later" both run at once, this row stays marked as unresolved, and the question is never asked again.</YaOpt.Duplicate.UndecidedHint>
-	<YaOpt.Duplicate.ChooseSelf>Let us run</YaOpt.Duplicate.ChooseSelf>
-	<YaOpt.Duplicate.ChooseForeign>Let them run</YaOpt.Duplicate.ChooseForeign>
-	<YaOpt.Duplicate.ChooseUndecided>Decide later</YaOpt.Duplicate.ChooseUndecided>
-	<YaOpt.Duplicate.ApplyHint>Every row is applied at once, with one settings write and one re-patch. "Decide later" is also an answer.</YaOpt.Duplicate.ApplyHint>
 	<YaOpt.Duplicate.Apply>Apply all ({0})</YaOpt.Duplicate.Apply>
-	<YaOpt.Duplicate.Parallel>{0} is running its parallel ticks ({1}). Its implementation was written for that concurrency; ours assumes the serial, single-threaded tick.</YaOpt.Duplicate.Parallel>
-	<YaOpt.Duplicate.ParallelRule>The rows below are on a parallel axis. While that parallel ticking is on, they must stay on the other side: their implementation is written for its own concurrency, ours keeps single-threaded caches that worker threads would reach. There is no "ours anyway" while it runs - turn their parallel options off first, then answer again.</YaOpt.Duplicate.ParallelRule>
-	<YaOpt.Duplicate.ParallelBlocked>Held on the other side: our side stays disabled until their parallel options are off.</YaOpt.Duplicate.ParallelBlocked>
-	<YaOpt.Duplicate.ParallelDisable>Turn their parallel off, then ask again</YaOpt.Duplicate.ParallelDisable>
-	<YaOpt.Setting.Note.Arbitration>Duplicate arbitration: {0}</YaOpt.Setting.Note.Arbitration>
+	<YaOpt.Duplicate.ApplyHint>Answers are written to the other mod's settings and take effect after a restart.</YaOpt.Duplicate.ApplyHint>
+	<YaOpt.Duplicate.ParallelRule>The rows below are on a parallel axis. While that parallel ticking is on, they stay on their side.</YaOpt.Duplicate.ParallelRule>
+	<YaOpt.Duplicate.Parallel>{0} is running its parallel ticks. Turn that off before choosing YaOpt here.</YaOpt.Duplicate.Parallel>
+	<YaOpt.Duplicate.ParallelDisable>Turn their parallel off</YaOpt.Duplicate.ParallelDisable>
+	<YaOpt.Duplicate.TipField>Switch: {0}</YaOpt.Duplicate.TipField>
+	<YaOpt.Duplicate.NoOption>No YaOpt counterpart</YaOpt.Duplicate.NoOption>
+	<YaOpt.Duplicate.SameName>(same name)</YaOpt.Duplicate.SameName>
+	<YaOpt.Duplicate.Status.NeedsChoice>Needs your choice</YaOpt.Duplicate.Status.NeedsChoice>
+	<YaOpt.Duplicate.Status.Foreign>Theirs</YaOpt.Duplicate.Status.Foreign>
+	<YaOpt.Duplicate.Status.StepAside>We step aside</YaOpt.Duplicate.Status.StepAside>
+	<YaOpt.Duplicate.Status.LockedOff>Turned off</YaOpt.Duplicate.Status.LockedOff>
+	<YaOpt.Duplicate.Status.BothActive>Both take effect</YaOpt.Duplicate.Status.BothActive>
+	<YaOpt.Duplicate.Status.NoteOnly>Note only</YaOpt.Duplicate.Status.NoteOnly>
+	<YaOpt.Duplicate.Status.Ours>YaOpt handles it</YaOpt.Duplicate.Status.Ours>
+	<YaOpt.Duplicate.Row.BedUsable.Foreign>Bed usable-rate throttle</YaOpt.Duplicate.Row.BedUsable.Foreign>
+	<YaOpt.Duplicate.Row.BedUsable.Tip>YaOpt runs the vanilla check every 15 ticks; the other ticks return a quick approximation. Theirs checks every 60 ticks and refreshes immediately when a pawn changes beds, medical status, owner, prisoner or guest status. While their switch is on, theirs runs this check.</YaOpt.Duplicate.Row.BedUsable.Tip>
+	<YaOpt.Duplicate.Row.MeditationTick.Foreign>Meditation rate throttle</YaOpt.Duplicate.Row.MeditationTick.Foreign>
+	<YaOpt.Duplicate.Row.MeditationTick.Tip>Both sides scale the same comfort and psyfocus values; theirs checks every 60 ticks, YaOpt every 100. An interrupted meditation loses less progress under theirs.</YaOpt.Duplicate.Row.MeditationTick.Tip>
+	<YaOpt.Duplicate.Row.LayDownCheck.Foreign>Lying-down get-up check</YaOpt.Duplicate.Row.LayDownCheck.Foreign>
+	<YaOpt.Duplicate.Row.LayDownCheck.Tip>Note only: while their switch is on, their mod strips YaOpt's get-up throttle from this check at runtime; the YaOpt option does not run here.</YaOpt.Duplicate.Row.LayDownCheck.Tip>
+	<YaOpt.Duplicate.Row.WanderExpiry.Foreign>Wander expiry extension</YaOpt.Duplicate.Row.WanderExpiry.Foreign>
+	<YaOpt.Duplicate.Row.WanderExpiry.Tip>Their extension detects YaOpt's throttle and steps aside, so YaOpt's idle check keeps running.</YaOpt.Duplicate.Row.WanderExpiry.Tip>
+	<YaOpt.Duplicate.Row.RenderRecache.Foreign>Recache-request reuse</YaOpt.Duplicate.Row.RenderRecache.Foreign>
+	<YaOpt.Duplicate.Row.RenderRecache.Tip>Their reuse path detects YaOpt's fast recache handling and yields through its compatibility channel.</YaOpt.Duplicate.Row.RenderRecache.Tip>
+	<YaOpt.Duplicate.Row.WorldSubMesh.Foreign>Parallel terrain mesh fill</YaOpt.Duplicate.Row.WorldSubMesh.Foreign>
+	<YaOpt.Duplicate.Row.WorldSubMesh.Tip>YaOpt caches each layer's material-to-submesh index; theirs fills terrain mesh vertices in parallel. The two touch different links of the same chain.</YaOpt.Duplicate.Row.WorldSubMesh.Tip>
+	<YaOpt.Duplicate.Row.SilhouetteCache.Foreign>Silhouette cache reuse</YaOpt.Duplicate.Row.SilhouetteCache.Foreign>
+	<YaOpt.Duplicate.Row.SilhouetteCache.Tip>Both cache the same mesh and material with their own invalidation; coverage matches.</YaOpt.Duplicate.Row.SilhouetteCache.Tip>
+	<YaOpt.Duplicate.Row.CorpseRenderReuse.Foreign>Corpse render reuse</YaOpt.Duplicate.Row.CorpseRenderReuse.Foreign>
+	<YaOpt.Duplicate.Row.CorpseRenderReuse.Tip>This and theirs are mutually exclusive; only one can run. Turning their switch off lets the YaOpt option run on its default.</YaOpt.Duplicate.Row.CorpseRenderReuse.Tip>
+	<YaOpt.Duplicate.Row.ThingIdleTick.Foreign>Idle held-thing tick skip</YaOpt.Duplicate.Row.ThingIdleTick.Foreign>
+	<YaOpt.Duplicate.Row.ThingIdleTick.Tip>This switch skips ticks for idle held things across two layers, and the measured effect is negative. Turning it off retires both layers at once. No YaOpt option backs this row.</YaOpt.Duplicate.Row.ThingIdleTick.Tip>
+	<YaOpt.Duplicate.Row.EmptyCompTick.Foreign>Empty comp-tick skip</YaOpt.Duplicate.Row.EmptyCompTick.Foreign>
+	<YaOpt.Duplicate.Row.EmptyCompTick.Tip>This and theirs are mutually exclusive; only one can run. Their skip owns every component tick through its own loop, which is only safe under their parallel ticking. Turning their switch off lets the YaOpt option run on its default.</YaOpt.Duplicate.Row.EmptyCompTick.Tip>
+	<YaOpt.Duplicate.Row.HediffDirtyCache.Foreign>Generation and portrait dirty skip</YaOpt.Duplicate.Row.HediffDirtyCache.Foreign>
+	<YaOpt.Duplicate.Row.HediffDirtyCache.Tip>Note only: this touches generation counters and portrait dirtying on a shared path. It only updates the note on the matching settings option; no action is taken here.</YaOpt.Duplicate.Row.HediffDirtyCache.Tip>
+	<YaOpt.Duplicate.Row.PortraitDirty.Foreign>Portrait dirty skip</YaOpt.Duplicate.Row.PortraitDirty.Foreign>
+	<YaOpt.Duplicate.Row.PortraitDirty.Tip>YaOpt spaces out portrait rebuilds on the read side; theirs skips redraws for appearance-neutral changes on the mark side. The two compose.</YaOpt.Duplicate.Row.PortraitDirty.Tip>
+	<YaOpt.Duplicate.Row.StatUtilityList.Foreign>Def-level stat cache</YaOpt.Duplicate.Row.StatUtilityList.Foreign>
+	<YaOpt.Duplicate.Row.StatUtilityList.Tip>YaOpt caches the work-to-build lookup per frame; theirs caches the def-level stat value. Different links of one chain.</YaOpt.Duplicate.Row.StatUtilityList.Tip>
+	<YaOpt.Duplicate.Row.GrowerSowScan.Foreign>Planted-cell prefilter</YaOpt.Duplicate.Row.GrowerSowScan.Foreign>
+	<YaOpt.Duplicate.Row.GrowerSowScan.Tip>YaOpt widens the interval between whole work scans; theirs skips cells that already hold a plant in the sow work giver. The two stack.</YaOpt.Duplicate.Row.GrowerSowScan.Tip>
+	<YaOpt.Duplicate.Row.WindSway.Foreign>Per-frame sway refresh</YaOpt.Duplicate.Row.WindSway.Foreign>
+	<YaOpt.Duplicate.Row.WindSway.Tip>YaOpt cuts the tick's material loop and re-applies sway from the draw path; theirs defers sway to the draw phase. The sway value is written from the draw path either way.</YaOpt.Duplicate.Row.WindSway.Tip>
+	<YaOpt.Duplicate.Row.DynamicDraw.Foreign>Per-frame draw position reuse</YaOpt.Duplicate.Row.DynamicDraw.Foreign>
+	<YaOpt.Duplicate.Row.DynamicDraw.Tip>Their reuse keeps the position computed earlier in the frame; YaOpt's parallel pass updates material properties. Separate work in the same loop.</YaOpt.Duplicate.Row.DynamicDraw.Tip>
+	<YaOpt.Setting.Note.Arbitration>Compatibility check: {0}</YaOpt.Setting.Note.Arbitration>
 	<YaOpt.Setting.Note.Parallel>Kept on {0}'s side because its parallel ticks are running ({1}): that implementation accounts for the concurrency, ours does not.</YaOpt.Setting.Note.Parallel>
 	<YaOpt.Setting.Note.ParallelHeld>You chose our side, but {0} runs parallel ticks ({1}). Turn that off for ours to run; until then it stays theirs.</YaOpt.Setting.Note.ParallelHeld>
 	<YaOpt.Setting.Note.ParallelMustYield>Held on {0}'s side: its parallel ticks are running ({1}), so our side cannot be enabled while they are. Turn their parallel options off first.</YaOpt.Setting.Note.ParallelMustYield>
 	<YaOpt.Setting.Note.TakenOver>Not running: {0} takes this method over at runtime ({1}), which removes our patch from it.</YaOpt.Setting.Note.TakenOver>
 	<YaOpt.Setting.Note.LockedPair>Locked while {0} is present: it claims the same target ({1}) and only one of the two can run.</YaOpt.Setting.Note.LockedPair>
 	<YaOpt.Setting.Note.PatchGone>Enabled, but our patch is no longer attached to its target - {0} removes it and rechecks every 250 ticks.</YaOpt.Setting.Note.PatchGone>
-	<YaOpt.Message.ForeignOff>Turned {1} off in {0} and saved its settings.</YaOpt.Message.ForeignOff>
+	<YaOpt.Message.ForeignOff>Wrote {1} off in {0} and saved it; this takes effect after a restart.</YaOpt.Message.ForeignOff>
 	<YaOpt.Message.WriteFailed>Could not save {0}'s settings file; the change applies to this session only.</YaOpt.Message.WriteFailed>
 	<YaOpt.Message.ParallelOff>Turned {0}'s parallel ticking off and saved its settings.</YaOpt.Message.ParallelOff>
 	<YaOpt.Message.ParallelOffFailed>{0}'s parallel ticking is still on; nothing was changed.</YaOpt.Message.ParallelOffFailed>
-	<YaOpt.Setting.Arbitration.Stopped>{0} turned that switch back on {1} times; automatic arbitration stopped there.</YaOpt.Setting.Arbitration.Stopped>
+	<YaOpt.Setting.Arbitration.Stopped>{0} turned that switch back on {1} times; conflict resolution stopped turning it off automatically.</YaOpt.Setting.Arbitration.Stopped>
 	<YaOpt.Setting.Option.PortraitRebuildThrottle>Portrait Rebuild Throttle</YaOpt.Setting.Option.PortraitRebuildThrottle>
 	<YaOpt.Setting.Option.PortraitRebuildThrottle.Desc>Each pawn rebuilds at most once per window, so bursts of invalidation stop redrawing on every read. Cost: the hit flash redraws at the window rate.</YaOpt.Setting.Option.PortraitRebuildThrottle.Desc>
 	<YaOpt.Setting.Option.PortraitRebuildThrottle.WindowMs>Rebuild Window: {0} ms</YaOpt.Setting.Option.PortraitRebuildThrottle.WindowMs>

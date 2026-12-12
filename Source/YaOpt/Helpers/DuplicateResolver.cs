@@ -17,13 +17,13 @@ namespace YaOpt.Helpers
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// Timing matters more than the decision. GPP's stations read their setting once in
-	/// <c>Install()</c> and again inside the patch body, but their <c>RecheckBody</c> ignores it and keeps
-	/// stripping every owner-prefixed patch while the station is attached. Writing the field from our
-	/// static constructor therefore happens before GPP's deferred install and the station never attaches,
-	/// which is the only race-free window. Writing it later still works - GPP's own per-frame
-	/// <c>GppPatchToggle</c> detaches the station within its 30-frame window - but a load or a 250-tick
-	/// recheck can strip our patch in between, so the reassert counter below exists for that case.
+	/// Timing matters more than the decision. GPP's stations read their switch once, when they install
+	/// (<c>GppHeldTick</c> returns early unless the field is on, and its toggle branches on the same
+	/// field). A write while a colony runs therefore only dismantles a station that is already attached,
+	/// and it has to race the foreign mod's own recheck to survive - a half-fix wearing the label of a
+	/// fix. So the switch is written from the main menu: the next launch's install gate reads false and
+	/// the station is never attached, which is the only clean outcome. The dialog says as much and the
+	/// player restarts.
 	/// </para>
 	/// <para>
 	/// Two rules outrank the shipped default. E3: while the other mod's parallel ticking is on, its side
@@ -33,8 +33,10 @@ namespace YaOpt.Helpers
 	/// of silently writing the other mod's switch off.
 	/// </para>
 	/// <para>
-	/// Nothing here runs per tick beyond a few boolean checks; the dialog and the settings flush are
-	/// deferred to <see cref="Tick"/>, which is called from the UIRoot update patch.
+	/// Per frame this costs a handful of boolean reads and one list comparison while a colony runs; the
+	/// deferred write is flushed from <see cref="TickMenu"/> on the main menu and from
+	/// <see cref="Tick"/> once a colony runs. The table scan behind the questions runs once per launch,
+	/// not per frame.
 	/// </para>
 	/// </remarks>
 	internal static class DuplicateResolver
@@ -88,6 +90,12 @@ namespace YaOpt.Helpers
 		private static bool _snapshotTaken;
 
 		private static bool _earlyResolved;
+
+		/// <summary>
+		/// True once the main-menu pass has scanned the table this session. Sixteen rows plus the Harmony
+		/// target snapshot is a visible cost, so the scan must not repeat on every menu frame.
+		/// </summary>
+		private static bool _menuScanDone;
 
 		private static bool _pendingPatch;
 
@@ -280,6 +288,31 @@ namespace YaOpt.Helpers
 
 			_pendingPatch = true;
 			YaOptGlobal.InvalidateMarkers();
+
+			// The menu has no settings window behind it, and the game only writes mod settings when one closes,
+			// so the answers are saved here: the restart this window asks for is the moment they must already
+			// be on disk, and the next launch's ResolveEarly is what keeps the question from coming back.
+			PersistOwnSettings();
+		}
+
+		/// <summary>
+		/// Writes our own settings file, which is where every answer lives. Mirrors what the settings window
+		/// does implicitly on close, and gives up quietly while a save is in flight.
+		/// </summary>
+		private static void PersistOwnSettings()
+		{
+			var settings = YaOptGlobal.Settings;
+			if (settings == null || !YaOptGlobal.IsInMainThread || Scribe.mode != LoadSaveMode.Inactive)
+				return;
+
+			try
+			{
+				settings.Write();
+			}
+			catch (Exception ex)
+			{
+				YaOptMod.Warning("Could not save YaOpt settings: " + ex.GetType().Name);
+			}
 		}
 
 		private static bool ApplyChoice(DuplicateCapability cap, DuplicateOwner choice)
@@ -352,7 +385,7 @@ namespace YaOpt.Helpers
 		}
 
 		/// <summary>
-		/// Turns the foreign parallel axes off on the player's behalf, then re-runs arbitration so the
+		/// Turns the foreign parallel axes off on the player's behalf, then re-runs the conflict check so the
 		/// capabilities that were blocked by them can go back to our side.
 		/// </summary>
 		internal static bool DisableForeignParallel()
@@ -386,11 +419,75 @@ namespace YaOpt.Helpers
 		}
 
 		/// <summary>
-		/// Per-frame entry point. Does nothing but a few flag checks until something is queued.
+		/// Per-frame entry point while a colony runs. Flushes deferred work and keeps the survival check
+		/// alive; it never opens the question window.
 		/// </summary>
+		/// <remarks>
+		/// Asking while a colony runs would be a half-fix presented as a fix: the foreign switches are read
+		/// when their patches install, so a write here only dismantles a station that is already attached,
+		/// and it has to race that mod's own recheck. The question belongs on the main menu
+		/// (<see cref="TickMenu"/>), where the answer reaches the next launch's install gate.
+		/// </remarks>
 		internal static void Tick()
 		{
-			if (_pendingPersist && SafeForSettings)
+			if (!SafeForSettings)
+				return;
+
+			FlushPending();
+			SurvivalCheck();
+		}
+
+		/// <summary>
+		/// Per-frame entry point on the main menu: the only moment after mods installed and before a save
+		/// loads, and therefore the only place where a written switch changes what actually installs.
+		/// </summary>
+		/// <remarks>
+		/// The patch pass at startup can run before the foreign settings object exists, so the queue it
+		/// leaves behind can be empty even though rows are waiting. The table is therefore scanned here
+		/// instead - once per launch, and the scan is only reachable when its result could matter.
+		/// </remarks>
+		internal static void TickMenu()
+		{
+			if (!SafeForMenu)
+				return;
+
+			FlushPending();
+
+			if (_menuScanDone)
+				return;
+
+			if (PendingPrompts.Count == 0)
+			{
+				// No foreign mod, no question: absence is final for the session, so stop here instead of
+				// re-testing the same answer on every menu frame.
+				if (!YaOptGlobal.HasMod(GppToggle.GppModId))
+				{
+					_menuScanDone = true;
+					return;
+				}
+
+				// Their settings object is not published yet; the next frame tries again instead of burning
+				// the one scan this session gets.
+				if (YaOptGlobal.Settings == null || !Gpp.IsPresent)
+					return;
+				ResolveInPatchPass();
+			}
+
+			// Also set when the scan produced no row at all, so an empty table does not re-scan every menu
+			// frame for the rest of the session.
+			_menuScanDone = true;
+
+			if (PendingPrompts.Count > 0)
+				ShowPrompt();
+		}
+
+		/// <summary>
+		/// Consumes the deferred foreign-settings write and the re-patch. Both entry points call it behind
+		/// their own state guard: <see cref="SafeForSettings"/> in game, <see cref="SafeForMenu"/> here.
+		/// </summary>
+		private static void FlushPending()
+		{
+			if (_pendingPersist)
 			{
 				_pendingPersist = false;
 				var target = _persistFor;
@@ -407,7 +504,7 @@ namespace YaOpt.Helpers
 				}
 			}
 
-			if (_pendingPatch && SafeForSettings)
+			if (_pendingPatch)
 			{
 				_pendingPatch = false;
 				try
@@ -419,18 +516,11 @@ namespace YaOpt.Helpers
 					YaOptMod.Warning("Re-patching after a duplicate-choice change failed: " + ex);
 				}
 			}
-
-			if (SafeForDialog)
-			{
-				SurvivalCheck();
-				if (PendingPrompts.Count > 0)
-					ShowPrompt();
-			}
 		}
 
 		/// <summary>
 		/// True when the reassert cap stopped us; the settings row shows this instead of pretending the
-		/// arbitration still holds.
+		/// conflict resolution still holds.
 		/// </summary>
 		internal static bool IsStopped(DuplicateCapability cap)
 		{
@@ -967,12 +1057,17 @@ namespace YaOpt.Helpers
 			}
 		}
 
-		private static bool SafeForDialog
+		/// <summary>
+		/// The question window's home state: past mod install, before any save loads. Everything written
+		/// here is read by the next launch's install gates, which is the whole point of asking here.
+		/// </summary>
+		private static bool SafeForMenu
 		{
 			get
 			{
-				return SafeForSettings
-					&& Current.Game != null
+				return YaOptGlobal.IsInMainThread
+					&& Scribe.mode == LoadSaveMode.Inactive
+					&& Current.ProgramState != ProgramState.Playing
 					&& !LongEventHandler.AnyEventNowOrWaiting
 					&& Find.WindowStack != null;
 			}

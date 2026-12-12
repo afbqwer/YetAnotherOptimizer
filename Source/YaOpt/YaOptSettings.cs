@@ -4160,7 +4160,7 @@ namespace YaOpt
 		}
 
 		/// <summary>
-		/// Forgets that a conflict lowered this option's default, so the arbitration pass may set it
+		/// Forgets that a conflict lowered this option's default, so the conflict-resolution pass may set it
 		/// again after the player asked for our side.
 		/// </summary>
 		internal void ClearPatchConflictDefault(string settingId)
@@ -4210,7 +4210,7 @@ namespace YaOpt
 
 		/// <summary>
 		/// Looks an option up by <see cref="OptimizationOption.SettingId"/>. Linear over the registered
-		/// options; used by the arbitration pass and its dialog, never from a hot path.
+		/// options; used by the conflict-resolution pass and its dialog, never from a hot path.
 		/// </summary>
 		internal OptimizationOption FindOption(string settingId)
 		{
@@ -4250,7 +4250,7 @@ namespace YaOpt
 		}
 
 		/// <summary>
-		/// True while the only reason this option is off is a default the arbitration applied. Used to tell
+		/// True while the only reason this option is off is a default the conflict check applied. Used to tell
 		/// "we lowered it and may raise it again" apart from "the player turned it off".
 		/// </summary>
 		internal bool IsPatchConflictDefaulted(string settingId)

@@ -5,7 +5,7 @@ using YaOpt.Helpers;
 namespace YaOpt.Patches
 {
 	/// <summary>
-	/// Per-frame safe point for the duplicate-arbitration pass: opening a dialog and flushing a foreign
+	/// Per-frame safe point for the duplicate-compatibility pass: opening a dialog and flushing a foreign
 	/// settings file are both impossible during loading, so they wait for the first running frame.
 	/// </summary>
 	/// <remarks>

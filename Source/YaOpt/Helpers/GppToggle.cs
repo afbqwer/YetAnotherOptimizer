@@ -228,7 +228,7 @@ namespace YaOpt.Helpers
 					{
 						_warnedMissing = true;
 						YaOptMod.Warning(GppModName + " is loaded but its settings object could not be reached " +
-							"yet; duplicate arbitration will retry on the next patch pass.");
+							"yet; the compatibility check will retry on the next patch pass.");
 					}
 					return;
 				}
