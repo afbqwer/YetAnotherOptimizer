@@ -801,13 +801,14 @@ namespace YaOpt.Settings
 
 			listing.Indent();
 			listing.Gap(1);
-			// roundTo also snaps the slider's own edit box, so a typed 10.4 cannot become ten while the
-			// box still reads ten point four. The result is rounded for the same reason.
+			// The fifth parameter of SliderLabeled is labelPct, not a rounding step: passing 1f gave the
+			// whole row to the label and left Widgets.HorizontalSlider a zero-width rect, so the value
+			// went in the label (as the other integer sliders on this page do) and the track keeps the
+			// default split. The slider returns fractional values, hence the round.
 			var limit = Mathf.RoundToInt(listing.SliderLabeled(
-				"YaOpt.Setting.Option.OverlayCull.PixelLimit".Translate(),
+				"YaOpt.Setting.Option.OverlayCull.PixelLimit".Translate(panel._settings.OverlayPixelLimit),
 				panel._settings.OverlayPixelLimit,
-				SettingDefaults.OverlayCull.MinPixelLimit, SettingDefaults.OverlayCull.MaxPixelLimit,
-				1f));
+				SettingDefaults.OverlayCull.MinPixelLimit, SettingDefaults.OverlayCull.MaxPixelLimit));
 			panel._settings.OverlayPixelLimit = limit;
 			listing.Outdent();
 		}
