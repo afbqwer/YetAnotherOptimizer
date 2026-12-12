@@ -1,5 +1,6 @@
 using RimWorld;
 using System;
+using System.Collections.Generic;
 using System.Reflection;
 using Verse;
 using YaOpt.Helpers;
@@ -195,22 +196,34 @@ namespace YaOpt.Patches
 			GppCompatibility.ResetScanCache();
 			OverclockCompatibility.ResetScanCache();
 
-			var changed = GppCompatibility.Refresh();
+			// One flipped detector is what turns opening this window into a full uninstall/install pass
+			// (about a second on a large mod list), so the log names the ones that flipped.
+			var changedBy = new List<string>(8);
+			Mark(GppCompatibility.Refresh(), "GppCompatibility", changedBy);
 			// The empty comp options are banned through the same detectors and the Prepatcher gate reads
 			// those bans, so all four settle before a single re-patch.
-			changed |= EmptyCompTickCompatibility.Refresh();
-			changed |= EmptyHediffCompTickCompatibility.Refresh();
-			changed |= VerbTickSkipCompatibility.Refresh();
-			changed |= GeneTickSkipCompatibility.Refresh();
-			changed |= PreceptTickCompatibility.Refresh();
-			changed |= WorldObjectTickCompatibility.Refresh();
+			Mark(EmptyCompTickCompatibility.Refresh(), "EmptyCompTickCompatibility", changedBy);
+			Mark(EmptyHediffCompTickCompatibility.Refresh(), "EmptyHediffCompTickCompatibility", changedBy);
+			Mark(VerbTickSkipCompatibility.Refresh(), "VerbTickSkipCompatibility", changedBy);
+			Mark(GeneTickSkipCompatibility.Refresh(), "GeneTickSkipCompatibility", changedBy);
+			Mark(PreceptTickCompatibility.Refresh(), "PreceptTickCompatibility", changedBy);
+			Mark(WorldObjectTickCompatibility.Refresh(), "WorldObjectTickCompatibility", changedBy);
 			// The tale options are banned by the same foreign-patch rule, so they settle before the
 			// single re-patch as well.
-			changed |= TaleCompatibility.Refresh();
+			Mark(TaleCompatibility.Refresh(), "TaleCompatibility", changedBy);
 
-			if (changed)
-				TryPatch(true, false);
+			if (changedBy.Count == 0)
+				return;
+
+			YaOptMod.Log("[Settings] re-patching because " + string.Join(", ", changedBy) + " changed");
+			TryPatch(true, false);
 		}
+
+		private static void Mark(bool changed, string name, List<string> changedBy)
+		{
+			if (changed && !changedBy.Contains(name))
+				changedBy.Add(name);
+	}
 
 		/// <summary>
 		/// Runs the reflection-heavy compatibility detection. Returns true when an option was newly
