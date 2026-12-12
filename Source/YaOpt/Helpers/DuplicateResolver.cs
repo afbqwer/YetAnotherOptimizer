@@ -42,12 +42,6 @@ namespace YaOpt.Helpers
 	/// </remarks>
 	internal static class DuplicateResolver
 	{
-		/// <summary>
-		/// How many times a choice of "let us run" is re-applied after the foreign mod turns the switch
-		/// back on. The count resets every launch; after the cap the capability is left contested.
-		/// </summary>
-		internal const int MaxReassert = 3;
-
 		/// <summary>First survival check, in ticks of play, after a load or a new game.</summary>
 		private const int SurvivalFirstTick = 300;
 
@@ -55,12 +49,6 @@ namespace YaOpt.Helpers
 		private const int SurvivalInterval = 2500;
 
 		private static readonly GppToggle Gpp = new GppToggle();
-
-		private static readonly Dictionary<string, int> Reasserts =
-			new Dictionary<string, int>(StringComparer.Ordinal);
-
-		private static readonly HashSet<string> Stopped =
-			new HashSet<string>(StringComparer.Ordinal);
 
 		/// <summary>
 		/// Capabilities whose own option we turned off because the parallel rule applied. Kept apart from
@@ -142,6 +130,14 @@ namespace YaOpt.Helpers
 				var saved = settings.GetDuplicateChoice(cap.Name);
 				if (saved.HasValue)
 				{
+					// The early pass runs before the foreign mod installs, so it is the first place where a
+					// switch the player changed outside our window shows up.
+					if (!SavedChoiceHolds(cap, saved.Value))
+					{
+						ForgetStaleChoice(cap, saved.Value);
+						continue;
+					}
+
 					// A "let us run" answer cannot be carried out while their workers tick our targets.
 					if (saved.Value != DuplicateOwner.Self || !GppParallel.Blocks(cap.ParallelAxis))
 						Apply(cap, saved.Value);
@@ -224,8 +220,17 @@ namespace YaOpt.Helpers
 				// Parallel is gone: whatever we lowered because of it goes back to its normal default.
 				ReleaseParallelDefault(cap);
 
+				// A saved answer is only restored while the live switches still say what that answer
+				// assumed. If the player changed the other mod's settings by hand, the old answer is not
+				// ours to re-impose: drop it and let the window ask again.
+				if (saved.HasValue && !SavedChoiceHolds(cap, saved.Value))
+				{
+					ForgetStaleChoice(cap, saved.Value);
+					saved = null;
+				}
+
 				// A retirement row has no YaOpt side, so "both on" cannot describe it. Applying a saved
-				// choice reasserts the write through Apply; the menu scan queues it while the switch is on.
+				// choice re-applies the write through Apply; the menu scan queues it while the switch is on.
 				if (cap.RetireForeign)
 				{
 					if (saved.HasValue)
@@ -337,8 +342,6 @@ namespace YaOpt.Helpers
 			{
 				settings.SetDuplicateChoice(cap.Name, choice);
 				ParallelHeld.Remove(cap.Name);
-				Reasserts.Remove(cap.Name);
-				Stopped.Remove(cap.Name);
 				ParallelDefaults.Remove(cap.Name);
 				SetNote(cap, null);
 				return false;
@@ -349,8 +352,6 @@ namespace YaOpt.Helpers
 
 			if (choice == DuplicateOwner.Self)
 			{
-				Reasserts.Remove(cap.Name);
-				Stopped.Remove(cap.Name);
 				ParallelDefaults.Remove(cap.Name);
 				ClearOwnConflict(cap);
 
@@ -364,7 +365,7 @@ namespace YaOpt.Helpers
 				// the next launch, when their install gate reads the field - this option stays banned and
 				// nothing of ours runs. Say so on the row instead of letting "our side" be a label for a
 				// patch that is not there.
-				if (option != null && !option.Enabled && !Stopped.Contains(cap.Name))
+				if (option != null && !option.Enabled)
 				{
 					SetNote(cap, "YaOpt.Setting.Note.RestartRequired".Translate());
 					YaOptMod.Log("Our side for " + cap.Name + " is written but not in force yet: " +
@@ -375,15 +376,11 @@ namespace YaOpt.Helpers
 			{
 				// Switching sides drops every trace of the "we run" bookkeeping, so a later change of
 				// mind starts from zero instead of inheriting a spent reassert budget.
-				Reasserts.Remove(cap.Name);
-				Stopped.Remove(cap.Name);
 				ParallelDefaults.Remove(cap.Name);
 				ApplyForeign(cap);
 			}
 			else
 			{
-				Reasserts.Remove(cap.Name);
-				Stopped.Remove(cap.Name);
 				ParallelDefaults.Remove(cap.Name);
 				SetNote(cap, null);
 			}
@@ -564,22 +561,6 @@ namespace YaOpt.Helpers
 			}
 		}
 
-		/// <summary>
-		/// True when the reassert cap stopped us; the settings row shows this instead of pretending the
-		/// conflict resolution still holds.
-		/// </summary>
-		internal static bool IsStopped(DuplicateCapability cap)
-		{
-			return cap != null && Stopped.Contains(cap.Name);
-		}
-
-		internal static int ReassertCount(DuplicateCapability cap)
-		{
-			if (cap == null)
-				return 0;
-			return Reasserts.TryGetValue(cap.Name, out var count) ? count : 0;
-		}
-
 		/// <summary>Whether the player already answered this capability, in any session.</summary>
 		internal static bool HasDecision(string capability)
 		{
@@ -607,8 +588,6 @@ namespace YaOpt.Helpers
 					continue;
 
 				settings.ClearDuplicateChoice(cap.Name);
-				Reasserts.Remove(cap.Name);
-				Stopped.Remove(cap.Name);
 				ParallelDefaults.Remove(cap.Name);
 				ParallelHeld.Remove(cap.Name);
 				SetNote(cap, null);
@@ -802,11 +781,14 @@ namespace YaOpt.Helpers
 		}
 
 		/// <summary>
-		/// Writes the foreign switch off, honouring the reassert cap. Returns false when the switch could
-		/// not be written, in which case the capability stays contested.
+		/// Writes the foreign switch off for a row the player handed to us. Returns false when the switch
+		/// could not be written.
 		/// </summary>
 		/// <remarks>
-		/// A <see cref="DuplicateCapability.RetireForeign"/> row writes its whole field even though that
+		/// The switch is written once per answer, never re-imposed. If it reads on again later, that is a
+		/// fact the player created in the other mod's window, and the saved answer is dropped at the next
+		/// patch pass instead of being restored over their edit. A
+		/// <see cref="DuplicateCapability.RetireForeign"/> row writes its whole field even though that
 		/// field is not surgical: every layer behind it is unwanted there, which is why the write is the
 		/// row's purpose rather than a side effect on an unrelated feature.
 		/// </remarks>
@@ -835,34 +817,12 @@ namespace YaOpt.Helpers
 				return true;
 
 			var fieldLabel = FieldList(cap);
-			Reasserts.TryGetValue(cap.Name, out var count);
-			count++;
-
-			if (count > MaxReassert)
-			{
-				if (Stopped.Add(cap.Name))
-				{
-					YaOptMod.Warning(GppToggle.GppModName + " re-enabled " + fieldLabel + " after " +
-						MaxReassert + " reasserts; leaving " + cap.Name + " contested.");
-					SetNote(cap, "YaOpt.Setting.Arbitration.Stopped".Translate(GppToggle.GppModName, MaxReassert));
-				}
-				return false;
-			}
-
 			for (var i = 0; i < fields.Length; i++)
 			{
 				if (!Gpp.TrySetOff(fields[i]))
 					return false;
 			}
 
-			Reasserts[cap.Name] = count;
-			if (count >= 2)
-			{
-				YaOptMod.Warning(GppToggle.GppModName + " re-enabled " + fieldLabel +
-					"; reasserted our choice for " + cap.Name + " (attempt " + count + " of " + MaxReassert + ").");
-			}
-
-			Stopped.Remove(cap.Name);
 			SetNote(cap, null);
 			_pendingPersist = true;
 			_persistFor = "YaOpt.Message.ForeignOff".Translate(GppToggle.GppModName, fieldLabel)
@@ -891,6 +851,35 @@ namespace YaOpt.Helpers
 					return true;
 			}
 			return false;
+		}
+
+		/// <summary>
+		/// True while the live foreign state still says what the saved answer assumed: "ours" means every
+		/// listed switch is off, "theirs" means at least one is on.
+		/// </summary>
+		private static bool SavedChoiceHolds(DuplicateCapability cap, DuplicateOwner choice)
+		{
+			var fields = cap.ForeignFields;
+			if (fields == null || fields.Length == 0)
+				return true;
+			var anyOn = AnyForeignOn(cap);
+			return choice == DuplicateOwner.Self ? !anyOn : anyOn;
+		}
+
+		/// <summary>
+		/// Drops a saved answer whose premise the player has changed in the other mod's own settings
+		/// window. Keeping it would mean writing their switch back off every launch, i.e. deciding for
+		/// them; without it the row becomes unanswered and the window asks again.
+		/// </summary>
+		private static void ForgetStaleChoice(DuplicateCapability cap, DuplicateOwner choice)
+		{
+			var settings = YaOptGlobal.Settings;
+			if (settings == null)
+				return;
+
+			settings.SetDuplicateChoice(cap.Name, DuplicateOwner.Contested);
+			YaOptMod.Log(GppToggle.GppModName + " settings for " + cap.Name +
+				" no longer match the saved answer (" + choice + "); dropping it and asking again.");
 		}
 
 		/// <summary>
