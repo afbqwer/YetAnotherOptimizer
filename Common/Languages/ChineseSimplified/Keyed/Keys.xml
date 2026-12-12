@@ -613,6 +613,8 @@
 	<YaOpt.Duplicate.Row.GasGridRate.Tip>YaOpt 节流气体网格刻；对方缩放相同的网格更新频率。 在有气体的地图上，每刻进行的气体消散与扩散计算改为每隔设定的刻数进行一次。毒气、烟雾、腐臭等气体会按该倍数更久地停留并更慢地扩散。没有气体的地图不受影响。</YaOpt.Duplicate.Row.GasGridRate.Tip>
 	<YaOpt.Duplicate.Row.FightTargetReuse.Foreign>战斗中目标的重新选择间隔</YaOpt.Duplicate.Row.FightTargetReuse.Foreign>
 	<YaOpt.Duplicate.Row.FightTargetReuse.Tip>YaOpt 复用上次战斗目标；对方在自己一侧复用相同目标。 若上次选定的目标仍然可用，则不再重新选择目标。原版会扫描射程内的全部目标并计算视线，即使已找到可用目标，仍会把同样的判定再重复一遍。目标死亡、消失或离开射程时会立即重新选择。出现更好的目标时最多延迟一个间隔才会切换，因此结果可能与原版不同。</YaOpt.Duplicate.Row.FightTargetReuse.Tip>
+	<YaOpt.Duplicate.Row.PawnMaterial.Foreign>角色绘制时的材质与颜色准备</YaOpt.Duplicate.Row.PawnMaterial.Foreign>
+	<YaOpt.Duplicate.Row.PawnMaterial.Tip>YaOpt 并行处理角色绘制节点的材质准备：材质信息在主线程重建并缓存，绘制工作线程只读取，不再直接访问 Unity 的材质接口。对方在同样的两个方法上分别复用材质信息、复用材质基础颜色属性编号、跳过重复的颜色设置，三项只要有一项开启，YaOpt 的这项就会整体被禁用。三项属于同一段绘制准备，关掉后画面结果与原版一致。</YaOpt.Duplicate.Row.PawnMaterial.Tip>
 	<YaOpt.Setting.Note.Arbitration>兼容性检测：{0}</YaOpt.Setting.Note.Arbitration>
 	<YaOpt.Setting.Note.Parallel>因 {0} 的并行 tick 正在运行（{1}），这项交给对方：对方实现考虑了该并发，我们的没有。</YaOpt.Setting.Note.Parallel>
 	<YaOpt.Setting.Note.ParallelHeld>你选了我们的实现，但 {0} 正在跑并行 tick（{1}）。要先关掉对方的并行，我们的才会生效；在那之前这项仍留给对方。</YaOpt.Setting.Note.ParallelHeld>

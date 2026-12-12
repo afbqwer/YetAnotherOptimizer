@@ -613,6 +613,8 @@
 	<YaOpt.Duplicate.Row.GasGridRate.Tip>YaOpt 節流氣體網格 Tick；對方縮放相同的網格更新頻率。 在有氣體的地圖上，每 Tick 進行的氣體消散與擴散計算改為每隔設定的 Tick 數進行一次。毒氣、煙霧、腐臭等氣體會依該倍數更久地停留並更慢地擴散。沒有氣體的地圖不受影響。</YaOpt.Duplicate.Row.GasGridRate.Tip>
 	<YaOpt.Duplicate.Row.FightTargetReuse.Foreign>戰鬥中目標的重新選擇間隔</YaOpt.Duplicate.Row.FightTargetReuse.Foreign>
 	<YaOpt.Duplicate.Row.FightTargetReuse.Tip>YaOpt 複用上次戰鬥目標；對方在自己一側複用相同目標。 若上次選定的目標仍然可用，則不再重新選擇目標。原版會掃描射程內的全部目標並計算視線，即使已找到可用目標，仍會把同樣的判定再重複一遍。目標死亡、消失或離開射程時會立即重新選擇。出現更好的目標時最多延遲一個間隔才會切換，因此結果可能與原版不同。</YaOpt.Duplicate.Row.FightTargetReuse.Tip>
+	<YaOpt.Duplicate.Row.PawnMaterial.Foreign>角色繪製時的材質與顏色準備</YaOpt.Duplicate.Row.PawnMaterial.Foreign>
+	<YaOpt.Duplicate.Row.PawnMaterial.Tip>YaOpt 並行處理角色繪製節點的材質準備：材質資訊在主執行緒重建並快取，繪製工作執行緒只讀取，不再直接存取 Unity 的材質介面。對方在同樣的兩個方法上分別複用材質資訊、複用材質基礎顏色屬性編號、跳過重複的顏色設定，三項只要有一項開啟，YaOpt 的這項就會整體被停用。三項屬於同一段繪製準備，關掉後畫面結果與原版一致。</YaOpt.Duplicate.Row.PawnMaterial.Tip>
 	<YaOpt.Setting.Note.Arbitration>相容性檢查：{0}</YaOpt.Setting.Note.Arbitration>
 	<YaOpt.Setting.Note.Parallel>因 {0} 的並行 tick 正在執行（{1}），這項交給對方：對方實作考慮了該並發，我們的沒有。</YaOpt.Setting.Note.Parallel>
 	<YaOpt.Setting.Note.ParallelHeld>你選了我們的實作，但 {0} 正在跑並行 tick（{1}）。要先關掉對方的並行，我們的才會生效；在那之前這項仍留給對方。</YaOpt.Setting.Note.ParallelHeld>

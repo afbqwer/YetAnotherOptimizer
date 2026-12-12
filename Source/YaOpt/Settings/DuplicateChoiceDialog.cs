@@ -311,6 +311,10 @@ namespace YaOpt.Settings
 					return _axisWorkScan;
 				case GppParallelAxis.Render:
 					return _axisRender;
+				case GppParallelAxis.PawnComp:
+					return "parPawnComps";
+				case GppParallelAxis.MapPost:
+					return "parMapPost";
 				default:
 					return string.Empty;
 			}

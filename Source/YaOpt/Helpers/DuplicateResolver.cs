@@ -106,6 +106,22 @@ namespace YaOpt.Helpers
 
 		private static int _survivalCheckedAt = -1;
 
+		/// <summary>
+		/// Last tick at which the post-write re-check still runs. The foreign mod detaches its patches
+		/// from its own settings poll rather than from our write, so one immediate re-check still sees the
+		/// prefix attached and would leave the ban - and with it our option - off for the whole session.
+		/// </summary>
+		private static int _recheckUntilTick = -1;
+
+		/// <summary>Next tick at which that re-check may run; the detectors walk patch tables, so not every tick.</summary>
+		private static int _nextRecheckTick;
+
+		/// <summary>How long the post-write re-check keeps trying, in ticks of play.</summary>
+		private const int RecheckWindow = 1800;
+
+		/// <summary>Spacing between the re-checks inside that window.</summary>
+		private const int RecheckInterval = 30;
+
 		/// <summary>Foreign switch adapter, exposed so the dialog can name the mod and field.</summary>
 		internal static IForeignToggle Foreign => Gpp;
 
@@ -358,7 +374,9 @@ namespace YaOpt.Helpers
 				if (option != null && !option.IsLockedOff)
 					option.Enabled = true;
 
-				WriteForeignOff(cap);
+				WriteForeignOff(cap, out var wrote);
+				if (wrote)
+					RequestRecheck();
 			}
 			else if (choice == DuplicateOwner.Foreign)
 			{
@@ -443,6 +461,7 @@ namespace YaOpt.Helpers
 				return;
 
 			FlushPending();
+			RunPendingRechecks();
 			SurvivalCheck();
 		}
 
@@ -533,6 +552,47 @@ namespace YaOpt.Helpers
 				{
 					YaOptMod.Warning("Re-patching after a duplicate-choice change failed: " + ex);
 				}
+			}
+		}
+
+		/// <summary>
+		/// Starts the window in which the compatibility detectors are re-run after a switch write, so a
+		/// ban that was only restating "their patch is attached" is lifted once they detach it.
+		/// </summary>
+		private static void RequestRecheck()
+		{
+			var now = Find.TickManager?.TicksGame ?? 0;
+			_recheckUntilTick = now + RecheckWindow;
+			_nextRecheckTick = now;
+		}
+
+		/// <summary>
+		/// Re-runs the detectors a few times after a write and re-patches when one of them flipped. Runs
+		/// only inside the window opened by <see cref="RequestRecheck"/>; outside it this is two
+		/// comparisons.
+		/// </summary>
+		private static void RunPendingRechecks()
+		{
+			if (_recheckUntilTick < 0)
+				return;
+
+			var now = Find.TickManager?.TicksGame ?? 0;
+			if (now > _recheckUntilTick)
+			{
+				_recheckUntilTick = -1;
+				return;
+			}
+			if (now < _nextRecheckTick)
+				return;
+
+			_nextRecheckTick = now + RecheckInterval;
+			try
+			{
+				Patcher.RefreshSettingsCompatibility();
+			}
+			catch (Exception ex)
+			{
+				YaOptMod.Warning("Re-checking after a compatibility write failed: " + ex);
 			}
 		}
 
@@ -636,7 +696,9 @@ namespace YaOpt.Helpers
 				case DuplicateOwner.Self:
 					ClearOwnConflict(cap);
 					ReassertOurSide(cap);
-					WriteForeignOff(cap);
+					WriteForeignOff(cap, out var wrote);
+					if (wrote)
+						RequestRecheck();
 					break;
 			}
 		}
@@ -782,8 +844,9 @@ namespace YaOpt.Helpers
 		/// field is not surgical: every layer behind it is unwanted there, which is why the write is the
 		/// row's purpose rather than a side effect on an unrelated feature.
 		/// </remarks>
-		private static bool WriteForeignOff(DuplicateCapability cap)
+		private static bool WriteForeignOff(DuplicateCapability cap, out bool wrote)
 		{
+			wrote = false;
 			var fields = cap.ForeignFields;
 			if ((!cap.Surgical && !cap.RetireForeign) || fields == null || fields.Length == 0)
 				return false;
@@ -828,6 +891,7 @@ namespace YaOpt.Helpers
 			}
 
 			Reasserts[cap.Name] = count;
+			wrote = true;
 			if (count >= 2)
 			{
 				YaOptMod.Warning(GppToggle.GppModName + " re-enabled " + fieldLabel +
@@ -1074,8 +1138,32 @@ namespace YaOpt.Helpers
 				return false;
 			if (string.IsNullOrEmpty(cap.SelfSettingId))
 				return false;
+			return SelfCanWin(cap);
+		}
+
+		/// <summary>
+		/// True when answering "ours" can actually put our option in force. An option that is enabled
+		/// already qualifies; so does one that is off only because a foreign patch is attached, since
+		/// taking our side writes that switch off and the detector lifts the ban on its next pass. This
+		/// is the difference between a row the player can answer and a row that silently belongs to the
+		/// other mod.
+		/// </summary>
+		private static bool SelfCanWin(DuplicateCapability cap)
+		{
 			var option = YaOptGlobal.Settings?.FindOption(cap.SelfSettingId);
-			return option != null && option.Enabled;
+			if (option == null)
+				return false;
+			if (option.Enabled)
+				return true;
+			if (!cap.Surgical && !cap.RetireForeign)
+				return false;
+			if (CompatibilityDefines.IsForeignConflictBan(cap.SelfSettingId))
+				return true;
+
+			// A default lowered by the ordinary patch-conflict path is not a lock either: the answer
+			// clears that marker and turns the option back on, which is exactly the state the row then
+			// reports.
+			return YaOptGlobal.Settings.IsPatchConflictDefaulted(cap.SelfSettingId);
 		}
 
 		private static bool IsArbitrable(DuplicateCapability cap)

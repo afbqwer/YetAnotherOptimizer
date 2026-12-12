@@ -44,7 +44,16 @@ namespace YaOpt.Helpers
 		/// Render state that ticked code writes into (render trees, silhouettes, portraits, draw caches).
 		/// Unsafe as soon as ticks run on worker threads, which is <c>parPawnTick</c>.
 		/// </summary>
-		Render = 3
+		Render = 3,
+
+		/// <summary>
+		/// Pawn component ticking on their own worker pool, driven by <c>parPawnComps</c>. A separate
+		/// switch from <c>parPawnTick</c>, and only a capability that patches comp ticking has this axis.
+		/// </summary>
+		PawnComp = 4,
+
+		/// <summary>Their parallel map post-processing, driven by <c>parMapPost</c>.</summary>
+		MapPost = 5
 	}
 
 	/// <summary>
@@ -133,9 +142,9 @@ namespace YaOpt.Helpers
 		internal bool RetireForeign;
 
 		/// <summary>
-		/// True when this capability can be settled by writing the foreign field(s) (or idempotently
-		/// re-writing them). The actual write timing is not implemented in this pass; the flag only marks
-		/// which rows have a field to write.
+		/// True when this capability can be settled by writing the foreign field(s) off. A multi-field row
+		/// writes every listed field together, and one field may drive several of the other mod's features
+		/// when those features are the same stage of the same pipeline.
 		/// </summary>
 		internal bool WritesField;
 	}
@@ -169,9 +178,9 @@ namespace YaOpt.Helpers
 				Target = "RimWorld.Toils_Bed.BedNoLongerUsable",
 				ForeignFields = new[] { "bedUsableRate" },
 				Relation = DuplicateRelation.Duplicate,
-				DefaultOwner = DuplicateOwner.Foreign,
+				DefaultOwner = DuplicateOwner.Self,
 				Surgical = true,
-				WritesField = false
+				WritesField = true
 			},
 			// 2. meditation.tick
 			new DuplicateCapability
@@ -184,9 +193,9 @@ namespace YaOpt.Helpers
 				Target = "RimWorld.JobDriver_Meditate.MeditationTick",
 				ForeignFields = new[] { "meditationRate" },
 				Relation = DuplicateRelation.Duplicate,
-				DefaultOwner = DuplicateOwner.Foreign,
+				DefaultOwner = DuplicateOwner.Self,
 				Surgical = true,
-				WritesField = false
+				WritesField = true
 			},
 			// 3. laydown.override-check
 			new DuplicateCapability
@@ -298,7 +307,9 @@ namespace YaOpt.Helpers
 			{
 				Name = "comp.empty-tick",
 				Key = "EmptyCompTick",
-				ParallelAxis = GppParallelAxis.PawnTick,
+				// Comp ticking has its own parallel pool in the other mod (parPawnComps); parPawnTick
+				// covers pawns and things, and either one being on is reason enough to yield this row.
+				ParallelAxis = GppParallelAxis.PawnComp,
 				SelfSettingId = "OptSkipEmptyCompTick",
 				SelfPatch = "Helpers/ThingCompTickCache + Prepatch/ThingCompTickGate",
 				Target = "Verse.ThingWithComps.CompTick / CompTickInterval / CompTickRare / CompTickLong",
@@ -471,6 +482,27 @@ namespace YaOpt.Helpers
 				ParallelAxis = GppParallelAxis.PawnTick,
 				SelfSettingId = "OptFightTargetReuse",
 				ForeignFields = new[] { "expFightTargetReuse" },
+				Relation = DuplicateRelation.Duplicate,
+				DefaultOwner = DuplicateOwner.Self,
+				Surgical = true,
+				WritesField = true
+			},
+			// 24. render.pawn-material: one capability of ours, three switches of theirs. Their
+			// GppMatFacts, GppMatColorId and GppPreDrawSkip transpilers all land on the two methods our
+			// parallel material update rewrites (PawnRenderNodeWorker.GetMaterialPropertyBlock and
+			// .PreDraw), and any one of them is enough to make GppCompatibility ban the option. All three
+			// gate the same stage - the material and colour preparation of pawn render nodes - so they are
+			// written off together; no single field describes the conflict.
+			new DuplicateCapability
+			{
+				Name = "render.pawn-material",
+				Key = "PawnMaterial",
+				ParallelAxis = GppParallelAxis.Render,
+				SelfSettingId = "OptParallelMaterialUpdate",
+				Category = OptimizationCategory.Fps,
+				SelfPatch = "Patches/Verse_PawnRenderNodeWorker_GetMaterialPropertyBlock + _PreDraw",
+				Target = "Verse.PawnRenderNodeWorker.GetMaterialPropertyBlock / .PreDraw",
+				ForeignFields = new[] { "reuseMatFacts", "reuseMatColorId", "skipPreDrawColor" },
 				Relation = DuplicateRelation.Duplicate,
 				DefaultOwner = DuplicateOwner.Self,
 				Surgical = true,

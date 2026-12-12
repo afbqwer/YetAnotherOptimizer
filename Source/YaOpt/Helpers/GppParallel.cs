@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace YaOpt.Helpers
 {
@@ -23,6 +24,12 @@ namespace YaOpt.Helpers
 		/// <summary>Parallel pawn/thing/comp ticking (<c>parPawnTick</c>).</summary>
 		internal static bool PawnTick { get; private set; }
 
+		/// <summary>Their own parallel pawn comp ticking (<c>parPawnComps</c>), a separate switch.</summary>
+		internal static bool PawnComp { get; private set; }
+
+		/// <summary>Parallel map post-processing (<c>parMapPost</c>).</summary>
+		internal static bool MapPost { get; private set; }
+
 		/// <summary>Parallel work scanning (<c>parWork</c>).</summary>
 		internal static bool WorkScan { get; private set; }
 
@@ -36,8 +43,8 @@ namespace YaOpt.Helpers
 		/// <summary>How many of their own parallel paths they have demoted, for the report line.</summary>
 		internal static int Demoted { get; private set; }
 
-		/// <summary>True when either axis that spawns workers is on.</summary>
-		internal static bool AnyActive => PawnTick || WorkScan;
+		/// <summary>True when any axis that spawns workers is on.</summary>
+		internal static bool AnyActive => PawnTick || PawnComp || MapPost || WorkScan;
 
 		/// <summary>
 		/// Reads the four inputs. Cheap enough for the patch pass; no reflection allocation beyond the field
@@ -46,6 +53,8 @@ namespace YaOpt.Helpers
 		internal static void Refresh(IForeignToggle toggle)
 		{
 			PawnTick = toggle != null && toggle.TryReadOn("parPawnTick", out var pawnTick) && pawnTick;
+			PawnComp = toggle != null && toggle.TryReadOn("parPawnComps", out var pawnComp) && pawnComp;
+			MapPost = toggle != null && toggle.TryReadOn("parMapPost", out var mapPost) && mapPost;
 			WorkScan = toggle != null && toggle.TryReadOn("parWork", out var work) && work;
 			Guard = toggle != null && toggle.TryReadOn("tickGuardParallel", out var guard) && guard;
 			Demoted = toggle != null && toggle.TryReadListCount("parWorkDemoted", out var demoted)
@@ -63,6 +72,12 @@ namespace YaOpt.Helpers
 			{
 				case GppParallelAxis.PawnTick:
 					return PawnTick;
+				case GppParallelAxis.PawnComp:
+					// Comp ticking is reached from both pools: their pawn workers call CompTick, and their
+					// comp workers call it directly, so either switch makes our loop unsafe.
+					return PawnComp || PawnTick;
+				case GppParallelAxis.MapPost:
+					return MapPost;
 				case GppParallelAxis.WorkScan:
 					return WorkScan;
 				case GppParallelAxis.Render:
@@ -91,6 +106,16 @@ namespace YaOpt.Helpers
 				anyWasOn = true;
 				changed |= toggle.TrySetOff("parPawnTick");
 			}
+			if (PawnComp)
+			{
+				anyWasOn = true;
+				changed |= toggle.TrySetOff("parPawnComps");
+			}
+			if (MapPost)
+			{
+				anyWasOn = true;
+				changed |= toggle.TrySetOff("parMapPost");
+			}
 			if (WorkScan)
 			{
 				anyWasOn = true;
@@ -112,9 +137,18 @@ namespace YaOpt.Helpers
 
 			try
 			{
-				var pawn = PawnTick ? "parPawnTick" : null;
-				var work = WorkScan ? "parWork" : null;
-				var axes = pawn == null ? work : work == null ? pawn : pawn + "+" + work;
+				var parts = new List<string>(4);
+				if (PawnTick)
+					parts.Add("parPawnTick");
+				if (PawnComp)
+					parts.Add("parPawnComps");
+				if (MapPost)
+					parts.Add("parMapPost");
+				if (WorkScan)
+					parts.Add("parWork");
+				if (parts.Count == 0)
+					return string.Empty;
+				var axes = string.Join("+", parts);
 				return Demoted > 0 ? axes + " (" + Demoted + " demoted)" : axes;
 			}
 			catch (Exception)

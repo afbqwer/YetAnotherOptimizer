@@ -88,6 +88,36 @@ namespace YaOpt.Defines
 		}
 
 		/// <summary>
+		/// Detector authorities whose ban only restates that a foreign patch is attached. Writing the
+		/// foreign switch off removes the patch, and the detector then lifts its own ban on its next pass,
+		/// so a ban from one of these is answerable by the compatibility window.
+		/// </summary>
+		private static readonly HashSet<string> ForeignConflictAuthorities =
+			new HashSet<string>(StringComparer.Ordinal)
+			{
+				"gpp",
+				"empty-comp",
+				"empty-hediff-comp",
+				"verb-tick",
+				"world-object-tick"
+			};
+
+		/// <summary>
+		/// True when the only thing holding an option down is a ban placed because a foreign patch is
+		/// attached - the exact kind that a switch write clears.
+		/// </summary>
+		internal static bool IsForeignConflictBan(string settingId)
+		{
+			if (string.IsNullOrEmpty(settingId))
+				return false;
+			if (!CachedBannedOptimizations.Contains(settingId))
+				return false;
+			if (!CachedBanAuthority.TryGetValue(settingId, out var authority))
+				return false;
+			return authority != null && ForeignConflictAuthorities.Contains(authority);
+		}
+
+		/// <summary>
 		/// Removes a patch-conflict marker so an explicit compatibility choice can make the option usable
 		/// again. A hard ban is never cleared here: it answers a different question.
 		/// </summary>
