@@ -7,9 +7,17 @@ using YaOpt.Helpers;
 namespace YaOpt.Patches
 {
 	/// <summary>
-	/// Replaces silhouette cache key with IEquatable implementation to avoid boxing overhead.
+	/// Replaces the vanilla silhouette cache lookup with a graphic-keyed one.
 	/// </summary>
+	/// <remarks>
+	/// Vanilla builds a def-level struct as the key on every call, hashes it four times, and compares it
+	/// through <see cref="ValueType.Equals(object)"/> because the struct implements no
+	/// <see cref="IEquatable{T}"/>; that comparison boxes both keys and reflects over their five fields.
+	/// Reading the source graphic instead is a field read, and comparing it by identity is one reference
+	/// check. The graphic is also the correct key, which vanilla's def-level key is only approximating.
+	/// </remarks>
 	/// <seealso cref="YaOptSettings.OptSilhouette"/>
+	/// <seealso cref="SilhouetteHelper"/>
 	[HarmonyPatch(typeof(SilhouetteUtility))]
 	[HarmonyPatch("GetCachedSilhouetteData")]
 	internal static class Verse_SilhouetteUtility_GetCachedSilhouetteData
@@ -21,30 +29,24 @@ namespace YaOpt.Patches
 
 		static bool Prefix(Thing thing, ref ValueTuple<Mesh, Material> __result)
 		{
-			var key = SilhouetteHelper.GetKey(thing);
-			if (!SilhouetteHelper.TryGetCache(key, out var cache))
+			var source = thing is Pawn pawn ? pawn.Drawer.renderer.SilhouetteGraphic : thing.Graphic;
+
+			// Vanilla dereferences the same graphic unconditionally, so handing the call back reaches only
+			// the failure it would have reached anyway. This is a guard, not a recovery path.
+			if (source == null)
+				return true;
+
+			if (!SilhouetteHelper.TryGetCache(source, out var east, out var west))
 			{
-				Graphic coloredVersion;
-				if (thing is Pawn pawn)
-				{
-					coloredVersion = pawn.Drawer.renderer.SilhouetteGraphic;
-				}
-				else
-				{
-					coloredVersion = thing.Graphic;
-				}
-				coloredVersion = coloredVersion.GetColoredVersion(ShaderDatabase.Silhouette, Color.white, Color.white);
-				cache = SilhouetteHelper.AddCache(key, coloredVersion.MatEast, coloredVersion.MatWest);
+				var colored = source.GetColoredVersion(ShaderDatabase.Silhouette, Color.white, Color.white);
+				east = colored.MatEast;
+				west = colored.MatWest;
+				SilhouetteHelper.AddCache(source, east, west);
 			}
 
-			if (thing.Rotation == Rot4.West)
-			{
-				__result = new ValueTuple<Mesh, Material>(MeshPool.GridPlaneFlip(Vector2.one), cache.west);
-			}
-			else
-			{
-				__result = new ValueTuple<Mesh, Material>(MeshPool.GridPlane(Vector2.one), cache.east);
-			}
+			__result = thing.Rotation == Rot4.West
+				? new ValueTuple<Mesh, Material>(MeshPool.GridPlaneFlip(Vector2.one), west)
+				: new ValueTuple<Mesh, Material>(MeshPool.GridPlane(Vector2.one), east);
 
 			return false;
 		}

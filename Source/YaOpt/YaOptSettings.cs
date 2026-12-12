@@ -841,12 +841,21 @@ namespace YaOpt
 
 		/// <summary>
 		/// Optimizes <see cref="SilhouetteUtility.GetCachedSilhouetteData"/>.
-		/// Vanilla uses a struct as a dictionary key for silhouette caching but fails to implement <see cref="IEquatable{T}"/>.
-		/// This forces the runtime to use <see cref="ValueType.Equals(object)"/>, causing boxing and reflection overhead for every lookup.
-		/// This optimization replaces the cache key with a custom implementation that properly implements <see cref="IEquatable{T}"/> to eliminate this overhead.
+		/// Vanilla builds a struct key on every call, but the struct implements no <see cref="IEquatable{T}"/>,
+		/// so each lookup boxes both keys and compares five fields through <see cref="ValueType.Equals(object)"/>'s
+		/// reflection path. That key is also def-level, so two things that share a def but draw different
+		/// graphics resolve to the same entry and borrow each other's silhouette.
+		/// This optimization keys the cache by the source graphic instead: no key is constructed, the lookup
+		/// is an identity check, and an entry is per graphic rather than per def.
 		/// </summary>
+		/// <remarks>
+		/// No invalidation patch is needed. <c>GraphicDatabase</c> resolves a silhouette as a pure function of
+		/// the source graphic, so a graphic change produces a different key rather than leaving the old entry
+		/// to be served. Vanilla's table-wide clear above 512 entries is kept, but checked only when an entry
+		/// is added, because a refill is a graphic lookup and not a material creation.
+		/// </remarks>
 		/// <seealso cref="Patches.Verse_SilhouetteUtility_GetCachedSilhouetteData"/>
-		/// <seealso cref="Patches.Verse_SilhouetteUtility_NotifyGraphicDirty"/>
+		/// <seealso cref="Helpers.SilhouetteHelper"/>
 		public OptimizationOption OptSilhouette { get; } = new OptimizationOption
 		{
 			Name = "YaOpt.Setting.Option.Silhouette",
