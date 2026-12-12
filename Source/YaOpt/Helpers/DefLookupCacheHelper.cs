@@ -340,7 +340,12 @@ namespace YaOpt.Helpers
 			if (target != AccessTools.PropertyGetter(typeof(ResearchProjectDef), nameof(ResearchProjectDef.UnlockedDefs)))
 				return false;
 
-			return IsPatch(patch, "com.Axolotl.rimworld.mod", "MoeLotlResearchProjectDefPatch", "Postfix") ||
+			// Fortified (AOBA.Framework) appends its missile body and part defs to the list, without
+			// touching what vanilla computed. The build calls the patched getter once per project and
+			// snapshots the combined result, and the postfix then finds its first entry already present
+			// and stops adding, so the index and the live getter stay identical.
+			return IsPatch(patch, "Fortified", "Patch_ResearchProjectDef_UnlockedDefs", "Postfix") ||
+				   IsPatch(patch, "com.Axolotl.rimworld.mod", "MoeLotlResearchProjectDefPatch", "Postfix") ||
 				   IsPatch(patch, "DMSE", "Patch_ResearchProjectDef_UnlockedDefs", "Postfix") ||
 				   IsPatch(patch, "Kikohi.PipeSystem", "ResearchProjectDef_UnlockedDefs_Patch", "Postfix") ||
 				   IsPatch(patch, "OskarPotocki.VEF",
