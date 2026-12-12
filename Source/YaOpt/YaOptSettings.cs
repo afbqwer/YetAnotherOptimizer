@@ -4456,6 +4456,9 @@ namespace YaOpt
 
 		public void DoSettingsWindowContents(Rect inRect)
 		{
+			// The note this produces is read by the rows below, so the page that shows it is the place to
+			// ask. A running colony pays nothing for it.
+			DuplicateResolver.RefreshRuntimeSkipReasons();
 			_settingsPanel.Draw(inRect);
 		}
 	}

@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Text;
 using HarmonyLib;
 using RimWorld;
+using UnityEngine;
 using Verse;
 using YaOpt.Defines;
 using YaOpt.Patches;
@@ -42,11 +43,11 @@ namespace YaOpt.Helpers
 	/// </remarks>
 	internal static class DuplicateResolver
 	{
-		/// <summary>First survival check, in ticks of play, after a load or a new game.</summary>
-		private const int SurvivalFirstTick = 300;
-
-		/// <summary>Repeat interval for the survival check.</summary>
-		private const int SurvivalInterval = 2500;
+		/// <summary>
+		/// Minimum real time between two survival passes while the settings page is open. The field only
+		/// moves when the foreign mod re-applies its own patches, so this is about accuracy, not freshness.
+		/// </summary>
+		private const float SurvivalRefractory = 2f;
 
 		private static readonly GppToggle Gpp = new GppToggle();
 
@@ -93,7 +94,7 @@ namespace YaOpt.Helpers
 
 		private static string _persistFor;
 
-		private static int _survivalCheckedAt = -1;
+		private static float _nextSurvivalAt = -1f;
 
 		/// <summary>Foreign switch adapter, exposed so the dialog can name the mod and field.</summary>
 		internal static IForeignToggle Foreign => Gpp;
@@ -166,9 +167,6 @@ namespace YaOpt.Helpers
 			if (settings == null || !Gpp.IsPresent)
 				return;
 
-			// Recorded here, before the foreign mod can re-strip anything, so the survival check later has
-			// the exact method identities Harmony installed.
-			SnapshotTargets();
 			GppParallel.Refresh(Gpp);
 
 			var caps = ForeignDuplicateRegistry.Capabilities;
@@ -449,8 +447,8 @@ namespace YaOpt.Helpers
 		}
 
 		/// <summary>
-		/// Per-frame entry point while a colony runs. Flushes deferred work and keeps the survival check
-		/// alive; it never opens the question window.
+		/// Per-frame entry point while a colony runs. Flushes deferred work; it never opens the question
+		/// window.
 		/// </summary>
 		/// <remarks>
 		/// Asking while a colony runs would be a half-fix presented as a fix: the foreign switches are read
@@ -464,7 +462,6 @@ namespace YaOpt.Helpers
 				return;
 
 			FlushPending();
-			SurvivalCheck();
 		}
 
 		/// <summary>
@@ -562,23 +559,6 @@ namespace YaOpt.Helpers
 					Messages.Message("YaOpt.Message.WriteFailed".Translate(GppToggle.GppModName),
 						MessageTypeDefOf.NegativeEvent, false);
 				}
-			}
-		}
-
-		/// <summary>
-		/// Tick counter that also works on the main menu. <c>Find.TickManager</c> resolves through the
-		/// current map, so reading it outside a loaded game throws instead of returning null.
-		/// </summary>
-		private static int NowTicks()
-		{
-			try
-			{
-				var manager = Find.TickManager;
-				return manager?.TicksGame ?? 0;
-			}
-			catch (NullReferenceException)
-			{
-				return 0;
 			}
 		}
 
@@ -887,26 +867,29 @@ namespace YaOpt.Helpers
 		}
 
 		/// <summary>
-		/// Checks, a few hundred ticks into play, whether the patches our own table says are running are
-		/// still attached. GPP keeps re-stripping its takeover targets every 250 ticks, so a row that says
-		/// "enabled" while nothing of ours is attached has to become visible.
+		/// Fills <see cref="OptimizationOption.RuntimeSkipReason" /> for options whose patches are no longer
+		/// attached. GPP keeps re-stripping its takeover targets, so a row that says "enabled" while nothing
+		/// of ours is attached has to say so instead of silently doing nothing.
 		/// </summary>
 		/// <remarks>
-		/// The targets are recorded once, from the patch pass, by asking Harmony which of our patch classes
-		/// own which method. That beats hardcoding a method name per row: the identity is whatever Harmony
-		/// actually installed, including transpilers on compiler-generated lambdas that no name can reach.
+		/// <para>
+		/// The field is only read by the settings page, and a stripped patch changes nothing about the
+		/// simulation - the option is simply inert. The pass therefore runs when that page is drawn, at
+		/// most twice a second, and a running colony pays nothing for a note nobody is looking at.
+		/// </para>
+		/// <para>
+		/// The targets are recorded once by <see cref="SnapshotTargets" />, from the patch pass, by asking
+		/// Harmony which of our patch classes own which method. That beats hardcoding a method name per row:
+		/// the identity is whatever Harmony actually installed, including transpilers on compiler-generated
+		/// lambdas that no name can reach.
+		/// </para>
 		/// </remarks>
-		private static void SurvivalCheck()
+		internal static void RefreshRuntimeSkipReasons()
 		{
-			var now = NowTicks();
-			if (_survivalCheckedAt < 0)
-			{
-				_survivalCheckedAt = now + SurvivalFirstTick;
+			var now = Time.realtimeSinceStartup;
+			if (now < _nextSurvivalAt)
 				return;
-			}
-			if (now < _survivalCheckedAt)
-				return;
-			_survivalCheckedAt = now + SurvivalInterval;
+			_nextSurvivalAt = now + SurvivalRefractory;
 
 			if (!Gpp.IsPresent)
 				return;
@@ -951,7 +934,13 @@ namespace YaOpt.Helpers
 		/// <summary>
 		/// Records, once per session, which methods each registered capability's patch classes own.
 		/// </summary>
-		private static void SnapshotTargets()
+		/// <remarks>
+		/// Called from the patch pass <em>after</em> the install, because before it nothing of ours is in
+		/// Harmony's tables: the startup pass installs only the early patches, and the rows name the main
+		/// ones. A snapshot taken any earlier records no target at all and the survival check then has
+		/// nothing to hold against a later strip.
+		/// </remarks>
+		internal static void SnapshotTargets()
 		{
 			if (_snapshotTaken)
 				return;

@@ -156,6 +156,10 @@ namespace YaOpt.Patches
 					// Caches may have been populated before their maintenance patches existed.
 					ListerBuildingsCache.Invalidate();
 					RefuelWorkCandidates.Invalidate();
+
+					// Now that our own patches are in Harmony's tables, the survival check can be told
+					// which methods they own. Recording it before this point finds nothing.
+					DuplicateResolver.SnapshotTargets();
 				}
 				_hasPatched = true;
 				YaOptMod.Debug("Patcher complated");
