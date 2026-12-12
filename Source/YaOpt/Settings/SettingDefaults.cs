@@ -63,6 +63,25 @@ namespace YaOpt.Settings
 		}
 
 		/// <summary>
+		/// <see cref="YaOptSettings.OptTaleCullWatermark"/>. The batch is how many extra unused-volatile
+		/// tales may sit above the vanilla 350 cap before the next batch cull; 50 keeps the overshoot
+		/// small while the scan cadence drops to one per batch.
+		/// </summary>
+		internal static class TaleCullWatermark
+		{
+			internal const int MinBatch = 1;
+
+			internal const int Batch = 50;
+
+			internal const int MaxBatch = 200;
+
+			internal static void Reset(YaOptSettings settings)
+			{
+				settings.OptTaleCullWatermarkBatch = Batch;
+			}
+		}
+
+		/// <summary>
 		/// <see cref="YaOptSettings.OptPortraitRebuildThrottle"/>. A quarter of a second is the same order as
 		/// the one-second portrait cache duration and well under the flash animation, so a rebuilt portrait
 		/// still looks immediate while repeated invalidation collapses to at most four renders per second.

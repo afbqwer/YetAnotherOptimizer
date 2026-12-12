@@ -202,6 +202,9 @@ namespace YaOpt.Patches
 			changed |= GeneTickSkipCompatibility.Refresh();
 			changed |= PreceptTickCompatibility.Refresh();
 			changed |= WorldObjectTickCompatibility.Refresh();
+			// The tale options are banned by the same foreign-patch rule, so they settle before the
+			// single re-patch as well.
+			changed |= TaleCompatibility.Refresh();
 
 			if (changed)
 				TryPatch(true, false);
@@ -227,6 +230,9 @@ namespace YaOpt.Patches
 			var geneTickChanged = GeneTickSkipCompatibility.Refresh();
 			var preceptTickChanged = PreceptTickCompatibility.Refresh();
 			var worldObjectTickChanged = WorldObjectTickCompatibility.Refresh();
+			// Runs before CaptureAppliedOptions in TryPatch, so a ban placed here is already visible to
+			// Prepare() when the patch pass that follows decides whether to install the tale patches.
+			var taleChanged = TaleCompatibility.Refresh();
 			PrepatcherState.Refresh();
 			var gridChanged = GridOptimizationCompat.Refresh();
 			var pathfindingChanged = PathfindingOptimizationCompat.Refresh();
@@ -248,7 +254,7 @@ namespace YaOpt.Patches
 
 			return rloChanged || gppChanged || emptyCompChanged || emptyHediffCompChanged ||
 				verbTickChanged || geneTickChanged || preceptTickChanged || worldObjectTickChanged ||
-				gridChanged || pathfindingChanged;
+				taleChanged || gridChanged || pathfindingChanged;
 		}
 	}
 }

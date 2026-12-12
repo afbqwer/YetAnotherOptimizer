@@ -726,6 +726,9 @@ namespace YaOpt
 		private int _portraitRebuildWindowMs = SettingDefaults.PortraitRebuildThrottle.WindowMs;
 
 		[Unsaved]
+		private int _optTaleCullWatermarkBatch = SettingDefaults.TaleCullWatermark.Batch;
+
+		[Unsaved]
 		private bool _hediffPortraitSkipAggressive = SettingDefaults.HediffPortraitSkip.Aggressive;
 
 		/// <summary>
@@ -944,6 +947,88 @@ namespace YaOpt
 			Category = OptimizationCategory.Tps,
 			SubCategory = OptimizationSubCategory.ThingsAndRooms
 		};
+
+		/// <summary>
+		/// Keeps a per-(tale def, pawn) single-slot index for <c>GetLatestTale</c>, replacing the
+		/// full tale-list scan the social panel runs every frame.
+		/// </summary>
+		/// <remarks>
+		/// The index reproduces the vanilla comparison exactly: matching def and dominant pawn,
+		/// smallest AgeTicks (largest creation date), ties keep the list-earlier tale. Add,
+		/// RemoveTale and PostLoadInit keep the index in sync; an O(1) fingerprint rebuilds it when a
+		/// mod touches the tale list directly.
+		/// </remarks>
+		/// <seealso cref="Patches.RimWorld_TaleManager_GetLatestTale"/>
+		/// <seealso cref="Helpers.TaleLatestIndex"/>
+		public OptimizationOption OptTaleIndex { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.TaleIndex",
+			Desc = "YaOpt.Setting.Option.TaleIndex.Desc",
+			Category = OptimizationCategory.Fps,
+			SubCategory = OptimizationSubCategory.NeedsAndMood
+		};
+
+		/// <summary>
+		/// Skips the per-tick expired-tale scan until the first eligible tale reaches its expiry tick.
+		/// </summary>
+		/// <remarks>
+		/// <c>TaleManagerTick</c> runs <c>RemoveExpiredTales</c> every tick, scanning the whole list for
+		/// tales whose age passed <c>expireDays</c>. The gate remembers the earliest expiry tick of every
+		/// still-eligible unused expirable tale; rounds before that tick cannot remove anything, so the
+		/// scan is held back. Passed rounds still run the unmodified vanilla body, and the due tick is
+		/// rebuilt after each pass, on add/remove, after a load, and on a 6000-tick fallback.
+		/// </remarks>
+		/// <seealso cref="Patches.RimWorld_TaleManager_TaleManagerTick"/>
+		/// <seealso cref="Helpers.TaleExpiryGate"/>
+		public OptimizationOption OptTaleExpiryGate { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.TaleExpiryGate",
+			Desc = "YaOpt.Setting.Option.TaleExpiryGate.Desc",
+			Category = OptimizationCategory.Tps,
+			SubCategory = OptimizationSubCategory.NeedsAndMood
+		};
+
+		/// <summary>
+		/// Replaces the per-Add unused-volatile tale cull with a watermark batch cull.
+		/// </summary>
+		/// <remarks>
+		/// Vanilla <c>CheckCullUnusedVolatileTales</c> scans the whole tale list on every Add and then
+		/// searches for the lowest InterestLevel tales one batch at a time. This gate arms a total-count
+		/// watermark: an Add only compares the list size against the threshold, and a single collect
+		/// pass removes the excess from the front of list order. The victim choice matches the vanilla
+		/// tie-break (the 0.01 InterestLevel floor leaves ties that go to the list-earlier entry), and
+		/// the list may sit up to <see cref="OptTaleCullWatermarkBatch"/> entries above the vanilla cap
+		/// between two culls.
+		/// </remarks>
+		/// <seealso cref="Patches.RimWorld_TaleManager_CheckCullUnusedVolatileTales"/>
+		/// <seealso cref="Helpers.TaleCullWatermark"/>
+		public OptimizationOption OptTaleCullWatermark { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.TaleCullWatermark",
+			Desc = "YaOpt.Setting.Option.TaleCullWatermark.Desc",
+			Category = OptimizationCategory.Tps,
+			SubCategory = OptimizationSubCategory.NeedsAndMood,
+			FuncPostDraw = SettingsPanel.TaleCullWatermarkPostDraw,
+			FuncReset = SettingDefaults.TaleCullWatermark.Reset,
+			FuncExposeData = (settings) =>
+			{
+				var batch = settings.OptTaleCullWatermarkBatch;
+				Scribe_Values.Look(ref batch, "OptTaleCullWatermark_Batch",
+					SettingDefaults.TaleCullWatermark.Batch);
+				settings.OptTaleCullWatermarkBatch = batch;
+			}
+		};
+
+		/// <summary>
+		/// How many extra unused-volatile tales may sit above the vanilla cap before the next batch
+		/// cull runs. Larger batches scan less often; the allowed overshoot grows with the value.
+		/// </summary>
+		public int OptTaleCullWatermarkBatch
+		{
+			get => _optTaleCullWatermarkBatch;
+			set => _optTaleCullWatermarkBatch = math.clamp(value,
+				SettingDefaults.TaleCullWatermark.MinBatch, SettingDefaults.TaleCullWatermark.MaxBatch);
+		}
 
 		/// <summary>
 		/// Throttles pawn meditation ticks from every tick to once every 100 ticks.

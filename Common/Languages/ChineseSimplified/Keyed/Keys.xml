@@ -535,6 +535,13 @@
 	<YaOpt.Setting.Option.PortraitPauseGuard.RefreshMs>暂停重绘间隔: {0} 毫秒</YaOpt.Setting.Option.PortraitPauseGuard.RefreshMs>
 	<YaOpt.Setting.Option.PortraitSetDirtyDedup>头像脏标记去重</YaOpt.Setting.Option.PortraitSetDirtyDedup>
 	<YaOpt.Setting.Option.PortraitSetDirtyDedup.Desc>PortraitsCache.SetDirty 会遍历该小人的全部缓存参数集。同一帧内重复调用只是在重写已经置位的标记，而在每帧路径里标脏小人的 mod 正是这样做的。重复调用会被折叠，每帧的第一次调用不受影响。</YaOpt.Setting.Option.PortraitSetDirtyDedup.Desc>
+	<YaOpt.Setting.Option.TaleIndex>最新故事索引</YaOpt.Setting.Option.TaleIndex>
+	<YaOpt.Setting.Option.TaleIndex.Desc>GetLatestTale 每次查询都会扫描整个故事列表，社交面板渲染心情时频繁调用。此优化为每个（故事定义、小人）保留一个缓存槽，存放创建时间最新的匹配故事；并列时取列表中靠前者，与原版完全一致。索引在新增和移除故事时同步维护，读档后清空，其他 mod 直接改动列表时会自动重建。</YaOpt.Setting.Option.TaleIndex.Desc>
+	<YaOpt.Setting.Option.TaleExpiryGate>过期故事扫描门控</YaOpt.Setting.Option.TaleExpiryGate>
+	<YaOpt.Setting.Option.TaleExpiryGate.Desc>TaleManagerTick 每 tick 都执行过期故事检查，扫描整个列表找出年龄超过 expireDays 的故事。此优化记录每个仍符合条件的未使用可过期故事中最早的到期 tick；在此之前原版扫描一条也删不掉，因此跳过该轮。到达到期 tick 的轮次仍完整运行原版逻辑，之后按通过、新增/移除、读档以及 6000 tick 兜底重新计算下一次到期 tick。</YaOpt.Setting.Option.TaleExpiryGate.Desc>
+	<YaOpt.Setting.Option.TaleCullWatermark>水位批量裁剪未使用易逝故事</YaOpt.Setting.Option.TaleCullWatermark>
+	<YaOpt.Setting.Option.TaleCullWatermark.Desc>原版每次新增故事都扫描整个列表来裁剪未使用的易逝故事，然后逐批按 InterestLevel 最低值搜索。此优化改为按总数水位触发：新增时只比较列表大小是否达到阈值，一次收集遍历即从列表最前端裁掉超额部分。受害选择与原版并列规则一致（InterestLevel 下限夹取 0.01 后并列时取列表最前者），两次裁剪之间列表最多高出原版 350 上限一个批次值。</YaOpt.Setting.Option.TaleCullWatermark.Desc>
+	<YaOpt.Setting.Option.TaleCullWatermark.Batch>批裁剪批量：{0}</YaOpt.Setting.Option.TaleCullWatermark.Batch>
 	<YaOpt.Setting.Tab.Main>全部</YaOpt.Setting.Tab.Main>
 	<YaOpt.Setting.Tab.Fps>FPS</YaOpt.Setting.Tab.Fps>
 	<YaOpt.Setting.Tab.Tps>TPS</YaOpt.Setting.Tab.Tps>

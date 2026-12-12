@@ -830,6 +830,23 @@ namespace YaOpt.Settings
 			listing.Outdent();
 		}
 
+		public static void TaleCullWatermarkPostDraw(SettingsPanel panel, Listing_Standard listing,
+			OptimizationOption option)
+		{
+			if (!option.Enabled)
+				return;
+
+			listing.Indent();
+			listing.Gap(1);
+			var result = Mathf.RoundToInt(listing.SliderLabeled(
+				"YaOpt.Setting.Option.TaleCullWatermark.Batch".Translate(
+					panel._settings.OptTaleCullWatermarkBatch),
+				panel._settings.OptTaleCullWatermarkBatch, SettingDefaults.TaleCullWatermark.MinBatch,
+				SettingDefaults.TaleCullWatermark.MaxBatch));
+			panel._settings.OptTaleCullWatermarkBatch = result;
+			listing.Outdent();
+		}
+
 		public static void PortraitRebuildThrottlePostDraw(SettingsPanel panel, Listing_Standard listing,
 			OptimizationOption option)
 		{

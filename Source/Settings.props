@@ -51,5 +51,11 @@
          -p:YaOptRegionProbe=true, or set it in the gitignored UserSettings.props. It must never be on
          for a shipped assembly. -->
     <YaOptRegionProbe Condition="'$(YaOptRegionProbe)' == ''">false</YaOptRegionProbe>
+
+    <!-- Tale latest index probe (Probes/TaleLatestProbe.cs): GetLatestTale call count, hit rate,
+         per-call elapsed, and a 1/4096 vanilla-scan cross-check. Off in normal builds. Enable per
+         build with -p:YaOptTaleProbe=true, or set it in the gitignored UserSettings.props. It must
+         never be on for a shipped assembly. -->
+    <YaOptTaleProbe Condition="'$(YaOptTaleProbe)' == ''">false</YaOptTaleProbe>
   </PropertyGroup>
 </Project>
