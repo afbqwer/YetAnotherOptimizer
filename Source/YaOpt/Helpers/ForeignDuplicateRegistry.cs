@@ -118,12 +118,6 @@ namespace YaOpt.Helpers
 		internal bool Surgical;
 
 		/// <summary>
-		/// True for rows that are registered for the record but must never change any state. The row
-		/// lists what the other side does and adds a log note; no write is offered.
-		/// </summary>
-		internal bool ReportOnly;
-
-		/// <summary>
 		/// True for rows whose ownership is settled by an existing hard ban rather than by a choice. The
 		/// row is read-only: no dialog, no write, and the ban in <see cref="GppCompatibility"/> stays the
 		/// single authority, so the table can never claim an ownership the checkbox cannot deliver.
@@ -207,10 +201,14 @@ namespace YaOpt.Helpers
 				SelfPatch = "Patches/RimWorld_Toils_LayDown_LayDown.Transpiler",
 				Target = "Toils_LayDown.LayDown(...) compiler-generated tickAction",
 				ForeignFields = new[] { "layDownOverrideRate" },
-				Relation = DuplicateRelation.TakenOver,
-				DefaultOwner = DuplicateOwner.Foreign,
+				// Their transplier strips ours while their switch is on (GppLayDownOverrideRate.cs:165
+				// TakeOver(target, "YetAnotherOptimizer"...)), but the stripping is driven by that switch:
+				// writing it off keeps their install gate shut and ours comes back on the next launch.
+				// So this is an answerable duplicate, not a report.
+				Relation = DuplicateRelation.Duplicate,
+				DefaultOwner = DuplicateOwner.Self,
 				Surgical = true,
-				ReportOnly = true
+				WritesField = true
 			},
 			// 4. wander.expiry
 			new DuplicateCapability
@@ -222,7 +220,10 @@ namespace YaOpt.Helpers
 				SelfPatch = "Patches/Verse_AI_JobGiver_Wander_TryGiveJob",
 				Target = "RimWorld.JobGiver_Wander.TryGiveJob",
 				ForeignFields = new[] { "wanderExpiryExtend" },
-				Relation = DuplicateRelation.Yielded,
+				// Both sides hang a Postfix on TryGiveJob and neither backs off (GppWanderExtend.cs:192
+				// patches it unconditionally), so the later postfix decides how long a wander job lives.
+				Relation = DuplicateRelation.Duplicate,
+				WritesField = true,
 				DefaultOwner = DuplicateOwner.Self,
 				Surgical = true
 			},

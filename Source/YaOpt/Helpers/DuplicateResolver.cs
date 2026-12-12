@@ -1139,7 +1139,7 @@ namespace YaOpt.Helpers
 
 		private static bool IsArbitrable(DuplicateCapability cap)
 		{
-			return !cap.ReportOnly && cap.Relation == DuplicateRelation.Duplicate;
+			return cap.Relation == DuplicateRelation.Duplicate;
 		}
 
 		/// <summary>
