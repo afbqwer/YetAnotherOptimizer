@@ -4152,6 +4152,12 @@ namespace YaOpt
 		/// </summary>
 		private string _duplicatePromptSignature;
 
+		/// <summary>
+		/// The player asked not to be asked about shared capabilities again. Saved answers and the
+		/// resolver's defaults still apply every launch; only the question window is skipped.
+		/// </summary>
+		private bool _suppressDuplicateDialog;
+
 		public IReadOnlyList<OptimizationOption> AllOptimizations => _allOptimizationsView;
 
 		public bool DebugLogging
@@ -4225,6 +4231,7 @@ namespace YaOpt
 				_duplicateChoices = new Dictionary<string, int>(StringComparer.Ordinal);
 
 			Scribe_Values.Look(ref _duplicatePromptSignature, "duplicatePromptSignature", null, false);
+			Scribe_Values.Look(ref _suppressDuplicateDialog, "suppressDuplicateDialog", false);
 
 			// Legacy "later" answers were persisted as Contested (2). They are not a decision: drop them
 			// from the in-memory dictionary so the next Write() does not carry them back to disk.
@@ -4424,6 +4431,17 @@ namespace YaOpt
 		internal void ClearDuplicatePromptSignature()
 		{
 			_duplicatePromptSignature = null;
+		}
+
+		/// <summary>
+		/// When true the compatibility question window is never opened; the answers already stored and
+		/// the resolver's own defaults keep applying. Read on the main menu, written from the window's
+		/// "do not ask again" switch and from the mod settings page.
+		/// </summary>
+		internal bool SuppressDuplicateDialog
+		{
+			get => _suppressDuplicateDialog;
+			set => _suppressDuplicateDialog = value;
 		}
 
 		public void DoSettingsWindowContents(Rect inRect)

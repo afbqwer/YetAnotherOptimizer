@@ -14,14 +14,7 @@ namespace YaOpt.Helpers
 		Trample,
 
 		/// <summary>The foreign mod already steps aside at runtime; nothing to switch off.</summary>
-		Yielded,
-
-		/// <summary>
-		/// The foreign mod takes this method over and strips our patch from it at runtime. Nothing of ours
-		/// runs there while its switch is on, so the row is a report: it must be visible without pretending
-		/// we are the owner.
-		/// </summary>
-		TakenOver
+		Yielded
 	}
 
 	/// <summary>
@@ -118,14 +111,7 @@ namespace YaOpt.Helpers
 		internal bool Surgical;
 
 		/// <summary>
-		/// True for rows whose ownership is settled by an existing hard ban rather than by a choice. The
-		/// row is read-only: no dialog, no write, and the ban in <see cref="GppCompatibility"/> stays the
-		/// single authority, so the table can never claim an ownership the checkbox cannot deliver.
-		/// </summary>
-		internal bool LockedByCounterpart = false;
-
-		/// <summary>
-		/// True for a row with no implementation of ours whose whole action is turning the foreign
+		/// True for rows with no implementation of ours whose whole action is turning the foreign
 		/// switch off.
 		/// </summary>
 		/// <remarks>
@@ -417,6 +403,10 @@ namespace YaOpt.Helpers
 				Key = "ListerRemoveTail",
 				ParallelAxis = GppParallelAxis.PawnTick,
 				SelfSettingId = "OptFastListerRemove",
+				// The tail swap lives in this patch; naming it lets the survival check hold the method it
+				// installed against a later strip.
+				SelfPatch = "Patches/Verse_ListerThings_Remove",
+				Target = "Verse.ListerThings.Remove",
 				ForeignFields = new[] { "listerRemoveFromTail" },
 				Relation = DuplicateRelation.Duplicate,
 				DefaultOwner = DuplicateOwner.Self,

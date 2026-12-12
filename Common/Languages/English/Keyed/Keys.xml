@@ -550,13 +550,14 @@
 	<YaOpt.Duplicate.Intro>YaOpt and {0} share some of the same optimizations. Pick who should run each one. Answers are written to the other mod's settings and take effect after a restart.</YaOpt.Duplicate.Intro>
 	<YaOpt.Duplicate.ColumnSelf>YaOpt</YaOpt.Duplicate.ColumnSelf>
 	<YaOpt.Duplicate.ColumnForeign>{0}</YaOpt.Duplicate.ColumnForeign>
-	<YaOpt.Duplicate.Column.Choose>Your choice</YaOpt.Duplicate.Column.Choose>
+	<YaOpt.Duplicate.Column.Choose>Your choice / status</YaOpt.Duplicate.Column.Choose>
 	<YaOpt.Duplicate.ChooseSelf>YaOpt</YaOpt.Duplicate.ChooseSelf>
 	<YaOpt.Duplicate.ChooseForeign>Theirs</YaOpt.Duplicate.ChooseForeign>
 	<YaOpt.Duplicate.ChooseUndecided>Later</YaOpt.Duplicate.ChooseUndecided>
-	<YaOpt.Duplicate.ChooseRetire>Turn theirs off</YaOpt.Duplicate.ChooseRetire>
+	<YaOpt.Duplicate.ChooseRetire>Theirs off</YaOpt.Duplicate.ChooseRetire>
 	<YaOpt.Duplicate.Apply>Apply all ({0})</YaOpt.Duplicate.Apply>
-	<YaOpt.Duplicate.ApplyHint>Answers are written to the other mod's settings and take effect after a restart.</YaOpt.Duplicate.ApplyHint>
+	<YaOpt.Duplicate.Suppress>Do not show this compatibility dialog again</YaOpt.Duplicate.Suppress>
+	<YaOpt.Duplicate.SuppressHint>Tick the box below to skip the question on this machine for good; re-open it any time in the YaOpt mod settings.</YaOpt.Duplicate.SuppressHint>
 	<YaOpt.Duplicate.ParallelRule>The rows below are on a parallel axis. While that parallel ticking is on, they stay on their side.</YaOpt.Duplicate.ParallelRule>
 	<YaOpt.Duplicate.Parallel>{0} is running its parallel ticks. Turn that off before choosing YaOpt here.</YaOpt.Duplicate.Parallel>
 	<YaOpt.Duplicate.ParallelDisable>Turn their parallel off</YaOpt.Duplicate.ParallelDisable>
@@ -564,19 +565,19 @@
 	<YaOpt.Duplicate.NoOption>No YaOpt implementation</YaOpt.Duplicate.NoOption>
 	<YaOpt.Duplicate.SameName>(same name)</YaOpt.Duplicate.SameName>
 	<YaOpt.Duplicate.SelfBuiltin>built in, no toggle</YaOpt.Duplicate.SelfBuiltin>
-	<YaOpt.Duplicate.Axis.PawnTick>pawn health and need parallel processing</YaOpt.Duplicate.Axis.PawnTick>
-	<YaOpt.Duplicate.Axis.WorkScan>work scan parallel processing</YaOpt.Duplicate.Axis.WorkScan>
-	<YaOpt.Duplicate.Axis.Render>render-state parallel processing</YaOpt.Duplicate.Axis.Render>
-	<YaOpt.Duplicate.ParallelAxisTip>Blocked by their parallel {0}.</YaOpt.Duplicate.ParallelAxisTip>
+	<YaOpt.Duplicate.Axis.PawnTick>pawn health and need parallel tick</YaOpt.Duplicate.Axis.PawnTick>
+	<YaOpt.Duplicate.Axis.WorkScan>work scan parallel tick</YaOpt.Duplicate.Axis.WorkScan>
+	<YaOpt.Duplicate.Axis.Render>render-state parallel tick</YaOpt.Duplicate.Axis.Render>
+	<YaOpt.Duplicate.Axis.PawnComp>pawn component parallel tick</YaOpt.Duplicate.Axis.PawnComp>
+	<YaOpt.Duplicate.Axis.MapPost>map post-processing parallel tick</YaOpt.Duplicate.Axis.MapPost>
+	<YaOpt.Duplicate.ParallelAxisTip>Blocked by their {0}.</YaOpt.Duplicate.ParallelAxisTip>
 	<YaOpt.Duplicate.RetireClosed>Their switch has been turned off by the compatibility check.</YaOpt.Duplicate.RetireClosed>
 	<YaOpt.Duplicate.Status.SelfOwned>YaOpt handles it</YaOpt.Duplicate.Status.SelfOwned>
 	<YaOpt.Duplicate.Status.SelfByWrite>YaOpt handles it (switch written off)</YaOpt.Duplicate.Status.SelfByWrite>
 	<YaOpt.Duplicate.Status.ForeignOwned>Theirs</YaOpt.Duplicate.Status.ForeignOwned>
 	<YaOpt.Duplicate.Status.ParallelYield>Held by parallel ticks</YaOpt.Duplicate.Status.ParallelYield>
-	<YaOpt.Duplicate.Status.ReportOnlyTakenOver>Theirs takes over (report)</YaOpt.Duplicate.Status.ReportOnlyTakenOver>
 	<YaOpt.Duplicate.Status.Undecided>Needs your choice</YaOpt.Duplicate.Status.Undecided>
-	<YaOpt.Duplicate.Status.VersionForcedOff>Forced off by version</YaOpt.Duplicate.Status.VersionForcedOff>
-	<YaOpt.Duplicate.Status.Reported>Reported</YaOpt.Duplicate.Status.Reported>
+	<YaOpt.Duplicate.Status.Neither>Neither side is on</YaOpt.Duplicate.Status.Neither>
 	<YaOpt.Duplicate.Summary.Count>{0} entries</YaOpt.Duplicate.Summary.Count>
 	<YaOpt.Duplicate.Row.BedUsable.Foreign>Bed usability check interval</YaOpt.Duplicate.Row.BedUsable.Foreign>
 	<YaOpt.Duplicate.Row.BedUsable.Tip>YaOpt throttles the bed-usable check as well. Their switch controls the same check; while it is on, theirs runs it. Pawns going to or lying in bed check every tick whether they can still use that bed; a "still usable" result is reused for a set number of ticks. If the bed disappears or catches fire, or its owner, forbidden state, medical setting, use type, the pawn's guest status or health changes, it is checked again right away. A bed becoming unusable for other reasons (such as the prison room changing) is reflected up to that many ticks late.</YaOpt.Duplicate.Row.BedUsable.Tip>
@@ -629,14 +630,16 @@
 	<YaOpt.Setting.Note.Parallel>Kept on {0}'s side because its parallel ticks are running ({1}): that implementation accounts for the concurrency, ours does not.</YaOpt.Setting.Note.Parallel>
 	<YaOpt.Setting.Note.ParallelHeld>You chose our side, but {0} runs parallel ticks ({1}). Turn that off for ours to run; until then it stays theirs.</YaOpt.Setting.Note.ParallelHeld>
 	<YaOpt.Setting.Note.ParallelMustYield>Held on {0}'s side: its parallel ticks are running ({1}), so our side cannot be enabled while they are. Turn their parallel options off first.</YaOpt.Setting.Note.ParallelMustYield>
-	<YaOpt.Setting.Note.TakenOver>Not running: {0} takes this method over at runtime ({1}), which removes our patch from it.</YaOpt.Setting.Note.TakenOver>
-	<YaOpt.Setting.Note.LockedPair>Locked while {0} is present: it claims the same target ({1}) and only one of the two can run.</YaOpt.Setting.Note.LockedPair>
 	<YaOpt.Setting.Note.PatchGone>Enabled, but our patch is no longer attached to its target - {0} removes it and rechecks every 250 ticks.</YaOpt.Setting.Note.PatchGone>
 	<YaOpt.Message.ForeignOff>Wrote {1} off in {0} and saved it; this takes effect after a restart.</YaOpt.Message.ForeignOff>
 	<YaOpt.Message.WriteFailed>Could not save {0}'s settings file; the change applies to this session only.</YaOpt.Message.WriteFailed>
 	<YaOpt.Message.ParallelOff>Turned {0}'s parallel ticking off and saved its settings.</YaOpt.Message.ParallelOff>
 	<YaOpt.Message.ParallelOffFailed>{0}'s parallel ticking is still on; nothing was changed.</YaOpt.Message.ParallelOffFailed>
 	<YaOpt.Setting.Arbitration.Stopped>{0} turned that switch back on {1} times; conflict resolution stopped turning it off automatically.</YaOpt.Setting.Arbitration.Stopped>
+	<YaOpt.Setting.General.SuppressDuplicateDialog>Do not show the compatibility dialog</YaOpt.Setting.General.SuppressDuplicateDialog>
+	<YaOpt.Setting.General.SuppressDuplicateDialog.Desc>While on, the compatibility check window no longer opens on the main menu. Saved answers and the built-in verdicts still apply; only the question is skipped. Clear this, or use Recheck, to be asked again.</YaOpt.Setting.General.SuppressDuplicateDialog.Desc>
+	<YaOpt.Setting.Button.RecheckDuplicates>Recheck</YaOpt.Setting.Button.RecheckDuplicates>
+	<YaOpt.Message.RecheckQueued>Queued again: the question will be asked once more on the main menu.</YaOpt.Message.RecheckQueued>
 	<YaOpt.Setting.Option.PortraitRebuildThrottle>Portrait Rebuild Throttle</YaOpt.Setting.Option.PortraitRebuildThrottle>
 	<YaOpt.Setting.Option.PortraitRebuildThrottle.Desc>Each pawn rebuilds at most once per window, so bursts of invalidation stop redrawing on every read. Cost: the hit flash redraws at the window rate.</YaOpt.Setting.Option.PortraitRebuildThrottle.Desc>
 	<YaOpt.Setting.Option.PortraitRebuildThrottle.WindowMs>Rebuild Window: {0} ms</YaOpt.Setting.Option.PortraitRebuildThrottle.WindowMs>

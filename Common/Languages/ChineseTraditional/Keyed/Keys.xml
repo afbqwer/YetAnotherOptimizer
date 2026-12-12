@@ -550,13 +550,14 @@
 	<YaOpt.Duplicate.Intro>YaOpt 與 {0} 有部分相同的最佳化。逐項選擇由誰執行。變更寫入對方設定，重開遊戲後生效。</YaOpt.Duplicate.Intro>
 	<YaOpt.Duplicate.ColumnSelf>YaOpt</YaOpt.Duplicate.ColumnSelf>
 	<YaOpt.Duplicate.ColumnForeign>{0}</YaOpt.Duplicate.ColumnForeign>
-	<YaOpt.Duplicate.Column.Choose>你的選擇</YaOpt.Duplicate.Column.Choose>
+	<YaOpt.Duplicate.Column.Choose>你的選擇／目前狀態</YaOpt.Duplicate.Column.Choose>
 	<YaOpt.Duplicate.ChooseSelf>YaOpt</YaOpt.Duplicate.ChooseSelf>
 	<YaOpt.Duplicate.ChooseForeign>對方</YaOpt.Duplicate.ChooseForeign>
 	<YaOpt.Duplicate.ChooseUndecided>稍後</YaOpt.Duplicate.ChooseUndecided>
 	<YaOpt.Duplicate.ChooseRetire>關掉對方</YaOpt.Duplicate.ChooseRetire>
 	<YaOpt.Duplicate.Apply>全部套用（{0}）</YaOpt.Duplicate.Apply>
-	<YaOpt.Duplicate.ApplyHint>變更會寫入對方設定，重開遊戲後生效。</YaOpt.Duplicate.ApplyHint>
+	<YaOpt.Duplicate.Suppress>不再顯示這個相容性對話框</YaOpt.Duplicate.Suppress>
+	<YaOpt.Duplicate.SuppressHint>勾選下方「不再顯示這個相容性對話框」可在本機永久跳過詢問；之後可在 YaOpt 模組設定裡重新開啟。</YaOpt.Duplicate.SuppressHint>
 	<YaOpt.Duplicate.ParallelRule>下面這幾項落在平行軸上；對方平行開啟期間，只能由對方執行。</YaOpt.Duplicate.ParallelRule>
 	<YaOpt.Duplicate.Parallel>{0} 正在執行平行加速。先關閉平行，才能選擇由 YaOpt 執行。</YaOpt.Duplicate.Parallel>
 	<YaOpt.Duplicate.ParallelDisable>關閉對方的平行加速</YaOpt.Duplicate.ParallelDisable>
@@ -564,19 +565,19 @@
 	<YaOpt.Duplicate.NoOption>我方無實作</YaOpt.Duplicate.NoOption>
 	<YaOpt.Duplicate.SameName>（同名）</YaOpt.Duplicate.SameName>
 	<YaOpt.Duplicate.SelfBuiltin>內建實作（無開關）</YaOpt.Duplicate.SelfBuiltin>
-	<YaOpt.Duplicate.Axis.PawnTick>角色健康與需求平行處理</YaOpt.Duplicate.Axis.PawnTick>
-	<YaOpt.Duplicate.Axis.WorkScan>工作搜索平行處理</YaOpt.Duplicate.Axis.WorkScan>
-	<YaOpt.Duplicate.Axis.Render>渲染狀態平行處理</YaOpt.Duplicate.Axis.Render>
-	<YaOpt.Duplicate.ParallelAxisTip>被其平行{0}佔用。</YaOpt.Duplicate.ParallelAxisTip>
+	<YaOpt.Duplicate.Axis.PawnTick>角色健康與需求平行 tick</YaOpt.Duplicate.Axis.PawnTick>
+	<YaOpt.Duplicate.Axis.WorkScan>工作搜索平行 tick</YaOpt.Duplicate.Axis.WorkScan>
+	<YaOpt.Duplicate.Axis.Render>渲染狀態平行 tick</YaOpt.Duplicate.Axis.Render>
+	<YaOpt.Duplicate.Axis.PawnComp>角色組件平行 tick</YaOpt.Duplicate.Axis.PawnComp>
+	<YaOpt.Duplicate.Axis.MapPost>地圖後處理平行 tick</YaOpt.Duplicate.Axis.MapPost>
+	<YaOpt.Duplicate.ParallelAxisTip>被對方的{0}佔用。</YaOpt.Duplicate.ParallelAxisTip>
 	<YaOpt.Duplicate.RetireClosed>對方開關已由相容性檢測關閉。</YaOpt.Duplicate.RetireClosed>
 	<YaOpt.Duplicate.Status.SelfOwned>我方生效</YaOpt.Duplicate.Status.SelfOwned>
 	<YaOpt.Duplicate.Status.SelfByWrite>我方生效（已寫開關）</YaOpt.Duplicate.Status.SelfByWrite>
 	<YaOpt.Duplicate.Status.ForeignOwned>對方持有</YaOpt.Duplicate.Status.ForeignOwned>
 	<YaOpt.Duplicate.Status.ParallelYield>並行讓位</YaOpt.Duplicate.Status.ParallelYield>
-	<YaOpt.Duplicate.Status.ReportOnlyTakenOver>對方接管（僅報告）</YaOpt.Duplicate.Status.ReportOnlyTakenOver>
 	<YaOpt.Duplicate.Status.Undecided>待你決定</YaOpt.Duplicate.Status.Undecided>
-	<YaOpt.Duplicate.Status.VersionForcedOff>版本強制關閉</YaOpt.Duplicate.Status.VersionForcedOff>
-	<YaOpt.Duplicate.Status.Reported>僅報告</YaOpt.Duplicate.Status.Reported>
+	<YaOpt.Duplicate.Status.Neither>雙方均未啟用</YaOpt.Duplicate.Status.Neither>
 	<YaOpt.Duplicate.Summary.Count>共 {0} 項</YaOpt.Duplicate.Summary.Count>
 	<YaOpt.Duplicate.Row.BedUsable.Foreign>床位可用性判定間隔</YaOpt.Duplicate.Row.BedUsable.Foreign>
 	<YaOpt.Duplicate.Row.BedUsable.Tip>YaOpt 同樣節流床位可用性判定。對方開關控制同一判定；它開著時由對方執行。 前往床位或躺在床上的角色每 Tick 都會判定「這張床是否仍可使用」，「可以使用」的結果在設定的 Tick 數內重複使用。床消失或著火，或擁有者、禁止、醫療用、用途、身分、健康發生變化時會立即重新判定。因其他原因（如監獄房間變化）導致床不可用，最多延後該 Tick 數才反映。</YaOpt.Duplicate.Row.BedUsable.Tip>
@@ -629,14 +630,16 @@
 	<YaOpt.Setting.Note.Parallel>因 {0} 的並行 tick 正在執行（{1}），這項交給對方：對方實作考慮了該並發，我們的沒有。</YaOpt.Setting.Note.Parallel>
 	<YaOpt.Setting.Note.ParallelHeld>你選了我們的實作，但 {0} 正在跑並行 tick（{1}）。要先關掉對方的並行，我們的才會生效；在那之前這項仍留給對方。</YaOpt.Setting.Note.ParallelHeld>
 	<YaOpt.Setting.Note.ParallelMustYield>這項留在 {0} 那邊：它的並行 tick 正在執行（{1}），並行期間我們這一側不能啟用。請先關掉對方的並行選項。</YaOpt.Setting.Note.ParallelMustYield>
-	<YaOpt.Setting.Note.TakenOver>未在執行：{0} 在執行時接管了該方法（{1}），把我們的補丁從它上面摘掉了。</YaOpt.Setting.Note.TakenOver>
-	<YaOpt.Setting.Note.LockedPair>在 {0} 存在期間鎖定：它佔用了同一個目標（{1}），兩者只能跑一個。</YaOpt.Setting.Note.LockedPair>
 	<YaOpt.Setting.Note.PatchGone>已啟用，但我們的補丁已不在目標方法上——{0} 會把它摘掉並每 250 tick 複查一次。</YaOpt.Setting.Note.PatchGone>
 	<YaOpt.Message.ForeignOff>已把 {0} 的 {1} 寫為關閉並儲存；重開遊戲後生效。</YaOpt.Message.ForeignOff>
 	<YaOpt.Message.WriteFailed>無法寫入 {0} 的設定檔；本次變更只在目前工作階段生效。</YaOpt.Message.WriteFailed>
 	<YaOpt.Message.ParallelOff>已關掉 {0} 的並行 tick 並儲存其設定。</YaOpt.Message.ParallelOff>
 	<YaOpt.Message.ParallelOffFailed>{0} 的並行 tick 仍然開著，本次沒有改動。</YaOpt.Message.ParallelOffFailed>
 	<YaOpt.Setting.Arbitration.Stopped>{0} 已把該開關重新打開 {1} 次，相容性檢查停止自動關閉該開關。</YaOpt.Setting.Arbitration.Stopped>
+	<YaOpt.Setting.General.SuppressDuplicateDialog>不再顯示相容性對話框</YaOpt.Setting.General.SuppressDuplicateDialog>
+	<YaOpt.Setting.General.SuppressDuplicateDialog.Desc>開啟後，主選單不再自動彈出「相容性檢查」視窗。已儲存的選擇與預設判定照常生效，只是不再詢問；想重新選擇時關掉這一項，或按旁邊的「重新檢測」。</YaOpt.Setting.General.SuppressDuplicateDialog.Desc>
+	<YaOpt.Setting.Button.RecheckDuplicates>重新檢測</YaOpt.Setting.Button.RecheckDuplicates>
+	<YaOpt.Message.RecheckQueued>已重新排隊：回到主選單後會再詢問一次。</YaOpt.Message.RecheckQueued>
 	<YaOpt.Setting.Option.PortraitRebuildThrottle>肖像重建限速</YaOpt.Setting.Option.PortraitRebuildThrottle>
 	<YaOpt.Setting.Option.PortraitRebuildThrottle.Desc>肖像被標髒後每個視窗最多重建一次，連續受傷或每幀標髒的 mod 不再讓殖民者欄每次讀取都重畫。代價：受擊閃光按視窗頻率重繪（250 毫秒約每秒 4 次）。</YaOpt.Setting.Option.PortraitRebuildThrottle.Desc>
 	<YaOpt.Setting.Option.PortraitRebuildThrottle.WindowMs>重建視窗：{0} 毫秒</YaOpt.Setting.Option.PortraitRebuildThrottle.WindowMs>

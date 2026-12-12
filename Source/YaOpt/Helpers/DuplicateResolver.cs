@@ -30,7 +30,7 @@ namespace YaOpt.Helpers
 	/// Two rules outrank the shipped default. E3: while the other mod's parallel ticking is on, its side
 	/// keeps every capability that would otherwise run our code on its worker threads, because our caches
 	/// assume the serial tick. And a saved player choice outranks both defaults, except that a choice of
-	/// "let us run" cannot be carried out while that parallel axis is on - it is held and reported instead
+	/// "let us run" cannot be carried out while that parallel axis is on - it is held with a note, instead
 	/// of silently writing the other mod's switch off.
 	/// </para>
 	/// <para>
@@ -62,9 +62,6 @@ namespace YaOpt.Helpers
 		private static readonly HashSet<string> ParallelHeld =
 			new HashSet<string>(StringComparer.Ordinal);
 
-		private static readonly HashSet<string> TakenOverLogged =
-			new HashSet<string>(StringComparer.Ordinal);
-
 		/// <summary>
 		/// Every capability still waiting for an answer. The window asks about all of them at once, so the
 		/// queue is drained on the first pass rather than one item per dialog.
@@ -85,6 +82,12 @@ namespace YaOpt.Helpers
 		/// target snapshot is a visible cost, so the scan must not repeat on every menu frame.
 		/// </summary>
 		private static bool _menuScanDone;
+
+		/// <summary>
+		/// Set by the settings page's "recheck" button: open the window on the next menu frame even when the
+		/// table has nothing waiting, so the player can read who runs what without forcing a conflict.
+		/// </summary>
+		private static bool _forcePrompt;
 
 		private static bool _pendingPatch;
 
@@ -170,22 +173,6 @@ namespace YaOpt.Helpers
 			for (var i = 0; i < caps.Length; i++)
 			{
 				var cap = caps[i];
-
-				// Report rows carry no decision: they only make a stripped patch visible.
-				if (cap.Relation == DuplicateRelation.TakenOver)
-				{
-					ReportTakenOver(cap);
-					continue;
-				}
-
-				// Rows whose ownership an existing hard ban already settles stay read-only, so the table
-				// never offers a choice the checkbox cannot carry out.
-				if (cap.LockedByCounterpart)
-				{
-					ReportLocked(cap);
-					continue;
-				}
-
 				if (!IsArbitrable(cap))
 					continue;
 
@@ -250,24 +237,19 @@ namespace YaOpt.Helpers
 		}
 
 		/// <summary>
-		/// Records the player's answer and carries it out. Explicit choice is the only path that enables
-		/// our option or writes a foreign switch on the "we run" side.
+		/// Applies every answer from the summary window in one go: one set of writes, one re-patch. This is
+		/// the only path that enables our option or writes a foreign switch on the "we run" side, and the
+		/// window's single answer entry point.
 		/// </summary>
-		internal static void SetChoice(DuplicateCapability cap, DuplicateOwner choice)
+		/// <param name="choices">One entry per row the player could answer.</param>
+		/// <param name="forcePersist">
+		/// True when the window changed something outside these choices as well - the "do not show this
+		/// again" switch. Without it that edit would wait for the next settings window close, i.e. until
+		/// after the restart this window asks for.
+		/// </param>
+		internal static void ApplyChoices(List<DuplicateChoice> choices, bool forcePersist = false)
 		{
-			if (!ApplyChoice(cap, choice))
-				return;
-
-			_pendingPatch = true;
-			YaOptGlobal.InvalidateMarkers();
-		}
-
-		/// <summary>
-		/// Applies every answer from the summary window in one go: one set of writes, one re-patch.
-		/// </summary>
-		internal static void ApplyChoices(List<DuplicateChoice> choices)
-		{
-			if (choices == null || choices.Count == 0)
+			if (choices == null)
 				return;
 
 			var applied = 0;
@@ -289,7 +271,7 @@ namespace YaOpt.Helpers
 				settings.DuplicatePromptSignature = newSig;
 			}
 
-			if (applied == 0 && !sigChanged)
+			if (applied == 0 && !sigChanged && !forcePersist)
 				return;
 
 			_pendingPatch = true;
@@ -432,7 +414,31 @@ namespace YaOpt.Helpers
 			_pendingPersist = true;
 			_persistFor = "YaOpt.Message.ParallelOff".Translate(GppToggle.GppModName).ToString();
 			_pendingPatch = true;
+
+			// The dialog closed itself on this answer, so let the next menu frame scan the table again:
+			// every row that was blocked is answerable now and has to show up live instead of staying
+			// where the stale snapshot left it.
+			ResetMenuScan();
 			return anyWasOn;
+		}
+
+		/// <summary>
+		/// Allows the once-per-session menu scan to run again. Called when something outside the scan
+		/// changes what it would have found: the parallel answer above, and re-enabling the dialog.
+		/// </summary>
+		internal static void ResetMenuScan()
+		{
+			_menuScanDone = false;
+		}
+
+		/// <summary>
+		/// Re-arms the menu scan and asks it to open the window even when nothing is waiting. Called from the
+		/// settings page, where the player wants to see the table rather than be asked to decide.
+		/// </summary>
+		internal static void RequestPrompt()
+		{
+			_menuScanDone = false;
+			_forcePrompt = true;
 		}
 
 		/// <summary>
@@ -490,21 +496,42 @@ namespace YaOpt.Helpers
 			// Still applies saved choices and defaults, but no longer queues rows itself.
 			ResolveInPatchPass();
 
+			// The player asked to stop being asked. ResolveInPatchPass above already carried out every
+			// saved answer and default, so suppressing the window never changes who runs what - it only
+			// removes the question. Re-enabling it in the settings window calls ResetMenuScan.
+			if (settings.SuppressDuplicateDialog)
+			{
+				_menuScanDone = true;
+				return;
+			}
+
 			var clickable = CollectClickableRows();
 			var sig = ComputePromptSignature();
+			// "Recheck" from the settings page asks for the window even when nothing is waiting: the table
+			// still answers "who runs this row right now", which is the whole point of looking.
+			var forced = _forcePrompt;
+			_forcePrompt = false;
+			var changed = sig != null
+				&& !string.Equals(sig, settings.DuplicatePromptSignature, StringComparison.Ordinal);
+			var opened = false;
 
-			if (clickable.Count > 0 && sig != null
-				&& !string.Equals(sig, settings.DuplicatePromptSignature, StringComparison.Ordinal))
+			if (sig != null && ((clickable.Count > 0 && changed) || forced))
 			{
-				LogPromptChange(sig, clickable);
+				if (clickable.Count > 0)
+					LogPromptChange(sig, clickable);
 				PendingPrompts.Clear();
 				PendingPrompts.AddRange(clickable);
-				ShowPrompt();
+				ShowPrompt(forced);
+				opened = true;
 			}
 
 			// Also set when the scan produced no row at all, so an empty table does not re-scan every menu
 			// frame for the rest of the session.
 			_menuScanDone = true;
+
+			// One line per launch. "The window did not open" is otherwise indistinguishable from "there is
+			// nothing to ask", and the two need different answers.
+			LogScanSummary(clickable.Count, changed, forced, opened);
 		}
 
 		/// <summary>
@@ -608,7 +635,7 @@ namespace YaOpt.Helpers
 		/// triggered its own re-patch. The window now takes the whole queue and returns every answer in one
 		/// call, so a save with eight shared features costs one dialog and one patch pass.
 		/// </remarks>
-		private static void ShowPrompt()
+		private static void ShowPrompt(bool allowEmpty = false)
 		{
 			if (YaOptGlobal.Settings == null)
 			{
@@ -627,7 +654,12 @@ namespace YaOpt.Helpers
 			}
 
 			PendingPrompts.Clear();
-			if (rows.Count == 0)
+			// Empty on purpose when the player asked for the window: the table still reports which side
+			// runs each row, and the dialog reads an empty queue as "nothing to answer".
+			if (rows.Count == 0 && !allowEmpty)
+				return;
+
+			if (Find.WindowStack.WindowOfType<DuplicateChoiceDialog>() != null)
 				return;
 
 			Find.WindowStack.Add(new DuplicateChoiceDialog(rows));
@@ -734,43 +766,6 @@ namespace YaOpt.Helpers
 					" runs parallel ticks (" + GppParallel.Describe() + ") and our implementation is not " +
 					"written for concurrent access.");
 			}
-		}
-
-		/// <summary>
-		/// Makes a runtime takeover visible: the capability is registered, so the fact that the other mod
-		/// strips our patch from that method cannot stay a registry comment.
-		/// </summary>
-		private static void ReportTakenOver(DuplicateCapability cap)
-		{
-			var fields = cap.ForeignFields;
-			if (fields == null || fields.Length == 0)
-				return;
-			if (!AnyForeignOn(cap))
-			{
-				SetNote(cap, null);
-				return;
-			}
-
-			var fieldLabel = FieldList(cap);
-			SetNote(cap, "YaOpt.Setting.Note.TakenOver".Translate(GppToggle.GppModName, fieldLabel));
-			if (TakenOverLogged.Add(cap.Name))
-			{
-				YaOptMod.Warning("Our patch for " + cap.Name + " is stripped at runtime by " +
-					GppToggle.GppModName + " (" + fieldLabel + "); " + cap.SelfSettingId +
-					" therefore does not apply to " + cap.Target + ".");
-			}
-		}
-
-		/// <summary>
-		/// States, in the option's own row, that the counterpart's presence is what locks this capability.
-		/// </summary>
-		private static void ReportLocked(DuplicateCapability cap)
-		{
-			var option = YaOptGlobal.Settings?.FindOption(cap.SelfSettingId);
-			var note = option != null && option.IsLockedOff
-				? "YaOpt.Setting.Note.LockedPair".Translate(GppToggle.GppModName, cap.Target).ToString()
-				: null;
-			SetNote(cap, note);
 		}
 
 		private static void ClearOwnConflict(DuplicateCapability cap)
@@ -1004,6 +999,18 @@ namespace YaOpt.Helpers
 							list.Add(method);
 					}
 				}
+
+				// A row whose own side is a helper or a Prepatcher replacement leaves no Harmony record to
+				// hold against a later strip, so its survival check cannot report anything. Say that once,
+				// instead of letting the row look covered by a check that never runs for it.
+				for (var i = 0; i < caps.Length; i++)
+				{
+					var cap = caps[i];
+					if (string.IsNullOrEmpty(cap.SelfSettingId) || Targets.ContainsKey(cap.Name))
+						continue;
+					YaOptMod.Debug("No Harmony record for the self side of " + cap.Name + " (" +
+						cap.SelfPatch + "); the survival check skips this row.");
+				}
 			}
 			catch (Exception ex)
 			{
@@ -1137,7 +1144,12 @@ namespace YaOpt.Helpers
 			return YaOptGlobal.Settings.IsPatchConflictDefaulted(cap.SelfSettingId);
 		}
 
-		private static bool IsArbitrable(DuplicateCapability cap)
+		/// <summary>
+		/// True for the rows this resolver may arbitrate, i.e. the ones where both sides can run the same
+		/// capability. <c>Yielded</c> rows are ones our side never competes for, so they are not questions
+		/// and the window leaves them out rather than describing them with a status that cannot hold.
+		/// </summary>
+		internal static bool IsArbitrable(DuplicateCapability cap)
 		{
 			return cap.Relation == DuplicateRelation.Duplicate;
 		}
@@ -1149,10 +1161,6 @@ namespace YaOpt.Helpers
 		private static bool IsClickable(DuplicateCapability cap)
 		{
 			if (YaOptGlobal.IsMultiplayer)
-				return false;
-			if (cap.Relation == DuplicateRelation.TakenOver)
-				return false;
-			if (cap.LockedByCounterpart)
 				return false;
 			if (!IsArbitrable(cap))
 				return false;
@@ -1297,6 +1305,43 @@ namespace YaOpt.Helpers
 			return prefix + " (" + signature.Length + " chars)";
 		}
 
+		/// <summary>
+		/// One line per launch describing what the menu scan saw and why it did or did not open the window.
+		/// The table is the only thing that writes another mod's switches, so "asked nothing" has to be
+		/// distinguishable from "asked and was ignored" without turning on debug logging.
+		/// </summary>
+		private static void LogScanSummary(int clickable, bool changed, bool forced, bool opened)
+		{
+			var settings = YaOptGlobal.Settings;
+			if (settings == null)
+				return;
+
+			var caps = ForeignDuplicateRegistry.Capabilities;
+			var ourOn = 0;
+			var foreignOn = 0;
+			var both = 0;
+			var rows = 0;
+			for (var i = 0; i < caps.Length; i++)
+			{
+				var cap = caps[i];
+				if (!IsArbitrable(cap))
+					continue;
+				rows++;
+				var option = settings.FindOption(cap.SelfSettingId);
+				var selfOn = option != null && option.Enabled;
+				var theirOn = AnyForeignOn(cap);
+				if (selfOn) ourOn++;
+				if (theirOn) foreignOn++;
+				if (selfOn && theirOn) both++;
+			}
+
+			var verb = opened ? "opened" : "not opened";
+			YaOptMod.Log("Compatibility scan " + verb + ": " + clickable + " row(s) waiting of " + rows +
+				" arbitrable, our side on in " + ourOn + ", " + GppToggle.GppModName + " on in " + foreignOn +
+				", both on in " + both + ", stored state " + (changed ? "differs" : "matches") +
+				(forced ? ", forced by the settings page" : "") + ".");
+		}
+
 		private static Dictionary<string, SignatureSegment> ParseSignature(string signature)
 		{
 			if (string.IsNullOrEmpty(signature))
@@ -1373,7 +1418,35 @@ namespace YaOpt.Helpers
 					&& Scribe.mode == LoadSaveMode.Inactive
 					&& Current.ProgramState != ProgramState.Playing
 					&& !LongEventHandler.AnyEventNowOrWaiting
-					&& Find.WindowStack != null;
+					&& Find.WindowStack != null
+					&& MenuStackIsFree;
+			}
+		}
+
+		/// <summary>
+		/// True unless a settings page is up. The question absorbs input and cannot be cancelled, so
+		/// stacking it on top of the page it was queued from - the "recheck" button does exactly that - would
+		/// bury the very page that turned it back on. Waiting one frame costs nothing: the menu keeps
+		/// drawing until that page closes.
+		/// Only the settings pages defer. Any other window on the stack (a notice, a message box) must not,
+		/// or a single leftover window would silence the question for the rest of the session.
+		/// </summary>
+		private static bool MenuStackIsFree
+		{
+			get
+			{
+				// Indexer and Count rather than the Windows property: that one allocates a read-only wrapper
+				// per call, and this runs on every menu frame.
+				var stack = Find.WindowStack;
+				for (var i = 0; i < stack.Count; i++)
+				{
+					var window = stack[i];
+					if (window is DuplicateChoiceDialog)
+						continue;
+					if (window is Dialog_ModSettings || window is Dialog_Options)
+						return false;
+				}
+				return true;
 			}
 		}
 	}

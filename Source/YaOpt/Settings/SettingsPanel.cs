@@ -30,6 +30,10 @@ namespace YaOpt.Settings
 		private OptimizationOption _lastMouseOverOption = null;
 		private Window _lastWindow = null;
 		private string _showingDesc = string.Empty;
+
+		/// <summary>Resolved once, because the row that owns it is hovered every frame while the pointer sits on it.</summary>
+		private string _dialogSwitchDesc = null;
+
 		private bool _checkOptionChanged = false;
 
 		/// <summary>
@@ -179,7 +183,10 @@ namespace YaOpt.Settings
 			Widgets.DrawLineVertical(leftRect.xMax - 5f, leftRect.yMin, leftRect.height);
 			leftRect = leftRect.ContractedBy(0, 5);
 			leftRect.width -= 25;
-			// The search box stays outside the scroll view, so it is reachable without scrolling back up.
+			// The compatibility question window opens by itself on the main menu, so its "do not ask again"
+			// switch has to live somewhere the player can reach later. It is drawn inside the listing, right
+			// under the diagnostic output row, so it reads as part of the page rather than as a control
+			// floating above the search box.
 			leftRect.SplitHorizontally(24f, out var searchRect, out leftRect);
 			leftRect.yMin += 6f;
 			_search.OnGUI(searchRect, _onSearchChanged);
@@ -224,6 +231,7 @@ namespace YaOpt.Settings
 				}
 			}
 			var options = _visibleOptions;
+			var drewDialogSwitch = false;
 			for (var i = 0; i < options.Count; i++)
 			{
 				var option = options[i];
@@ -256,7 +264,18 @@ namespace YaOpt.Settings
 					}
 				}
 				DrawOption(listing, option);
+
+				// Directly under the diagnostic output switch, which closes the Main page's last group.
+				if (ReferenceEquals(option, _settings.DebugOutput))
+				{
+					DrawDialogSwitchRow(listing);
+					drewDialogSwitch = true;
+				}
 			}
+			// The search box can filter that row out; on the Main tab the switch still has to be there,
+			// because it is the only way back from "do not ask again".
+			if (!drewDialogSwitch && _selectedTab == SettingsTab.Main)
+				DrawDialogSwitchRow(listing);
 			if (_search.filter.Active && options.Count == 0)
 			{
 				listing.Gap(listing.verticalSpacing);
@@ -322,6 +341,55 @@ namespace YaOpt.Settings
 
 			rightRect = rightRect.ContractedBy(10);
 			Widgets.LabelScrollable(rightRect, _showingDesc, ref _descTextScrollPos, true, false, true);
+		}
+
+		/// <summary>
+		/// The page's one row that is not an optimization option: whether the shared-capability window may
+		/// open on its own, plus a way to ask for it once more. Both live here as well as inside that window,
+		/// because the window is exactly what a suppressed player never sees again. Drawn through the listing
+		/// like any other row, directly under the diagnostic output switch, and carrying a small button
+		/// underneath: a stored answer keeps the window from coming back on its own, so re-asking has to be
+		/// possible without first changing a setting.
+		/// </summary>
+		private void DrawDialogSwitchRow(Listing_Standard listing)
+		{
+			var suppress = _settings.SuppressDuplicateDialog;
+			var label = "YaOpt.Setting.General.SuppressDuplicateDialog".Translate().ToString();
+			DrawCheckboxLabeled(listing, label, suppress, false, out var mouseOver, out var result);
+			if (mouseOver)
+			{
+				_lastMouseOverOption = null;
+				if (_dialogSwitchDesc == null)
+					_dialogSwitchDesc = "YaOpt.Setting.General.SuppressDuplicateDialog.Desc".Translate().ToString();
+				_showingDesc = _dialogSwitchDesc;
+			}
+			if (result != suppress)
+			{
+				_settings.SuppressDuplicateDialog = result;
+				// Turning the question back on has to drop both the stored signature and the "scan already
+				// ran this session" marker; either one alone leaves the window closed until something else
+				// changes.
+				if (!result)
+				{
+					_settings.ClearDuplicatePromptSignature();
+					DuplicateResolver.ResetMenuScan();
+				}
+			}
+			listing.Gap(listing.verticalSpacing);
+
+			var rect = listing.GetRect(24f);
+			rect.width = Mathf.Min(rect.width, 190f);
+			if (Widgets.ButtonText(rect, "YaOpt.Setting.Button.RecheckDuplicates".Translate()))
+			{
+				// Also clears the "do not ask again" switch: a forced open that the suppression filter
+				// would drop on the next frame is a button that does nothing.
+				_settings.ClearDuplicatePromptSignature();
+				_settings.SuppressDuplicateDialog = false;
+				DuplicateResolver.RequestPrompt();
+				Messages.Message("YaOpt.Message.RecheckQueued".Translate(),
+					MessageTypeDefOf.NeutralEvent, false);
+			}
+			listing.Gap(listing.verticalSpacing);
 		}
 
 		/// <summary>
