@@ -28,32 +28,35 @@
 	<YaOpt.Setting.Button.EnableAllFps>Enable All FPS Optimizations</YaOpt.Setting.Button.EnableAllFps>
 	<YaOpt.Setting.Button.DisableAllTps>Disable All TPS Optimizations</YaOpt.Setting.Button.DisableAllTps>
 	<YaOpt.Setting.Button.EnableAllTps>Enable All TPS Optimizations</YaOpt.Setting.Button.EnableAllTps>
-	<YaOpt.Setting.Button.DisableAllMisc>Disable All Misc Optimizations</YaOpt.Setting.Button.DisableAllMisc>
-	<YaOpt.Setting.Button.EnableAllMisc>Enable All Misc Optimizations</YaOpt.Setting.Button.EnableAllMisc>
+	<YaOpt.Setting.Button.DisableAllMisc>Disable All Load &amp; Stability Optimizations</YaOpt.Setting.Button.DisableAllMisc>
+	<YaOpt.Setting.Button.EnableAllMisc>Enable All Load &amp; Stability Optimizations</YaOpt.Setting.Button.EnableAllMisc>
 	<YaOpt.Setting.Button.ResetDefaults>Reset All To Defaults</YaOpt.Setting.Button.ResetDefaults>
 	<YaOpt.Setting.Button.ResetDefaultsFps>Reset FPS To Defaults</YaOpt.Setting.Button.ResetDefaultsFps>
 	<YaOpt.Setting.Button.ResetDefaultsTps>Reset TPS To Defaults</YaOpt.Setting.Button.ResetDefaultsTps>
-	<YaOpt.Setting.Button.ResetDefaultsMisc>Reset Misc To Defaults</YaOpt.Setting.Button.ResetDefaultsMisc>
+	<YaOpt.Setting.Button.ResetDefaultsMisc>Reset Load &amp; Stability To Defaults</YaOpt.Setting.Button.ResetDefaultsMisc>
 	<YaOpt.Setting.Category.Fps>FPS Optimizations</YaOpt.Setting.Category.Fps>
 	<YaOpt.Setting.Category.Tps>TPS Optimizations</YaOpt.Setting.Category.Tps>
-	<YaOpt.Setting.Category.Misc>Other Optimizations</YaOpt.Setting.Category.Misc>
+	<YaOpt.Setting.Category.Misc>Load &amp; Stability</YaOpt.Setting.Category.Misc>
+	<YaOpt.Setting.Search.NoMatch>No matching option</YaOpt.Setting.Search.NoMatch>
 	<YaOpt.Setting.SubCategory.Audio>Audio</YaOpt.Setting.SubCategory.Audio>
 	<YaOpt.Setting.SubCategory.Combat>Combat</YaOpt.Setting.SubCategory.Combat>
-	<YaOpt.Setting.SubCategory.Diagnostics>Diagnostics</YaOpt.Setting.SubCategory.Diagnostics>
+	<YaOpt.Setting.SubCategory.Diagnostics>Diagnostics and Logs</YaOpt.Setting.SubCategory.Diagnostics>
 	<YaOpt.Setting.SubCategory.Flecks>Flecks</YaOpt.Setting.SubCategory.Flecks>
-	<YaOpt.Setting.SubCategory.Gameplay>Gameplay Tweaks</YaOpt.Setting.SubCategory.Gameplay>
 	<YaOpt.Setting.SubCategory.Graphics>Graphics</YaOpt.Setting.SubCategory.Graphics>
 	<YaOpt.Setting.SubCategory.Interface>Interface and Text</YaOpt.Setting.SubCategory.Interface>
 	<YaOpt.Setting.SubCategory.ItemGeneration>Item Generation</YaOpt.Setting.SubCategory.ItemGeneration>
 	<YaOpt.Setting.SubCategory.MapAndWorld>Map and Environment</YaOpt.Setting.SubCategory.MapAndWorld>
 	<YaOpt.Setting.SubCategory.ModIntegration>Mod Integration</YaOpt.Setting.SubCategory.ModIntegration>
+	<YaOpt.Setting.SubCategory.NeedsAndMood>Needs and Mood</YaOpt.Setting.SubCategory.NeedsAndMood>
+	<YaOpt.Setting.SubCategory.Pathfinding>Pathfinding and Movement</YaOpt.Setting.SubCategory.Pathfinding>
 	<YaOpt.Setting.SubCategory.PawnGeneration>Pawn Generation</YaOpt.Setting.SubCategory.PawnGeneration>
+	<YaOpt.Setting.SubCategory.PawnJobs>Work and AI</YaOpt.Setting.SubCategory.PawnJobs>
 	<YaOpt.Setting.SubCategory.Quests>Quests</YaOpt.Setting.SubCategory.Quests>
 	<YaOpt.Setting.SubCategory.Stability>Stability and Safety</YaOpt.Setting.SubCategory.Stability>
 	<YaOpt.Setting.SubCategory.Startup>Startup</YaOpt.Setting.SubCategory.Startup>
 	<YaOpt.Setting.SubCategory.StatsAndCaches>Stats and Caches</YaOpt.Setting.SubCategory.StatsAndCaches>
 	<YaOpt.Setting.SubCategory.ThingsAndRooms>Things and Rooms</YaOpt.Setting.SubCategory.ThingsAndRooms>
-	<YaOpt.Setting.SubCategory.WorldMap>World Map</YaOpt.Setting.SubCategory.WorldMap>
+	<YaOpt.Setting.SubCategory.WorldMap>World Map Rendering</YaOpt.Setting.SubCategory.WorldMap>
 	<YaOpt.Setting.InvalidOption>Cannot enable optimization: </YaOpt.Setting.InvalidOption>
 	<YaOpt.Setting.InvalidOption.RequireBurst>Requires loaded Burst library.</YaOpt.Setting.InvalidOption.RequireBurst>
 	<YaOpt.Setting.Message.RequireReload>Changed settings will take effect after loading a save or restarting the game.</YaOpt.Setting.Message.RequireReload>
@@ -233,7 +236,7 @@
 	<YaOpt.Setting.Option.IdleThrottle.StopWander.PeopleMax>Maximum Number of People: {0}</YaOpt.Setting.Option.IdleThrottle.StopWander.PeopleMax>
 	<YaOpt.Setting.Option.IdleThrottle.StopWander.PeopleMax.Desc>When the number of idle colonists is greater than or equal to this number, the check interval will reach its maximum. When the number is between the minimum and maximum number, the check interval will increase linearly.</YaOpt.Setting.Option.IdleThrottle.StopWander.PeopleMax.Desc>
 	<YaOpt.Setting.Option.WindUpdate>Plant Sway Optimization</YaOpt.Setting.Option.WindUpdate>
-	<YaOpt.Setting.Option.WindUpdate.Desc>Vanilla updates wind strength parameters for all plant materials every logic tick, which is unnecessary. This optimization restricts these updates to render frames only.</YaOpt.Setting.Option.WindUpdate.Desc>
+	<YaOpt.Setting.Option.WindUpdate.Desc>Vanilla writes the sway phase into every plant material once per logic tick, which repeats the same value several times within one frame. This moves the write to the render frame, at most once per frame, and skips it entirely when the phase has not moved. There is no gain at 1x when the frame rate is 60 or above; the gain shows up at higher game speeds or when the frame rate drops below the tick rate.</YaOpt.Setting.Option.WindUpdate.Desc>
 	<YaOpt.Setting.Option.FastListerRemove>Fast Thing Removal</YaOpt.Setting.Option.FastListerRemove>
 	<YaOpt.Setting.Option.FastListerRemove.Desc>Optimizes the efficiency of removing objects from the game. Vanilla searches through lists linearly to remove objects. This optimization tracks object positions using indices, allowing for direct removal by swapping the removed object with the last one in the list.</YaOpt.Setting.Option.FastListerRemove.Desc>
 	<YaOpt.Setting.Option.FastListerRemove.Compatibility>Duplicates [WG] WOWGAG's Performance Patch's "Faster thing list removal" (Tick rate tab). This one's index lookup is faster than the other's end-of-list scan, so turn theirs off and restart to use this.</YaOpt.Setting.Option.FastListerRemove.Compatibility>
@@ -535,7 +538,7 @@
 	<YaOpt.Setting.Tab.Main>All</YaOpt.Setting.Tab.Main>
 	<YaOpt.Setting.Tab.Fps>FPS</YaOpt.Setting.Tab.Fps>
 	<YaOpt.Setting.Tab.Tps>TPS</YaOpt.Setting.Tab.Tps>
-	<YaOpt.Setting.Tab.Misc>Misc</YaOpt.Setting.Tab.Misc>
+	<YaOpt.Setting.Tab.Misc>Load &amp; Stability</YaOpt.Setting.Tab.Misc>
 	<YaOpt.Duplicate.Title>Compatibility Check</YaOpt.Duplicate.Title>
 	<YaOpt.Duplicate.Intro>YaOpt and {0} share some of the same optimizations. Pick who should run each one. Answers are written to the other mod's settings and take effect after a restart.</YaOpt.Duplicate.Intro>
 	<YaOpt.Duplicate.ColumnSelf>YaOpt</YaOpt.Duplicate.ColumnSelf>

@@ -28,32 +28,35 @@
 	<YaOpt.Setting.Button.EnableAllFps>啟用全部FPS最佳化</YaOpt.Setting.Button.EnableAllFps>
 	<YaOpt.Setting.Button.DisableAllTps>停用全部TPS最佳化</YaOpt.Setting.Button.DisableAllTps>
 	<YaOpt.Setting.Button.EnableAllTps>啟用全部TPS最佳化</YaOpt.Setting.Button.EnableAllTps>
-	<YaOpt.Setting.Button.DisableAllMisc>停用全部雜項最佳化</YaOpt.Setting.Button.DisableAllMisc>
-	<YaOpt.Setting.Button.EnableAllMisc>啟用全部雜項最佳化</YaOpt.Setting.Button.EnableAllMisc>
+	<YaOpt.Setting.Button.DisableAllMisc>停用全部載入與穩定最佳化</YaOpt.Setting.Button.DisableAllMisc>
+	<YaOpt.Setting.Button.EnableAllMisc>啟用全部載入與穩定最佳化</YaOpt.Setting.Button.EnableAllMisc>
 	<YaOpt.Setting.Button.ResetDefaults>還原全部預設值</YaOpt.Setting.Button.ResetDefaults>
 	<YaOpt.Setting.Button.ResetDefaultsFps>還原FPS最佳化預設值</YaOpt.Setting.Button.ResetDefaultsFps>
 	<YaOpt.Setting.Button.ResetDefaultsTps>還原TPS最佳化預設值</YaOpt.Setting.Button.ResetDefaultsTps>
-	<YaOpt.Setting.Button.ResetDefaultsMisc>還原雜項最佳化預設值</YaOpt.Setting.Button.ResetDefaultsMisc>
+	<YaOpt.Setting.Button.ResetDefaultsMisc>還原載入與穩定預設值</YaOpt.Setting.Button.ResetDefaultsMisc>
 	<YaOpt.Setting.Category.Fps>FPS最佳化</YaOpt.Setting.Category.Fps>
 	<YaOpt.Setting.Category.Tps>TPS最佳化</YaOpt.Setting.Category.Tps>
-	<YaOpt.Setting.Category.Misc>其他最佳化</YaOpt.Setting.Category.Misc>
+	<YaOpt.Setting.Category.Misc>載入與穩定</YaOpt.Setting.Category.Misc>
+	<YaOpt.Setting.Search.NoMatch>沒有符合的選項</YaOpt.Setting.Search.NoMatch>
 	<YaOpt.Setting.SubCategory.Audio>音訊</YaOpt.Setting.SubCategory.Audio>
 	<YaOpt.Setting.SubCategory.Combat>戰鬥</YaOpt.Setting.SubCategory.Combat>
 	<YaOpt.Setting.SubCategory.Diagnostics>診斷與日誌</YaOpt.Setting.SubCategory.Diagnostics>
 	<YaOpt.Setting.SubCategory.Flecks>粒子特效</YaOpt.Setting.SubCategory.Flecks>
-	<YaOpt.Setting.SubCategory.Gameplay>玩法調整</YaOpt.Setting.SubCategory.Gameplay>
 	<YaOpt.Setting.SubCategory.Graphics>圖形渲染</YaOpt.Setting.SubCategory.Graphics>
 	<YaOpt.Setting.SubCategory.Interface>介面與文字</YaOpt.Setting.SubCategory.Interface>
 	<YaOpt.Setting.SubCategory.ItemGeneration>物品生成</YaOpt.Setting.SubCategory.ItemGeneration>
 	<YaOpt.Setting.SubCategory.MapAndWorld>地圖與環境</YaOpt.Setting.SubCategory.MapAndWorld>
 	<YaOpt.Setting.SubCategory.ModIntegration>模組聯動</YaOpt.Setting.SubCategory.ModIntegration>
+	<YaOpt.Setting.SubCategory.NeedsAndMood>需求與心情</YaOpt.Setting.SubCategory.NeedsAndMood>
+	<YaOpt.Setting.SubCategory.Pathfinding>尋路與移動</YaOpt.Setting.SubCategory.Pathfinding>
 	<YaOpt.Setting.SubCategory.PawnGeneration>殖民者生成</YaOpt.Setting.SubCategory.PawnGeneration>
+	<YaOpt.Setting.SubCategory.PawnJobs>工作與AI</YaOpt.Setting.SubCategory.PawnJobs>
 	<YaOpt.Setting.SubCategory.Quests>任務</YaOpt.Setting.SubCategory.Quests>
 	<YaOpt.Setting.SubCategory.Stability>穩定性與防護</YaOpt.Setting.SubCategory.Stability>
 	<YaOpt.Setting.SubCategory.Startup>啟動加速</YaOpt.Setting.SubCategory.Startup>
 	<YaOpt.Setting.SubCategory.StatsAndCaches>屬性與快取</YaOpt.Setting.SubCategory.StatsAndCaches>
 	<YaOpt.Setting.SubCategory.ThingsAndRooms>物品與房間</YaOpt.Setting.SubCategory.ThingsAndRooms>
-	<YaOpt.Setting.SubCategory.WorldMap>世界地圖</YaOpt.Setting.SubCategory.WorldMap>
+	<YaOpt.Setting.SubCategory.WorldMap>世界地圖渲染</YaOpt.Setting.SubCategory.WorldMap>
 	<YaOpt.Setting.InvalidOption>無法啟用該最佳化：</YaOpt.Setting.InvalidOption>
 	<YaOpt.Setting.InvalidOption.RequireBurst>需要正常載入的Burst庫。</YaOpt.Setting.InvalidOption.RequireBurst>
 	<YaOpt.Setting.Message.RequireReload>更改的設定將在載入存檔或重啟遊戲後生效。</YaOpt.Setting.Message.RequireReload>
@@ -235,7 +238,7 @@
 	<YaOpt.Setting.Option.IdleThrottle.StopWander.PeopleMax>最大人數: {0}</YaOpt.Setting.Option.IdleThrottle.StopWander.PeopleMax>
 	<YaOpt.Setting.Option.IdleThrottle.StopWander.PeopleMax.Desc>當閒來無事的殖民者數量大於等於此人數時，檢測間隔將達到最長，當人數介於最小和最大人數之間時，檢測間隔將會線性增長。</YaOpt.Setting.Option.IdleThrottle.StopWander.PeopleMax.Desc>
 	<YaOpt.Setting.Option.WindUpdate>植物搖曳效果最佳化</YaOpt.Setting.Option.WindUpdate>
-	<YaOpt.Setting.Option.WindUpdate.Desc>遊戲會在每一個邏輯幀中為所有植物材質更新風力強度參數，這是沒必要的。最佳化後將僅在渲染幀中更新風力強度。</YaOpt.Setting.Option.WindUpdate.Desc>
+	<YaOpt.Setting.Option.WindUpdate.Desc>原版在每個邏輯幀為所有植物材質寫入一次搖曳相位，同一幀內會重複寫入同一個值。最佳化後改為每渲染幀至多寫一次，且相位未變化時直接跳過。1 倍速且幀率不低於 60 時沒有收益；收益出現在高倍速快進，或幀率低於邏輯幀率時。</YaOpt.Setting.Option.WindUpdate.Desc>
 	<YaOpt.Setting.Option.FastListerRemove>物體移除最佳化</YaOpt.Setting.Option.FastListerRemove>
 	<YaOpt.Setting.Option.FastListerRemove.Desc>最佳化從遊戲中移除物體時的效率。原版遊戲在移除物體時，需要在多個檢索列表中進行線性搜索以找到並刪除物體。此最佳化為每個物體添加了索引記錄，移除時可直接定位並使用“交換移除”策略（將末尾物體移至空位）。</YaOpt.Setting.Option.FastListerRemove.Desc>
 	<YaOpt.Setting.Option.FastListerRemove.Compatibility>與[WG] WOWGAG's Performance Patch的「加快物品清單移除」（Tick標籤頁）重複。本項的索引查找快於對方的清單末尾掃描，建議關掉對方那項並重新啟動以啟用本項。</YaOpt.Setting.Option.FastListerRemove.Compatibility>
@@ -535,7 +538,7 @@
 	<YaOpt.Setting.Tab.Main>全部</YaOpt.Setting.Tab.Main>
 	<YaOpt.Setting.Tab.Fps>FPS</YaOpt.Setting.Tab.Fps>
 	<YaOpt.Setting.Tab.Tps>TPS</YaOpt.Setting.Tab.Tps>
-	<YaOpt.Setting.Tab.Misc>其他</YaOpt.Setting.Tab.Misc>
+	<YaOpt.Setting.Tab.Misc>載入與穩定</YaOpt.Setting.Tab.Misc>
 	<YaOpt.Duplicate.Title>相容性檢查</YaOpt.Duplicate.Title>
 	<YaOpt.Duplicate.Intro>YaOpt 與 {0} 有部分相同的最佳化。逐項選擇由誰執行。變更寫入對方設定，重開遊戲後生效。</YaOpt.Duplicate.Intro>
 	<YaOpt.Duplicate.ColumnSelf>YaOpt</YaOpt.Duplicate.ColumnSelf>

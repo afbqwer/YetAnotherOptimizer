@@ -8,11 +8,11 @@
 
 ## Features
 
-Optimizations are grouped into three categories, all configurable in the in-game mod settings:
+Optimizations are grouped into three pages by where the time is spent, and each page is split into the vanilla systems that spend it, all configurable in the in-game mod settings. A search box filters the list by name, description and group.
 
-- **TPS** — Work-giver and pawn-list caching, ideology checks, stat caching, meditation/bed/idle throttling, lister and spawned-thing removal indexing.
-- **FPS** — Pawn render node caching, silhouette cache optimization, texture lookup caching, mesh update throttling, and text parsing improvements.
-- **Misc** — Accelerated XML/translation processing and startup-time caches.
+- **TPS** — Tick cost: pathfinding and movement, work and AI, needs and mood, stats and caches, things and rooms, combat, map and environment, generation, quests and mod integration.
+- **FPS** — Frame cost: graphics, interface and text, particle effects, audio and world-map rendering.
+- **Load & Stability** — Accelerated XML/translation processing, startup-time caches, crash guards and diagnostics.
 
 The 1.7 line includes loading-only world-map prewarming, built-in Prepatcher patches and targeted compatibility optimizations. The retired 1.6 implementations have been removed; their setting IDs remain only as hidden save-compatibility placeholders. Burst acceleration is not available on 1.7.
 

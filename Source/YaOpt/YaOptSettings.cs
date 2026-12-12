@@ -20,7 +20,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.DebugOutput",
 			Desc = "YaOpt.Setting.Option.DebugOutput.Desc",
 			Category = OptimizationCategory.Main,
-			SubCategory = "Diagnostics",
+			SubCategory = OptimizationSubCategory.Diagnostics,
 			Flags = OptimizationFlags.IgnoreEnableAll | OptimizationFlags.IgnoreDisableAll | OptimizationFlags.NoSnapshot,
 			Default = false
 		};
@@ -38,7 +38,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.MapRenderProfiling",
 			Desc = "YaOpt.Setting.Option.MapRenderProfiling.Desc",
 			Category = OptimizationCategory.Main,
-			SubCategory = "Diagnostics",
+			SubCategory = OptimizationSubCategory.Diagnostics,
 			Flags = OptimizationFlags.IgnoreEnableAll | OptimizationFlags.IgnoreDisableAll | OptimizationFlags.NoSnapshot,
 			FuncShow = (_) => false,
 			Default = false
@@ -64,7 +64,7 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.ToilRecursionGuard.Desc",
 			RequiresRestart = true,
 			Category = OptimizationCategory.Misc,
-			SubCategory = "Stability",
+			SubCategory = OptimizationSubCategory.Stability,
 			Flags = OptimizationFlags.IgnoreEnableAll | OptimizationFlags.IgnoreDisableAll
 		};
 
@@ -76,7 +76,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.MaterialGetColor",
 			Desc = "YaOpt.Setting.Option.MaterialGetColor.Desc",
 			Category = OptimizationCategory.Fps,
-			SubCategory = "Graphics"
+			SubCategory = OptimizationSubCategory.Graphics
 		};
 
 		/// <summary>
@@ -95,7 +95,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.GlowGridCombine",
 			Desc = "YaOpt.Setting.Option.GlowGridCombine.Desc",
 			Category = OptimizationCategory.Fps,
-			SubCategory = "Graphics"
+			SubCategory = OptimizationSubCategory.Graphics
 		};
 
 		/// <summary>
@@ -115,7 +115,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.GasGridTick",
 			Desc = "YaOpt.Setting.Option.GasGridTick.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "MapAndWorld"
+			SubCategory = OptimizationSubCategory.MapAndWorld
 		};
 
 		/// <summary>
@@ -134,7 +134,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.FleckTickLoop",
 			Desc = "YaOpt.Setting.Option.FleckTickLoop.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Flecks"
+			SubCategory = OptimizationSubCategory.Flecks
 		};
 
 		/// <summary>
@@ -151,7 +151,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.FleckFastDraw",
 			Desc = "YaOpt.Setting.Option.FleckFastDraw.Desc",
 			Category = OptimizationCategory.Fps,
-			SubCategory = "Flecks"
+			SubCategory = OptimizationSubCategory.Flecks
 		};
 
 		/// <summary>
@@ -168,7 +168,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.FleckCreateInPlace",
 			Desc = "YaOpt.Setting.Option.FleckCreateInPlace.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Flecks"
+			SubCategory = OptimizationSubCategory.Flecks
 		};
 
 		/// <summary>
@@ -190,7 +190,7 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.FleckAutoInstancing.Desc",
 			NoteCompatibility = "YaOpt.Setting.Option.FleckAutoInstancing.Compatibility",
 			Category = OptimizationCategory.Fps,
-			SubCategory = "Flecks",
+			SubCategory = OptimizationSubCategory.Flecks,
 			Default = false
 		};
 
@@ -212,7 +212,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.SoundOneShotManager",
 			Desc = "YaOpt.Setting.Option.SoundOneShotManager.Desc",
 			Category = OptimizationCategory.Fps,
-			SubCategory = "Audio"
+			SubCategory = OptimizationSubCategory.Audio
 		};
 
 		/// <summary>
@@ -230,7 +230,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.SoundAmbientCache",
 			Desc = "YaOpt.Setting.Option.SoundAmbientCache.Desc",
 			Category = OptimizationCategory.Fps,
-			SubCategory = "Audio"
+			SubCategory = OptimizationSubCategory.Audio
 		};
 
 		/// <summary>
@@ -248,7 +248,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.SoundSampleUpdate",
 			Desc = "YaOpt.Setting.Option.SoundSampleUpdate.Desc",
 			Category = OptimizationCategory.Fps,
-			SubCategory = "Audio"
+			SubCategory = OptimizationSubCategory.Audio
 		};
 
 		/// <summary>
@@ -262,7 +262,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.ColoredText",
 			Desc = "YaOpt.Setting.Option.ColoredText.Desc",
 			Category = OptimizationCategory.Fps,
-			SubCategory = "Interface"
+			SubCategory = OptimizationSubCategory.Interface
 		};
 
 		/// <summary>
@@ -281,7 +281,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.PortraitPauseGuard",
 			Desc = "YaOpt.Setting.Option.PortraitPauseGuard.Desc",
 			Category = OptimizationCategory.Fps,
-			SubCategory = "Interface",
+			SubCategory = OptimizationSubCategory.Interface,
 			FuncPostDraw = SettingsPanel.PortraitPauseGuardPostDraw,
 			FuncReset = SettingDefaults.PortraitPauseGuard.Reset,
 			FuncExposeData = (settings) =>
@@ -317,7 +317,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.PortraitSetDirtyDedup",
 			Desc = "YaOpt.Setting.Option.PortraitSetDirtyDedup.Desc",
 			Category = OptimizationCategory.Fps,
-			SubCategory = "Interface"
+			SubCategory = OptimizationSubCategory.Interface
 		};
 
 		/// <summary>
@@ -344,7 +344,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.PortraitRebuildThrottle",
 			Desc = "YaOpt.Setting.Option.PortraitRebuildThrottle.Desc",
 			Category = OptimizationCategory.Fps,
-			SubCategory = "Interface",
+			SubCategory = OptimizationSubCategory.Interface,
 			FuncPostDraw = SettingsPanel.PortraitRebuildThrottlePostDraw,
 			FuncReset = SettingDefaults.PortraitRebuildThrottle.Reset,
 			FuncExposeData = (settings) =>
@@ -401,7 +401,7 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.HediffPortraitSkip.Desc",
 			NoteCompatibility = "YaOpt.Setting.Option.HediffPortraitSkip.Compatibility",
 			Category = OptimizationCategory.Fps,
-			SubCategory = "Interface",
+			SubCategory = OptimizationSubCategory.Interface,
 			Default = false,
 			FuncPostDraw = SettingsPanel.HediffPortraitSkipPostDraw,
 			FuncReset = SettingDefaults.HediffPortraitSkip.Reset,
@@ -442,7 +442,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.PawnLabelCache",
 			Desc = "YaOpt.Setting.Option.PawnLabelCache.Desc",
 			Category = OptimizationCategory.Fps,
-			SubCategory = "Interface"
+			SubCategory = OptimizationSubCategory.Interface
 		};
 
 		/// <summary>
@@ -456,7 +456,7 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.EarlyRenderPrepare.Desc",
 			NoteCompatibility = "YaOpt.Setting.Option.EarlyRenderPrepare.Compatibility",
 			Category = OptimizationCategory.Fps,
-			SubCategory = "Graphics"
+			SubCategory = OptimizationSubCategory.Graphics
 		};
 
 		/// <summary>
@@ -468,7 +468,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.PrepareBatchCount",
 			Desc = "YaOpt.Setting.Option.PrepareBatchCount.Desc",
 			Category = OptimizationCategory.Fps,
-			SubCategory = "Graphics"
+			SubCategory = OptimizationSubCategory.Graphics
 		};
 
 		/// <summary>
@@ -490,7 +490,7 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.ParallelMaterialUpdate.Desc",
 			RequiresRestart = true,
 			Category = OptimizationCategory.Fps,
-			SubCategory = "Graphics"
+			SubCategory = OptimizationSubCategory.Graphics
 		};
 
 		/// <summary>
@@ -508,7 +508,7 @@ namespace YaOpt
 			RequiresRestart = true,
 			NoteCompatibility = "YaOpt.Setting.Option.ReuseCorpseRender.Compatibility",
 			Category = OptimizationCategory.Fps,
-			SubCategory = "Graphics",
+			SubCategory = OptimizationSubCategory.Graphics,
 			Default = true
 		};
 
@@ -526,7 +526,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.FastRecacheRequested",
 			Desc = "YaOpt.Setting.Option.FastRecacheRequested.Desc",
 			Category = OptimizationCategory.Fps,
-			SubCategory = "Graphics",
+			SubCategory = OptimizationSubCategory.Graphics,
 			FuncShow = (_) => ParallelPreDrawHelper.FastRecacheRequestedAvailable
 		};
 
@@ -542,7 +542,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.MapMeshUpdateThrottle",
 			Desc = "YaOpt.Setting.Option.MapMeshUpdateThrottle.Desc",
 			Category = OptimizationCategory.Fps,
-			SubCategory = "Graphics",
+			SubCategory = OptimizationSubCategory.Graphics,
 			FuncPostDraw = SettingsPanel.MapMeshUpdateThrottlePostDraw,
 			FuncReset = SettingDefaults.MapMeshUpdateThrottle.Reset,
 			FuncExposeData = (settings) =>
@@ -575,7 +575,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.OverlayEmptyHandle",
 			Desc = "YaOpt.Setting.Option.OverlayEmptyHandle.Desc",
 			Category = OptimizationCategory.Fps,
-			SubCategory = "Graphics"
+			SubCategory = OptimizationSubCategory.Graphics
 		};
 
 		/// <summary>
@@ -598,7 +598,7 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.OverlayCull.Desc",
 			NoteCompatibility = "YaOpt.Setting.Option.OverlayCull.Compatibility",
 			Category = OptimizationCategory.Fps,
-			SubCategory = "Graphics",
+			SubCategory = OptimizationSubCategory.Graphics,
 			FuncPostDraw = SettingsPanel.OverlayCullPostDraw,
 			FuncReset = SettingDefaults.OverlayCull.Reset,
 			FuncExposeData = (settings) =>
@@ -635,7 +635,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.MapSnapshotSortSkip",
 			Desc = "YaOpt.Setting.Option.MapSnapshotSortSkip.Desc",
 			Category = OptimizationCategory.Fps,
-			SubCategory = "Graphics",
+			SubCategory = OptimizationSubCategory.Graphics,
 			Default = true
 		};
 
@@ -655,7 +655,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.MapDrawItemCache",
 			Desc = "YaOpt.Setting.Option.MapDrawItemCache.Desc",
 			Category = OptimizationCategory.Fps,
-			SubCategory = "Graphics",
+			SubCategory = OptimizationSubCategory.Graphics,
 			Default = true
 		};
 
@@ -679,7 +679,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.MapTransparentRadixSort",
 			Desc = "YaOpt.Setting.Option.MapTransparentRadixSort.Desc",
 			Category = OptimizationCategory.Fps,
-			SubCategory = "Graphics",
+			SubCategory = OptimizationSubCategory.Graphics,
 			Default = true
 		};
 
@@ -708,7 +708,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.MapDrawItemFastPath",
 			Desc = "YaOpt.Setting.Option.MapDrawItemFastPath.Desc",
 			Category = OptimizationCategory.Fps,
-			SubCategory = "Graphics",
+			SubCategory = OptimizationSubCategory.Graphics,
 			RequiresRestart = true,
 			Default = true
 		};
@@ -739,7 +739,7 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.PRNRWorker.Desc",
 			NoteCompatibility = "YaOpt.Setting.Option.PRNRWorker.Compatibility",
 			Category = OptimizationCategory.Fps,
-			SubCategory = "Graphics"
+			SubCategory = OptimizationSubCategory.Graphics
 		};
 
 		/// <summary>
@@ -764,7 +764,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.GraphicTextureCache",
 			Desc = "YaOpt.Setting.Option.GraphicTextureCache.Desc",
 			Category = OptimizationCategory.Fps,
-			SubCategory = "Graphics"
+			SubCategory = OptimizationSubCategory.Graphics
 		};
 
 		/// <summary>
@@ -775,8 +775,8 @@ namespace YaOpt
 		{
 			Name = "YaOpt.Setting.Option.WorldMapTextureCache",
 			Desc = "YaOpt.Setting.Option.WorldMapTextureCache.Desc",
-			SubCategory = "WorldMap",
-			Category = OptimizationCategory.Misc,
+			SubCategory = OptimizationSubCategory.WorldMap,
+			Category = OptimizationCategory.Fps,
 		};
 
 		/// <summary>
@@ -788,8 +788,8 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.WorldMapSubMeshCache",
 			Desc = "YaOpt.Setting.Option.WorldMapSubMeshCache.Desc",
 			NoteCompatibility = "YaOpt.Setting.Option.WorldMapSubMeshCache.Compatibility",
-			SubCategory = "WorldMap",
-			Category = OptimizationCategory.Misc,
+			SubCategory = OptimizationSubCategory.WorldMap,
+			Category = OptimizationCategory.Fps,
 		};
 
 		/// <summary>
@@ -800,8 +800,8 @@ namespace YaOpt
 		{
 			Name = "YaOpt.Setting.Option.WorldMapInsectLayer",
 			Desc = "YaOpt.Setting.Option.WorldMapInsectLayer.Desc",
-			SubCategory = "WorldMap",
-			Category = OptimizationCategory.Misc,
+			SubCategory = OptimizationSubCategory.WorldMap,
+			Category = OptimizationCategory.Fps,
 			RequiredMod = "oskarpotocki.vfe.insectoid2",
 		};
 
@@ -814,8 +814,8 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.WorldMapRegrowth",
 			Desc = "YaOpt.Setting.Option.WorldMapRegrowth.Desc",
 			NoteStability = "YaOpt.Setting.Option.WorldMapRegrowth.Stability",
-			SubCategory = "WorldMap",
-			Category = OptimizationCategory.Misc,
+			SubCategory = OptimizationSubCategory.WorldMap,
+			Category = OptimizationCategory.Fps,
 			RequiredMod = "regrowth.botr.core",
 		};
 
@@ -833,7 +833,7 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.WorldMapLandformsParallel.Desc",
 			NoteCompatibility = "YaOpt.Setting.Option.WorldMapLandformsParallel.Compatibility",
 			NoteMultithread = "YaOpt.Setting.Option.WorldMapLandformsParallel.Multithread",
-			SubCategory = "WorldMap",
+			SubCategory = OptimizationSubCategory.Startup,
 			Category = OptimizationCategory.Misc,
 			Flags = OptimizationFlags.MultiplayerIncompatible,
 			RequiredMod = "m00nl1ght.GeologicalLandforms",
@@ -852,7 +852,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.Silhouette",
 			Desc = "YaOpt.Setting.Option.Silhouette.Desc",
 			Category = OptimizationCategory.Fps,
-			SubCategory = "Graphics"
+			SubCategory = OptimizationSubCategory.Graphics
 		};
 
 		/// <summary>
@@ -869,7 +869,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.ToggleTabCheck",
 			Desc = "YaOpt.Setting.Option.ToggleTabCheck.Desc",
 			Category = OptimizationCategory.Fps,
-			SubCategory = "Interface"
+			SubCategory = OptimizationSubCategory.Interface
 		};
 
 		/// <summary>
@@ -903,7 +903,7 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.FloatMenuThrottle.Desc",
 			NoteCompatibility = "YaOpt.Setting.Option.FloatMenuThrottle.Compatibility",
 			Category = OptimizationCategory.Fps,
-			SubCategory = "Interface"
+			SubCategory = OptimizationSubCategory.Interface
 		};
 
 		/// <summary>
@@ -922,7 +922,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.ComputeMatrixBurst",
 			Desc = "YaOpt.Setting.Option.ComputeMatrixBurst.Desc",
 			Category = OptimizationCategory.Fps,
-			SubCategory = "Graphics"
+			SubCategory = OptimizationSubCategory.Graphics
 		};
 
 		/// <summary>
@@ -933,7 +933,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.ThingGetComp",
 			Desc = "YaOpt.Setting.Option.ThingGetComp.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "ThingsAndRooms"
+			SubCategory = OptimizationSubCategory.ThingsAndRooms
 		};
 
 		/// <summary>
@@ -951,7 +951,7 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.MeditationTick.Desc",
 			NoteCompatibility = "YaOpt.Setting.Option.MeditationTick.Compatibility",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Gameplay",
+			SubCategory = OptimizationSubCategory.NeedsAndMood,
 			// E1: the other mod strips this patch at load and every 250 ticks, so the checkbox would claim
 			// something that is not running. Off is the honest shipped default; a player who wants ours
 			// gets it from the duplicate dialog, which turns their switch off first.
@@ -973,7 +973,7 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.BedThrottle.Desc",
 			NoteCompatibility = "YaOpt.Setting.Option.BedThrottle.Compatibility",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Gameplay",
+			SubCategory = OptimizationSubCategory.PawnJobs,
 			// E1: same reason as the meditation row - the counterpart strips this patch at load and on its
 			// 250-tick recheck, and its 60-tick answer is invalidated by every state setter ours only
 			// approximates. Shipped off so the row cannot claim a patch that is not installed.
@@ -998,7 +998,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.LyingPatherSkip",
 			Desc = "YaOpt.Setting.Option.LyingPatherSkip.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Gameplay"
+			SubCategory = OptimizationSubCategory.Pathfinding
 		};
 
 		/// <summary>
@@ -1021,7 +1021,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.IdlePatherSkip",
 			Desc = "YaOpt.Setting.Option.IdlePatherSkip.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Gameplay"
+			SubCategory = OptimizationSubCategory.Pathfinding
 		};
 
 		/// <summary>
@@ -1040,7 +1040,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.BedRestStatCache",
 			Desc = "YaOpt.Setting.Option.BedRestStatCache.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Gameplay"
+			SubCategory = OptimizationSubCategory.StatsAndCaches
 		};
 
 		/// <summary>
@@ -1067,7 +1067,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.WaitAutoAttackShortCircuit",
 			Desc = "YaOpt.Setting.Option.WaitAutoAttackShortCircuit.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Combat"
+			SubCategory = OptimizationSubCategory.Combat
 		};
 
 		/// <summary>
@@ -1094,7 +1094,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.EnemyPresenceShortCircuit",
 			Desc = "YaOpt.Setting.Option.EnemyPresenceShortCircuit.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Combat"
+			SubCategory = OptimizationSubCategory.Combat
 		};
 
 		/// <summary>
@@ -1115,7 +1115,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.SkipMaintainPosture",
 			Desc = "YaOpt.Setting.Option.SkipMaintainPosture.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Gameplay",
+			SubCategory = OptimizationSubCategory.PawnJobs,
 			Default = false
 		};
 
@@ -1138,7 +1138,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.MaintainPostureAnyFaction",
 			Desc = "YaOpt.Setting.Option.MaintainPostureAnyFaction.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Gameplay",
+			SubCategory = OptimizationSubCategory.PawnJobs,
 			FuncShow = (s) => s.OptSkipMaintainPosture.Enabled,
 			Default = false
 		};
@@ -1163,7 +1163,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.SleepHediffCache",
 			Desc = "YaOpt.Setting.Option.SleepHediffCache.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Gameplay"
+			SubCategory = OptimizationSubCategory.StatsAndCaches
 		};
 
 		/// <summary>
@@ -1198,7 +1198,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.MissingPartsIndex",
 			Desc = "YaOpt.Setting.Option.MissingPartsIndex.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Combat",
+			SubCategory = OptimizationSubCategory.Combat,
 			RequiresRestart = true
 		};
 
@@ -1223,7 +1223,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.BleedRateTendedFirst",
 			Desc = "YaOpt.Setting.Option.BleedRateTendedFirst.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Combat"
+			SubCategory = OptimizationSubCategory.Combat
 		};
 
 		/// <summary>
@@ -1240,7 +1240,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.IsSolidFastPath",
 			Desc = "YaOpt.Setting.Option.IsSolidFastPath.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Combat"
+			SubCategory = OptimizationSubCategory.Combat
 		};
 
 		/// <summary>
@@ -1266,7 +1266,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.PartEfficiencyFastPath",
 			Desc = "YaOpt.Setting.Option.PartEfficiencyFastPath.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Combat",
+			SubCategory = OptimizationSubCategory.Combat,
 			RequiresRestart = true
 		};
 
@@ -1292,7 +1292,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.StageAtSeverityBinary",
 			Desc = "YaOpt.Setting.Option.StageAtSeverityBinary.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Combat",
+			SubCategory = OptimizationSubCategory.Combat,
 			RequiresRestart = true
 		};
 
@@ -1313,7 +1313,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.TerrorSourcePrefilter",
 			Desc = "YaOpt.Setting.Option.TerrorSourcePrefilter.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Gameplay"
+			SubCategory = OptimizationSubCategory.NeedsAndMood
 		};
 
 		/// <summary>
@@ -1332,7 +1332,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.MakeDriverFactory",
 			Desc = "YaOpt.Setting.Option.MakeDriverFactory.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Gameplay"
+			SubCategory = OptimizationSubCategory.PawnJobs
 		};
 
 		/// <summary>
@@ -1364,7 +1364,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.WorkSpeedStatCache",
 			Desc = "YaOpt.Setting.Option.WorkSpeedStatCache.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "StatsAndCaches",
+			SubCategory = OptimizationSubCategory.StatsAndCaches,
 			Flags = OptimizationFlags.MultiplayerIncompatible
 		};
 
@@ -1383,7 +1383,7 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.IdleThrottle.Desc",
 			NoteCompatibility = "YaOpt.Setting.Option.IdleThrottle.Compatibility",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Gameplay",
+			SubCategory = OptimizationSubCategory.PawnJobs,
 			FuncPostDraw = SettingsPanel.IdleThrottlePostDraw,
 			FuncReset = SettingDefaults.IdleThrottle.Reset,
 			FuncExposeData = (settings) =>
@@ -1438,7 +1438,7 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.GravshipJobFastExit.Desc",
 			NoteCompatibility = "YaOpt.Setting.Option.GravshipJobFastExit.Compatibility",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Gameplay",
+			SubCategory = OptimizationSubCategory.PawnJobs,
 			FuncShow = (_) => ModsConfig.OdysseyActive
 		};
 
@@ -1447,7 +1447,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.OxygenJobFastExit",
 			Desc = "YaOpt.Setting.Option.OxygenJobFastExit.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Gameplay",
+			SubCategory = OptimizationSubCategory.PawnJobs,
 			FuncShow = (_) => ModsConfig.OdysseyActive
 		};
 
@@ -1457,7 +1457,7 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.ShamblerStateCache.Desc",
 			RequiresRestart = true,
 			Category = OptimizationCategory.Tps,
-			SubCategory = "StatsAndCaches",
+			SubCategory = OptimizationSubCategory.StatsAndCaches,
 			FuncShow = (_) => ModsConfig.AnomalyActive
 		};
 
@@ -1566,7 +1566,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.StatCache",
 			Desc = "YaOpt.Setting.Option.StatCache.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "StatsAndCaches",
+			SubCategory = OptimizationSubCategory.StatsAndCaches,
 			Flags = OptimizationFlags.MultiplayerIncompatible
 		};
 
@@ -1587,7 +1587,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.LearningStatCache",
 			Desc = "YaOpt.Setting.Option.LearningStatCache.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "StatsAndCaches",
+			SubCategory = OptimizationSubCategory.StatsAndCaches,
 			Flags = OptimizationFlags.MultiplayerIncompatible,
 		};
 
@@ -1607,7 +1607,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.ImmunityStatCache",
 			Desc = "YaOpt.Setting.Option.ImmunityStatCache.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "StatsAndCaches",
+			SubCategory = OptimizationSubCategory.StatsAndCaches,
 			Flags = OptimizationFlags.MultiplayerIncompatible,
 		};
 
@@ -1625,7 +1625,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.MentalBreakThresholdStatCache",
 			Desc = "YaOpt.Setting.Option.MentalBreakThresholdStatCache.Desc",
 			Category = OptimizationCategory.Fps,
-			SubCategory = "StatsAndCaches",
+			SubCategory = OptimizationSubCategory.StatsAndCaches,
 			Flags = OptimizationFlags.MultiplayerIncompatible,
 		};
 
@@ -1646,7 +1646,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.NutritionStatCache",
 			Desc = "YaOpt.Setting.Option.NutritionStatCache.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "StatsAndCaches",
+			SubCategory = OptimizationSubCategory.StatsAndCaches,
 		};
 
 		/// <summary>
@@ -1666,7 +1666,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.EnumHasFlagBitTest",
 			Desc = "YaOpt.Setting.Option.EnumHasFlagBitTest.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "StatsAndCaches",
+			SubCategory = OptimizationSubCategory.StatsAndCaches,
 		};
 
 		/// <summary>
@@ -1689,7 +1689,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.FoodPlantSearchBfs",
 			Desc = "YaOpt.Setting.Option.FoodPlantSearchBfs.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "StatsAndCaches",
+			SubCategory = OptimizationSubCategory.StatsAndCaches,
 		};
 
 		/// <summary>
@@ -1712,7 +1712,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.DriverConditionCadence",
 			Desc = "YaOpt.Setting.Option.DriverConditionCadence.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Gameplay",
+			SubCategory = OptimizationSubCategory.PawnJobs,
 			Flags = OptimizationFlags.MultiplayerIncompatible
 		};
 
@@ -1737,7 +1737,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.GrowerScanThrottle",
 			Desc = "YaOpt.Setting.Option.GrowerScanThrottle.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Gameplay",
+			SubCategory = OptimizationSubCategory.PawnJobs,
 			FuncPostDraw = SettingsPanel.GrowerScanThrottlePostDraw,
 			FuncReset = SettingDefaults.GrowerScanThrottle.Reset,
 			FuncExposeData = (settings) =>
@@ -1778,7 +1778,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.VqeReactivateDroneGlobalSearch",
 			Desc = "YaOpt.Setting.Option.VqeReactivateDroneGlobalSearch.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Gameplay",
+			SubCategory = OptimizationSubCategory.ModIntegration,
 			FuncShow = (_) => YaOptGlobal.HasType(
 				"VanillaQuestsExpandedDroneFactory.WorkGiver_ReactivateDrone")
 		};
@@ -1799,7 +1799,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.ExosuitGantryGlobalSearch",
 			Desc = "YaOpt.Setting.Option.ExosuitGantryGlobalSearch.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Gameplay",
+			SubCategory = OptimizationSubCategory.ModIntegration,
 			FuncShow = (_) => YaOptGlobal.HasType("Exosuit.WorkGiver_ModuleAtGantry") ||
 				YaOptGlobal.HasType("Exosuit.WorkGiver_RepairAtGantry")
 		};
@@ -1826,7 +1826,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.DrugPolicyCache",
 			Desc = "YaOpt.Setting.Option.DrugPolicyCache.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "StatsAndCaches",
+			SubCategory = OptimizationSubCategory.StatsAndCaches,
 		};
 
 		/// <summary>
@@ -1846,7 +1846,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.DrugScheduleCache",
 			Desc = "YaOpt.Setting.Option.DrugScheduleCache.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "StatsAndCaches",
+			SubCategory = OptimizationSubCategory.StatsAndCaches,
 		};
 
 		/// <summary>
@@ -1865,7 +1865,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.PrioritySorterSnapshot",
 			Desc = "YaOpt.Setting.Option.PrioritySorterSnapshot.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Gameplay",
+			SubCategory = OptimizationSubCategory.PawnJobs,
 		};
 
 		/// <summary>
@@ -1884,7 +1884,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.WorkTagNoneShortcut",
 			Desc = "YaOpt.Setting.Option.WorkTagNoneShortcut.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Gameplay",
+			SubCategory = OptimizationSubCategory.PawnJobs,
 		};
 
 		/// <summary>
@@ -1904,7 +1904,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.MoodThoughtDedup",
 			Desc = "YaOpt.Setting.Option.MoodThoughtDedup.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Gameplay",
+			SubCategory = OptimizationSubCategory.NeedsAndMood,
 		};
 
 		/// <summary>
@@ -1922,7 +1922,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.LocalDateCache",
 			Desc = "YaOpt.Setting.Option.LocalDateCache.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "MapAndWorld"
+			SubCategory = OptimizationSubCategory.MapAndWorld
 		};
 
 		/// <summary>
@@ -1935,7 +1935,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.RecipeUsersCache",
 			Desc = "YaOpt.Setting.Option.RecipeUsersCache.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "StatsAndCaches"
+			SubCategory = OptimizationSubCategory.StatsAndCaches
 		};
 
 		/// <summary>
@@ -1958,7 +1958,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.DefLookupCache",
 			Desc = "YaOpt.Setting.Option.DefLookupCache.Desc",
 			NoteCompatibility = "YaOpt.Setting.Option.DefLookupCache.Compatibility",
-			SubCategory = "Startup",
+			SubCategory = OptimizationSubCategory.Startup,
 			Category = OptimizationCategory.Misc,
 		};
 
@@ -1976,7 +1976,7 @@ namespace YaOpt
 		{
 			Name = "YaOpt.Setting.Option.BiomeAnimalIndex",
 			Desc = "YaOpt.Setting.Option.BiomeAnimalIndex.Desc",
-			SubCategory = "Startup",
+			SubCategory = OptimizationSubCategory.Startup,
 			Category = OptimizationCategory.Misc,
 		};
 
@@ -1989,7 +1989,7 @@ namespace YaOpt
 		{
 			Name = "YaOpt.Setting.Option.GiddyUpOffsetCache",
 			Desc = "YaOpt.Setting.Option.GiddyUpOffsetCache.Desc",
-			SubCategory = "Startup",
+			SubCategory = OptimizationSubCategory.Startup,
 			Category = OptimizationCategory.Misc,
 			FuncShow = (_) => YaOptGlobal.HasType("GiddyUp.Setup"),
 		};
@@ -2003,7 +2003,7 @@ namespace YaOpt
 		{
 			Name = "YaOpt.Setting.Option.ExosuitXmlFast",
 			Desc = "YaOpt.Setting.Option.ExosuitXmlFast.Desc",
-			SubCategory = "Startup",
+			SubCategory = OptimizationSubCategory.Startup,
 			Category = OptimizationCategory.Misc,
 			FuncShow = (_) => YaOptGlobal.HasType("Exosuit.XmlBackCompat"),
 		};
@@ -2024,7 +2024,7 @@ namespace YaOpt
 		{
 			Name = "YaOpt.Setting.Option.FastPostInheritanceMerge",
 			Desc = "YaOpt.Setting.Option.FastPostInheritanceMerge.Desc",
-			SubCategory = "Startup",
+			SubCategory = OptimizationSubCategory.Startup,
 			Category = OptimizationCategory.Misc,
 			FuncShow = (_) => YaOptGlobal.HasType("PostInheritanceOperation.PatchQueue"),
 		};
@@ -2039,7 +2039,7 @@ namespace YaOpt
 		{
 			Name = "YaOpt.Setting.Option.FastThinkKeyAssign",
 			Desc = "YaOpt.Setting.Option.FastThinkKeyAssign.Desc",
-			SubCategory = "Startup",
+			SubCategory = OptimizationSubCategory.Startup,
 			Category = OptimizationCategory.Misc,
 		};
 
@@ -2055,7 +2055,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.ThingDefBaseStatCache",
 			Desc = "YaOpt.Setting.Option.ThingDefBaseStatCache.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "StatsAndCaches"
+			SubCategory = OptimizationSubCategory.StatsAndCaches
 		};
 
 		/// <summary>
@@ -2075,7 +2075,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.TerrainBeautyCache",
 			Desc = "YaOpt.Setting.Option.TerrainBeautyCache.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "StatsAndCaches"
+			SubCategory = OptimizationSubCategory.StatsAndCaches
 		};
 
 		/// <summary>
@@ -2101,7 +2101,7 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.BeautyFastPath.Desc",
 			NoteCompatibility = "YaOpt.Setting.Option.BeautyFastPath.Compatibility",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "StatsAndCaches",
+			SubCategory = OptimizationSubCategory.StatsAndCaches,
 			Default = false,
 			FuncPostDraw = SettingsPanel.BeautyFastPathPostDraw
 		};
@@ -2121,7 +2121,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.WorldPawnsListCache",
 			Desc = "YaOpt.Setting.Option.WorldPawnsListCache.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "ThingsAndRooms"
+			SubCategory = OptimizationSubCategory.ThingsAndRooms
 		};
 
 		/// <summary>
@@ -2134,7 +2134,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.StorableDefsCache",
 			Desc = "YaOpt.Setting.Option.StorableDefsCache.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "StatsAndCaches"
+			SubCategory = OptimizationSubCategory.StatsAndCaches
 		};
 
 		/// <summary>
@@ -2153,7 +2153,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.RoomThingsCache",
 			Desc = "YaOpt.Setting.Option.RoomThingsCache.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "ThingsAndRooms",
+			SubCategory = OptimizationSubCategory.ThingsAndRooms,
 		};
 
 		/// <summary>
@@ -2175,7 +2175,7 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.AlertThrottle.Desc",
 			NoteCompatibility = "YaOpt.Setting.Option.AlertThrottle.Compatibility",
 			Category = OptimizationCategory.Fps,
-			SubCategory = "Interface",
+			SubCategory = OptimizationSubCategory.Interface,
 		};
 
 		/// <summary>Limits every alert, including Critical alerts, to one recalculation every 60 frames.</summary>
@@ -2185,7 +2185,7 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.AlertGlobalThrottle.Desc",
 			NoteCompatibility = "YaOpt.Setting.Option.AlertGlobalThrottle.Compatibility",
 			Category = OptimizationCategory.Fps,
-			SubCategory = "Interface",
+			SubCategory = OptimizationSubCategory.Interface,
 			Default = false
 		};
 
@@ -2207,7 +2207,7 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.RoomStatsThrottle.Desc",
 			NoteCompatibility = "YaOpt.Setting.Option.RoomStatsThrottle.Compatibility",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "ThingsAndRooms",
+			SubCategory = OptimizationSubCategory.ThingsAndRooms,
 		};
 
 		/// <summary>
@@ -2239,7 +2239,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.MoveSpeedStatCache",
 			Desc = "YaOpt.Setting.Option.MoveSpeedStatCache.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "StatsAndCaches",
+			SubCategory = OptimizationSubCategory.StatsAndCaches,
 		};
 
 		/// <summary>
@@ -2251,7 +2251,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.PsychicEntropyCache",
 			Desc = "YaOpt.Setting.Option.PsychicEntropyCache.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "StatsAndCaches",
+			SubCategory = OptimizationSubCategory.StatsAndCaches,
 		};
 
 		/// <summary>
@@ -2263,7 +2263,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.CelestialSunGlowCache",
 			Desc = "YaOpt.Setting.Option.CelestialSunGlowCache.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "MapAndWorld"
+			SubCategory = OptimizationSubCategory.MapAndWorld
 		};
 
 		/// <summary>
@@ -2275,7 +2275,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.FrameWorkToBuildCache",
 			Desc = "YaOpt.Setting.Option.FrameWorkToBuildCache.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "StatsAndCaches"
+			SubCategory = OptimizationSubCategory.StatsAndCaches
 		};
 
 		/// <summary>
@@ -2296,7 +2296,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.ThingSetMakerSampleCache",
 			Desc = "YaOpt.Setting.Option.ThingSetMakerSampleCache.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "ItemGeneration"
+			SubCategory = OptimizationSubCategory.ItemGeneration
 		};
 
 		/// <summary>
@@ -2317,7 +2317,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.ThingSetMakerCanGenerateFastPath",
 			Desc = "YaOpt.Setting.Option.ThingSetMakerCanGenerateFastPath.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "ItemGeneration"
+			SubCategory = OptimizationSubCategory.ItemGeneration
 		};
 
 		/// <summary>
@@ -2337,7 +2337,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.ThingSetMakerStatCache",
 			Desc = "YaOpt.Setting.Option.ThingSetMakerStatCache.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "ItemGeneration"
+			SubCategory = OptimizationSubCategory.ItemGeneration
 		};
 
 		/// <summary>
@@ -2357,7 +2357,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.GenerationDefCache",
 			Desc = "YaOpt.Setting.Option.GenerationDefCache.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "ItemGeneration"
+			SubCategory = OptimizationSubCategory.ItemGeneration
 		};
 
 		/// <summary>
@@ -2382,7 +2382,7 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.PawnGearSessionCache.Desc",
 			NoteCompatibility = "YaOpt.Setting.Option.PawnGearSessionCache.Compatibility",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "PawnGeneration"
+			SubCategory = OptimizationSubCategory.PawnGeneration
 		};
 
 		/// <summary>
@@ -2404,7 +2404,7 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.PawnGenerationIndex.Desc",
 			NoteCompatibility = "YaOpt.Setting.Option.PawnGenerationIndex.Compatibility",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "PawnGeneration"
+			SubCategory = OptimizationSubCategory.PawnGeneration
 		};
 
 		/// <summary>
@@ -2428,7 +2428,7 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.PawnGenerationFailureGuard.Desc",
 			NoteCompatibility = "YaOpt.Setting.Option.PawnGenerationFailureGuard.Compatibility",
 			Category = OptimizationCategory.Misc,
-			SubCategory = "Stability"
+			SubCategory = OptimizationSubCategory.Stability
 		};
 
 		/// <summary>
@@ -2457,7 +2457,7 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.PawnGearRebuild.Desc",
 			NoteCompatibility = "YaOpt.Setting.Option.PawnGearRebuild.Compatibility",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "PawnGeneration",
+			SubCategory = OptimizationSubCategory.PawnGeneration,
 			Default = false
 		};
 
@@ -2477,7 +2477,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.PawnGearEnvironment",
 			Desc = "YaOpt.Setting.Option.PawnGearEnvironment.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "PawnGeneration",
+			SubCategory = OptimizationSubCategory.PawnGeneration,
 			Default = false,
 			FuncShow = settings => settings.OptPawnGearRebuild.Enabled
 		};
@@ -2502,7 +2502,7 @@ namespace YaOpt
 			NoteCompatibility = "YaOpt.Setting.Option.PawnGearHarFastPath.Compatibility",
 			RequiredMod = "erdelf.HumanoidAlienRaces",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "ModIntegration"
+			SubCategory = OptimizationSubCategory.ModIntegration
 		};
 
 		/// <summary>
@@ -2521,7 +2521,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.PawnApparelPairCache",
 			Desc = "YaOpt.Setting.Option.PawnApparelPairCache.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "PawnGeneration"
+			SubCategory = OptimizationSubCategory.PawnGeneration
 		};
 
 		/// <summary>
@@ -2539,7 +2539,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.PawnBackstoryMatchCache",
 			Desc = "YaOpt.Setting.Option.PawnBackstoryMatchCache.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "PawnGeneration"
+			SubCategory = OptimizationSubCategory.PawnGeneration
 		};
 
 		/// <summary>
@@ -2561,7 +2561,7 @@ namespace YaOpt
 			NoteCompatibility = "YaOpt.Setting.Option.PawnTraitsHarFastPath.Compatibility",
 			RequiredMod = "erdelf.HumanoidAlienRaces",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "ModIntegration"
+			SubCategory = OptimizationSubCategory.ModIntegration
 		};
 
 		/// <summary>
@@ -2573,7 +2573,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.QuestLodgerFastPath",
 			Desc = "YaOpt.Setting.Option.QuestLodgerFastPath.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Quests"
+			SubCategory = OptimizationSubCategory.Quests
 		};
 
 		/// <summary>
@@ -2594,7 +2594,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.QuestSelectionFastPath",
 			Desc = "YaOpt.Setting.Option.QuestSelectionFastPath.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Quests"
+			SubCategory = OptimizationSubCategory.Quests
 		};
 
 		/// <summary>
@@ -2606,7 +2606,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.QuestAncientComplexFallback",
 			Desc = "YaOpt.Setting.Option.QuestAncientComplexFallback.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Quests"
+			SubCategory = OptimizationSubCategory.Quests
 		};
 
 		/// <summary>
@@ -2624,7 +2624,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.QuestPointsNormalize",
 			Desc = "YaOpt.Setting.Option.QuestPointsNormalize.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Quests"
+			SubCategory = OptimizationSubCategory.Quests
 		};
 
 		/// <summary>
@@ -2636,7 +2636,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.TeetotalerFastPath",
 			Desc = "YaOpt.Setting.Option.TeetotalerFastPath.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Gameplay"
+			SubCategory = OptimizationSubCategory.NeedsAndMood
 		};
 
 		/// <summary>
@@ -2709,7 +2709,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.IdeoCheck",
 			Desc = "YaOpt.Setting.Option.IdeoCheck.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Gameplay"
+			SubCategory = OptimizationSubCategory.NeedsAndMood
 		};
 
 		/// <summary>
@@ -2726,7 +2726,7 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.SkipIdleIdeoTick.Desc",
 			RequiresRestart = true,
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Gameplay",
+			SubCategory = OptimizationSubCategory.NeedsAndMood,
 			Default = true
 		};
 
@@ -2749,7 +2749,7 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.EmptyWorldObjectTick.Desc",
 			RequiresRestart = true,
 			Category = OptimizationCategory.Tps,
-			SubCategory = "MapAndWorld",
+			SubCategory = OptimizationSubCategory.MapAndWorld,
 			Default = true
 		};
 
@@ -2784,7 +2784,7 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.SlowWorldObjectTick.Desc",
 			RequiresRestart = true,
 			Category = OptimizationCategory.Tps,
-			SubCategory = "MapAndWorld",
+			SubCategory = OptimizationSubCategory.MapAndWorld,
 			Default = true,
 			FuncPostDraw = SettingsPanel.SlowWorldObjectTickPostDraw,
 			FuncReset = SettingDefaults.SlowWorldObjectTick.Reset,
@@ -2867,23 +2867,25 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.WorldObjectTickBuckets",
 			Desc = "YaOpt.Setting.Option.WorldObjectTickBuckets.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "MapAndWorld",
+			SubCategory = OptimizationSubCategory.MapAndWorld,
 			Default = true
 		};
 
 		/// <summary>
 		/// Optimizes plant sway effect updates.
-		/// Vanilla updates wind strength parameters for all plant materials every logic tick, which is unnecessary.
-		/// This optimization restricts these updates to render frames only.
+		/// Vanilla writes the sway phase into every plant material once per tick. This moves that
+		/// write to the render frame, at most once per frame and only when the phase actually moved,
+		/// so the write count drops from tps to min(tps, fps) per second. There is no saving at 1x
+		/// with a frame rate at or above 60; the gain appears at higher game speeds or when the frame
+		/// rate drops below the tick rate.
 		/// </summary>
-		/// <seealso cref="Patches.Verse_DynamicDrawManager_DrawDynamicThings"/>
-		/// <seealso cref="Patches.Verse_WindManager_WindManagerTick"/>
+		/// <seealso cref="Patches.MultiTargets_WindMaterialDeferral"/>
 		public OptimizationOption OptWindUpdate { get; } = new OptimizationOption
 		{
 			Name = "YaOpt.Setting.Option.WindUpdate",
 			Desc = "YaOpt.Setting.Option.WindUpdate.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "MapAndWorld"
+			SubCategory = OptimizationSubCategory.MapAndWorld
 		};
 
 		/// <summary>
@@ -2909,7 +2911,7 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.FastListerRemove.Desc",
 			NoteCompatibility = "YaOpt.Setting.Option.FastListerRemove.Compatibility",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "ThingsAndRooms"
+			SubCategory = OptimizationSubCategory.ThingsAndRooms
 		};
 
 		/// <summary>
@@ -2923,7 +2925,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.FastSpawnedThingsRemove",
 			Desc = "YaOpt.Setting.Option.FastSpawnedThingsRemove.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "ThingsAndRooms"
+			SubCategory = OptimizationSubCategory.ThingsAndRooms
 		};
 
 		/// <summary>
@@ -2952,7 +2954,7 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.MinifiedTickRate.Desc",
 			NoteCompatibility = "YaOpt.Setting.Option.MinifiedTickRate.Compatibility",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "ThingsAndRooms",
+			SubCategory = OptimizationSubCategory.ThingsAndRooms,
 			Default = true
 		};
 
@@ -2992,7 +2994,7 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.FastTickInterval.Desc",
 			NoteCompatibility = "YaOpt.Setting.Option.FastTickInterval.Compatibility",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "ThingsAndRooms",
+			SubCategory = OptimizationSubCategory.ThingsAndRooms,
 			Default = true
 		};
 
@@ -3035,7 +3037,7 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.FastThingPhase.Desc",
 			NoteCompatibility = "YaOpt.Setting.Option.FastThingPhase.Compatibility",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "ThingsAndRooms",
+			SubCategory = OptimizationSubCategory.ThingsAndRooms,
 			Default = true
 		};
 
@@ -3047,7 +3049,8 @@ namespace YaOpt
 		{
 			Name = "YaOpt.Setting.Option.GenTypesLockFree",
 			Desc = "YaOpt.Setting.Option.GenTypesLockFree.Desc",
-			Category = OptimizationCategory.Tps
+			Category = OptimizationCategory.Tps,
+			SubCategory = OptimizationSubCategory.StatsAndCaches
 		};
 
 		/// <summary>
@@ -3064,6 +3067,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.InfoLogNoStack",
 			Desc = "YaOpt.Setting.Option.InfoLogNoStack.Desc",
 			Category = OptimizationCategory.Tps,
+			SubCategory = OptimizationSubCategory.Diagnostics,
 			Default = false,
 		};
 
@@ -3079,7 +3083,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.ConnectivityUpdate",
 			Desc = "YaOpt.Setting.Option.ConnectivityUpdate.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "MapAndWorld"
+			SubCategory = OptimizationSubCategory.MapAndWorld
 		};
 
 		/// <summary>
@@ -3094,7 +3098,7 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.HARNeedCondition.Desc",
 			RequiredMod = "erdelf.HumanoidAlienRaces",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "ModIntegration"
+			SubCategory = OptimizationSubCategory.ModIntegration
 		};
 
 		/// <summary>
@@ -3115,7 +3119,7 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.HARThreatRoleCache.Desc",
 			RequiredMod = "erdelf.HumanoidAlienRaces",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "ModIntegration"
+			SubCategory = OptimizationSubCategory.ModIntegration
 		};
 
 		/// <summary>
@@ -3129,7 +3133,7 @@ namespace YaOpt
 			NoteCompatibility = "YaOpt.Setting.Option.ReBuildDoorsAndCornersGraphicInitCache.Compatibility",
 			RequiredMod = "ReBuild.COTR.DoorsAndCorners",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "ModIntegration"
+			SubCategory = OptimizationSubCategory.ModIntegration
 		};
 
 		/// <summary>
@@ -3153,7 +3157,7 @@ namespace YaOpt
 			RequiredMod = "AB.HATweaker",
 			RequiresRestart = true,
 			Category = OptimizationCategory.Tps,
-			SubCategory = "ModIntegration",
+			SubCategory = OptimizationSubCategory.ModIntegration,
 			// Removing another mod's data path must be a deliberate choice, never a side effect of
 			// "enable everything".
 			Flags = OptimizationFlags.IgnoreEnableAll,
@@ -3165,8 +3169,8 @@ namespace YaOpt
 		{
 			Name = "YaOpt.Setting.Option.CameraUpdateRate",
 			Desc = "YaOpt.Setting.Option.CameraUpdateRate.Desc",
-			Category = OptimizationCategory.Tps,
-			SubCategory = "Gameplay"
+			Category = OptimizationCategory.Fps,
+			SubCategory = OptimizationSubCategory.Graphics
 		};
 
 		/// <summary>
@@ -3189,8 +3193,8 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.ProjectileFullUpdate.Desc",
 			NoteCompatibility = "YaOpt.Setting.Option.ProjectileFullUpdate.Compatibility",
 			RequiresRestart = true,
-			Category = OptimizationCategory.Misc,
-			SubCategory = "Combat",
+			Category = OptimizationCategory.Tps,
+			SubCategory = OptimizationSubCategory.Combat,
 			// A correctness fix rather than a speed trade: "disable everything" must not bring the
 			// late impact and the misplaced blast back.
 			Flags = OptimizationFlags.IgnoreDisableAll
@@ -3205,7 +3209,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.AttackTargetFinder",
 			Desc = "YaOpt.Setting.Option.AttackTargetFinder.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Combat"
+			SubCategory = OptimizationSubCategory.Combat
 		};
 
 		/// <summary>
@@ -3227,7 +3231,7 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.ListerBuildingsCache.Desc",
 			RequiresRestart = true,
 			Category = OptimizationCategory.Tps,
-			SubCategory = "ThingsAndRooms"
+			SubCategory = OptimizationSubCategory.ThingsAndRooms
 		};
 
 		/// <summary>
@@ -3246,7 +3250,7 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.ImmunityCache.Desc",
 			RequiresRestart = true,
 			Category = OptimizationCategory.Tps,
-			SubCategory = "StatsAndCaches"
+			SubCategory = OptimizationSubCategory.StatsAndCaches
 		};
 
 		/// <summary>
@@ -3274,7 +3278,7 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.SocialOpinionFastPath.Desc",
 			RequiresRestart = true,
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Gameplay"
+			SubCategory = OptimizationSubCategory.NeedsAndMood
 		};
 
 		/// <summary>
@@ -3300,7 +3304,7 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.InvisibilityCache.Desc",
 			RequiresRestart = true,
 			Category = OptimizationCategory.Tps,
-			SubCategory = "StatsAndCaches"
+			SubCategory = OptimizationSubCategory.StatsAndCaches
 		};
 
 		/// <summary>
@@ -3317,7 +3321,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.ShamblerIdleThrottle",
 			Desc = "YaOpt.Setting.Option.ShamblerIdleThrottle.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Combat"
+			SubCategory = OptimizationSubCategory.Combat
 		};
 
 		/// <summary>
@@ -3340,7 +3344,7 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.RefuelSearchCache.Desc",
 			RequiresRestart = true,
 			Category = OptimizationCategory.Tps,
-			SubCategory = "ThingsAndRooms"
+			SubCategory = OptimizationSubCategory.ThingsAndRooms
 		};
 
 		/// <summary>
@@ -3358,7 +3362,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.DeathThoughts",
 			Desc = "YaOpt.Setting.Option.DeathThoughts.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Gameplay"
+			SubCategory = OptimizationSubCategory.NeedsAndMood
 		};
 
 		/// <summary>
@@ -3370,7 +3374,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.TurretTargetPrune",
 			Desc = "YaOpt.Setting.Option.TurretTargetPrune.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Combat"
+			SubCategory = OptimizationSubCategory.Combat
 		};
 
 		/// <summary>
@@ -3383,7 +3387,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.FightTargetReuse",
 			Desc = "YaOpt.Setting.Option.FightTargetReuse.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Combat",
+			SubCategory = OptimizationSubCategory.Combat,
 			FuncPostDraw = SettingsPanel.FightTargetReusePostDraw,
 			FuncReset = SettingDefaults.FightTargetReuse.Reset,
 			FuncExposeData = (settings) =>
@@ -3421,7 +3425,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.TempTerrainMerge",
 			Desc = "YaOpt.Setting.Option.TempTerrainMerge.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "MapAndWorld",
+			SubCategory = OptimizationSubCategory.MapAndWorld,
 			FuncShow = (_) => ModsConfig.OdysseyActive,
 		};
 
@@ -3441,7 +3445,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.TempTerrainPrune",
 			Desc = "YaOpt.Setting.Option.TempTerrainPrune.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "MapAndWorld",
+			SubCategory = OptimizationSubCategory.MapAndWorld,
 			FuncShow = (s) => ModsConfig.OdysseyActive && !s.OptTempTerrainMerge.Enabled,
 		};
 
@@ -3469,7 +3473,7 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.RegionQueryFast.Desc",
 			RequiresRestart = true,
 			Category = OptimizationCategory.Tps,
-			SubCategory = "MapAndWorld",
+			SubCategory = OptimizationSubCategory.MapAndWorld,
 			Default = true
 		};
 
@@ -3493,7 +3497,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.RegionProcessorDistFilter",
 			Desc = "YaOpt.Setting.Option.RegionProcessorDistFilter.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "ThingsAndRooms",
+			SubCategory = OptimizationSubCategory.ThingsAndRooms,
 		};
 
 		/// <summary>
@@ -3517,7 +3521,7 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.RegionProcessorPriorityDistFilter.Desc",
 			NoteCompatibility = "YaOpt.Setting.Option.RegionProcessorPriorityDistFilter.Compatibility",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "ThingsAndRooms",
+			SubCategory = OptimizationSubCategory.ThingsAndRooms,
 		};
 
 		/// <summary>
@@ -3543,7 +3547,7 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.ClosestValidatorFirst.Desc",
 			NoteCompatibility = "YaOpt.Setting.Option.ClosestValidatorFirst.Compatibility",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "ThingsAndRooms",
+			SubCategory = OptimizationSubCategory.ThingsAndRooms,
 		};
 
 		/// <summary>
@@ -3567,7 +3571,7 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.EmptyCompTick.Desc",
 			RequiresRestart = true,
 			Category = OptimizationCategory.Tps,
-			SubCategory = "ThingsAndRooms",
+			SubCategory = OptimizationSubCategory.ThingsAndRooms,
 			Default = true
 		};
 
@@ -3592,7 +3596,7 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.EmptyHediffCompTick.Desc",
 			RequiresRestart = true,
 			Category = OptimizationCategory.Tps,
-			SubCategory = "ThingsAndRooms",
+			SubCategory = OptimizationSubCategory.ThingsAndRooms,
 			Default = true
 		};
 
@@ -3615,7 +3619,7 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.EmptyGeneTick.Desc",
 			RequiresRestart = true,
 			Category = OptimizationCategory.Tps,
-			SubCategory = "StatsAndCaches",
+			SubCategory = OptimizationSubCategory.StatsAndCaches,
 			Default = true,
 			FuncShow = (_) => ModLister.BiotechInstalled
 		};
@@ -3640,7 +3644,7 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.VerbTickSkip.Desc",
 			RequiresRestart = true,
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Combat",
+			SubCategory = OptimizationSubCategory.Combat,
 			Default = true
 		};
 
@@ -3667,7 +3671,7 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.VerbTickSkipAllMelee.Desc",
 			RequiresRestart = true,
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Combat",
+			SubCategory = OptimizationSubCategory.Combat,
 			Default = false
 		};
 
@@ -3691,7 +3695,7 @@ namespace YaOpt
 			RequiresRestart = true,
 			NoteCompatibility = "YaOpt.Setting.Option.FastSpawned.Compatibility",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "StatsAndCaches",
+			SubCategory = OptimizationSubCategory.StatsAndCaches,
 			Default = true
 		};
 
@@ -3715,7 +3719,7 @@ namespace YaOpt
 			RequiresRestart = true,
 			NoteCompatibility = "YaOpt.Setting.Option.FastWorldPawn.Compatibility",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "StatsAndCaches",
+			SubCategory = OptimizationSubCategory.StatsAndCaches,
 			Default = true
 		};
 
@@ -3729,7 +3733,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.GetMapPawns",
 			Desc = "YaOpt.Setting.Option.GetMapPawns.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "ThingsAndRooms"
+			SubCategory = OptimizationSubCategory.ThingsAndRooms
 		};
 
 		/// <summary>
@@ -3740,7 +3744,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.AppendThingHolders",
 			Desc = "YaOpt.Setting.Option.AppendThingHolders.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "ThingsAndRooms"
+			SubCategory = OptimizationSubCategory.ThingsAndRooms
 		};
 
 		/// <summary>
@@ -3758,7 +3762,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.ConstructDeliverResources",
 			Desc = "YaOpt.Setting.Option.ConstructDeliverResources.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "ThingsAndRooms"
+			SubCategory = OptimizationSubCategory.ThingsAndRooms
 		};
 
 		/// <summary>
@@ -3786,7 +3790,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.FastTypeLookup",
 			Desc = "YaOpt.Setting.Option.FastTypeLookup.Desc",
 			NoteCompatibility = "YaOpt.Setting.Option.FastTypeLookup.Compatibility",
-			SubCategory = "Startup",
+			SubCategory = OptimizationSubCategory.Startup,
 			Category = OptimizationCategory.Misc,
 			Default = false
 		};
@@ -3804,7 +3808,7 @@ namespace YaOpt
 		{
 			Name = "YaOpt.Setting.Option.FastPatchOperation",
 			Desc = "YaOpt.Setting.Option.FastPatchOperation.Desc",
-			SubCategory = "Startup",
+			SubCategory = OptimizationSubCategory.Startup,
 			Category = OptimizationCategory.Misc
 		};
 
@@ -3824,7 +3828,7 @@ namespace YaOpt
 		{
 			Name = "YaOpt.Setting.Option.FastDefPredicateXPath",
 			Desc = "YaOpt.Setting.Option.FastDefPredicateXPath.Desc",
-			SubCategory = "Startup",
+			SubCategory = OptimizationSubCategory.Startup,
 			Category = OptimizationCategory.Misc
 		};
 
@@ -3842,7 +3846,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.FastTranslationInjection",
 			Desc = "YaOpt.Setting.Option.FastTranslationInjection.Desc",
 			NoteCompatibility = "YaOpt.Setting.Option.FastTranslationInjection.Compatibility",
-			SubCategory = "Startup",
+			SubCategory = OptimizationSubCategory.Startup,
 			Category = OptimizationCategory.Misc
 		};
 
@@ -3876,7 +3880,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.PathJobCompletion",
 			Desc = "YaOpt.Setting.Option.PathJobCompletion.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Pathfinding"
+			SubCategory = OptimizationSubCategory.Pathfinding
 		};
 
 		/// <summary>
@@ -3890,7 +3894,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.PathFindNowNoBarrier",
 			Desc = "YaOpt.Setting.Option.PathFindNowNoBarrier.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Pathfinding"
+			SubCategory = OptimizationSubCategory.Pathfinding
 		};
 
 		/// <summary>
@@ -3903,7 +3907,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.PathNodeReset",
 			Desc = "YaOpt.Setting.Option.PathNodeReset.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Pathfinding"
+			SubCategory = OptimizationSubCategory.Pathfinding
 		};
 
 		/// <summary>
@@ -3916,7 +3920,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.PathOverlaySparse",
 			Desc = "YaOpt.Setting.Option.PathOverlaySparse.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Pathfinding"
+			SubCategory = OptimizationSubCategory.Pathfinding
 		};
 
 		/// <summary>
@@ -3930,7 +3934,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.PathGatherFast",
 			Desc = "YaOpt.Setting.Option.PathGatherFast.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Pathfinding"
+			SubCategory = OptimizationSubCategory.Pathfinding
 		};
 
 		/// <summary>
@@ -3943,7 +3947,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.PathGridOutputUninit",
 			Desc = "YaOpt.Setting.Option.PathGridOutputUninit.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Pathfinding"
+			SubCategory = OptimizationSubCategory.Pathfinding
 		};
 
 		/// <summary>
@@ -3963,7 +3967,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.PathGridBatch",
 			Desc = "YaOpt.Setting.Option.PathGridBatch.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Pathfinding"
+			SubCategory = OptimizationSubCategory.Pathfinding
 		};
 
 		/// <summary>
@@ -3978,7 +3982,7 @@ namespace YaOpt
 			Name = "YaOpt.Setting.Option.PathDoorsJobFast",
 			Desc = "YaOpt.Setting.Option.PathDoorsJobFast.Desc",
 			Category = OptimizationCategory.Tps,
-			SubCategory = "Pathfinding"
+			SubCategory = OptimizationSubCategory.Pathfinding
 		};
 
 		/// <summary>
@@ -4087,10 +4091,10 @@ namespace YaOpt
 				var i = a.Category.CompareTo(b.Category);
 				if (i == 0)
 				{
-					// Don't use translated text, so that the layout will be the same in any language
-					var subCatA = !string.IsNullOrWhiteSpace(a.SubCategory) ? a.SubCategory : null;
-					var subCatB = !string.IsNullOrWhiteSpace(b.SubCategory) ? b.SubCategory : null;
-					i = string.Compare(subCatA, subCatB, StringComparison.Ordinal);
+					// Group declaration order, then the key. The group is an enum, so the page reads in
+					// the order the groups are meant to be read in, the same order in every language,
+					// instead of in whatever order their keys happened to sort alphabetically.
+					i = a.SubCategory.CompareTo(b.SubCategory);
 					if (i == 0)
 					{
 						i = string.Compare(a.Name, b.Name, StringComparison.Ordinal);

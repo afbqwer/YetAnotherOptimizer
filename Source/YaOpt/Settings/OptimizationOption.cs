@@ -50,6 +50,16 @@ namespace YaOpt.Settings
 
 		internal int _labelRevision = -1;
 
+		/// <summary>
+		/// Text the settings search box matches against: the translated name, the translated description
+		/// and the translated group header, joined once per language. Kept beside the label cache so a
+		/// keystroke never resolves a translation for the whole page, and so the cost of building it is
+		/// paid once per language rather than once per frame.
+		/// </summary>
+		internal string _searchText = string.Empty;
+
+		internal int _searchRevision = -1;
+
 		private bool _default = true;
 
 		/// <summary>The default this option shipped with, remembered only while a conflict has it lowered.</summary>
@@ -159,7 +169,12 @@ namespace YaOpt.Settings
 
 		public string RequiredMod { get; set; } = string.Empty;
 
-		public string SubCategory { get; set; } = string.Empty;
+		/// <summary>
+		/// The group header this row is drawn under, within its <see cref="Category"/> page. An enum
+		/// rather than the former free string, so two spellings cannot become two groups and the
+		/// declaration order can define the reading order.
+		/// </summary>
+		public OptimizationSubCategory SubCategory { get; set; }
 
 		public string SettingId { get; set; } = string.Empty;
 

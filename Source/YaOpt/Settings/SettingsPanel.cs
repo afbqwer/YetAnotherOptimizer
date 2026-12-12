@@ -38,10 +38,49 @@ namespace YaOpt.Settings
 		/// </summary>
 		private readonly Func<Vector2> _optionScrollPosGetter;
 
+		/// <summary>
+		/// Vanilla search box above the list. The page has well over a hundred rows, so finding one by
+		/// name beats any grouping once the player knows what they are looking for.
+		/// </summary>
+		private readonly QuickSearchWidget _search = new QuickSearchWidget();
+
+		/// <summary>
+		/// Rows of the current page after the tab filter, the show test and the search box. Rebuilt
+		/// every frame because <see cref="OptimizationOption.ShouldShow"/> follows live option state,
+		/// and shared by the draw loop, the group header counts and the search box's red state so the
+		/// three cannot disagree within a frame.
+		/// </summary>
+		private readonly List<OptimizationOption> _visibleOptions = new List<OptimizationOption>(256);
+
+		/// <summary>
+		/// Handed to the search box so a filter change can rewind the list. Cached because
+		/// <see cref="QuickSearchWidget.OnGUI"/> takes a delegate and the box is drawn every frame.
+		/// </summary>
+		private readonly Action _onSearchChanged;
+
+		/// <summary>
+		/// Translated group headers, indexed by subcategory. Rebuilt only when markers are invalidated,
+		/// which is where a language change lands.
+		/// </summary>
+		private readonly Dictionary<OptimizationSubCategory, string> _subCategoryTexts =
+			new Dictionary<OptimizationSubCategory, string>(32);
+
+		private int _subCategoryTextRevision = -1;
+
 		public SettingsPanel(YaOptSettings settings)
 		{
 			_settings = settings;
 			_optionScrollPosGetter = () => _optionScrollPos;
+			_onSearchChanged = OnSearchChanged;
+		}
+
+		/// <summary>
+		/// A new filter can only shorten the list, so the old offset would show a blank band.
+		/// </summary>
+		private void OnSearchChanged()
+		{
+			_optionScrollPos = Vector2.zero;
+			_descTextScrollPos = Vector2.zero;
 		}
 
 		public void Draw(Rect inRect)
@@ -54,6 +93,7 @@ namespace YaOpt.Settings
 				_descTextScrollPos = Vector2.zero;
 				_lastMouseOverOption = null;
 				_showingDesc = string.Empty;
+				_search.Reset();
 				// A different window, so the language may have changed and every cached label is stale.
 				YaOptGlobal.InvalidateMarkers();
 				// Foreign-patch state is read once as the window opens rather than every frame: the pass
@@ -129,11 +169,20 @@ namespace YaOpt.Settings
 
 		private void DrawPage(Rect inRect)
 		{
+			// Collect the page's rows first: the search box, the group header counts and the draw loop
+			// all have to agree on what is visible, and the search box paints itself red only after it
+			// knows nothing matched.
+			CollectVisibleOptions();
+
 			inRect.SplitVertically(inRect.width * 0.6f, out var leftRect, out var rightRect);
 
 			Widgets.DrawLineVertical(leftRect.xMax - 5f, leftRect.yMin, leftRect.height);
 			leftRect = leftRect.ContractedBy(0, 5);
 			leftRect.width -= 25;
+			// The search box stays outside the scroll view, so it is reachable without scrolling back up.
+			leftRect.SplitHorizontally(24f, out var searchRect, out leftRect);
+			leftRect.yMin += 6f;
+			_search.OnGUI(searchRect, _onSearchChanged);
 			var viewRect = new Rect(0, 0, leftRect.width - 25, _optionViewHeight);
 			Widgets.BeginScrollView(leftRect, ref _optionScrollPos, viewRect, true);
 			// The bounding rect and scroll position getter are what makes Listing_Standard.BoundingRectCached
@@ -152,7 +201,7 @@ namespace YaOpt.Settings
 			var lastCategory = _selectedTab == SettingsTab.Main
 				? OptimizationCategory.Main
 				: _categoryFilter;
-			string lastSubCategory = null;
+			OptimizationSubCategory lastSubCategory = OptimizationSubCategory.None;
 			if (CompatibilityChecker.HasProblem)
 			{
 				leftRect.SplitHorizontally(35f, out var btnRect, out leftRect);
@@ -174,19 +223,17 @@ namespace YaOpt.Settings
 					}
 				}
 			}
-			var options = _settings.AllOptimizations;
+			var options = _visibleOptions;
 			for (var i = 0; i < options.Count; i++)
 			{
 				var option = options[i];
-				if ((_categoryFilter & option.Category) <= 0 || !option.ShouldShow(_settings))
-					continue;
 
-				// Compare the category and the subcategory key, not their translated text: the page has
+				// Compare the category and the subcategory value, not their translated text: the page has
 				// more than a hundred rows and every one of them used to resolve three translations per redraw.
 				if (lastCategory != option.Category)
 				{
 					lastCategory = option.Category;
-					lastSubCategory = null;
+					lastSubCategory = OptimizationSubCategory.None;
 					var cateText = GetCategoryText(option.Category);
 					if (!string.IsNullOrWhiteSpace(cateText))
 					{
@@ -196,16 +243,24 @@ namespace YaOpt.Settings
 					}
 				}
 
-				if (!string.Equals(lastSubCategory, option.SubCategory, StringComparison.Ordinal))
+				if (lastSubCategory != option.SubCategory)
 				{
 					lastSubCategory = option.SubCategory;
-					if (!string.IsNullOrWhiteSpace(option.SubCategory))
+					var subText = GetSubCategoryText(option.SubCategory);
+					if (!string.IsNullOrWhiteSpace(subText))
 					{
 						listing.Gap(listing.verticalSpacing);
-						DrawLabel(listing, $"<b>{option.SubCategory.Translate()}</b>");
+						// The count is what tells the player how much a group is worth looking at, and
+						// the scan stops at the group's end, so one pass over the page covers every header.
+						DrawLabel(listing, $"<b>{subText}</b>  <color=#7F7F7F>{GroupCount(i)}</color>");
 					}
 				}
 				DrawOption(listing, option);
+			}
+			if (_search.filter.Active && options.Count == 0)
+			{
+				listing.Gap(listing.verticalSpacing);
+				DrawLabel(listing, "YaOpt.Setting.Search.NoMatch".Translate());
 			}
 			listing.End();
 			Widgets.EndScrollView();
@@ -497,6 +552,99 @@ namespace YaOpt.Settings
 					.Append(option.NoteMultithread.Translate()).Append("</color>");
 			}
 			_showingDesc = sb.ToString();
+		}
+
+		/// <summary>
+		/// Fills <see cref="_visibleOptions"/> with the rows this page draws: the tab filter, the
+		/// option's own show test, then the search box.
+		/// </summary>
+		private void CollectVisibleOptions()
+		{
+			_visibleOptions.Clear();
+			var options = _settings.AllOptimizations;
+			var searching = _search.filter.Active;
+			for (var i = 0; i < options.Count; i++)
+			{
+				var option = options[i];
+				if ((_categoryFilter & option.Category) <= 0 || !option.ShouldShow(_settings))
+					continue;
+				if (searching && !MatchesSearch(option))
+					continue;
+				_visibleOptions.Add(option);
+			}
+			// The red text in the box is the only signal that the filter, and not an empty page, hid
+			// everything.
+			_search.noResultsMatched = searching && _visibleOptions.Count == 0;
+		}
+
+		/// <summary>
+		/// Whether a row matches the search box, building its searchable text once per language.
+		/// </summary>
+		/// <remarks>
+		/// The row label is deliberately not searched: it carries the marker tags and only the name,
+		/// which would miss the words a player actually remembers from the description. The group
+		/// header is included, so typing a group name lists that whole group.
+		/// </remarks>
+		private bool MatchesSearch(OptimizationOption option)
+		{
+			var revision = YaOptGlobal.MarkerRevision;
+			if (option._searchRevision != revision)
+			{
+				var sb = new StringBuilder();
+				sb.Append(option.Name.Translate().ToString()).Append('\n')
+					.Append(option.Desc.Translate().ToString()).Append('\n')
+					.Append(GetSubCategoryText(option.SubCategory));
+				option._searchText = sb.ToString();
+				option._searchRevision = revision;
+			}
+			return _search.filter.Matches(option._searchText);
+		}
+
+		/// <summary>
+		/// How many visible rows share the group that starts at <paramref name="index"/>. The page is
+		/// sorted by category and then by group, so a group is one contiguous run: the scan stops at
+		/// its end, and every header on a page costs one pass in total.
+		/// </summary>
+		private int GroupCount(int index)
+		{
+			var option = _visibleOptions[index];
+			var count = 1;
+			for (var i = index + 1; i < _visibleOptions.Count; i++)
+			{
+				var next = _visibleOptions[i];
+				if (next.Category != option.Category || next.SubCategory != option.SubCategory)
+					break;
+				count++;
+			}
+			return count;
+		}
+
+		/// <summary>
+		/// The translated group header. The key carries the prefix a bare enum name does not, which is
+		/// what left the old headers printing their own identifiers. Resolved once per language into
+		/// the dictionary, so a redraw does no translation work at all.
+		/// </summary>
+		private string GetSubCategoryText(OptimizationSubCategory subCategory)
+		{
+			if (subCategory == OptimizationSubCategory.None)
+				return string.Empty;
+
+			var revision = YaOptGlobal.MarkerRevision;
+			if (_subCategoryTextRevision != revision)
+			{
+				_subCategoryTextRevision = revision;
+				_subCategoryTexts.Clear();
+				var values = (OptimizationSubCategory[])Enum.GetValues(typeof(OptimizationSubCategory));
+				for (var i = 0; i < values.Length; i++)
+				{
+					var value = values[i];
+					if (value == OptimizationSubCategory.None)
+						continue;
+					_subCategoryTexts[value] =
+						$"YaOpt.Setting.SubCategory.{value}".Translate().ToString();
+				}
+			}
+			return _subCategoryTexts.TryGetValue(subCategory, out var text) ? text : string.Empty;
 		}
 
 		public static string GetCategoryText(OptimizationCategory category)
