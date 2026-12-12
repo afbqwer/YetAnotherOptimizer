@@ -148,7 +148,9 @@ namespace YaOpt.Patches
 				{
 					// Two closed instances of one generic method share a body; both patches report success
 					// and only the last one survives. Report it here, where the target list is complete.
+					var genericStart = StartupTiming.Now();
 					PatchConflictGuard.CheckSharedGenericTargets(harmony);
+					StartupTiming.Report("shared generic target check", genericStart);
 
 					// Caches may have been populated before their maintenance patches existed.
 					ListerBuildingsCache.Invalidate();
@@ -220,31 +222,88 @@ namespace YaOpt.Patches
 			GppCompatibility.ResetScanCache();
 			OverclockCompatibility.ResetScanCache();
 
+			// Each detector is timed on its own. With debug logging off a report costs one timestamp read,
+			// and a session that feels slow needs this split before any of it can be attributed.
+			var start = StartupTiming.Now();
 			var rloChanged = RloCompatibility.Refresh();
+			StartupTiming.Report("compat: RloCompatibility", start);
+
+			start = StartupTiming.Now();
 			var gppChanged = GppCompatibility.Refresh();
+			StartupTiming.Report("compat: GppCompatibility", start);
+
 			// The empty comp option is banned by overlapping owners, and the Prepatcher gate below reads
 			// that ban through the option, so it has to settle first.
+			start = StartupTiming.Now();
 			var emptyCompChanged = EmptyCompTickCompatibility.Refresh();
+			StartupTiming.Report("compat: EmptyCompTickCompatibility", start);
+
+			start = StartupTiming.Now();
 			var emptyHediffCompChanged = EmptyHediffCompTickCompatibility.Refresh();
+			StartupTiming.Report("compat: EmptyHediffCompTickCompatibility", start);
+
+			start = StartupTiming.Now();
 			var verbTickChanged = VerbTickSkipCompatibility.Refresh();
+			StartupTiming.Report("compat: VerbTickSkipCompatibility", start);
+
+			start = StartupTiming.Now();
 			var geneTickChanged = GeneTickSkipCompatibility.Refresh();
+			StartupTiming.Report("compat: GeneTickSkipCompatibility", start);
+
+			start = StartupTiming.Now();
 			var preceptTickChanged = PreceptTickCompatibility.Refresh();
+			StartupTiming.Report("compat: PreceptTickCompatibility", start);
+
+			start = StartupTiming.Now();
 			var worldObjectTickChanged = WorldObjectTickCompatibility.Refresh();
+			StartupTiming.Report("compat: WorldObjectTickCompatibility", start);
+
 			// Runs before CaptureAppliedOptions in TryPatch, so a ban placed here is already visible to
 			// Prepare() when the patch pass that follows decides whether to install the tale patches.
+			start = StartupTiming.Now();
 			var taleChanged = TaleCompatibility.Refresh();
+			StartupTiming.Report("compat: TaleCompatibility", start);
+
+			// PatchConflictDetector.Refresh runs this a second time at its end, so this line only holds the
+			// first recomputation; the second one shows up inside that detector's own line.
+			start = StartupTiming.Now();
 			PrepatcherState.Refresh();
+			StartupTiming.Report("compat: PrepatcherState (first)", start);
+
+			start = StartupTiming.Now();
 			var gridChanged = GridOptimizationCompat.Refresh();
+			StartupTiming.Report("compat: GridOptimizationCompat", start);
+
+			start = StartupTiming.Now();
 			var pathfindingChanged = PathfindingOptimizationCompat.Refresh();
+			StartupTiming.Report("compat: PathfindingOptimizationCompat", start);
+
+			start = StartupTiming.Now();
 			GenerationOptimizationCompat.Refresh();
+			StartupTiming.Report("compat: GenerationOptimizationCompat", start);
+
+			start = StartupTiming.Now();
 			QuestGenerationOptimizationCompat.Refresh();
+			StartupTiming.Report("compat: QuestGenerationOptimizationCompat", start);
+
+			start = StartupTiming.Now();
 			PawnGenerationIndexCompat.Refresh();
+			StartupTiming.Report("compat: PawnGenerationIndexCompat", start);
+
+			start = StartupTiming.Now();
 			PawnGearRebuildCompat.Refresh();
+			StartupTiming.Report("compat: PawnGearRebuildCompat", start);
+
+			start = StartupTiming.Now();
 			PatchConflictDetector.Refresh();
+			StartupTiming.Report("compat: PatchConflictDetector (includes second PrepatcherState)", start);
+
 			// Last, so every conflict recorded above is already in place: the conflict-resolution pass reads the
 			// live option state and may lower a default. It must stay above CaptureAppliedOptions in
 			// TryPatch, which is where this method is called from.
+			start = StartupTiming.Now();
 			DuplicateResolver.ResolveInPatchPass();
+			StartupTiming.Report("compat: DuplicateResolver", start);
 
 			// After both recorders, so an id whose patch is still there has already been recorded again and
 			// is left alone; anything else was lowered for a patch that is gone and goes back to its default.

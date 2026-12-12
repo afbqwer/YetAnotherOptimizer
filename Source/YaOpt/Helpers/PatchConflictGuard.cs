@@ -441,7 +441,12 @@ namespace YaOpt.Helpers
 			try
 			{
 				var seen = new Dictionary<(Assembly Assembly, int Token), MethodBase>();
-				foreach (var target in harmony.GetPatchedMethods())
+
+				// GetAllPatchedMethods only hands out the shared-state keys. GetPatchedMethods would
+				// filter that same list by deserializing every method's patch table - one JSON parse
+				// per patched method, tens of milliseconds on a large mod list - while ownership is
+				// only needed for the rare pair that shares a body, so it is resolved below.
+				foreach (var target in Harmony.GetAllPatchedMethods())
 				{
 					var type = target.DeclaringType;
 					if (type == null)
@@ -461,6 +466,13 @@ namespace YaOpt.Helpers
 						continue;
 					}
 
+					// A pair with a half that is not ours is not this check's business: somebody else's
+					// patch never answers for our caller.
+					if (!IsPatchedBy(harmony, first) || !IsPatchedBy(harmony, target))
+					{
+						continue;
+					}
+
 					YaOptMod.Warning("Two patch targets share one generic method body: " + first +
 						" and " + target + ". Only the last patch applied stays in effect, and it " +
 						"answers for every instantiation of that method.");
@@ -470,6 +482,40 @@ namespace YaOpt.Helpers
 			{
 				YaOptMod.Debug("Shared generic target check failed: " + ex.Message);
 			}
+		}
+
+		/// <summary>
+		/// True when <paramref name="harmony" /> owns at least one patch on the method.
+		/// </summary>
+		/// <remarks>
+		/// Reads one patch table, and only for a candidate pair. <c>Patches.Owners</c> rebuilds a hash set
+		/// and a read-only list on every access, so the patch lists are scanned directly instead.
+		/// </remarks>
+		private static bool IsPatchedBy(Harmony harmony, MethodBase target)
+		{
+			var info = Harmony.GetPatchInfo(target);
+			if (info == null)
+				return false;
+
+			var harmonyId = harmony.Id;
+			return HasOwner(info.Prefixes, harmonyId) || HasOwner(info.Postfixes, harmonyId) ||
+				HasOwner(info.Transpilers, harmonyId) || HasOwner(info.Finalizers, harmonyId) ||
+				HasOwner(info.InnerPrefixes, harmonyId) || HasOwner(info.InnerPostfixes, harmonyId) ||
+				HasOwner(info.InnerFinalizers, harmonyId);
+		}
+
+		private static bool HasOwner(IReadOnlyList<Patch> patches, string harmonyId)
+		{
+			if (patches == null)
+				return false;
+
+			for (var i = 0; i < patches.Count; i++)
+			{
+				if (patches[i]?.owner == harmonyId)
+					return true;
+			}
+
+			return false;
 		}
 
 		/// <summary>
