@@ -128,7 +128,7 @@ namespace YaOpt.Defines
 
 			var removed = CachedPatchConflicts.Remove(settingId);
 			removed |= CachedPatchConflictsBy.Remove(settingId);
-			YaOptMod.Instance?.Settings?.ClearPatchConflictDefault(settingId);
+			YaOptMod.Instance?.Settings?.ClearConflictOff(settingId);
 			if (removed)
 				YaOptGlobal.InvalidateMarkers();
 		}
@@ -148,7 +148,7 @@ namespace YaOpt.Defines
 			var addedReason = AddConflictReason(settingId, reason);
 			if (added || addedReason)
 				LogConflict(settingId, reason);
-			YaOptMod.Instance?.Settings?.ApplyPatchConflictDefault(settingId);
+			YaOptMod.Instance?.Settings?.HoldOffForConflict(settingId);
 			YaOptGlobal.InvalidateMarkers();
 			return added;
 		}
@@ -170,7 +170,7 @@ namespace YaOpt.Defines
 				addedReason |= AddConflictReason(settingId, reasons[i]);
 			if (addedReason)
 				LogConflict(settingId, string.Join("; ", reasons));
-			YaOptMod.Instance?.Settings?.ApplyPatchConflictDefault(settingId);
+			YaOptMod.Instance?.Settings?.HoldOffForConflict(settingId);
 			YaOptGlobal.InvalidateMarkers();
 			return added;
 		}

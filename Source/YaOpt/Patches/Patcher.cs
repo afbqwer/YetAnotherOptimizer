@@ -330,12 +330,6 @@ namespace YaOpt.Patches
 			DuplicateResolver.ResolveInPatchPass();
 			StartupTiming.Report("compat: DuplicateResolver", start);
 
-			// After both recorders, so an id whose patch is still there has already been recorded again and
-			// is left alone; anything else was lowered for a patch that is gone and goes back to its default.
-			var released = YaOptMod.Instance?.Settings?.ReleaseStaleConflictDefaults() ?? 0;
-			if (released > 0)
-				YaOptMod.Debug("Raised " + released + " default(s) whose conflict is gone.");
-
 			return rloChanged || gppChanged || emptyCompChanged || emptyHediffCompChanged ||
 				verbTickChanged || geneTickChanged || preceptTickChanged || worldObjectTickChanged ||
 				taleChanged || gridChanged || pathfindingChanged;

@@ -170,7 +170,11 @@ namespace YaOpt
 		/// Checks whether any optimization option has changed since the last snapshot.
 		/// </summary>
 		/// <remarks>
-		/// Used to determine whether patches need to be reapplied when loading a save game.
+		/// Two answers, because two things can move without the stored value moving: the player's own
+		/// checkbox (the snapshot), and the conditions around it - a newly detected patch conflict holds an
+		/// option off, and the hold is a computed term that no stored value records. The second comparison
+		/// asks the question the patch pass actually cares about: is the set we would install now different
+		/// from the set the installed patches were built from.
 		/// </remarks>
 		/// <seealso cref="CreateOptionSnapshot"/>
 		public static bool AnyOptionChanged()
@@ -178,6 +182,8 @@ namespace YaOpt
 			foreach (var pair in _optionSnapshot)
 			{
 				if (pair.Key._enabled != pair.Value)
+					return true;
+				if (pair.Key.Applied != pair.Key.Enabled)
 					return true;
 			}
 			return false;

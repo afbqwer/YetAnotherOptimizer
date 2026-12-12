@@ -4128,12 +4128,6 @@ namespace YaOpt
 		private readonly SettingsPanel _settingsPanel;
 
 		/// <summary>
-		/// Options that a detected foreign patch already turned off by default. Saving the ids keeps
-		/// the player's later decision (enabling them by hand) from being overridden on every load.
-		/// </summary>
-		private List<string> _conflictDefaultsApplied = new List<string>();
-
-		/// <summary>
 		/// The player's answer for each shared capability, keyed by <c>DuplicateCapability.Name</c> and
 		/// stored as the <see cref="YaOpt.Helpers.DuplicateOwner"/> value. A capability present here is
 		/// not asked about again - <c>Contested</c> ("later") included, because a window that cannot be
@@ -4220,13 +4214,14 @@ namespace YaOpt
 				if ((option.Flags & OptimizationFlags.DontSave) == 0)
 				{
 					Scribe_Values.Look(ref option._enabled, option.SettingId, option.Default);
+					// The player's "on despite the conflict" answer rides with the option, so it survives
+					// a launch that has no conflict at all.
+					Scribe_Values.Look(ref option._conflictOverride,
+						option.SettingId + ".conflictOverride", false);
 					if (option.FuncExposeData != null)
 						option.FuncExposeData(this);
 				}
 			}
-			Scribe_Collections.Look(ref _conflictDefaultsApplied, "conflictDefaultsApplied", LookMode.Value);
-			if (_conflictDefaultsApplied == null)
-				_conflictDefaultsApplied = new List<string>();
 			Scribe_Collections.Look(ref _duplicateChoices, "duplicateChoices", LookMode.Value, LookMode.Value);
 			if (_duplicateChoices == null)
 				_duplicateChoices = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -4260,81 +4255,25 @@ namespace YaOpt
 		}
 
 		/// <summary>
-		/// Turns an option off as its default the first time a foreign patch is detected on it. A
-		/// saved choice from an earlier session is respected, so a manual enable survives restarts.
+		/// Holds an option off because a foreign patch is attached to it. The stored value is left alone,
+		/// so the player's own choice survives a launch that does not have the other mod and comes back
+		/// intact when it returns; the hold itself is rebuilt by every detection pass.
 		/// </summary>
-		internal void ApplyPatchConflictDefault(string settingId)
+		internal void HoldOffForConflict(string settingId)
 		{
-			if (_conflictDefaultsApplied == null)
-				_conflictDefaultsApplied = new List<string>();
-			if (_conflictDefaultsApplied.Contains(settingId))
-				return;
 			if (CompatibilityDefines.CachedBannedOptimizations.Contains(settingId))
 				return;
 
-			OptimizationOption option = null;
-			for (var i = 0; i < _allOptimizations.Count; i++)
-			{
-				if (_allOptimizations[i].SettingId == settingId)
-				{
-					option = _allOptimizations[i];
-					break;
-				}
-			}
-			if (option == null)
-				return;
-
-			_conflictDefaultsApplied.Add(settingId);
-			option.SetDefaultOff();
+			FindOption(settingId)?.HoldOffForConflict();
 		}
 
 		/// <summary>
-		/// Forgets that a conflict lowered this option's default, so the conflict-resolution pass may set it
-		/// again after the player asked for our side.
+		/// Drops a conflict hold once the player's answer cleared the marker, so the option can come back
+		/// without waiting for the next launch.
 		/// </summary>
-		internal void ClearPatchConflictDefault(string settingId)
+		internal void ClearConflictOff(string settingId)
 		{
-			_conflictDefaultsApplied?.Remove(settingId);
-		}
-
-		/// <summary>
-		/// Raises every default this mod lowered for a patch that is no longer there.
-		/// </summary>
-		/// <remarks>
-		/// The detection pass only ever records conflicts; nothing cleared them when the other mod's feature
-		/// was switched off, so the option stayed off for the rest of the session with the reason gone and the
-		/// checkbox showing a state nobody chose. Ids whose patch is still detected are recorded again in the
-		/// same pass and are skipped here, so this cannot undo a reason that still exists.
-		/// </remarks>
-		/// <returns>How many defaults were raised.</returns>
-		internal int ReleaseStaleConflictDefaults()
-		{
-			var applied = _conflictDefaultsApplied;
-			if (applied == null || applied.Count == 0)
-				return 0;
-
-			var raised = 0;
-			for (var i = applied.Count - 1; i >= 0; i--)
-			{
-				var settingId = applied[i];
-				if (!string.IsNullOrEmpty(settingId)
-					&& CompatibilityDefines.CachedPatchConflicts.Contains(settingId))
-					continue;
-
-				applied.RemoveAt(i);
-				raised++;
-
-				var option = FindOption(settingId);
-				if (option == null || option.IsLockedOff)
-					continue;
-
-				option.RestoreConflictDefault();
-				YaOptMod.Debug("Enabled " + settingId + " again: the patch its default was lowered for is gone.");
-			}
-
-			if (raised > 0)
-				YaOptGlobal.InvalidateMarkers();
-			return raised;
+			FindOption(settingId)?.ClearConflictOff();
 		}
 
 		/// <summary>
@@ -4381,14 +4320,13 @@ namespace YaOpt
 		}
 
 		/// <summary>
-		/// True while the only reason this option is off is a default the conflict check applied. Used to tell
-		/// "we lowered it and may raise it again" apart from "the player turned it off".
+		/// True while the only reason this option is off is the hold the conflict check placed on it. Used to
+		/// tell "we are holding it down and may let go" apart from "the player turned it off".
 		/// </summary>
 		internal bool IsPatchConflictDefaulted(string settingId)
 		{
-			return _conflictDefaultsApplied != null
-				&& !string.IsNullOrEmpty(settingId)
-				&& _conflictDefaultsApplied.Contains(settingId);
+			var option = FindOption(settingId);
+			return option != null && option.IsHeldOffByConflict;
 		}
 
 		/// <summary>Forgets one answered capability, so the question is asked again.</summary>

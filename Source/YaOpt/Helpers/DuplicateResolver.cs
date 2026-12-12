@@ -710,7 +710,6 @@ namespace YaOpt.Helpers
 				return;
 
 			CompatibilityDefines.ClearPatchConflict(cap.SelfSettingId);
-			settings.ClearPatchConflictDefault(cap.SelfSettingId);
 
 			var option = settings.FindOption(cap.SelfSettingId);
 			if (option != null && !option.IsLockedOff)

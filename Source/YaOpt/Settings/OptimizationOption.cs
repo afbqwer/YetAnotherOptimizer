@@ -62,17 +62,32 @@ namespace YaOpt.Settings
 
 		private bool _default = true;
 
-		/// <summary>The default this option shipped with, remembered only while a conflict has it lowered.</summary>
-		private bool _defaultBeforeConflict = true;
+		/// <summary>
+		/// A detected foreign patch holds this option off. Rebuilt from the detection pass on every
+		/// launch and never saved: it describes an installed patch set, not a player preference.
+		/// </summary>
+		private bool _conflictOff;
 
-		private bool _defaultLowered;
+		/// <summary>
+		/// The player turned this option on while a conflict held it off. Saved with the option, so a
+		/// hand-made decision is not withdrawn when the conflict leaves and later comes back - which is
+		/// what happens when the same save is opened with and without the other mod.
+		/// </summary>
+		internal bool _conflictOverride;
 
 		public bool IsLockedOff => (Flags & OptimizationFlags.LockedOff) != 0;
 
 		/// <summary>
+		/// True while a detected conflict is the only thing keeping this option off, i.e. the player
+		/// has neither turned it off nor overridden the conflict. The duplicate resolver uses this to
+		/// tell "we are holding it down" from "the player does not want it".
+		/// </summary>
+		internal bool IsHeldOffByConflict => _conflictOff && !_conflictOverride;
+
+		/// <summary>
 		/// Whether the option is in force right now: <see cref="_enabled"/> narrowed by everything that can
-		/// forbid it - <see cref="IsLockedOff"/>, multiplayer, a missing <see cref="RequiredMod"/> and the
-		/// ban set.
+		/// forbid it - <see cref="IsLockedOff"/>, multiplayer, a missing <see cref="RequiredMod"/>, the
+		/// ban set, and a detected patch conflict the player has not overridden.
 		/// </summary>
 		/// <remarks>
 		/// <para>
@@ -81,7 +96,13 @@ namespace YaOpt.Settings
 		/// this too expensive for a per-tick gate.
 		/// </para>
 		/// <para>
-		/// The setter writes only the stored value. None of the four conditions above can be set from here,
+		/// The conflict term is computed, never stored into <see cref="_enabled"/>: a soft ban must not
+		/// overwrite the player's own value, or a save opened once without the other mod would come back
+		/// with the manual enable silently reverted - and an option the player had deliberately turned off
+		/// would come back on.
+		/// </para>
+		/// <para>
+		/// The setter writes only the stored value. None of the conditions above can be set from here,
 		/// and a setter call on a locked-off option is ignored.
 		/// </para>
 		/// </remarks>
@@ -97,13 +118,17 @@ namespace YaOpt.Settings
 					return false;
 				if (CompatibilityDefines.CachedBannedOptimizations.Contains(SettingId))
 					return false;
-				return _enabled;
+				if (!_enabled)
+					return false;
+				if (IsHeldOffByConflict)
+					return false;
+				return true;
 			}
 			set
 			{
 				if (IsLockedOff)
 					return;
-				_enabled = value;
+				SetByPlayer(value);
 			}
 		}
 
@@ -118,43 +143,54 @@ namespace YaOpt.Settings
 		}
 
 		/// <summary>
-		/// Turns the option off as its default because a foreign patch was detected. Unlike a ban the
-		/// player can still enable it, so the default is lowered without locking the checkbox.
+		/// Holds the option off because a foreign patch was detected. Unlike a ban the player can still
+		/// enable it, and doing so is remembered as an override.
 		/// </summary>
-		internal void SetDefaultOff()
+		internal void HoldOffForConflict()
 		{
 			if (IsLockedOff)
 				return;
 
-			if (!_defaultLowered)
-			{
-				_defaultBeforeConflict = _default;
-				_defaultLowered = true;
-			}
-
-			_default = false;
-			_enabled = false;
+			_conflictOff = true;
 		}
 
 		/// <summary>
-		/// Undoes <see cref="SetDefaultOff"/> once the foreign patch that caused it is gone.
+		/// Drops the conflict hold, either because the pass no longer detects the patch or because the
+		/// player's answer cleared it. The override goes with it: a hold that no longer exists has nothing
+		/// to override, and a conflict detected later must be able to apply its own default again.
+		/// </summary>
+		internal void ClearConflictOff()
+		{
+			_conflictOff = false;
+			_conflictOverride = false;
+		}
+
+		/// <summary>
+		/// Records a click on the row's checkbox.
 		/// </summary>
 		/// <remarks>
-		/// A lowered default is a statement about a patch, not a player preference. When the patch disappears
-		/// nothing else would ever raise it again - neither the checkbox nor the saved file can tell "off
-		/// because of a conflict" from "off because the player chose so" - so the option would stay off for
-		/// the rest of the session with no reason shown. The shipped value is remembered on the way down
-		/// precisely so it can be restored here.
+		/// Enabling something a conflict holds off is a deliberate "on despite the warning", so it is
+		/// recorded and saved; unticking it withdraws that. Enabling an option with no conflict records
+		/// nothing, or every option the player ever touched would be permanently exempt from the check.
 		/// </remarks>
-		internal void RestoreConflictDefault()
+		internal void SetByPlayer(bool value)
 		{
-			if (!_defaultLowered)
-				return;
+			if (value)
+				_conflictOverride |= _conflictOff;
+			else
+				_conflictOverride = false;
 
-			_defaultLowered = false;
-			_default = _defaultBeforeConflict;
-			if (!IsLockedOff)
-				_enabled = _defaultBeforeConflict;
+			_enabled = value;
+		}
+
+		/// <summary>
+		/// Puts the option back to its shipped default and forgets any conflict override: a reset means
+		/// "as shipped", and the shipped answer to a detected conflict is off.
+		/// </summary>
+		internal void ResetToDefault()
+		{
+			_conflictOverride = false;
+			_enabled = _default && !IsLockedOff;
 		}
 
 		public string Name { get; set; } = string.Empty;

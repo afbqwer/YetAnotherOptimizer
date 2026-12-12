@@ -423,7 +423,7 @@ namespace YaOpt.Settings
 			}
 			if (result != enabled && !disabledByDef)
 			{
-				option._enabled = result;
+				option.SetByPlayer(result);
 				CheckIfOptionChanged();
 			}
 			// The sub panels take layout space whether they are visible or not, so they always run. Their
@@ -764,9 +764,8 @@ namespace YaOpt.Settings
 
 		/// <summary>
 		/// Puts every option of a tab back to its shipped default, including the numeric and boolean
-		/// sub-settings drawn under the option's checkbox. <see cref="OptimizationOption.Default"/>
-		/// already carries a detected foreign-patch conflict, so a reset cannot re-enable something
-		/// the compatibility check turned off by default.
+		/// sub-settings drawn under the option's checkbox. The reset also forgets a conflict override, so
+		/// a reset cannot re-enable something the compatibility check holds off.
 		/// </summary>
 		/// <remarks>
 		/// Unlike the bulk buttons this ignores <see cref="OptimizationFlags.IgnoreEnableAll"/> and
@@ -781,7 +780,7 @@ namespace YaOpt.Settings
 				var option = options[i];
 				if ((option.Category & category) <= 0 || option.IsLockedOff)
 					continue;
-				option.Enabled = option.Default;
+				option.ResetToDefault();
 				// Runs even when the option is off: its sub-settings are hidden then, but the values
 				// they hold are still the player's and still get persisted.
 				option.FuncReset?.Invoke(_settings);
