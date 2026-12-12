@@ -9,9 +9,10 @@
 // What is measured:
 //
 //   - Call count, cached/scanned/null answer split, per-call elapsed of TaleLatestIndex.TryGetLatest.
-//   - A 1/4096 sample, plus 1/64 of negative misses, cross-checked against a full vanilla scan of
-//     AllTalesListForReading, replicating the original GetLatestTale comparison (def reference ==,
-//     DominantPawn reference ==, strict AgeTicks <, tie keeps the list-earlier tale).
+//   - A 1/4096 sample of every query and a 1/64 sample of every null answer (cached negative slot and
+//     fresh scan alike) cross-checked against a full vanilla scan of AllTalesListForReading,
+//     replicating the original GetLatestTale comparison (def reference ==, DominantPawn reference ==,
+//     strict AgeTicks <, tie keeps the list-earlier tale).
 //
 // Assertions, each run as a full-scan comparison and each fatal for the option:
 //
@@ -25,6 +26,15 @@
 //   4. A cached negative answer (date = int.MinValue, tale = null) must be replaced by the next Add of
 //      a matching tale.
 //
+// Unverified assertions are counted, never assumed:
+//
+//   - loadUnchecked = loads seen - loads verified, dropUnchecked = drops seen - drops verified. Both
+//     are cumulative for the session and printed on every ledger line, so a load whose first query
+//     never arrives, or a dropped slot whose key is never queried again, shows up instead of
+//     disappearing into a clean "0 bad" reading.
+//   - Up to 8 outstanding drops are kept in a small ring and each is verified by the next query of its
+//     own key; a drop evicted from the full ring is counted as evicted (and stays in dropUnchecked).
+//
 // A failed assertion folds the index: TaleLatestIndex.Folded is set, every later query returns false
 // and the patch then runs the original method, so a probe build never keeps a wrong answer alive.
 //
@@ -33,7 +43,8 @@
 //   - Two Stopwatch timestamp reads per call are the whole hot-path cost; no dictionary lookup,
 //     closure or allocation is added on the query path.
 //   - The window is TickManager.DoSingleTick, so time is accumulated only while the simulation
-//     runs. Counters reset after every 600-tick dump; the fold latch does not.
+//     runs. Per-window counters reset after every 600-tick dump; the assertion ledgers and the fold
+//     latch do not.
 //
 // Known limits:
 //
@@ -55,41 +66,48 @@ namespace YaOpt.Helpers
 	{
 		private const int WindowTicks = 600;
 		private const int SampleMask = 0xFFF; // 1/4096 sampling of every query
-		private const int NegativeMask = 0x3F; // 1/64 sampling of negative misses
+		private const int NullMask = 0x3F; // 1/64 sampling of every null answer
 		private const int KindSample = 0;
 		private const int KindLoad = 1;
 		private const int KindDrop = 2;
+		private const int PendingDropRingSize = 8;
 
 		private static readonly double PerMs = Stopwatch.Frequency / 1000.0;
 
+		// Per-window measurement.
 		private static long _calls;
 		private static long _cachedAnswers;
 		private static long _scannedAnswers;
 		private static long _nullAnswers;
-		private static long _negativeMisses;
+		private static long _nullSeen;
 		private static long _totalTicks;
 		private static long _maxTicks;
-
-		// Assertion ledgers.
 		private static long _samples;
+		private static long _nullSamples;
 		private static long _mismatches;
-		private static long _negativeSamples;
-		private static long _loadChecks;
+		private static int _windowTicks;
+
+		// Assertion ledger. Cumulative for the session: a pending assertion must stay visible until it
+		// is actually verified, which a per-window reset would hide.
+		private static long _loadSeen;
+		private static long _loadVerified;
 		private static long _loadMismatches;
-		private static long _rebuilds;
-		private static long _dropChecks;
+		private static long _dropSeen;
+		private static long _dropVerified;
 		private static long _dropMismatches;
+		private static long _dropEvicted;
+		private static long _rebuilds;
 		private static long _tieChecks;
 		private static long _negSlotChecks;
 		private static long _negSlotFailures;
 
-		private static int _windowTicks;
-
-		// Pending assertion triggers.
+		// Outstanding assertion triggers: one pending load (a second load before any query leaves exactly
+		// the same single unverified state), and a ring of drops so consecutive drops are not overwritten.
 		private static bool _loadPending;
-		private static TaleDef _dropDef;
-		private static Pawn _dropPawn;
-		private static bool _dropPending;
+		private static readonly TaleDef[] _pendingDropDefs = new TaleDef[PendingDropRingSize];
+		private static readonly Pawn[] _pendingDropPawns = new Pawn[PendingDropRingSize];
+		private static int _pendingDropHead;
+		private static int _pendingDropCount;
 
 		private static bool _folded;
 
@@ -102,6 +120,7 @@ namespace YaOpt.Helpers
 		/// <summary>Assertion 1: the next query must be cross-checked, the index was just cleared.</summary>
 		internal static void RecordLoad()
 		{
+			_loadSeen++;
 			_loadPending = true;
 		}
 
@@ -114,9 +133,21 @@ namespace YaOpt.Helpers
 		/// <summary>Assertion 2: the next query for this key must be cross-checked.</summary>
 		internal static void RecordSlotDrop(TaleDef def, Pawn pawn)
 		{
-			_dropDef = def;
-			_dropPawn = pawn;
-			_dropPending = true;
+			_dropSeen++;
+
+			if (_pendingDropCount == PendingDropRingSize)
+			{
+				// The ring is full, so the oldest outstanding drop can no longer be verified. It stays in
+				// dropUnchecked (seen - verified) instead of being silently forgotten.
+				_dropEvicted++;
+				_pendingDropHead = (_pendingDropHead + 1) % PendingDropRingSize;
+				_pendingDropCount--;
+			}
+
+			var tail = (_pendingDropHead + _pendingDropCount) % PendingDropRingSize;
+			_pendingDropDefs[tail] = def;
+			_pendingDropPawns[tail] = pawn;
+			_pendingDropCount++;
 		}
 
 		/// <summary>Assertion 4: a cached negative answer must lose to an Add of a matching tale.</summary>
@@ -144,7 +175,10 @@ namespace YaOpt.Helpers
 			else
 				_scannedAnswers++;
 			if (indexed == null)
+			{
 				_nullAnswers++;
+				_nullSeen++;
+			}
 			_totalTicks += elapsed;
 			if (elapsed > _maxTicks)
 				_maxTicks = elapsed;
@@ -153,16 +187,15 @@ namespace YaOpt.Helpers
 			if (_loadPending)
 			{
 				_loadPending = false;
+				_loadVerified++;
 				Check(manager, def, pawn, indexed, KindLoad);
 				return;
 			}
 
-			// Assertion 2 fires on the first query of the key that lost its slot owner.
-			if (_dropPending && def == _dropDef && pawn == _dropPawn)
+			// Assertion 2 fires on the first query of each key that lost its slot owner.
+			if (TryTakePendingDrop(def, pawn))
 			{
-				_dropPending = false;
-				_dropDef = null;
-				_dropPawn = null;
+				_dropVerified++;
 				Check(manager, def, pawn, indexed, KindDrop);
 				return;
 			}
@@ -173,13 +206,45 @@ namespace YaOpt.Helpers
 				return;
 			}
 
-			// Negative misses and negative slots are the rarest answers and the two the previous
-			// implementation got wrong, so they get a denser sample of their own.
-			if (!cached && indexed == null && (++_negativeMisses & NegativeMask) == 0)
+			// Every null answer gets a denser sample: the cached negative slot as well as the fresh scan.
+			// The cached branch used to skip this and was covered only by the 1/4096 sample above.
+			if (indexed == null && (_nullSeen & NullMask) == 0)
 			{
-				_negativeSamples++;
+				_nullSamples++;
 				Check(manager, def, pawn, indexed, KindSample);
 			}
+		}
+
+		/// <summary>
+		/// Removes one pending drop with the same (def, pawn) key from the ring.
+		/// </summary>
+		/// <returns>True when such a drop was outstanding, i.e. this query is the one that has to verify
+		/// the answer.</returns>
+		private static bool TryTakePendingDrop(TaleDef def, Pawn pawn)
+		{
+			for (var i = 0; i < _pendingDropCount; i++)
+			{
+				var index = (_pendingDropHead + i) % PendingDropRingSize;
+				if (_pendingDropDefs[index] != def || _pendingDropPawns[index] != pawn)
+					continue;
+
+				// Shift the younger entries down so the live range stays contiguous from the head.
+				for (var j = i; j < _pendingDropCount - 1; j++)
+				{
+					var from = (_pendingDropHead + j + 1) % PendingDropRingSize;
+					var to = (_pendingDropHead + j) % PendingDropRingSize;
+					_pendingDropDefs[to] = _pendingDropDefs[from];
+					_pendingDropPawns[to] = _pendingDropPawns[from];
+				}
+
+				_pendingDropCount--;
+				var last = (_pendingDropHead + _pendingDropCount) % PendingDropRingSize;
+				_pendingDropDefs[last] = null;
+				_pendingDropPawns[last] = null;
+				return true;
+			}
+
+			return false;
 		}
 
 		private static void Check(TaleManager manager, TaleDef def, Pawn pawn, Tale indexed, int kind)
@@ -191,18 +256,8 @@ namespace YaOpt.Helpers
 			if (ties > 1)
 				_tieChecks++;
 
-			switch (kind)
-			{
-				case KindLoad:
-					_loadChecks++;
-					break;
-				case KindDrop:
-					_dropChecks++;
-					break;
-				default:
-					_samples++;
-					break;
-			}
+			if (kind == KindSample)
+				_samples++;
 
 			if (ReferenceEquals(vanilla, indexed))
 				return;
@@ -295,7 +350,9 @@ namespace YaOpt.Helpers
 		{
 			try
 			{
-				if (_calls == 0)
+				// A quiet window is skipped, but never one that still holds an unverified assertion: that
+				// is exactly the case where "0 bad" would otherwise read as a pass.
+				if (_calls == 0 && !_loadPending && _pendingDropCount == 0)
 					return;
 
 				var sb = new StringBuilder();
@@ -305,10 +362,13 @@ namespace YaOpt.Helpers
 					", scanned=" + _scannedAnswers + ", null=" + _nullAnswers + ", " +
 					Us(_totalTicks, _calls) + " us/call, max=" + Us(_maxTicks, 1) + " us, " +
 					ms.ToString("F2") + " ms total");
-				sb.AppendLine("[YaOpt-TaleProbe] SAMPLE: " + _samples + " sampled, " + _negativeSamples +
-					" negative-miss sampled, mismatches=" + _mismatches);
-				sb.AppendLine("[YaOpt-TaleProbe] ASSERT: load=" + _loadChecks + "/" + _loadMismatches +
-					" bad, drop=" + _dropChecks + "/" + _dropMismatches + " bad, ties=" + _tieChecks +
+				sb.AppendLine("[YaOpt-TaleProbe] SAMPLE: " + _samples + " sampled, " + _nullSamples +
+					" null-answer sampled, mismatches=" + _mismatches);
+				sb.AppendLine("[YaOpt-TaleProbe] ASSERT: load=" + _loadVerified + "/" + _loadSeen + " bad=" +
+					_loadMismatches + ", loadUnchecked=" + (_loadSeen - _loadVerified) + " (pending=" +
+					(_loadPending ? 1 : 0) + "), drop=" + _dropVerified + "/" + _dropSeen + " bad=" +
+					_dropMismatches + ", dropUnchecked=" + (_dropSeen - _dropVerified) + " (pending=" +
+					_pendingDropCount + ", evicted=" + _dropEvicted + "), ties=" + _tieChecks +
 					", negSlot=" + _negSlotChecks + "/" + _negSlotFailures + " bad, rebuilds=" + _rebuilds +
 					", folded=" + _folded);
 				YaOptMod.Log(sb.ToString());
@@ -325,25 +385,13 @@ namespace YaOpt.Helpers
 			_cachedAnswers = 0;
 			_scannedAnswers = 0;
 			_nullAnswers = 0;
-			_negativeMisses = 0;
+			_nullSeen = 0;
 			_totalTicks = 0;
 			_maxTicks = 0;
 			_samples = 0;
+			_nullSamples = 0;
 			_mismatches = 0;
-			_negativeSamples = 0;
-			_loadChecks = 0;
-			_loadMismatches = 0;
-			_rebuilds = 0;
-			_dropChecks = 0;
-			_dropMismatches = 0;
-			_tieChecks = 0;
-			_negSlotChecks = 0;
-			_negSlotFailures = 0;
 			_windowTicks = 0;
-			_loadPending = false;
-			_dropPending = false;
-			_dropDef = null;
-			_dropPawn = null;
 		}
 
 		private static string Us(long ticks, long calls)

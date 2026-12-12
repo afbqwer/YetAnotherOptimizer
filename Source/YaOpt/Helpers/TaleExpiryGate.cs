@@ -148,7 +148,27 @@ namespace YaOpt.Helpers
 				// Same float shape as Tale.Expired: AgeTicks > expireDays * 60000f. The first integer
 				// age past the strict threshold is floor(x) + 1, hence the first due absolute tick.
 				float x = tale.def.expireDays * 60000f;
-				long due = tale.date + (long)Mathf.Floor(x) + 1;
+				long due;
+				if (float.IsNaN(x) || float.IsPositiveInfinity(x))
+				{
+					// Vanilla's comparison is false for every age here, so the tale never expires and it must
+					// never pull the due tick in. The guard also keeps (long) off a non-finite float, where the
+					// conversion result is undefined and could arm the gate with a garbage tick.
+					due = long.MaxValue;
+				}
+				else if (float.IsNegativeInfinity(x))
+				{
+					// Vanilla's comparison is true for every age, zero included, so the very next tick has to
+					// pass and let the scan run.
+					due = long.MinValue;
+				}
+				else
+				{
+					// Finite, including 0 and negatives: floor(x) + 1 is already accurate there, and vanilla
+					// expires at that age or earlier, so do not special-case it.
+					due = tale.date + (long)Mathf.Floor(x) + 1;
+				}
+
 				if (due < nextDue)
 					nextDue = due;
 			}
