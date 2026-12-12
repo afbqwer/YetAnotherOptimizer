@@ -44,10 +44,10 @@ namespace YaOpt.Helpers
 	internal static class DuplicateResolver
 	{
 		/// <summary>
-		/// Minimum real time between two survival passes while the settings page is open. The field only
-		/// moves when the foreign mod re-applies its own patches, so this is about accuracy, not freshness.
+		/// A gap this long between two draws means the page was closed and opened again. Frames come far
+		/// faster than this, so the pass runs once per open instead of repeating while the page sits there.
 		/// </summary>
-		private const float SurvivalRefractory = 2f;
+		private const float PageOpenGap = 0.5f;
 
 		private static readonly GppToggle Gpp = new GppToggle();
 
@@ -94,7 +94,7 @@ namespace YaOpt.Helpers
 
 		private static string _persistFor;
 
-		private static float _nextSurvivalAt = -1f;
+		private static float _lastPageDrawAt = -1f;
 
 		/// <summary>Foreign switch adapter, exposed so the dialog can name the mod and field.</summary>
 		internal static IForeignToggle Foreign => Gpp;
@@ -868,14 +868,19 @@ namespace YaOpt.Helpers
 
 		/// <summary>
 		/// Fills <see cref="OptimizationOption.RuntimeSkipReason" /> for options whose patches are no longer
-		/// attached. GPP keeps re-stripping its takeover targets, so a row that says "enabled" while nothing
-		/// of ours is attached has to say so instead of silently doing nothing.
+		/// attached. A row that says "enabled" while nothing of ours runs has to say so instead of silently
+		/// doing nothing.
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// The field is only read by the settings page, and a stripped patch changes nothing about the
-		/// simulation - the option is simply inert. The pass therefore runs when that page is drawn, at
-		/// most twice a second, and a running colony pays nothing for a note nobody is looking at.
+		/// The field is only read by the settings page, and a detached patch changes nothing about the
+		/// simulation - the option is simply inert. The pass therefore runs on the first draw after that page
+		/// opens, and a running colony pays nothing for a note nobody is looking at.
+		/// </para>
+		/// <para>
+		/// Once per open, because the foreign mod settles its patch set before the page appears: it neither
+		/// detaches nor re-attaches anything while a settings dialog is up, so a pass every second would keep
+		/// answering the same question.
 		/// </para>
 		/// <para>
 		/// The targets are recorded once by <see cref="SnapshotTargets" />, from the patch pass, by asking
@@ -887,9 +892,10 @@ namespace YaOpt.Helpers
 		internal static void RefreshRuntimeSkipReasons()
 		{
 			var now = Time.realtimeSinceStartup;
-			if (now < _nextSurvivalAt)
+			var justOpened = now - _lastPageDrawAt > PageOpenGap;
+			_lastPageDrawAt = now;
+			if (!justOpened)
 				return;
-			_nextSurvivalAt = now + SurvivalRefractory;
 
 			if (!Gpp.IsPresent)
 				return;
