@@ -616,6 +616,75 @@ namespace YaOpt.Helpers
 			return hash;
 		}
 
+		/// <summary>
+		/// Returns the single <see cref="UnlockedHeader" /> instance for this def's "unlocked by" sequence.
+		/// </summary>
+		/// <remarks>
+		/// The sequence is <c>prerequisitesByDef[def]</c> minus the current project, in project database
+		/// order - exactly the sequence vanilla's grouping compares, because
+		/// <c>UnlockedHeader.Equals</c> is a <c>SequenceEqual</c> over both lists. The hash is taken
+		/// without allocating that list, so a sequence already seen costs one hash and one compare
+		/// instead of a fresh list per def. The list inside a shared header is read-only for callers,
+		/// which the research window is.
+		/// </remarks>
+		private static UnlockedHeader CanonicalHeader(List<ResearchProjectDef> unlockedByAll,
+			ResearchProjectDef skip, Dictionary<ulong, List<UnlockedHeader>> headers)
+		{
+			var hash = SequenceHash(unlockedByAll, skip);
+			if (!headers.TryGetValue(hash, out var bucket))
+			{
+				bucket = new List<UnlockedHeader>(1);
+				headers[hash] = bucket;
+			}
+
+			for (var i = 0; i < bucket.Count; i++)
+			{
+				if (SequenceEquals(bucket[i].unlockedBy, unlockedByAll, skip))
+					return bucket[i];
+			}
+
+			var list = new List<ResearchProjectDef>(unlockedByAll.Count);
+			for (var i = 0; i < unlockedByAll.Count; i++)
+			{
+				if (unlockedByAll[i] != skip)
+					list.Add(unlockedByAll[i]);
+			}
+
+			var created = new UnlockedHeader(list);
+			bucket.Add(created);
+			return created;
+		}
+
+		private static ulong SequenceHash(List<ResearchProjectDef> unlockedByAll, ResearchProjectDef skip)
+		{
+			var hash = 14695981039346656037UL;
+			for (var i = 0; i < unlockedByAll.Count; i++)
+			{
+				var project = unlockedByAll[i];
+				if (project != skip)
+					Mix(ref hash, project.index);
+			}
+
+			return hash;
+		}
+
+		private static bool SequenceEquals(List<ResearchProjectDef> header,
+			List<ResearchProjectDef> unlockedByAll, ResearchProjectDef skip)
+		{
+			var actual = 0;
+			for (var i = 0; i < unlockedByAll.Count; i++)
+			{
+				var project = unlockedByAll[i];
+				if (project == skip)
+					continue;
+				if (actual >= header.Count || header[actual] != project)
+					return false;
+				actual++;
+			}
+
+			return actual == header.Count;
+		}
+
 		private static void Mix(ref ulong hash, int value)
 		{
 			hash = (hash ^ (uint)value) * 1099511628211UL;
@@ -969,6 +1038,11 @@ namespace YaOpt.Helpers
 			// timed on its own because it is the only candidate for a large mod list's seconds.
 			var groupsStopwatch = Stopwatch.StartNew();
 			var groups = new Dictionary<ResearchProjectDef, List<Pair<UnlockedHeader, List<Def>>>>(projects.Count);
+
+			// One header instance per distinct "unlocked by" sequence. A tier of items is normally unlocked
+			// by the same handful of projects, so the sequences repeat heavily: sharing them collapses the
+			// sum-of-k-squared list allocations and puts the GroupBy on its reference-equal fast path.
+			var headers = new Dictionary<ulong, List<UnlockedHeader>>();
 			foreach (var project in projects)
 			{
 				var defs = defsByProject[project];
@@ -976,14 +1050,8 @@ namespace YaOpt.Helpers
 				for (var i = 0; i < defs.Count; i++)
 				{
 					var def = defs[i];
-					var unlockedBy = new List<ResearchProjectDef>(prerequisitesByDef[def].Count);
-					foreach (var other in prerequisitesByDef[def])
-					{
-						if (other != project)
-							unlockedBy.Add(other);
-					}
-
-					pairs.Add(new Pair<Def, UnlockedHeader>(def, new UnlockedHeader(unlockedBy)));
+					pairs.Add(new Pair<Def, UnlockedHeader>(def,
+						CanonicalHeader(prerequisitesByDef[def], project, headers)));
 				}
 
 				groups[project] = pairs
