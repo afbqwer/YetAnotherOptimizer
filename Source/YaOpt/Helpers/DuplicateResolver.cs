@@ -106,27 +106,6 @@ namespace YaOpt.Helpers
 
 		private static int _survivalCheckedAt = -1;
 
-		/// <summary>
-		/// Attempts left in the post-write re-check. The foreign mod detaches its patches from its own
-		/// settings poll rather than from our write, so one immediate re-check still sees the prefix
-		/// attached and would leave the ban - and with it our option - off for the whole session.
-		/// </summary>
-		/// <remarks>
-		/// Counted in calls of <see cref="Tick"/>, not in game ticks: the same code also runs on the main
-		/// menu, where there is no tick manager to read, and no clock is needed for "try a few more times".
-		/// One call is one game tick once a colony runs.
-		/// </remarks>
-		private static int _recheckAttemptsLeft;
-
-		/// <summary>Calls still to skip before the next attempt; the detectors walk patch tables, so not every call.</summary>
-		private static int _recheckGapLeft;
-
-		/// <summary>How many times the post-write re-check runs before it gives up.</summary>
-		private const int RecheckAttempts = 60;
-
-		/// <summary>Calls between two attempts.</summary>
-		private const int RecheckGap = 30;
-
 		/// <summary>Foreign switch adapter, exposed so the dialog can name the mod and field.</summary>
 		internal static IForeignToggle Foreign => Gpp;
 
@@ -379,9 +358,18 @@ namespace YaOpt.Helpers
 				if (option != null && !option.IsLockedOff)
 					option.Enabled = true;
 
-				WriteForeignOff(cap, out var wrote);
-				if (wrote)
-					RequestRecheck();
+				WriteForeignOff(cap);
+
+				// The write changes their field, not their patch table: until they detach the patch - at
+				// the next launch, when their install gate reads the field - this option stays banned and
+				// nothing of ours runs. Say so on the row instead of letting "our side" be a label for a
+				// patch that is not there.
+				if (option != null && !option.Enabled && !Stopped.Contains(cap.Name))
+				{
+					SetNote(cap, "YaOpt.Setting.Note.RestartRequired".Translate());
+					YaOptMod.Log("Our side for " + cap.Name + " is written but not in force yet: " +
+						GppToggle.GppModName + " still has its patch attached until the next launch.");
+				}
 			}
 			else if (choice == DuplicateOwner.Foreign)
 			{
@@ -466,7 +454,6 @@ namespace YaOpt.Helpers
 				return;
 
 			FlushPending();
-			RunPendingRechecks();
 			SurvivalCheck();
 		}
 
@@ -578,43 +565,6 @@ namespace YaOpt.Helpers
 		}
 
 		/// <summary>
-		/// Opens the post-write re-check: the detectors are re-run a bounded number of times so a ban that
-		/// was only restating "their patch is attached" is lifted once they detach it.
-		/// </summary>
-		private static void RequestRecheck()
-		{
-			_recheckAttemptsLeft = RecheckAttempts;
-			_recheckGapLeft = 0;
-		}
-
-		/// <summary>
-		/// Re-runs the detectors a few times after a write and re-patches when one of them flipped. Counts
-		/// its own calls, so it needs no clock and no tick manager; outside the window this is one comparison.
-		/// </summary>
-		private static void RunPendingRechecks()
-		{
-			if (_recheckAttemptsLeft <= 0)
-				return;
-
-			if (_recheckGapLeft > 0)
-			{
-				_recheckGapLeft--;
-				return;
-			}
-
-			_recheckAttemptsLeft--;
-			_recheckGapLeft = RecheckGap;
-			try
-			{
-				Patcher.RefreshSettingsCompatibility();
-			}
-			catch (Exception ex)
-			{
-				YaOptMod.Warning("Re-checking after a compatibility write failed: " + ex);
-			}
-		}
-
-		/// <summary>
 		/// True when the reassert cap stopped us; the settings row shows this instead of pretending the
 		/// conflict resolution still holds.
 		/// </summary>
@@ -714,9 +664,7 @@ namespace YaOpt.Helpers
 				case DuplicateOwner.Self:
 					ClearOwnConflict(cap);
 					ReassertOurSide(cap);
-					WriteForeignOff(cap, out var wrote);
-					if (wrote)
-						RequestRecheck();
+					WriteForeignOff(cap);
 					break;
 			}
 		}
@@ -862,9 +810,8 @@ namespace YaOpt.Helpers
 		/// field is not surgical: every layer behind it is unwanted there, which is why the write is the
 		/// row's purpose rather than a side effect on an unrelated feature.
 		/// </remarks>
-		private static bool WriteForeignOff(DuplicateCapability cap, out bool wrote)
+		private static bool WriteForeignOff(DuplicateCapability cap)
 		{
-			wrote = false;
 			var fields = cap.ForeignFields;
 			if ((!cap.Surgical && !cap.RetireForeign) || fields == null || fields.Length == 0)
 				return false;
@@ -909,7 +856,6 @@ namespace YaOpt.Helpers
 			}
 
 			Reasserts[cap.Name] = count;
-			wrote = true;
 			if (count >= 2)
 			{
 				YaOptMod.Warning(GppToggle.GppModName + " re-enabled " + fieldLabel +
