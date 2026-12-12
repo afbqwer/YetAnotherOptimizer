@@ -343,7 +343,8 @@ namespace YaOpt.Helpers
 			{
 				Name = "comp.empty-tick.worldobj",
 				Key = "EmptyWorldObjCompTick",
-				ParallelAxis = GppParallelAxis.PawnTick,
+				// Same reason as worldobj.idle-buckets: world-object comp ticks never run on a pawn worker.
+				ParallelAxis = GppParallelAxis.None,
 				SelfSettingId = "OptSkipEmptyWorldObjectTick",
 				ForeignFields = new[] { "skipWorldObjEmptyCompTick" },
 				Relation = DuplicateRelation.Duplicate,
@@ -356,7 +357,10 @@ namespace YaOpt.Helpers
 			{
 				Name = "worldobj.idle-buckets",
 				Key = "WorldObjIdleBuckets",
-				ParallelAxis = GppParallelAxis.PawnTick,
+				// World-object ticking is not on either pawn axis: parPawnTick only covers thing and comp
+				// ticks, and parWork only covers the work scan. A pawn axis here would hide this row as
+				// "parallel yield" while nothing about it is actually parallel.
+				ParallelAxis = GppParallelAxis.None,
 				SelfSettingId = "OptWorldObjectTickBuckets",
 				ForeignFields = new[] { "skipIdleWorldObjTick" },
 				Relation = DuplicateRelation.Duplicate,
@@ -369,6 +373,10 @@ namespace YaOpt.Helpers
 			{
 				Name = "worldobj.slow-tick",
 				Key = "WorldObjSlowTick",
+				// The interval itself is expWorldObjectRate (int, default 60, 15..600). It is not written:
+				// GppExperimental only reads it behind expSlowWorldObjectTick (GppExperimental.cs:1316,
+				// :1322-1335), so turning the bool off makes the value unreachable. Writing an int would also
+				// need a second reflection path; the bool gate is the single authority.
 				ParallelAxis = GppParallelAxis.None,
 				SelfSettingId = "OptSlowWorldObjectTick",
 				ForeignFields = new[] { "expSlowWorldObjectTick" },
