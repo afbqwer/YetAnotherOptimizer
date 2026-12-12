@@ -41,8 +41,30 @@ namespace YaOpt.Patches.Early
 				return true;
 			}
 
-			__result = groups;
+			__result = Copy(groups);
 			return false;
+		}
+
+		/// <summary>
+		/// Hands out a fresh header per entry, so a caller that writes into <c>unlockedBy</c> cannot reach
+		/// the shared instances the index builds (one per distinct set, reused across defs).
+		/// </summary>
+		/// <remarks>
+		/// Vanilla rebuilds both the headers and their lists on every call, and the research window only
+		/// reads them, so this costs one small list per group on the first visit of a project.
+		/// </remarks>
+		private static List<Pair<UnlockedHeader, List<Def>>> Copy(
+			List<Pair<UnlockedHeader, List<Def>>> groups)
+		{
+			var copy = new List<Pair<UnlockedHeader, List<Def>>>(groups.Count);
+			for (var i = 0; i < groups.Count; i++)
+			{
+				var pair = groups[i];
+				copy.Add(new Pair<UnlockedHeader, List<Def>>(
+					new UnlockedHeader(new List<ResearchProjectDef>(pair.First.unlockedBy)), pair.Second));
+			}
+
+			return copy;
 		}
 	}
 }
