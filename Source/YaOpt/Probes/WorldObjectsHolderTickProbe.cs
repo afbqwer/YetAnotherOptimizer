@@ -236,6 +236,16 @@ namespace YaOpt.Helpers
 		/// <summary>Frames the bucket path opened itself, i.e. the prefix did not cover the walk.</summary>
 		private static int _ringOwnedFrames;
 
+		/// <summary>
+		/// Holder ticks the walk ran in, however its frame was opened.
+		/// </summary>
+		/// <remarks>
+		/// A mixed window has fewer ring walks than members / period, because the world map takes the loop
+		/// back for part of it. The expected figure is scaled by this count rather than by the whole window,
+		/// so 472 of 600 holder ticks reads as 1.07 expected walks instead of an apparent shortfall.
+		/// </remarks>
+		private static int _ringFrames;
+
 		/// <summary>Holder frames skipped because the walk had already measured that tick.</summary>
 		private static int _suppressedFrames;
 
@@ -477,6 +487,10 @@ namespace YaOpt.Helpers
 		/// <returns>True when this call opened the frame, which the caller must close.</returns>
 		internal static bool RingFrameEnter(List<WorldObject> objects)
 		{
+			// Counted before the early return: a frame the prefix already opened is still a holder tick the
+			// walk ran in, and the expected-volume figure has to know about it either way.
+			_ringFrames++;
+
 			// A nested bucket path cannot happen - the walk runs once per holder tick - but a frame
 			// already open means the prefix did its job and this call has nothing to add.
 			if (_active || _depth != 0)
@@ -922,14 +936,19 @@ namespace YaOpt.Helpers
 			// is members divided by period, so a ring that walks nothing, or one that walks the whole list,
 			// reads as a mismatch instead of as an unexplained fast window.
 			var copied = frame.Frames > 0 ? frame.CopyItems * 1.0 / frame.Frames : 0.0;
+			var everyPerFrame = frame.Frames > 0 ? frame.RingDoTickCalls * 1.0 / frame.Frames : 0.0;
 			var held = WorldObjectTickScheduler.RingCount;
 			var period = WorldObjectTickScheduler.Interval;
-			var expected = period > 0 ? held * 1.0 / period : 0.0;
+			var share = frame.Frames > 0 ? _ringFrames * 1.0 / frame.Frames : 0.0;
+			var expected = period > 0 ? held * share / period : 0.0;
 			sb.AppendLine("[YaOpt-WorldObjectsProbe] CHECK: copied " + copied.ToString("F1") +
 				" objects/frame, walked " + perFrame.ToString("F2") + " through the ring (expected " +
-				expected.ToString("F2") + " from " + held + " members at period " + period + "), " +
+				expected.ToString("F2") + " from " + held + " members at period " + period + " over " +
+				_ringFrames + " of " + frame.Frames + " holder ticks), " +
 				WorldObjectTickScheduler.EveryTickCount + " on the every-tick path, so " +
-				(copied - perFrame).ToString("F1") + " objects/frame were skipped" +
+				// The every-tick set is walked too - through DoTick, not through the ring - so leaving it
+				// out of this subtraction would report 23 more skipped objects than the list really has.
+				(copied - perFrame - everyPerFrame).ToString("F1") + " objects/frame were skipped" +
 				(_unkeyedCalls > 0
 					? "; unkeyed " + _unkeyedCalls + " walks (" + Ms(_unkeyedTicks) +
 						" ms, world object with no def)"
@@ -1093,6 +1112,7 @@ namespace YaOpt.Helpers
 			_ringFrameTick = -1;
 			_ringOwnedFrames = 0;
 			_suppressedFrames = 0;
+			_ringFrames = 0;
 			_ringStartCalls = 0;
 			_ringStartMisses = 0;
 
