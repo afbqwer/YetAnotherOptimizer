@@ -2,6 +2,7 @@
 <LanguageData>
 	<YaOpt.Loading.SearchingTypes>YaOpt: Initializing type database</YaOpt.Loading.SearchingTypes>
 	<YaOpt.Loading.Patching>YaOpt: Re-applying settings</YaOpt.Loading.Patching>
+	<YaOpt.Loading.RebuildingIndexes>YaOpt: Rebuilding def indexes</YaOpt.Loading.RebuildingIndexes>
 	<YaOpt.Message.ButterCompatibilityNotEnabled>You have installed both YaOpt and Butter++. You must enable Butter++ compatibility mode in its settings, or click "Fix Compatibility Options" in the YaOpt settings menu.</YaOpt.Message.ButterCompatibilityNotEnabled>
 	<YaOpt.Message.ButterCompatibilityForceEnable>You have installed both YaOpt and Butter++. Butter++ compatibility mode has been forcefully enabled.</YaOpt.Message.ButterCompatibilityForceEnable>
 	<YaOpt.Message.PerformanceFishSeeConsole>You have installed both YaOpt and Performance Fish, and enabled options that have compatibility issues. Check the console for details.</YaOpt.Message.PerformanceFishSeeConsole>

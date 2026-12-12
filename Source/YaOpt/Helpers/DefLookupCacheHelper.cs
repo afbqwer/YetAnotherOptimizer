@@ -137,6 +137,9 @@ namespace YaOpt.Helpers
 				return;
 
 			_rebuildQueued = true;
+			// Its own title: this is an index rebuild, not the settings pass, and sharing the pass title
+			// made every launch look like it re-applied settings.
+			YaOptMod.Debug("Queueing an index rebuild: " + source);
 			LongEventHandler.QueueLongEvent(() =>
 			{
 				_rebuildQueued = false;
@@ -144,7 +147,7 @@ namespace YaOpt.Helpers
 					return;
 
 				RebuildAfterConstructors(source);
-			}, "YaOpt.Loading.Patching".Translate(), false, null, false);
+			}, "YaOpt.Loading.RebuildingIndexes".Translate(), false, null, false);
 		}
 
 		/// <summary>
