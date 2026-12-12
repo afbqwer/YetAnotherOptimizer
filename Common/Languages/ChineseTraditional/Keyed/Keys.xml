@@ -576,9 +576,9 @@
 	<YaOpt.Duplicate.Row.MeditationTick.Foreign>冥想 Tick 間隔</YaOpt.Duplicate.Row.MeditationTick.Foreign>
 	<YaOpt.Duplicate.Row.MeditationTick.Tip>YaOpt 同樣節流冥想 Tick。對方開關控制相同的舒適度與精神力縮放。 冥想中的角色每 Tick 獲得的智識經驗、娛樂與精神力，改為每隔設定的 Tick 數一次性合併獲得。獲得總量相同，冥想結束時剩餘的部分也會全部加上。冥想的聲音、效果與舒適度仍每 Tick 進行。智識經驗、娛樂與精神力會依該 Tick 數階梯式上升。</YaOpt.Duplicate.Row.MeditationTick.Tip>
 	<YaOpt.Duplicate.Row.LayDownCheck.Foreign>躺下時緊急工作檢查間隔</YaOpt.Duplicate.Row.LayDownCheck.Foreign>
-	<YaOpt.Duplicate.Row.LayDownCheck.Tip>僅報告：對方開關開著時，其模組會在執行階段把 YaOpt 的起身節流從本判定中移除，我方選項在此不執行。 延長躺著睡覺或休息的角色檢查是否有更緊急工作的間隔。因緊急工作起身，以及醒來後下床，最多會延遲該 Tick 數。受到攻擊或被徵召時仍會立即反應。</YaOpt.Duplicate.Row.LayDownCheck.Tip>
+	<YaOpt.Duplicate.Row.LayDownCheck.Tip>雙方改的是躺下時同一個 Tick 動作：對方開關開著時，會在安裝階段把 YaOpt 的補丁移除。選擇 YaOpt 會把對方這個開關寫關，對方不再安裝，重新啟動後我方補丁重新掛上。 延長躺著睡覺或休息的角色檢查是否有更緊急工作的間隔。因緊急工作起身，以及醒來後下床，最多會延遲該 Tick 數。受到攻擊或被徵召時仍會立即反應。</YaOpt.Duplicate.Row.LayDownCheck.Tip>
 	<YaOpt.Duplicate.Row.WanderExpiry.Foreign>延長閒逛等待</YaOpt.Duplicate.Row.WanderExpiry.Foreign>
-	<YaOpt.Duplicate.Row.WanderExpiry.Tip>對方的延長邏輯會識別到 YaOpt 的節流並讓位，YaOpt 的空閒判定繼續執行。 延長無事可做而閒逛的殖民者原地等待的時間。每次等待結束都會從頭尋找工作，這項計算因此減少。發現新出現的工作最多會延遲所增加的 Tick 數。緊急反應不變。</YaOpt.Duplicate.Row.WanderExpiry.Tip>
+	<YaOpt.Duplicate.Row.WanderExpiry.Tip>雙方都在 JobGiver_Wander.TryGiveJob 上掛後置補丁，對方不會讓位，誰後執行誰決定等待時長。選擇 YaOpt 會把對方這個開關寫關。 延長無事可做而閒逛的殖民者原地等待的時間。每次等待結束都會從頭尋找工作，這項計算因此減少。發現新出現的工作最多會延遲所增加的 Tick 數。緊急反應不變。</YaOpt.Duplicate.Row.WanderExpiry.Tip>
 	<YaOpt.Duplicate.Row.RenderRecache.Foreign>重複使用外觀更新判定</YaOpt.Duplicate.Row.RenderRecache.Foreign>
 	<YaOpt.Duplicate.Row.RenderRecache.Tip>YaOpt 的快速重算路徑為內建實作，沒有單獨開關；對方的複用路徑透過相容通道讓位。 以極短的間隔重複使用「是否需要重建目標外觀」的檢查。回報需要重建的目標，在一段時間內每次都照常檢查。其他模組要求重繪的部位，會保留該請求直到生效，因此動畫不會停住。</YaOpt.Duplicate.Row.RenderRecache.Tip>
 	<YaOpt.Duplicate.Row.RenderRecache.SelfName>外觀重算請求複用</YaOpt.Duplicate.Row.RenderRecache.SelfName>

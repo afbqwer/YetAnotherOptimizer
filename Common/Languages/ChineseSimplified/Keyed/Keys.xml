@@ -576,9 +576,9 @@
 	<YaOpt.Duplicate.Row.MeditationTick.Foreign>冥想刻间隔</YaOpt.Duplicate.Row.MeditationTick.Foreign>
 	<YaOpt.Duplicate.Row.MeditationTick.Tip>YaOpt 同样节流冥想刻。对方开关控制相同的舒适度与精神力缩放。 冥想中的角色每刻获得的智识经验、娱乐与精神力，改为每隔设定的刻数一次性合并获得。获得总量相同，冥想结束时剩余的部分也会全部加上。冥想的声音、效果与舒适度仍每刻进行。智识经验、娱乐与精神力会按该刻数阶梯式上升。</YaOpt.Duplicate.Row.MeditationTick.Tip>
 	<YaOpt.Duplicate.Row.LayDownCheck.Foreign>躺下时紧急工作检查间隔</YaOpt.Duplicate.Row.LayDownCheck.Foreign>
-	<YaOpt.Duplicate.Row.LayDownCheck.Tip>仅报告：对方开关开着时，其模组会在运行时把 YaOpt 的起身节流从本判定中摘除，我方选项在此不运行。 延长躺着睡觉或休息的角色检查是否有更紧急工作的间隔。因紧急工作起身，以及醒来后下床，最多会延迟该刻数。受到攻击或被征召时仍会立即反应。</YaOpt.Duplicate.Row.LayDownCheck.Tip>
+	<YaOpt.Duplicate.Row.LayDownCheck.Tip>双方改的是躺下时同一个刻动作：对方开关开着时，会在安装阶段把 YaOpt 的补丁摘掉。选择 YaOpt 会把对方这个开关写关，对方不再安装，重启后我方补丁重新挂上。 延长躺着睡觉或休息的角色检查是否有更紧急工作的间隔。因紧急工作起身，以及醒来后下床，最多会延迟该刻数。受到攻击或被征召时仍会立即反应。</YaOpt.Duplicate.Row.LayDownCheck.Tip>
 	<YaOpt.Duplicate.Row.WanderExpiry.Foreign>延长闲逛等待</YaOpt.Duplicate.Row.WanderExpiry.Foreign>
-	<YaOpt.Duplicate.Row.WanderExpiry.Tip>对方的延长逻辑会识别到 YaOpt 的节流并让位，YaOpt 的空闲判定继续运行。 延长无事可做而闲逛的殖民者原地等待的时间。每次等待结束都会从头寻找工作，这项计算因此减少。发现新出现的工作最多会延迟所增加的刻数。紧急反应不变。</YaOpt.Duplicate.Row.WanderExpiry.Tip>
+	<YaOpt.Duplicate.Row.WanderExpiry.Tip>双方都在 JobGiver_Wander.TryGiveJob 上挂后置补丁，对方不会让位，谁后执行谁决定等待时长。选择 YaOpt 会把对方这个开关写关。 延长无事可做而闲逛的殖民者原地等待的时间。每次等待结束都会从头寻找工作，这项计算因此减少。发现新出现的工作最多会延迟所增加的刻数。紧急反应不变。</YaOpt.Duplicate.Row.WanderExpiry.Tip>
 	<YaOpt.Duplicate.Row.RenderRecache.Foreign>复用外观更新判定</YaOpt.Duplicate.Row.RenderRecache.Foreign>
 	<YaOpt.Duplicate.Row.RenderRecache.Tip>YaOpt 的快速重算路径内置实现，没有单独开关；对方的复用路径通过兼容通道让位。 以极短的间隔复用「是否需要重建目标外观」的检查。报告需要重建的目标，在一段时间内每次都照常检查。其他模组要求重绘的部位，会保留该请求直到生效，因此动画不会停住。</YaOpt.Duplicate.Row.RenderRecache.Tip>
 	<YaOpt.Duplicate.Row.RenderRecache.SelfName>外观重算请求复用</YaOpt.Duplicate.Row.RenderRecache.SelfName>
