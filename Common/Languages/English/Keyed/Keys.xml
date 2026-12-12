@@ -540,7 +540,7 @@
 	<YaOpt.Duplicate.Intro>YaOpt and {0} share some of the same optimizations. Pick who should run each one. Answers are written to the other mod's settings and take effect after a restart.</YaOpt.Duplicate.Intro>
 	<YaOpt.Duplicate.ColumnSelf>YaOpt</YaOpt.Duplicate.ColumnSelf>
 	<YaOpt.Duplicate.ColumnForeign>{0}</YaOpt.Duplicate.ColumnForeign>
-	<YaOpt.Duplicate.ColumnStatus>Status</YaOpt.Duplicate.ColumnStatus>
+	<YaOpt.Duplicate.Column.Choose>Your choice</YaOpt.Duplicate.Column.Choose>
 	<YaOpt.Duplicate.ChooseSelf>YaOpt</YaOpt.Duplicate.ChooseSelf>
 	<YaOpt.Duplicate.ChooseForeign>Theirs</YaOpt.Duplicate.ChooseForeign>
 	<YaOpt.Duplicate.ChooseUndecided>Later</YaOpt.Duplicate.ChooseUndecided>
@@ -551,47 +551,70 @@
 	<YaOpt.Duplicate.Parallel>{0} is running its parallel ticks. Turn that off before choosing YaOpt here.</YaOpt.Duplicate.Parallel>
 	<YaOpt.Duplicate.ParallelDisable>Turn their parallel off</YaOpt.Duplicate.ParallelDisable>
 	<YaOpt.Duplicate.TipField>Switch: {0}</YaOpt.Duplicate.TipField>
-	<YaOpt.Duplicate.NoOption>No YaOpt counterpart</YaOpt.Duplicate.NoOption>
+	<YaOpt.Duplicate.NoOption>No YaOpt implementation</YaOpt.Duplicate.NoOption>
 	<YaOpt.Duplicate.SameName>(same name)</YaOpt.Duplicate.SameName>
-	<YaOpt.Duplicate.Status.NeedsChoice>Needs your choice</YaOpt.Duplicate.Status.NeedsChoice>
-	<YaOpt.Duplicate.Status.Foreign>Theirs</YaOpt.Duplicate.Status.Foreign>
-	<YaOpt.Duplicate.Status.StepAside>We step aside</YaOpt.Duplicate.Status.StepAside>
-	<YaOpt.Duplicate.Status.LockedOff>Turned off</YaOpt.Duplicate.Status.LockedOff>
-	<YaOpt.Duplicate.Status.BothActive>Both take effect</YaOpt.Duplicate.Status.BothActive>
-	<YaOpt.Duplicate.Status.NoteOnly>Note only</YaOpt.Duplicate.Status.NoteOnly>
-	<YaOpt.Duplicate.Status.Ours>YaOpt handles it</YaOpt.Duplicate.Status.Ours>
-	<YaOpt.Duplicate.Row.BedUsable.Foreign>Bed usable-rate throttle</YaOpt.Duplicate.Row.BedUsable.Foreign>
-	<YaOpt.Duplicate.Row.BedUsable.Tip>YaOpt runs the vanilla check every 15 ticks; the other ticks return a quick approximation. Theirs checks every 60 ticks and refreshes immediately when a pawn changes beds, medical status, owner, prisoner or guest status. While their switch is on, theirs runs this check.</YaOpt.Duplicate.Row.BedUsable.Tip>
-	<YaOpt.Duplicate.Row.MeditationTick.Foreign>Meditation rate throttle</YaOpt.Duplicate.Row.MeditationTick.Foreign>
-	<YaOpt.Duplicate.Row.MeditationTick.Tip>Both sides scale the same comfort and psyfocus values; theirs checks every 60 ticks, YaOpt every 100. An interrupted meditation loses less progress under theirs.</YaOpt.Duplicate.Row.MeditationTick.Tip>
-	<YaOpt.Duplicate.Row.LayDownCheck.Foreign>Lying-down get-up check</YaOpt.Duplicate.Row.LayDownCheck.Foreign>
-	<YaOpt.Duplicate.Row.LayDownCheck.Tip>Note only: while their switch is on, their mod strips YaOpt's get-up throttle from this check at runtime; the YaOpt option does not run here.</YaOpt.Duplicate.Row.LayDownCheck.Tip>
-	<YaOpt.Duplicate.Row.WanderExpiry.Foreign>Wander expiry extension</YaOpt.Duplicate.Row.WanderExpiry.Foreign>
-	<YaOpt.Duplicate.Row.WanderExpiry.Tip>Their extension detects YaOpt's throttle and steps aside, so YaOpt's idle check keeps running.</YaOpt.Duplicate.Row.WanderExpiry.Tip>
-	<YaOpt.Duplicate.Row.RenderRecache.Foreign>Recache-request reuse</YaOpt.Duplicate.Row.RenderRecache.Foreign>
-	<YaOpt.Duplicate.Row.RenderRecache.Tip>Their reuse path detects YaOpt's fast recache handling and yields through its compatibility channel.</YaOpt.Duplicate.Row.RenderRecache.Tip>
-	<YaOpt.Duplicate.Row.WorldSubMesh.Foreign>Parallel terrain mesh fill</YaOpt.Duplicate.Row.WorldSubMesh.Foreign>
-	<YaOpt.Duplicate.Row.WorldSubMesh.Tip>YaOpt caches each layer's material-to-submesh index; theirs fills terrain mesh vertices in parallel. The two touch different links of the same chain.</YaOpt.Duplicate.Row.WorldSubMesh.Tip>
-	<YaOpt.Duplicate.Row.SilhouetteCache.Foreign>Silhouette cache reuse</YaOpt.Duplicate.Row.SilhouetteCache.Foreign>
-	<YaOpt.Duplicate.Row.SilhouetteCache.Tip>Both cache the same mesh and material with their own invalidation; coverage matches.</YaOpt.Duplicate.Row.SilhouetteCache.Tip>
-	<YaOpt.Duplicate.Row.CorpseRenderReuse.Foreign>Corpse render reuse</YaOpt.Duplicate.Row.CorpseRenderReuse.Foreign>
-	<YaOpt.Duplicate.Row.CorpseRenderReuse.Tip>This and theirs are mutually exclusive; only one can run. Turning their switch off lets the YaOpt option run on its default.</YaOpt.Duplicate.Row.CorpseRenderReuse.Tip>
-	<YaOpt.Duplicate.Row.ThingIdleTick.Foreign>Idle held-thing tick skip</YaOpt.Duplicate.Row.ThingIdleTick.Foreign>
-	<YaOpt.Duplicate.Row.ThingIdleTick.Tip>This switch skips ticks for idle held things across two layers, and the measured effect is negative. Turning it off retires both layers at once. No YaOpt option backs this row.</YaOpt.Duplicate.Row.ThingIdleTick.Tip>
-	<YaOpt.Duplicate.Row.EmptyCompTick.Foreign>Empty comp-tick skip</YaOpt.Duplicate.Row.EmptyCompTick.Foreign>
-	<YaOpt.Duplicate.Row.EmptyCompTick.Tip>This and theirs are mutually exclusive; only one can run. Their skip owns every component tick through its own loop, which is only safe under their parallel ticking. Turning their switch off lets the YaOpt option run on its default.</YaOpt.Duplicate.Row.EmptyCompTick.Tip>
-	<YaOpt.Duplicate.Row.HediffDirtyCache.Foreign>Generation and portrait dirty skip</YaOpt.Duplicate.Row.HediffDirtyCache.Foreign>
-	<YaOpt.Duplicate.Row.HediffDirtyCache.Tip>Note only: this touches generation counters and portrait dirtying on a shared path. It only updates the note on the matching settings option; no action is taken here.</YaOpt.Duplicate.Row.HediffDirtyCache.Tip>
-	<YaOpt.Duplicate.Row.PortraitDirty.Foreign>Portrait dirty skip</YaOpt.Duplicate.Row.PortraitDirty.Foreign>
-	<YaOpt.Duplicate.Row.PortraitDirty.Tip>YaOpt spaces out portrait rebuilds on the read side; theirs skips redraws for appearance-neutral changes on the mark side. The two compose.</YaOpt.Duplicate.Row.PortraitDirty.Tip>
-	<YaOpt.Duplicate.Row.StatUtilityList.Foreign>Def-level stat cache</YaOpt.Duplicate.Row.StatUtilityList.Foreign>
-	<YaOpt.Duplicate.Row.StatUtilityList.Tip>YaOpt caches the work-to-build lookup per frame; theirs caches the def-level stat value. Different links of one chain.</YaOpt.Duplicate.Row.StatUtilityList.Tip>
-	<YaOpt.Duplicate.Row.GrowerSowScan.Foreign>Planted-cell prefilter</YaOpt.Duplicate.Row.GrowerSowScan.Foreign>
-	<YaOpt.Duplicate.Row.GrowerSowScan.Tip>YaOpt widens the interval between whole work scans; theirs skips cells that already hold a plant in the sow work giver. The two stack.</YaOpt.Duplicate.Row.GrowerSowScan.Tip>
-	<YaOpt.Duplicate.Row.WindSway.Foreign>Per-frame sway refresh</YaOpt.Duplicate.Row.WindSway.Foreign>
-	<YaOpt.Duplicate.Row.WindSway.Tip>YaOpt cuts the tick's material loop and re-applies sway from the draw path; theirs defers sway to the draw phase. The sway value is written from the draw path either way.</YaOpt.Duplicate.Row.WindSway.Tip>
-	<YaOpt.Duplicate.Row.DynamicDraw.Foreign>Per-frame draw position reuse</YaOpt.Duplicate.Row.DynamicDraw.Foreign>
-	<YaOpt.Duplicate.Row.DynamicDraw.Tip>Their reuse keeps the position computed earlier in the frame; YaOpt's parallel pass updates material properties. Separate work in the same loop.</YaOpt.Duplicate.Row.DynamicDraw.Tip>
+	<YaOpt.Duplicate.SelfBuiltin>built in, no toggle</YaOpt.Duplicate.SelfBuiltin>
+	<YaOpt.Duplicate.Axis.PawnTick>pawn health and need parallel processing</YaOpt.Duplicate.Axis.PawnTick>
+	<YaOpt.Duplicate.Axis.WorkScan>work scan parallel processing</YaOpt.Duplicate.Axis.WorkScan>
+	<YaOpt.Duplicate.Axis.Render>render-state parallel processing</YaOpt.Duplicate.Axis.Render>
+	<YaOpt.Duplicate.ParallelAxisTip>Blocked by their parallel {0}.</YaOpt.Duplicate.ParallelAxisTip>
+	<YaOpt.Duplicate.RetireClosed>Their switch has been turned off by the compatibility check.</YaOpt.Duplicate.RetireClosed>
+	<YaOpt.Duplicate.Status.SelfOwned>YaOpt handles it</YaOpt.Duplicate.Status.SelfOwned>
+	<YaOpt.Duplicate.Status.SelfByWrite>YaOpt handles it (switch written off)</YaOpt.Duplicate.Status.SelfByWrite>
+	<YaOpt.Duplicate.Status.ForeignOwned>Theirs</YaOpt.Duplicate.Status.ForeignOwned>
+	<YaOpt.Duplicate.Status.ParallelYield>Held by parallel ticks</YaOpt.Duplicate.Status.ParallelYield>
+	<YaOpt.Duplicate.Status.ReportOnlyTakenOver>Theirs takes over (report)</YaOpt.Duplicate.Status.ReportOnlyTakenOver>
+	<YaOpt.Duplicate.Status.Undecided>Needs your choice</YaOpt.Duplicate.Status.Undecided>
+	<YaOpt.Duplicate.Status.VersionForcedOff>Forced off by version</YaOpt.Duplicate.Status.VersionForcedOff>
+	<YaOpt.Duplicate.Status.Reported>Reported</YaOpt.Duplicate.Status.Reported>
+	<YaOpt.Duplicate.Summary.Count>{0} entries</YaOpt.Duplicate.Summary.Count>
+	<YaOpt.Duplicate.Row.BedUsable.Foreign>Bed usability check interval</YaOpt.Duplicate.Row.BedUsable.Foreign>
+	<YaOpt.Duplicate.Row.BedUsable.Tip>YaOpt throttles the bed-usable check as well. Their switch controls the same check; while it is on, theirs runs it. Pawns going to or lying in bed check every tick whether they can still use that bed; a "still usable" result is reused for a set number of ticks. If the bed disappears or catches fire, or its owner, forbidden state, medical setting, use type, the pawn's guest status or health changes, it is checked again right away. A bed becoming unusable for other reasons (such as the prison room changing) is reflected up to that many ticks late.</YaOpt.Duplicate.Row.BedUsable.Tip>
+	<YaOpt.Duplicate.Row.MeditationTick.Foreign>Meditation tick interval</YaOpt.Duplicate.Row.MeditationTick.Foreign>
+	<YaOpt.Duplicate.Row.MeditationTick.Tip>YaOpt throttles the meditation tick too. Their switch controls the same comfort and psyfocus scaling. Meditating pawns gain intellectual experience, recreation and psyfocus in one batch every set number of ticks instead of every tick. The total gained is the same, and whatever remains is added when the meditation ends. Meditation sound, effects and comfort still happen every tick. Intellectual experience, recreation and psyfocus rise in steps of that many ticks.</YaOpt.Duplicate.Row.MeditationTick.Tip>
+	<YaOpt.Duplicate.Row.LayDownCheck.Foreign>Lying-down urgent job check interval</YaOpt.Duplicate.Row.LayDownCheck.Foreign>
+	<YaOpt.Duplicate.Row.LayDownCheck.Tip>Report only: while their switch is on, their mod strips YaOpt's get-up throttle from this check at runtime; the YaOpt option does not run here. Lengthens how often pawns sleeping or resting in bed check whether something more urgent needs doing. Getting up for an urgent job, and getting out of bed after waking, can be delayed by up to that many ticks. Being attacked or drafted still gets an immediate response.</YaOpt.Duplicate.Row.LayDownCheck.Tip>
+	<YaOpt.Duplicate.Row.WanderExpiry.Foreign>Extend idle wander waits</YaOpt.Duplicate.Row.WanderExpiry.Foreign>
+	<YaOpt.Duplicate.Row.WanderExpiry.Tip>Their extension detects YaOpt's throttle and steps aside, so YaOpt's idle check keeps running. Lengthens how long idle colonists wait in place while wandering. Each time a wait ends they search for work from scratch, so that search happens less often. Noticing newly available work can be delayed by up to the added ticks. Urgent reactions are unchanged.</YaOpt.Duplicate.Row.WanderExpiry.Tip>
+	<YaOpt.Duplicate.Row.RenderRecache.Foreign>Reuse appearance refresh checks</YaOpt.Duplicate.Row.RenderRecache.Foreign>
+	<YaOpt.Duplicate.Row.RenderRecache.Tip>YaOpt's fast recache path is built in and has no separate toggle; their reuse path yields through its compatibility channel. Reuses, for a very short interval, the check for whether a pawn's appearance has to be rebuilt. A pawn that reported a rebuild is checked every time for a while. When another mod asks a body part to be redrawn, that request is kept until it takes effect, so animations do not freeze.</YaOpt.Duplicate.Row.RenderRecache.Tip>
+	<YaOpt.Duplicate.Row.RenderRecache.SelfName>Recache-request reuse</YaOpt.Duplicate.Row.RenderRecache.SelfName>
+	<YaOpt.Duplicate.Row.WorldSubMesh.Foreign>Split world terrain image building across cores</YaOpt.Duplicate.Row.WorldSubMesh.Foreign>
+	<YaOpt.Duplicate.Row.WorldSubMesh.Tip>YaOpt caches each layer's material-to-submesh index; theirs fills terrain mesh vertices in parallel. When the world map opens, the work of building the terrain image (tile heights and filling the terrain mesh) is split across several cores. The result is the same as vanilla.</YaOpt.Duplicate.Row.WorldSubMesh.Tip>
+	<YaOpt.Duplicate.Row.SilhouetteCache.Foreign>Reuse silhouettes</YaOpt.Duplicate.Row.SilhouetteCache.Foreign>
+	<YaOpt.Duplicate.Row.SilhouetteCache.Tip>Both cache the same mesh and material with their own invalidation; coverage matches. Silhouettes shown when zoomed far out are remembered per graphic instead of being rebuilt. This also fixes a vanilla bug where silhouettes of different kinds of the same race could get mixed up.</YaOpt.Duplicate.Row.SilhouetteCache.Tip>
+	<YaOpt.Duplicate.Row.CorpseRenderReuse.Foreign>Reuse corpse rendering</YaOpt.Duplicate.Row.CorpseRenderReuse.Foreign>
+	<YaOpt.Duplicate.Row.CorpseRenderReuse.Tip>This and theirs are mutually exclusive; only one can run. Turning their switch off lets the YaOpt option run on its default. Reuses the prepared corpse rendering instead of redoing it every frame, as long as posture, position and colour are unchanged.</YaOpt.Duplicate.Row.CorpseRenderReuse.Tip>
+	<YaOpt.Duplicate.Row.ThingIdleTick.Foreign>Skip idle construction frame ticks</YaOpt.Duplicate.Row.ThingIdleTick.Foreign>
+	<YaOpt.Duplicate.Row.ThingIdleTick.Tip>Retirement row: there is no YaOpt option backing this capability; the action here is turning their switch off. Construction frames do nothing on their own, but because they hold materials they check each of those materials every tick. When every material inside needs no ticking, that check is skipped. The results stay the same as vanilla.</YaOpt.Duplicate.Row.ThingIdleTick.Tip>
+	<YaOpt.Duplicate.Row.EmptyCompTick.Foreign>Skip empty building and item component updates／Skip empty character component updates</YaOpt.Duplicate.Row.EmptyCompTick.Foreign>
+	<YaOpt.Duplicate.Row.EmptyCompTick.Tip>This and theirs are mutually exclusive; only one can run. Turning their switch off lets the YaOpt option run on its default. Skips the components on buildings and items that run on their updates but do nothing. Results are unchanged. Skips the components on characters that run every tick but do nothing. Results are unchanged.</YaOpt.Duplicate.Row.EmptyCompTick.Tip>
+	<YaOpt.Duplicate.Row.HediffPortraitSkip.Foreign>Skip re-baking pawn images for health changes that don't change appearance</YaOpt.Duplicate.Row.HediffPortraitSkip.Foreign>
+	<YaOpt.Duplicate.Row.HediffPortraitSkip.Tip>YaOpt skips portrait redraws only while every hediff on the pawn is appearance-neutral; theirs skips the same redraws. Every time a pawn gains, changes or loses a health condition (illness, heatstroke, drug effects and so on), its portrait on the colonist bar and the pawn image used when zoomed out are redrawn. If that condition cannot change how the pawn looks (nothing drawn on the body, no skin or hair color change, and not a wound, missing part or artificial body part), the images cannot look any different, so that redraw is skipped. Health conditions added by other mods are skipped only once the condition has produced the same image a few times. The images you see stay the same.</YaOpt.Duplicate.Row.HediffPortraitSkip.Tip>
+	<YaOpt.Duplicate.Row.WindSway.Foreign>Update plant sway per frame</YaOpt.Duplicate.Row.WindSway.Foreign>
+	<YaOpt.Duplicate.Row.WindSway.Tip>YaOpt cuts the tick's material loop and re-applies sway from the draw path; theirs defers sway to the draw phase. Writes the wind sway value to plant materials once per drawn frame instead of once per tick. Wind speed itself is still computed every tick. Nothing visible changes.</YaOpt.Duplicate.Row.WindSway.Tip>
+	<YaOpt.Duplicate.Row.EmptyWorldObjCompTick.Foreign>Skip empty world map object updates</YaOpt.Duplicate.Row.EmptyWorldObjCompTick.Foreign>
+	<YaOpt.Duplicate.Row.EmptyWorldObjCompTick.Tip>YaOpt skips ticks for world-object components that override no phase; theirs runs the same skip on the world-object side. Skips the components on world map settlements and caravans that run every tick but do nothing. Results are unchanged.</YaOpt.Duplicate.Row.EmptyWorldObjCompTick.Tip>
+	<YaOpt.Duplicate.Row.WorldObjIdleBuckets.Foreign>Skip idle world map object ticks</YaOpt.Duplicate.Row.WorldObjIdleBuckets.Foreign>
+	<YaOpt.Duplicate.Row.WorldObjIdleBuckets.Tip>YaOpt spreads idle world-object ticks across the tick buckets; theirs skips idle world-object ticks outright. World map objects that have nothing to do every tick, such as settlements with no map and no trader stock, are processed only on the ticks when their periodic update comes around. Results are unchanged.</YaOpt.Duplicate.Row.WorldObjIdleBuckets.Tip>
+	<YaOpt.Duplicate.Row.WorldObjSlowTick.Foreign>Delay world map object updates</YaOpt.Duplicate.Row.WorldObjSlowTick.Foreign>
+	<YaOpt.Duplicate.Row.WorldObjSlowTick.Tip>YaOpt lengthens the world-object tick period; theirs slows the same ticks through its own setting. Increases the interval at which settlements and caravans on the world map update. On saves with many settlements ticks per second go up, but trade stock and travel update that much later.</YaOpt.Duplicate.Row.WorldObjSlowTick.Tip>
+	<YaOpt.Duplicate.Row.EmptyGeneTick.Foreign>Skip empty gene ticks</YaOpt.Duplicate.Row.EmptyGeneTick.Foreign>
+	<YaOpt.Duplicate.Row.EmptyGeneTick.Tip>YaOpt skips ticks for gene components that override no phase; theirs runs the same skip on the gene side. Every tick, vanilla checks whether each of a character's genes is active and then calls the gene tick, but the base gene tick does nothing. When no gene has anything to do on tick, this check is skipped. Results are unchanged.</YaOpt.Duplicate.Row.EmptyGeneTick.Tip>
+	<YaOpt.Duplicate.Row.IdleAbilityTick.Foreign>Skip ability ticks with nothing to do</YaOpt.Duplicate.Row.IdleAbilityTick.Foreign>
+	<YaOpt.Duplicate.Row.IdleAbilityTick.Tip>Retirement row: there is no YaOpt option backing this capability; the action here is turning their switch off. Every tick, vanilla checks casting, cooldown and effects for each ability a character has. When the character is not preparing a cast, the ability has no ongoing effects or bursts, and its cooldown does not end on this tick, the ability has nothing to do and is skipped. Results are unchanged.</YaOpt.Duplicate.Row.IdleAbilityTick.Tip>
+	<YaOpt.Duplicate.Row.ListerRemoveTail.Foreign>Faster thing list removal</YaOpt.Duplicate.Row.ListerRemoveTail.Foreign>
+	<YaOpt.Duplicate.Row.ListerRemoveTail.Tip>YaOpt removes lister entries by index lookup; theirs removes them from the list tail. When a thing disappears, the map's thing lists are searched from the end instead of the beginning. Bullets, smoke and other short-lived things sit at the end of the list, so they are found at once. Results are unchanged.</YaOpt.Duplicate.Row.ListerRemoveTail.Tip>
+	<YaOpt.Duplicate.Row.ConnectivityDedup.Foreign>Deduplicate path connectivity updates</YaOpt.Duplicate.Row.ConnectivityDedup.Foreign>
+	<YaOpt.Duplicate.Row.ConnectivityDedup.Tip>YaOpt deduplicates connectivity updates; theirs collapses repeated connectivity checks. When connection data is recalculated for changed cells, a large check list is cleared once instead of once per cell, and the same cell is not calculated twice. Results match vanilla.</YaOpt.Duplicate.Row.ConnectivityDedup.Tip>
+	<YaOpt.Duplicate.Row.InvisibilityCache.Foreign>Reuse invisibility checks</YaOpt.Duplicate.Row.InvisibilityCache.Foreign>
+	<YaOpt.Duplicate.Row.InvisibilityCache.Tip>YaOpt caches invisibility state; theirs caches the same lookup on its side. When checking whether a pawn is invisible, pawns that carry nothing able to make them invisible skip the check entirely. Pawns that do carry such a thing are checked every time as before.</YaOpt.Duplicate.Row.InvisibilityCache.Tip>
+	<YaOpt.Duplicate.Row.StatTickCache.Foreign>Tick cache for stat call sites</YaOpt.Duplicate.Row.StatTickCache.Foreign>
+	<YaOpt.Duplicate.Row.StatTickCache.Tip>YaOpt caches per-tick stat lookups; theirs caches the same stat value on its side. Stops asking for the same stat on the same target twice within one tick. Applied to three sites only: a pawn's max food level, the beauty they currently see, and a door's opening time. Within a tick the result is identical to vanilla. Verified against the original every 512 calls; it folds itself for the session on any mismatch.</YaOpt.Duplicate.Row.StatTickCache.Tip>
+	<YaOpt.Duplicate.Row.GasGridRate.Foreign>Gas grid update interval</YaOpt.Duplicate.Row.GasGridRate.Foreign>
+	<YaOpt.Duplicate.Row.GasGridRate.Tip>YaOpt throttles gas grid ticking; theirs scales the same grid update rate. On maps with gas, runs the per-tick gas dissipation and spreading only once per set number of ticks. Gases such as tox gas, smoke and rot stink linger that many times longer and spread more slowly. Maps without gas are unaffected.</YaOpt.Duplicate.Row.GasGridRate.Tip>
+	<YaOpt.Duplicate.Row.FightTargetReuse.Foreign>Target reselect interval in combat</YaOpt.Duplicate.Row.FightTargetReuse.Foreign>
+	<YaOpt.Duplicate.Row.FightTargetReuse.Tip>YaOpt reuses the last fight target; theirs reuses the same target on its side. Keeps the previously chosen target instead of picking a new one, as long as it is still usable. Vanilla scans every target in range and runs line-of-sight checks, then repeats the same checks once more after it has already found a usable one. A target that dies, despawns or leaves range is replaced immediately. A better target that appears may be switched to up to one interval late, so the result can differ from vanilla.</YaOpt.Duplicate.Row.FightTargetReuse.Tip>
 	<YaOpt.Setting.Note.Arbitration>Compatibility check: {0}</YaOpt.Setting.Note.Arbitration>
 	<YaOpt.Setting.Note.Parallel>Kept on {0}'s side because its parallel ticks are running ({1}): that implementation accounts for the concurrency, ours does not.</YaOpt.Setting.Note.Parallel>
 	<YaOpt.Setting.Note.ParallelHeld>You chose our side, but {0} runs parallel ticks ({1}). Turn that off for ours to run; until then it stays theirs.</YaOpt.Setting.Note.ParallelHeld>

@@ -540,7 +540,7 @@
 	<YaOpt.Duplicate.Intro>YaOpt 与 {0} 有部分相同的优化。逐项选择由谁运行。改动写入对方设置，重启游戏后生效。</YaOpt.Duplicate.Intro>
 	<YaOpt.Duplicate.ColumnSelf>YaOpt</YaOpt.Duplicate.ColumnSelf>
 	<YaOpt.Duplicate.ColumnForeign>{0}</YaOpt.Duplicate.ColumnForeign>
-	<YaOpt.Duplicate.ColumnStatus>状态</YaOpt.Duplicate.ColumnStatus>
+	<YaOpt.Duplicate.Column.Choose>你的选择</YaOpt.Duplicate.Column.Choose>
 	<YaOpt.Duplicate.ChooseSelf>YaOpt</YaOpt.Duplicate.ChooseSelf>
 	<YaOpt.Duplicate.ChooseForeign>对方</YaOpt.Duplicate.ChooseForeign>
 	<YaOpt.Duplicate.ChooseUndecided>稍后</YaOpt.Duplicate.ChooseUndecided>
@@ -551,47 +551,70 @@
 	<YaOpt.Duplicate.Parallel>{0} 正在运行并行加速。先关闭并行，才能选择由 YaOpt 运行。</YaOpt.Duplicate.Parallel>
 	<YaOpt.Duplicate.ParallelDisable>关闭对方的并行加速</YaOpt.Duplicate.ParallelDisable>
 	<YaOpt.Duplicate.TipField>设置项：{0}</YaOpt.Duplicate.TipField>
-	<YaOpt.Duplicate.NoOption>无对应选项</YaOpt.Duplicate.NoOption>
+	<YaOpt.Duplicate.NoOption>我方无实现</YaOpt.Duplicate.NoOption>
 	<YaOpt.Duplicate.SameName>（同名）</YaOpt.Duplicate.SameName>
-	<YaOpt.Duplicate.Status.NeedsChoice>需要你选</YaOpt.Duplicate.Status.NeedsChoice>
-	<YaOpt.Duplicate.Status.Foreign>由对方负责</YaOpt.Duplicate.Status.Foreign>
-	<YaOpt.Duplicate.Status.StepAside>我们让位</YaOpt.Duplicate.Status.StepAside>
-	<YaOpt.Duplicate.Status.LockedOff>已自动关闭</YaOpt.Duplicate.Status.LockedOff>
-	<YaOpt.Duplicate.Status.BothActive>两边都会生效</YaOpt.Duplicate.Status.BothActive>
-	<YaOpt.Duplicate.Status.NoteOnly>仅记录</YaOpt.Duplicate.Status.NoteOnly>
-	<YaOpt.Duplicate.Status.Ours>由 YaOpt 负责</YaOpt.Duplicate.Status.Ours>
-	<YaOpt.Duplicate.Row.BedUsable.Foreign>床铺可用率节流</YaOpt.Duplicate.Row.BedUsable.Foreign>
-	<YaOpt.Duplicate.Row.BedUsable.Tip>YaOpt 每 15 tick 运行一次原版检查，其余 tick 返回快速近似结果；对方每 60 tick 检查一次，换人、就医、囚犯或访客状态变化时立即刷新。对方开关开启时，由对方运行此项。</YaOpt.Duplicate.Row.BedUsable.Tip>
-	<YaOpt.Duplicate.Row.MeditationTick.Foreign>冥想速率节流</YaOpt.Duplicate.Row.MeditationTick.Foreign>
-	<YaOpt.Duplicate.Row.MeditationTick.Tip>两侧缩放相同的舒适度与凝神数值；对方每 60 tick 一次，YaOpt 每 100 tick 一次。冥想被打断时，对方损失的进度更少。</YaOpt.Duplicate.Row.MeditationTick.Tip>
-	<YaOpt.Duplicate.Row.LayDownCheck.Foreign>卧床起身检查</YaOpt.Duplicate.Row.LayDownCheck.Foreign>
-	<YaOpt.Duplicate.Row.LayDownCheck.Tip>仅记录：对方开关开启时，运行时会摘掉 YaOpt 的起身节流，YaOpt 选项在此处不运行。</YaOpt.Duplicate.Row.LayDownCheck.Tip>
-	<YaOpt.Duplicate.Row.WanderExpiry.Foreign>闲逛超时延长</YaOpt.Duplicate.Row.WanderExpiry.Foreign>
-	<YaOpt.Duplicate.Row.WanderExpiry.Tip>对方检测到 YaOpt 节流后自动退让，由 YaOpt 的闲置检查运行。</YaOpt.Duplicate.Row.WanderExpiry.Tip>
-	<YaOpt.Duplicate.Row.RenderRecache.Foreign>重算请求复用</YaOpt.Duplicate.Row.RenderRecache.Foreign>
-	<YaOpt.Duplicate.Row.RenderRecache.Tip>对方的复用路径检测到 YaOpt 的快速重算处理后，通过兼容通道退让。</YaOpt.Duplicate.Row.RenderRecache.Tip>
-	<YaOpt.Duplicate.Row.WorldSubMesh.Foreign>地形网格并行填充</YaOpt.Duplicate.Row.WorldSubMesh.Foreign>
-	<YaOpt.Duplicate.Row.WorldSubMesh.Tip>YaOpt 缓存图层材质到子网格的索引；对方并行填充地形网格顶点。两者改动的是同一环节的不同部分。</YaOpt.Duplicate.Row.WorldSubMesh.Tip>
-	<YaOpt.Duplicate.Row.SilhouetteCache.Foreign>剪影缓存复用</YaOpt.Duplicate.Row.SilhouetteCache.Foreign>
-	<YaOpt.Duplicate.Row.SilhouetteCache.Tip>两侧缓存相同的网格与材质，并各自处理失效；覆盖范围一致。</YaOpt.Duplicate.Row.SilhouetteCache.Tip>
-	<YaOpt.Duplicate.Row.CorpseRenderReuse.Foreign>尸体渲染复用</YaOpt.Duplicate.Row.CorpseRenderReuse.Foreign>
-	<YaOpt.Duplicate.Row.CorpseRenderReuse.Tip>这项和对方互斥，只能运行其中一个。关掉对方开关后，YaOpt 选项按默认运行。</YaOpt.Duplicate.Row.CorpseRenderReuse.Tip>
-	<YaOpt.Duplicate.Row.ThingIdleTick.Foreign>闲置物品 tick 跳过</YaOpt.Duplicate.Row.ThingIdleTick.Foreign>
-	<YaOpt.Duplicate.Row.ThingIdleTick.Tip>该开关在两层中跳过闲置物品的 tick，实测收益为负。关闭后两层一并停用。本行没有对应的 YaOpt 选项。</YaOpt.Duplicate.Row.ThingIdleTick.Tip>
-	<YaOpt.Duplicate.Row.EmptyCompTick.Foreign>空组件 tick 跳过</YaOpt.Duplicate.Row.EmptyCompTick.Foreign>
-	<YaOpt.Duplicate.Row.EmptyCompTick.Tip>这项和对方互斥，只能运行其中一个；对方的跳过以独立循环接管全部组件节拍，仅在其并行运行下安全。关掉对方开关后，YaOpt 选项按默认运行。</YaOpt.Duplicate.Row.EmptyCompTick.Tip>
-	<YaOpt.Duplicate.Row.HediffDirtyCache.Foreign>生成计数与肖像标脏跳过</YaOpt.Duplicate.Row.HediffDirtyCache.Foreign>
-	<YaOpt.Duplicate.Row.HediffDirtyCache.Tip>仅记录：这项涉及共享路径上的生成计数与肖像标脏。只写进对应设置选项的注记，窗口内不促成任何动作。</YaOpt.Duplicate.Row.HediffDirtyCache.Tip>
-	<YaOpt.Duplicate.Row.PortraitDirty.Foreign>肖像标脏跳过</YaOpt.Duplicate.Row.PortraitDirty.Foreign>
-	<YaOpt.Duplicate.Row.PortraitDirty.Tip>YaOpt 在读取侧限制肖像重建频率；对方在标记侧跳过外观无关的变化。两者可以并存。</YaOpt.Duplicate.Row.PortraitDirty.Tip>
-	<YaOpt.Duplicate.Row.StatUtilityList.Foreign>定义级属性缓存</YaOpt.Duplicate.Row.StatUtilityList.Foreign>
-	<YaOpt.Duplicate.Row.StatUtilityList.Tip>YaOpt 按帧缓存建造工作量查询；对方缓存定义级属性值。两者是同一链条的不同环节。</YaOpt.Duplicate.Row.StatUtilityList.Tip>
-	<YaOpt.Duplicate.Row.GrowerSowScan.Foreign>已种植单元格预过滤</YaOpt.Duplicate.Row.GrowerSowScan.Foreign>
-	<YaOpt.Duplicate.Row.GrowerSowScan.Tip>YaOpt 放宽整轮工作扫描的间隔；对方在播种工作提供者内跳过已有植物的单元格。两者叠加生效。</YaOpt.Duplicate.Row.GrowerSowScan.Tip>
-	<YaOpt.Duplicate.Row.WindSway.Foreign>逐帧风摆刷新</YaOpt.Duplicate.Row.WindSway.Foreign>
-	<YaOpt.Duplicate.Row.WindSway.Tip>YaOpt 移除 tick 内的材质循环，在绘制路径重新应用风摆；对方把风摆推迟到绘制阶段。两种做法下风摆数值都由绘制路径写入。</YaOpt.Duplicate.Row.WindSway.Tip>
-	<YaOpt.Duplicate.Row.DynamicDraw.Foreign>逐帧绘制位置复用</YaOpt.Duplicate.Row.DynamicDraw.Foreign>
-	<YaOpt.Duplicate.Row.DynamicDraw.Tip>对方复用本帧早先算出的位置；YaOpt 并行更新材质属性。同一循环内的不同工作。</YaOpt.Duplicate.Row.DynamicDraw.Tip>
+	<YaOpt.Duplicate.SelfBuiltin>内置实现（无开关）</YaOpt.Duplicate.SelfBuiltin>
+	<YaOpt.Duplicate.Axis.PawnTick>角色健康与需求并行处理</YaOpt.Duplicate.Axis.PawnTick>
+	<YaOpt.Duplicate.Axis.WorkScan>工作搜索并行处理</YaOpt.Duplicate.Axis.WorkScan>
+	<YaOpt.Duplicate.Axis.Render>渲染状态并行处理</YaOpt.Duplicate.Axis.Render>
+	<YaOpt.Duplicate.ParallelAxisTip>被其并行{0}占用。</YaOpt.Duplicate.ParallelAxisTip>
+	<YaOpt.Duplicate.RetireClosed>对方开关已由兼容性检测关闭。</YaOpt.Duplicate.RetireClosed>
+	<YaOpt.Duplicate.Status.SelfOwned>我方生效</YaOpt.Duplicate.Status.SelfOwned>
+	<YaOpt.Duplicate.Status.SelfByWrite>我方生效（已写开关）</YaOpt.Duplicate.Status.SelfByWrite>
+	<YaOpt.Duplicate.Status.ForeignOwned>对方持有</YaOpt.Duplicate.Status.ForeignOwned>
+	<YaOpt.Duplicate.Status.ParallelYield>并行让位</YaOpt.Duplicate.Status.ParallelYield>
+	<YaOpt.Duplicate.Status.ReportOnlyTakenOver>对方接管（仅报告）</YaOpt.Duplicate.Status.ReportOnlyTakenOver>
+	<YaOpt.Duplicate.Status.Undecided>待你决定</YaOpt.Duplicate.Status.Undecided>
+	<YaOpt.Duplicate.Status.VersionForcedOff>版本强制关闭</YaOpt.Duplicate.Status.VersionForcedOff>
+	<YaOpt.Duplicate.Status.Reported>仅报告</YaOpt.Duplicate.Status.Reported>
+	<YaOpt.Duplicate.Summary.Count>共 {0} 项</YaOpt.Duplicate.Summary.Count>
+	<YaOpt.Duplicate.Row.BedUsable.Foreign>床位可用性判定间隔</YaOpt.Duplicate.Row.BedUsable.Foreign>
+	<YaOpt.Duplicate.Row.BedUsable.Tip>YaOpt 同样节流床位可用性判定。对方开关控制同一判定；它开着时由对方运行。 前往床位或躺在床上的角色每刻都会判定“这张床是否仍可使用”，“可以使用”的结果在设定的刻数内重用。床消失或着火，或主人、禁止、医疗用、用途、身份、健康发生变化时会立即重新判定。因其他原因（如监狱房间变化）导致床不可用，最多延后该刻数才反映。</YaOpt.Duplicate.Row.BedUsable.Tip>
+	<YaOpt.Duplicate.Row.MeditationTick.Foreign>冥想刻间隔</YaOpt.Duplicate.Row.MeditationTick.Foreign>
+	<YaOpt.Duplicate.Row.MeditationTick.Tip>YaOpt 同样节流冥想刻。对方开关控制相同的舒适度与精神力缩放。 冥想中的角色每刻获得的智识经验、娱乐与精神力，改为每隔设定的刻数一次性合并获得。获得总量相同，冥想结束时剩余的部分也会全部加上。冥想的声音、效果与舒适度仍每刻进行。智识经验、娱乐与精神力会按该刻数阶梯式上升。</YaOpt.Duplicate.Row.MeditationTick.Tip>
+	<YaOpt.Duplicate.Row.LayDownCheck.Foreign>躺下时紧急工作检查间隔</YaOpt.Duplicate.Row.LayDownCheck.Foreign>
+	<YaOpt.Duplicate.Row.LayDownCheck.Tip>仅报告：对方开关开着时，其模组会在运行时把 YaOpt 的起身节流从本判定中摘除，我方选项在此不运行。 延长躺着睡觉或休息的角色检查是否有更紧急工作的间隔。因紧急工作起身，以及醒来后下床，最多会延迟该刻数。受到攻击或被征召时仍会立即反应。</YaOpt.Duplicate.Row.LayDownCheck.Tip>
+	<YaOpt.Duplicate.Row.WanderExpiry.Foreign>延长闲逛等待</YaOpt.Duplicate.Row.WanderExpiry.Foreign>
+	<YaOpt.Duplicate.Row.WanderExpiry.Tip>对方的延长逻辑会识别到 YaOpt 的节流并让位，YaOpt 的空闲判定继续运行。 延长无事可做而闲逛的殖民者原地等待的时间。每次等待结束都会从头寻找工作，这项计算因此减少。发现新出现的工作最多会延迟所增加的刻数。紧急反应不变。</YaOpt.Duplicate.Row.WanderExpiry.Tip>
+	<YaOpt.Duplicate.Row.RenderRecache.Foreign>复用外观更新判定</YaOpt.Duplicate.Row.RenderRecache.Foreign>
+	<YaOpt.Duplicate.Row.RenderRecache.Tip>YaOpt 的快速重算路径内置实现，没有单独开关；对方的复用路径通过兼容通道让位。 以极短的间隔复用「是否需要重建目标外观」的检查。报告需要重建的目标，在一段时间内每次都照常检查。其他模组要求重绘的部位，会保留该请求直到生效，因此动画不会停住。</YaOpt.Duplicate.Row.RenderRecache.Tip>
+	<YaOpt.Duplicate.Row.RenderRecache.SelfName>外观重算请求复用</YaOpt.Duplicate.Row.RenderRecache.SelfName>
+	<YaOpt.Duplicate.Row.WorldSubMesh.Foreign>分担准备世界地形绘制</YaOpt.Duplicate.Row.WorldSubMesh.Foreign>
+	<YaOpt.Duplicate.Row.WorldSubMesh.Tip>YaOpt 缓存每层材质到子网格的索引；对方并行填充地形网格顶点。 打开世界地图时，生成地形图像的计算（地块高度、填充地形网格）将分给多个核心完成。结果与原版相同。</YaOpt.Duplicate.Row.WorldSubMesh.Tip>
+	<YaOpt.Duplicate.Row.SilhouetteCache.Foreign>复用剪影</YaOpt.Duplicate.Row.SilhouetteCache.Foreign>
+	<YaOpt.Duplicate.Row.SilhouetteCache.Tip>两边各自用失效规则缓存同一网格与材质，覆盖范围一致。 远距离缩放时显示的剪影按图像记住，不再重新生成。同时修正原版中同一种族不同类型角色剪影混淆的错误。</YaOpt.Duplicate.Row.SilhouetteCache.Tip>
+	<YaOpt.Duplicate.Row.CorpseRenderReuse.Foreign>复用尸体渲染</YaOpt.Duplicate.Row.CorpseRenderReuse.Foreign>
+	<YaOpt.Duplicate.Row.CorpseRenderReuse.Tip>此实现与对方互斥，只能有一方运行。关掉对方开关后，YaOpt 选项按默认运行。 只要姿势、位置和颜色没有变化，就复用先前算好的尸体绘制准备，而不必每帧重做。</YaOpt.Duplicate.Row.CorpseRenderReuse.Tip>
+	<YaOpt.Duplicate.Row.ThingIdleTick.Foreign>跳过无事可做的建造框架刻</YaOpt.Duplicate.Row.ThingIdleTick.Foreign>
+	<YaOpt.Duplicate.Row.ThingIdleTick.Tip>退役行：本能力没有对应的 YaOpt 选项；这里的动作是关掉对方开关。 建造框架本身不做任何事，但因为装着材料，每刻都会逐个检查这些材料。当里面的材料都不需要刻时，就跳过这项检查。结果与原版相同。</YaOpt.Duplicate.Row.ThingIdleTick.Tip>
+	<YaOpt.Duplicate.Row.EmptyCompTick.Foreign>跳过建筑与物品组件的空更新／跳过角色组件的空更新</YaOpt.Duplicate.Row.EmptyCompTick.Foreign>
+	<YaOpt.Duplicate.Row.EmptyCompTick.Tip>此实现与对方互斥，只能有一方运行。关掉对方开关后，YaOpt 选项按默认运行。 跳过建筑和物品身上会定期运行但实际上什么都不做的组件。结果不会改变。 跳过角色身上每刻都会运行但实际上什么都不做的组件。结果不会改变。</YaOpt.Duplicate.Row.EmptyCompTick.Tip>
+	<YaOpt.Duplicate.Row.HediffPortraitSkip.Foreign>健康状态变化不改变外观时跳过重绘角色图像</YaOpt.Duplicate.Row.HediffPortraitSkip.Foreign>
+	<YaOpt.Duplicate.Row.HediffPortraitSkip.Tip>YaOpt 仅在角色所有健康状态都不改变外观时才跳过肖像重绘；对方跳过相同的重绘。 角色每获得、改变或失去一个健康状态（疾病、中暑、药物效果等），殖民者栏里的头像和远景缩放时使用的角色图像都会重绘一次。如果该状态不会改变外观（身上没有绘制的图层、不改变皮肤或头发颜色，也不是伤口、缺失部位或人造身体部位），图像不会有任何变化，因此跳过这次重绘。其他模组添加的健康状态，只有在几次重绘的结果都相同时才会跳过。屏幕上看到的图像不变。</YaOpt.Duplicate.Row.HediffPortraitSkip.Tip>
+	<YaOpt.Duplicate.Row.WindSway.Foreign>按帧更新植物摇摆</YaOpt.Duplicate.Row.WindSway.Foreign>
+	<YaOpt.Duplicate.Row.WindSway.Tip>YaOpt 精简刻中的材质循环，从绘制路径重新应用摇摆；对方把摇摆延后到绘制阶段。 风向植物材质写入摇摆值的操作，改为每绘制一帧进行一次，而不是每刻一次。风速计算不变。画面效果没有变化。</YaOpt.Duplicate.Row.WindSway.Tip>
+	<YaOpt.Duplicate.Row.EmptyWorldObjCompTick.Foreign>跳过世界地图对象的空更新</YaOpt.Duplicate.Row.EmptyWorldObjCompTick.Foreign>
+	<YaOpt.Duplicate.Row.EmptyWorldObjCompTick.Tip>YaOpt 跳过不重写任何阶段的世界地图对象组件刻；对方在世界地图对象一侧做相同跳过。 跳过世界地图上的定居点和商队每刻都会运行但实际上什么都不做的组件。结果不会改变。</YaOpt.Duplicate.Row.EmptyWorldObjCompTick.Tip>
+	<YaOpt.Duplicate.Row.WorldObjIdleBuckets.Foreign>跳过无事可做的世界地图对象刻</YaOpt.Duplicate.Row.WorldObjIdleBuckets.Foreign>
+	<YaOpt.Duplicate.Row.WorldObjIdleBuckets.Tip>YaOpt 把空闲世界地图对象刻分散到刻桶；对方直接跳过空闲世界地图对象刻。 像没有地图也没有商人库存的定居点这样每刻无事可做的世界地图对象，只在其周期处理到来的那一刻才处理。结果不会改变。</YaOpt.Duplicate.Row.WorldObjIdleBuckets.Tip>
+	<YaOpt.Duplicate.Row.WorldObjSlowTick.Foreign>延迟世界地图对象的更新</YaOpt.Duplicate.Row.WorldObjSlowTick.Foreign>
+	<YaOpt.Duplicate.Row.WorldObjSlowTick.Tip>YaOpt 延长世界地图对象的刻周期；对方通过自己的设置放慢相同的刻。 延长世界地图上定居点与商队的更新间隔。在定居点较多的存档中每秒计算次数会提高，但贸易库存与移动的更新会相应延后。</YaOpt.Duplicate.Row.WorldObjSlowTick.Tip>
+	<YaOpt.Duplicate.Row.EmptyGeneTick.Foreign>跳过空的基因刻</YaOpt.Duplicate.Row.EmptyGeneTick.Foreign>
+	<YaOpt.Duplicate.Row.EmptyGeneTick.Tip>YaOpt 跳过不重写任何阶段的基因组件刻；对方在基因一侧做相同跳过。 原版每刻都会检查角色的每个基因是否生效，然后调用基因刻，但基础基因刻什么也不做。没有任何基因在刻中有事要做时，跳过这项检查。结果不会改变。</YaOpt.Duplicate.Row.EmptyGeneTick.Tip>
+	<YaOpt.Duplicate.Row.IdleAbilityTick.Foreign>跳过无事可做的能力刻</YaOpt.Duplicate.Row.IdleAbilityTick.Foreign>
+	<YaOpt.Duplicate.Row.IdleAbilityTick.Tip>退役行：本能力没有对应的 YaOpt 选项；这里的动作是关掉对方开关。 原版每刻都会为角色拥有的每个能力检查施放、冷却和效果。当角色没有在准备施放、该能力没有进行中的效果或连发、且本刻也不是冷却结束的时刻时，该能力无事可做，因此跳过。结果不会改变。</YaOpt.Duplicate.Row.IdleAbilityTick.Tip>
+	<YaOpt.Duplicate.Row.ListerRemoveTail.Foreign>加快物品列表移除</YaOpt.Duplicate.Row.ListerRemoveTail.Foreign>
+	<YaOpt.Duplicate.Row.ListerRemoveTail.Tip>YaOpt 按下标查找移除清单条目；对方从清单尾部移除。 物品消失时，从地图物品列表的末尾而不是开头查找该物品。子弹、烟雾等刚生成就消失的物品位于列表末尾，因此能立即找到。结果不会改变。</YaOpt.Duplicate.Row.ListerRemoveTail.Tip>
+	<YaOpt.Duplicate.Row.ConnectivityDedup.Foreign>去除路径连通性更新的重复</YaOpt.Duplicate.Row.ConnectivityDedup.Foreign>
+	<YaOpt.Duplicate.Row.ConnectivityDedup.Tip>YaOpt 对连通性更新去重；对方合并重复的连通性检查。 重新计算变化格子的连通信息时，把每格都清空一次大型检查表的做法改为只清空一次，并且同一格不再计算两次。结果与原版相同。</YaOpt.Duplicate.Row.ConnectivityDedup.Tip>
+	<YaOpt.Duplicate.Row.InvisibilityCache.Foreign>复用隐形判定</YaOpt.Duplicate.Row.InvisibilityCache.Foreign>
+	<YaOpt.Duplicate.Row.InvisibilityCache.Tip>YaOpt 缓存隐形状态；对方在自己一侧缓存相同查询。 判断目标是否处于隐形状态时，对身上没有任何可致隐形要素的目标直接跳过该检查。带有此类要素的目标仍按原样逐次检查。</YaOpt.Duplicate.Row.InvisibilityCache.Tip>
+	<YaOpt.Duplicate.Row.StatTickCache.Foreign>属性调用处的tick缓存</YaOpt.Duplicate.Row.StatTickCache.Foreign>
+	<YaOpt.Duplicate.Row.StatTickCache.Tip>YaOpt 缓存同一刻内的属性查询；对方在自己一侧缓存相同属性值。 在同一tick内不再对同一对象重复查询同一属性。仅应用于三处：小人的最大食量、当前所见的美观度、门的开启时间。在同一tick内结果与原版完全一致。每512次与原始值比对，一旦不符则在本局自动停用。</YaOpt.Duplicate.Row.StatTickCache.Tip>
+	<YaOpt.Duplicate.Row.GasGridRate.Foreign>气体网格更新间隔</YaOpt.Duplicate.Row.GasGridRate.Foreign>
+	<YaOpt.Duplicate.Row.GasGridRate.Tip>YaOpt 节流气体网格刻；对方缩放相同的网格更新频率。 在有气体的地图上，每刻进行的气体消散与扩散计算改为每隔设定的刻数进行一次。毒气、烟雾、腐臭等气体会按该倍数更久地停留并更慢地扩散。没有气体的地图不受影响。</YaOpt.Duplicate.Row.GasGridRate.Tip>
+	<YaOpt.Duplicate.Row.FightTargetReuse.Foreign>战斗中目标的重新选择间隔</YaOpt.Duplicate.Row.FightTargetReuse.Foreign>
+	<YaOpt.Duplicate.Row.FightTargetReuse.Tip>YaOpt 复用上次战斗目标；对方在自己一侧复用相同目标。 若上次选定的目标仍然可用，则不再重新选择目标。原版会扫描射程内的全部目标并计算视线，即使已找到可用目标，仍会把同样的判定再重复一遍。目标死亡、消失或离开射程时会立即重新选择。出现更好的目标时最多延迟一个间隔才会切换，因此结果可能与原版不同。</YaOpt.Duplicate.Row.FightTargetReuse.Tip>
 	<YaOpt.Setting.Note.Arbitration>兼容性检测：{0}</YaOpt.Setting.Note.Arbitration>
 	<YaOpt.Setting.Note.Parallel>因 {0} 的并行 tick 正在运行（{1}），这项交给对方：对方实现考虑了该并发，我们的没有。</YaOpt.Setting.Note.Parallel>
 	<YaOpt.Setting.Note.ParallelHeld>你选了我们的实现，但 {0} 正在跑并行 tick（{1}）。要先关掉对方的并行，我们的才会生效；在那之前这项仍留给对方。</YaOpt.Setting.Note.ParallelHeld>

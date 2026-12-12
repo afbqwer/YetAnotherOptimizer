@@ -4038,12 +4038,21 @@ namespace YaOpt
 		/// <summary>
 		/// The player's answer for each shared capability, keyed by <c>DuplicateCapability.Name</c> and
 		/// stored as the <see cref="YaOpt.Helpers.DuplicateOwner"/> value. A capability present here is
-		/// never asked about again; <c>Contested</c> is a real answer meaning "leave both on".
+		/// never asked about again; <c>Contested</c> ("later") is deliberately not stored - it means
+		/// undecided, so only Self and Foreign land in this dictionary.
 		/// </summary>
 		/// <remarks>
 		/// Absent from older configuration files, so <see cref="ExposeData"/> always restores a dictionary.
+		/// A legacy entry whose value is <c>Contested</c> is dropped on load and treated as undecided.
 		/// </remarks>
 		private Dictionary<string, int> _duplicateChoices = new Dictionary<string, int>(StringComparer.Ordinal);
+
+		/// <summary>
+		/// Snapshot of the last prompt's clickable set and row flags. When the live signature matches
+		/// this value the question window is not shown again; a mismatch (new clickable row, field flip,
+		/// parallel-axis flip, option flip) prompts once more.
+		/// </summary>
+		private string _duplicatePromptSignature;
 
 		public IReadOnlyList<OptimizationOption> AllOptimizations => _allOptimizationsView;
 
@@ -4116,6 +4125,28 @@ namespace YaOpt
 			Scribe_Collections.Look(ref _duplicateChoices, "duplicateChoices", LookMode.Value, LookMode.Value);
 			if (_duplicateChoices == null)
 				_duplicateChoices = new Dictionary<string, int>(StringComparer.Ordinal);
+
+			Scribe_Values.Look(ref _duplicatePromptSignature, "duplicatePromptSignature", null, false);
+
+			// Legacy "later" answers were persisted as Contested (2). They are not a decision: drop them
+			// from the in-memory dictionary so the next Write() does not carry them back to disk.
+			if (Scribe.mode == LoadSaveMode.LoadingVars)
+			{
+				var legacyLater = 0;
+				var staleKeys = new List<string>();
+				foreach (var pair in _duplicateChoices)
+				{
+					if (pair.Value == (int)DuplicateOwner.Contested)
+						staleKeys.Add(pair.Key);
+				}
+				for (var i = 0; i < staleKeys.Count; i++)
+				{
+					_duplicateChoices.Remove(staleKeys[i]);
+					legacyLater++;
+				}
+				if (legacyLater > 0)
+					YaOptMod.Log($"{legacyLater} legacy \"later\" answers treated as undecided");
+			}
 			if (YaOptGlobal.IsLibraryLoaded && Scribe.mode == LoadSaveMode.LoadingVars)
 			{
 				ValidateOptions();
@@ -4226,8 +4257,8 @@ namespace YaOpt
 		}
 
 		/// <summary>
-		/// The player's saved answer for a shared capability, or null when it was never asked. A value of
-		/// <c>Contested</c> is a recorded answer, not the absence of one.
+		/// The player's saved answer for a shared capability, or null when it was never answered.
+		/// A legacy <c>Contested</c> (2) value is treated as no answer.
 		/// </summary>
 		internal DuplicateOwner? GetDuplicateChoice(string capability)
 		{
@@ -4235,7 +4266,9 @@ namespace YaOpt
 				return null;
 			if (!_duplicateChoices.TryGetValue(capability, out var value))
 				return null;
-			if (value < (int)DuplicateOwner.Self || value > (int)DuplicateOwner.Contested)
+			if (value == (int)DuplicateOwner.Contested)
+				return null;
+			if (value < (int)DuplicateOwner.Self || value > (int)DuplicateOwner.Foreign)
 				return null;
 			return (DuplicateOwner)value;
 		}
@@ -4244,6 +4277,13 @@ namespace YaOpt
 		{
 			if (string.IsNullOrEmpty(capability))
 				return;
+			// "Later" is undecided: removing the key instead of persisting a 2 keeps the saved answers
+			// from being mistaken for a settled owner on the next launch.
+			if (choice == DuplicateOwner.Contested)
+			{
+				_duplicateChoices?.Remove(capability);
+				return;
+			}
 			if (_duplicateChoices == null)
 				_duplicateChoices = new Dictionary<string, int>(StringComparer.Ordinal);
 			_duplicateChoices[capability] = (int)choice;
@@ -4272,6 +4312,20 @@ namespace YaOpt
 		internal void ClearDuplicateChoices()
 		{
 			_duplicateChoices?.Clear();
+			_duplicatePromptSignature = null;
+		}
+
+		/// <summary>Last signature the prompt was answered against; null until the first prompt.</summary>
+		internal string DuplicatePromptSignature
+		{
+			get => _duplicatePromptSignature;
+			set => _duplicatePromptSignature = value;
+		}
+
+		/// <summary>Forgets the stored signature, so the next menu scan compares against a fresh state.</summary>
+		internal void ClearDuplicatePromptSignature()
+		{
+			_duplicatePromptSignature = null;
 		}
 
 		public void DoSettingsWindowContents(Rect inRect)

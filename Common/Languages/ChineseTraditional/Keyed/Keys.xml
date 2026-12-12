@@ -540,7 +540,7 @@
 	<YaOpt.Duplicate.Intro>YaOpt 與 {0} 有部分相同的最佳化。逐項選擇由誰執行。變更寫入對方設定，重開遊戲後生效。</YaOpt.Duplicate.Intro>
 	<YaOpt.Duplicate.ColumnSelf>YaOpt</YaOpt.Duplicate.ColumnSelf>
 	<YaOpt.Duplicate.ColumnForeign>{0}</YaOpt.Duplicate.ColumnForeign>
-	<YaOpt.Duplicate.ColumnStatus>狀態</YaOpt.Duplicate.ColumnStatus>
+	<YaOpt.Duplicate.Column.Choose>你的選擇</YaOpt.Duplicate.Column.Choose>
 	<YaOpt.Duplicate.ChooseSelf>YaOpt</YaOpt.Duplicate.ChooseSelf>
 	<YaOpt.Duplicate.ChooseForeign>對方</YaOpt.Duplicate.ChooseForeign>
 	<YaOpt.Duplicate.ChooseUndecided>稍後</YaOpt.Duplicate.ChooseUndecided>
@@ -551,47 +551,70 @@
 	<YaOpt.Duplicate.Parallel>{0} 正在執行平行加速。先關閉平行，才能選擇由 YaOpt 執行。</YaOpt.Duplicate.Parallel>
 	<YaOpt.Duplicate.ParallelDisable>關閉對方的平行加速</YaOpt.Duplicate.ParallelDisable>
 	<YaOpt.Duplicate.TipField>設定項：{0}</YaOpt.Duplicate.TipField>
-	<YaOpt.Duplicate.NoOption>無對應選項</YaOpt.Duplicate.NoOption>
+	<YaOpt.Duplicate.NoOption>我方無實作</YaOpt.Duplicate.NoOption>
 	<YaOpt.Duplicate.SameName>（同名）</YaOpt.Duplicate.SameName>
-	<YaOpt.Duplicate.Status.NeedsChoice>需要你選</YaOpt.Duplicate.Status.NeedsChoice>
-	<YaOpt.Duplicate.Status.Foreign>由對方負責</YaOpt.Duplicate.Status.Foreign>
-	<YaOpt.Duplicate.Status.StepAside>我們退讓</YaOpt.Duplicate.Status.StepAside>
-	<YaOpt.Duplicate.Status.LockedOff>已自動關閉</YaOpt.Duplicate.Status.LockedOff>
-	<YaOpt.Duplicate.Status.BothActive>兩邊都會生效</YaOpt.Duplicate.Status.BothActive>
-	<YaOpt.Duplicate.Status.NoteOnly>僅記錄</YaOpt.Duplicate.Status.NoteOnly>
-	<YaOpt.Duplicate.Status.Ours>由 YaOpt 負責</YaOpt.Duplicate.Status.Ours>
-	<YaOpt.Duplicate.Row.BedUsable.Foreign>床鋪可用率節流</YaOpt.Duplicate.Row.BedUsable.Foreign>
-	<YaOpt.Duplicate.Row.BedUsable.Tip>YaOpt 每 15 tick 執行一次原版檢查，其餘 tick 回傳快速近似結果；對方每 60 tick 檢查一次，換人、就醫、囚犯或訪客狀態變化時立即重新整理。對方開關開啟時，由對方執行此項。</YaOpt.Duplicate.Row.BedUsable.Tip>
-	<YaOpt.Duplicate.Row.MeditationTick.Foreign>冥想速率節流</YaOpt.Duplicate.Row.MeditationTick.Foreign>
-	<YaOpt.Duplicate.Row.MeditationTick.Tip>兩側縮放相同的舒適度與凝神數值；對方每 60 tick 一次，YaOpt 每 100 tick 一次。冥想被打斷時，對方損失的進度更少。</YaOpt.Duplicate.Row.MeditationTick.Tip>
-	<YaOpt.Duplicate.Row.LayDownCheck.Foreign>臥床起身檢查</YaOpt.Duplicate.Row.LayDownCheck.Foreign>
-	<YaOpt.Duplicate.Row.LayDownCheck.Tip>僅記錄：對方開關開啟時，執行階段會移除 YaOpt 的起身節流，YaOpt 選項在此處不執行。</YaOpt.Duplicate.Row.LayDownCheck.Tip>
-	<YaOpt.Duplicate.Row.WanderExpiry.Foreign>閒逛超時延長</YaOpt.Duplicate.Row.WanderExpiry.Foreign>
-	<YaOpt.Duplicate.Row.WanderExpiry.Tip>對方偵測到 YaOpt 節流後自動退讓，由 YaOpt 的閒置檢查執行。</YaOpt.Duplicate.Row.WanderExpiry.Tip>
-	<YaOpt.Duplicate.Row.RenderRecache.Foreign>重算請求複用</YaOpt.Duplicate.Row.RenderRecache.Foreign>
-	<YaOpt.Duplicate.Row.RenderRecache.Tip>對方的複用路徑偵測到 YaOpt 的快速重算處理後，透過相容通道退讓。</YaOpt.Duplicate.Row.RenderRecache.Tip>
-	<YaOpt.Duplicate.Row.WorldSubMesh.Foreign>地形網格平行填充</YaOpt.Duplicate.Row.WorldSubMesh.Foreign>
-	<YaOpt.Duplicate.Row.WorldSubMesh.Tip>YaOpt 快取圖層材質到子網格的索引；對方平行填充地形網格頂點。兩者改動的是同一環節的不同部分。</YaOpt.Duplicate.Row.WorldSubMesh.Tip>
-	<YaOpt.Duplicate.Row.SilhouetteCache.Foreign>剪影快取複用</YaOpt.Duplicate.Row.SilhouetteCache.Foreign>
-	<YaOpt.Duplicate.Row.SilhouetteCache.Tip>兩側快取相同的網格與材質，並各自處理失效；涵蓋範圍一致。</YaOpt.Duplicate.Row.SilhouetteCache.Tip>
-	<YaOpt.Duplicate.Row.CorpseRenderReuse.Foreign>屍體渲染複用</YaOpt.Duplicate.Row.CorpseRenderReuse.Foreign>
-	<YaOpt.Duplicate.Row.CorpseRenderReuse.Tip>這項和對方互斥，只能執行其中一個。關掉對方開關後，YaOpt 選項按預設執行。</YaOpt.Duplicate.Row.CorpseRenderReuse.Tip>
-	<YaOpt.Duplicate.Row.ThingIdleTick.Foreign>閒置物品 tick 略過</YaOpt.Duplicate.Row.ThingIdleTick.Foreign>
-	<YaOpt.Duplicate.Row.ThingIdleTick.Tip>該開關在兩層中略過閒置物品的 tick，實測收益為負。關閉後兩層一併停用。本列沒有對應的 YaOpt 選項。</YaOpt.Duplicate.Row.ThingIdleTick.Tip>
-	<YaOpt.Duplicate.Row.EmptyCompTick.Foreign>空組件 tick 略過</YaOpt.Duplicate.Row.EmptyCompTick.Foreign>
-	<YaOpt.Duplicate.Row.EmptyCompTick.Tip>這項和對方互斥，只能執行其中一個；對方的略過以獨立迴圈接管全部組件節拍，僅在其平行執行下安全。關掉對方開關後，YaOpt 選項按預設執行。</YaOpt.Duplicate.Row.EmptyCompTick.Tip>
-	<YaOpt.Duplicate.Row.HediffDirtyCache.Foreign>生成計數與肖像標髒略過</YaOpt.Duplicate.Row.HediffDirtyCache.Foreign>
-	<YaOpt.Duplicate.Row.HediffDirtyCache.Tip>僅記錄：這項涉及共用路徑上的生成計數與肖像標髒。只寫進對應設定選項的註記，視窗內不促成任何動作。</YaOpt.Duplicate.Row.HediffDirtyCache.Tip>
-	<YaOpt.Duplicate.Row.PortraitDirty.Foreign>肖像標髒略過</YaOpt.Duplicate.Row.PortraitDirty.Foreign>
-	<YaOpt.Duplicate.Row.PortraitDirty.Tip>YaOpt 在讀取側限制肖像重建頻率；對方在標記側略過外觀無關的變化。兩者可以共存。</YaOpt.Duplicate.Row.PortraitDirty.Tip>
-	<YaOpt.Duplicate.Row.StatUtilityList.Foreign>定義層級屬性快取</YaOpt.Duplicate.Row.StatUtilityList.Foreign>
-	<YaOpt.Duplicate.Row.StatUtilityList.Tip>YaOpt 依幀快取建造工作量查詢；對方快取定義層級屬性值。兩者是同一鏈條的不同環節。</YaOpt.Duplicate.Row.StatUtilityList.Tip>
-	<YaOpt.Duplicate.Row.GrowerSowScan.Foreign>已種植儲存格預過濾</YaOpt.Duplicate.Row.GrowerSowScan.Foreign>
-	<YaOpt.Duplicate.Row.GrowerSowScan.Tip>YaOpt 放寬整輪工作掃描的間隔；對方在播種工作提供者內略過已有植物的儲存格。兩者疊加生效。</YaOpt.Duplicate.Row.GrowerSowScan.Tip>
-	<YaOpt.Duplicate.Row.WindSway.Foreign>逐幀風擺刷新</YaOpt.Duplicate.Row.WindSway.Foreign>
-	<YaOpt.Duplicate.Row.WindSway.Tip>YaOpt 移除 tick 內的材質迴圈，在繪製路徑重新套用風擺；對方把風擺延後到繪製階段。兩種做法下風擺數值都由繪製路徑寫入。</YaOpt.Duplicate.Row.WindSway.Tip>
-	<YaOpt.Duplicate.Row.DynamicDraw.Foreign>逐幀繪製位置複用</YaOpt.Duplicate.Row.DynamicDraw.Foreign>
-	<YaOpt.Duplicate.Row.DynamicDraw.Tip>對方複用本幀早先算出的位置；YaOpt 平行更新材質屬性。同一迴圈內的不同工作。</YaOpt.Duplicate.Row.DynamicDraw.Tip>
+	<YaOpt.Duplicate.SelfBuiltin>內建實作（無開關）</YaOpt.Duplicate.SelfBuiltin>
+	<YaOpt.Duplicate.Axis.PawnTick>角色健康與需求平行處理</YaOpt.Duplicate.Axis.PawnTick>
+	<YaOpt.Duplicate.Axis.WorkScan>工作搜索平行處理</YaOpt.Duplicate.Axis.WorkScan>
+	<YaOpt.Duplicate.Axis.Render>渲染狀態平行處理</YaOpt.Duplicate.Axis.Render>
+	<YaOpt.Duplicate.ParallelAxisTip>被其平行{0}佔用。</YaOpt.Duplicate.ParallelAxisTip>
+	<YaOpt.Duplicate.RetireClosed>對方開關已由相容性檢測關閉。</YaOpt.Duplicate.RetireClosed>
+	<YaOpt.Duplicate.Status.SelfOwned>我方生效</YaOpt.Duplicate.Status.SelfOwned>
+	<YaOpt.Duplicate.Status.SelfByWrite>我方生效（已寫開關）</YaOpt.Duplicate.Status.SelfByWrite>
+	<YaOpt.Duplicate.Status.ForeignOwned>對方持有</YaOpt.Duplicate.Status.ForeignOwned>
+	<YaOpt.Duplicate.Status.ParallelYield>並行讓位</YaOpt.Duplicate.Status.ParallelYield>
+	<YaOpt.Duplicate.Status.ReportOnlyTakenOver>對方接管（僅報告）</YaOpt.Duplicate.Status.ReportOnlyTakenOver>
+	<YaOpt.Duplicate.Status.Undecided>待你決定</YaOpt.Duplicate.Status.Undecided>
+	<YaOpt.Duplicate.Status.VersionForcedOff>版本強制關閉</YaOpt.Duplicate.Status.VersionForcedOff>
+	<YaOpt.Duplicate.Status.Reported>僅報告</YaOpt.Duplicate.Status.Reported>
+	<YaOpt.Duplicate.Summary.Count>共 {0} 項</YaOpt.Duplicate.Summary.Count>
+	<YaOpt.Duplicate.Row.BedUsable.Foreign>床位可用性判定間隔</YaOpt.Duplicate.Row.BedUsable.Foreign>
+	<YaOpt.Duplicate.Row.BedUsable.Tip>YaOpt 同樣節流床位可用性判定。對方開關控制同一判定；它開著時由對方執行。 前往床位或躺在床上的角色每 Tick 都會判定「這張床是否仍可使用」，「可以使用」的結果在設定的 Tick 數內重複使用。床消失或著火，或擁有者、禁止、醫療用、用途、身分、健康發生變化時會立即重新判定。因其他原因（如監獄房間變化）導致床不可用，最多延後該 Tick 數才反映。</YaOpt.Duplicate.Row.BedUsable.Tip>
+	<YaOpt.Duplicate.Row.MeditationTick.Foreign>冥想 Tick 間隔</YaOpt.Duplicate.Row.MeditationTick.Foreign>
+	<YaOpt.Duplicate.Row.MeditationTick.Tip>YaOpt 同樣節流冥想 Tick。對方開關控制相同的舒適度與精神力縮放。 冥想中的角色每 Tick 獲得的智識經驗、娛樂與精神力，改為每隔設定的 Tick 數一次性合併獲得。獲得總量相同，冥想結束時剩餘的部分也會全部加上。冥想的聲音、效果與舒適度仍每 Tick 進行。智識經驗、娛樂與精神力會依該 Tick 數階梯式上升。</YaOpt.Duplicate.Row.MeditationTick.Tip>
+	<YaOpt.Duplicate.Row.LayDownCheck.Foreign>躺下時緊急工作檢查間隔</YaOpt.Duplicate.Row.LayDownCheck.Foreign>
+	<YaOpt.Duplicate.Row.LayDownCheck.Tip>僅報告：對方開關開著時，其模組會在執行階段把 YaOpt 的起身節流從本判定中移除，我方選項在此不執行。 延長躺著睡覺或休息的角色檢查是否有更緊急工作的間隔。因緊急工作起身，以及醒來後下床，最多會延遲該 Tick 數。受到攻擊或被徵召時仍會立即反應。</YaOpt.Duplicate.Row.LayDownCheck.Tip>
+	<YaOpt.Duplicate.Row.WanderExpiry.Foreign>延長閒逛等待</YaOpt.Duplicate.Row.WanderExpiry.Foreign>
+	<YaOpt.Duplicate.Row.WanderExpiry.Tip>對方的延長邏輯會識別到 YaOpt 的節流並讓位，YaOpt 的空閒判定繼續執行。 延長無事可做而閒逛的殖民者原地等待的時間。每次等待結束都會從頭尋找工作，這項計算因此減少。發現新出現的工作最多會延遲所增加的 Tick 數。緊急反應不變。</YaOpt.Duplicate.Row.WanderExpiry.Tip>
+	<YaOpt.Duplicate.Row.RenderRecache.Foreign>重複使用外觀更新判定</YaOpt.Duplicate.Row.RenderRecache.Foreign>
+	<YaOpt.Duplicate.Row.RenderRecache.Tip>YaOpt 的快速重算路徑為內建實作，沒有單獨開關；對方的複用路徑透過相容通道讓位。 以極短的間隔重複使用「是否需要重建目標外觀」的檢查。回報需要重建的目標，在一段時間內每次都照常檢查。其他模組要求重繪的部位，會保留該請求直到生效，因此動畫不會停住。</YaOpt.Duplicate.Row.RenderRecache.Tip>
+	<YaOpt.Duplicate.Row.RenderRecache.SelfName>外觀重算請求複用</YaOpt.Duplicate.Row.RenderRecache.SelfName>
+	<YaOpt.Duplicate.Row.WorldSubMesh.Foreign>分擔準備世界地形繪製</YaOpt.Duplicate.Row.WorldSubMesh.Foreign>
+	<YaOpt.Duplicate.Row.WorldSubMesh.Tip>YaOpt 快取每層材質到子網格的索引；對方平行填充地形網格頂點。 打開世界地圖時，產生地形圖像的計算（地塊高度、填充地形網格）將分給多個核心完成。結果與原版相同。</YaOpt.Duplicate.Row.WorldSubMesh.Tip>
+	<YaOpt.Duplicate.Row.SilhouetteCache.Foreign>重複使用剪影</YaOpt.Duplicate.Row.SilhouetteCache.Foreign>
+	<YaOpt.Duplicate.Row.SilhouetteCache.Tip>兩邊各自用失效規則快取同一網格與材質，涵蓋範圍一致。 遠距離縮放時顯示的剪影依圖像記住，不再重新產生。同時修正原版中同一種族不同類型角色剪影混淆的錯誤。</YaOpt.Duplicate.Row.SilhouetteCache.Tip>
+	<YaOpt.Duplicate.Row.CorpseRenderReuse.Foreign>重複使用屍體渲染</YaOpt.Duplicate.Row.CorpseRenderReuse.Foreign>
+	<YaOpt.Duplicate.Row.CorpseRenderReuse.Tip>此實作與對方互斥，只能有一方執行。關掉對方開關後，YaOpt 選項按預設執行。 只要姿勢、位置與顏色沒有變化，就重複使用先前算好的屍體繪製準備，而不必每影格重做。</YaOpt.Duplicate.Row.CorpseRenderReuse.Tip>
+	<YaOpt.Duplicate.Row.ThingIdleTick.Foreign>略過無事可做的建造框架 Tick</YaOpt.Duplicate.Row.ThingIdleTick.Foreign>
+	<YaOpt.Duplicate.Row.ThingIdleTick.Tip>退役行：本能力沒有對應的 YaOpt 選項；這裡的動作是關掉對方開關。 建造框架本身不做任何事，但因為裝著材料，每 Tick 都會逐個檢查這些材料。當裡面的材料都不需要 Tick 時，就略過這項檢查。結果與原版相同。</YaOpt.Duplicate.Row.ThingIdleTick.Tip>
+	<YaOpt.Duplicate.Row.EmptyCompTick.Foreign>略過建築與物品元件的空更新／略過角色元件的空更新</YaOpt.Duplicate.Row.EmptyCompTick.Foreign>
+	<YaOpt.Duplicate.Row.EmptyCompTick.Tip>此實作與對方互斥，只能有一方執行。關掉對方開關後，YaOpt 選項按預設執行。 略過建築與物品身上會定期執行但實際上什麼都不做的元件。結果不會改變。 略過角色身上每 Tick 都會執行但實際上什麼都不做的元件。結果不會改變。</YaOpt.Duplicate.Row.EmptyCompTick.Tip>
+	<YaOpt.Duplicate.Row.HediffPortraitSkip.Foreign>健康狀態變化不改變外觀時略過重繪角色圖像</YaOpt.Duplicate.Row.HediffPortraitSkip.Foreign>
+	<YaOpt.Duplicate.Row.HediffPortraitSkip.Tip>YaOpt 僅在角色所有健康狀態都不改變外觀時才跳過肖像重繪；對方跳過相同的重繪。 角色每獲得、改變或失去一個健康狀態（疾病、中暑、藥物效果等），殖民者列裡的頭像和遠景縮放時使用的角色圖像都會重繪一次。如果該狀態不會改變外觀（身上沒有繪製的圖層、不改變皮膚或頭髮顏色，也不是傷口、缺失部位或人造身體部位），圖像不會有任何變化，因此略過這次重繪。其他模組新增的健康狀態，只有在幾次重繪的結果都相同時才會略過。畫面上看到的圖像不變。</YaOpt.Duplicate.Row.HediffPortraitSkip.Tip>
+	<YaOpt.Duplicate.Row.WindSway.Foreign>依影格更新植物搖擺</YaOpt.Duplicate.Row.WindSway.Foreign>
+	<YaOpt.Duplicate.Row.WindSway.Tip>YaOpt 精簡 Tick 中的材質迴圈，從繪製路徑重新套用搖擺；對方把搖擺延後到繪製階段。 風對植物材質寫入搖擺值的操作，改為每繪製一影格進行一次，而不是每 Tick 一次。風速計算不變。畫面效果沒有變化。</YaOpt.Duplicate.Row.WindSway.Tip>
+	<YaOpt.Duplicate.Row.EmptyWorldObjCompTick.Foreign>略過世界地圖物件的空更新</YaOpt.Duplicate.Row.EmptyWorldObjCompTick.Foreign>
+	<YaOpt.Duplicate.Row.EmptyWorldObjCompTick.Tip>YaOpt 跳過不重寫任何階段的世界地圖物件元件 Tick；對方在世界地圖物件一側做相同跳過。 略過世界地圖上的據點與旅隊每 Tick 都會執行但實際上什麼都不做的元件。結果不會改變。</YaOpt.Duplicate.Row.EmptyWorldObjCompTick.Tip>
+	<YaOpt.Duplicate.Row.WorldObjIdleBuckets.Foreign>略過無事可做的世界地圖物件 Tick</YaOpt.Duplicate.Row.WorldObjIdleBuckets.Foreign>
+	<YaOpt.Duplicate.Row.WorldObjIdleBuckets.Tip>YaOpt 把空閒世界地圖物件 Tick 分散到 Tick 桶；對方直接跳過空閒世界地圖物件 Tick。 像沒有地圖也沒有商人庫存的據點這樣每 Tick 無事可做的世界地圖物件，只在其週期處理到來的那個 Tick 才處理。結果不會改變。</YaOpt.Duplicate.Row.WorldObjIdleBuckets.Tip>
+	<YaOpt.Duplicate.Row.WorldObjSlowTick.Foreign>延遲世界地圖物件的更新</YaOpt.Duplicate.Row.WorldObjSlowTick.Foreign>
+	<YaOpt.Duplicate.Row.WorldObjSlowTick.Tip>YaOpt 延長世界地圖物件的 Tick 週期；對方透過自己的設定放慢相同的 Tick。 延長世界地圖上據點與旅隊的更新間隔。在據點較多的存檔中每秒計算次數會提高，但貿易庫存與移動的更新會相應延後。</YaOpt.Duplicate.Row.WorldObjSlowTick.Tip>
+	<YaOpt.Duplicate.Row.EmptyGeneTick.Foreign>略過空的基因 Tick</YaOpt.Duplicate.Row.EmptyGeneTick.Foreign>
+	<YaOpt.Duplicate.Row.EmptyGeneTick.Tip>YaOpt 跳過不重寫任何階段的基因元件 Tick；對方在基因一側做相同跳過。 原版每 Tick 都會檢查角色的每個基因是否生效，然後呼叫基因 Tick，但基礎基因 Tick 什麼也不做。沒有任何基因在 Tick 中有事要做時，略過這項檢查。結果不會改變。</YaOpt.Duplicate.Row.EmptyGeneTick.Tip>
+	<YaOpt.Duplicate.Row.IdleAbilityTick.Foreign>略過無事可做的能力 Tick</YaOpt.Duplicate.Row.IdleAbilityTick.Foreign>
+	<YaOpt.Duplicate.Row.IdleAbilityTick.Tip>退役行：本能力沒有對應的 YaOpt 選項；這裡的動作是關掉對方開關。 原版每 Tick 都會為角色擁有的每個能力檢查施放、冷卻與效果。當角色沒有在準備施放、該能力沒有進行中的效果或連發、且本 Tick 也不是冷卻結束的時刻時，該能力無事可做，因此略過。結果不會改變。</YaOpt.Duplicate.Row.IdleAbilityTick.Tip>
+	<YaOpt.Duplicate.Row.ListerRemoveTail.Foreign>加快物品清單移除</YaOpt.Duplicate.Row.ListerRemoveTail.Foreign>
+	<YaOpt.Duplicate.Row.ListerRemoveTail.Tip>YaOpt 按下標查找移除清單條目；對方從清單尾部移除。 物品消失時，從地圖物品清單的末尾而不是開頭查找該物品。子彈、煙霧等剛產生就消失的物品位於清單末尾，因此能立即找到。結果不會改變。</YaOpt.Duplicate.Row.ListerRemoveTail.Tip>
+	<YaOpt.Duplicate.Row.ConnectivityDedup.Foreign>去除路徑連通性更新的重複</YaOpt.Duplicate.Row.ConnectivityDedup.Foreign>
+	<YaOpt.Duplicate.Row.ConnectivityDedup.Tip>YaOpt 對連通性更新去重；對方合併重複的連通性檢查。 重新計算變化格子的連通資訊時，把每格都清空一次大型檢查表的做法改為只清空一次，並且同一格不再計算兩次。結果與原版相同。</YaOpt.Duplicate.Row.ConnectivityDedup.Tip>
+	<YaOpt.Duplicate.Row.InvisibilityCache.Foreign>重複使用隱形判定</YaOpt.Duplicate.Row.InvisibilityCache.Foreign>
+	<YaOpt.Duplicate.Row.InvisibilityCache.Tip>YaOpt 快取隱形狀態；對方在自己一側快取相同查詢。 判斷目標是否處於隱形狀態時，對身上沒有任何可致隱形要素的目標直接略過該檢查。帶有此類要素的目標仍依原樣逐次檢查。</YaOpt.Duplicate.Row.InvisibilityCache.Tip>
+	<YaOpt.Duplicate.Row.StatTickCache.Foreign>屬性查詢呼叫端的 Tick 快取</YaOpt.Duplicate.Row.StatTickCache.Foreign>
+	<YaOpt.Duplicate.Row.StatTickCache.Tip>YaOpt 快取同一 Tick 內的屬性查詢；對方在自己一側快取相同屬性值。 在同一 Tick 內不再對同一對象重複查詢同一屬性。僅套用於三處：角色的最大食量、目前所見的美觀度、門的開啟時間。在同一 Tick 內結果與原版完全一致。每 512 次與原始值比對，一旦不符則在本局自動停用。</YaOpt.Duplicate.Row.StatTickCache.Tip>
+	<YaOpt.Duplicate.Row.GasGridRate.Foreign>氣體網格更新間隔</YaOpt.Duplicate.Row.GasGridRate.Foreign>
+	<YaOpt.Duplicate.Row.GasGridRate.Tip>YaOpt 節流氣體網格 Tick；對方縮放相同的網格更新頻率。 在有氣體的地圖上，每 Tick 進行的氣體消散與擴散計算改為每隔設定的 Tick 數進行一次。毒氣、煙霧、腐臭等氣體會依該倍數更久地停留並更慢地擴散。沒有氣體的地圖不受影響。</YaOpt.Duplicate.Row.GasGridRate.Tip>
+	<YaOpt.Duplicate.Row.FightTargetReuse.Foreign>戰鬥中目標的重新選擇間隔</YaOpt.Duplicate.Row.FightTargetReuse.Foreign>
+	<YaOpt.Duplicate.Row.FightTargetReuse.Tip>YaOpt 複用上次戰鬥目標；對方在自己一側複用相同目標。 若上次選定的目標仍然可用，則不再重新選擇目標。原版會掃描射程內的全部目標並計算視線，即使已找到可用目標，仍會把同樣的判定再重複一遍。目標死亡、消失或離開射程時會立即重新選擇。出現更好的目標時最多延遲一個間隔才會切換，因此結果可能與原版不同。</YaOpt.Duplicate.Row.FightTargetReuse.Tip>
 	<YaOpt.Setting.Note.Arbitration>相容性檢查：{0}</YaOpt.Setting.Note.Arbitration>
 	<YaOpt.Setting.Note.Parallel>因 {0} 的並行 tick 正在執行（{1}），這項交給對方：對方實作考慮了該並發，我們的沒有。</YaOpt.Setting.Note.Parallel>
 	<YaOpt.Setting.Note.ParallelHeld>你選了我們的實作，但 {0} 正在跑並行 tick（{1}）。要先關掉對方的並行，我們的才會生效；在那之前這項仍留給對方。</YaOpt.Setting.Note.ParallelHeld>

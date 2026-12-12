@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using System.Text;
 using HarmonyLib;
 using RimWorld;
 using Verse;
@@ -215,26 +216,20 @@ namespace YaOpt.Helpers
 						ApplyParallelDefault(cap);
 					}
 
-					// Worth showing, because the answer the player would give is being refused: the row is
-					// listed with our side greyed out and the parallel switch offered as the way through.
-					if (!AlreadyQueued(cap) && !YaOptGlobal.IsMultiplayer)
-						PendingPrompts.Add(cap);
+					// Parallel-held rows are shown as a "parallel yield" status only; they never enter the
+					// answer queue. The menu scan decides what is clickable from the live signature instead.
 					continue;
 				}
 
 				// Parallel is gone: whatever we lowered because of it goes back to its normal default.
 				ReleaseParallelDefault(cap);
 
-				// A retirement row has no YaOpt side, so "both on" cannot describe it: it is queued whenever the
-				// switch it wants turned off is still on and the player has not answered yet. A saved "we run"
-				// answer reasserts that write through Apply, exactly like any other row.
+				// A retirement row has no YaOpt side, so "both on" cannot describe it. Applying a saved
+				// choice reasserts the write through Apply; the menu scan queues it while the switch is on.
 				if (cap.RetireForeign)
 				{
 					if (saved.HasValue)
 						Apply(cap, saved.Value);
-					else if (!AlreadyQueued(cap) && !YaOptGlobal.IsMultiplayer
-						&& Gpp.TryReadOn(cap.ForeignField, out var retireOn) && retireOn)
-						PendingPrompts.Add(cap);
 					continue;
 				}
 
@@ -246,12 +241,6 @@ namespace YaOpt.Helpers
 
 				if (cap.DefaultOwner == DuplicateOwner.Foreign)
 					ApplyForeign(cap);
-
-				// Only a capability we would otherwise run is worth asking about. An E1 row has already
-				// lowered our default, so it is never "both on" and never interrupts the player.
-				if (cap.DefaultOwner != DuplicateOwner.Foreign
-					&& BothOn(cap) && !AlreadyQueued(cap) && !YaOptGlobal.IsMultiplayer)
-					PendingPrompts.Add(cap);
 			}
 		}
 
@@ -283,7 +272,19 @@ namespace YaOpt.Helpers
 					applied++;
 			}
 
-			if (applied == 0)
+			// Always refresh the prompt signature after an answer batch: even when every row was answered
+			// "later", the signature must land on disk so the window does not open again on the next
+			// launch over the same clickable set.
+			var settings = YaOptGlobal.Settings;
+			var newSig = ComputePromptSignature();
+			var sigChanged = false;
+			if (settings != null && newSig != null)
+			{
+				sigChanged = !string.Equals(newSig, settings.DuplicatePromptSignature, StringComparison.Ordinal);
+				settings.DuplicatePromptSignature = newSig;
+			}
+
+			if (applied == 0 && !sigChanged)
 				return;
 
 			_pendingPatch = true;
@@ -327,6 +328,19 @@ namespace YaOpt.Helpers
 			if (choice == DuplicateOwner.Self && GppParallel.Blocks(cap.ParallelAxis))
 			{
 				RejectSelfWhileParallel(cap);
+				return false;
+			}
+
+			// "Later" is undecided: store nothing, change no switch, count no applied choice, and do not
+			// trigger a re-patch. It returns false so ApplyChoices does not treat it as settled.
+			if (choice == DuplicateOwner.Contested)
+			{
+				settings.SetDuplicateChoice(cap.Name, choice);
+				ParallelHeld.Remove(cap.Name);
+				Reasserts.Remove(cap.Name);
+				Stopped.Remove(cap.Name);
+				ParallelDefaults.Remove(cap.Name);
+				SetNote(cap, null);
 				return false;
 			}
 
@@ -396,9 +410,8 @@ namespace YaOpt.Helpers
 			if (!GppParallel.TryDisable(Gpp, out var anyWasOn))
 				return false;
 
-			// Every capability the parallel rule held back is queued again, so the window can ask about them
-			// once their targets are no longer ticked from worker threads.
-			var settings = YaOptGlobal.Settings;
+			// Clear the held markers; the next menu scan recomputes the clickable set now that the
+			// workers are off, so held rows are not re-added to the queue here.
 			var caps = ForeignDuplicateRegistry.Capabilities;
 			for (var i = 0; i < caps.Length; i++)
 			{
@@ -406,10 +419,6 @@ namespace YaOpt.Helpers
 				if (cap.ParallelAxis == GppParallelAxis.None)
 					continue;
 				ParallelHeld.Remove(cap.Name);
-				if (settings != null && settings.GetDuplicateChoice(cap.Name).HasValue)
-					continue;
-				if (!AlreadyQueued(cap))
-					PendingPrompts.Add(cap);
 			}
 
 			_pendingPersist = true;
@@ -456,29 +465,38 @@ namespace YaOpt.Helpers
 			if (_menuScanDone)
 				return;
 
-			if (PendingPrompts.Count == 0)
+			// No foreign mod, no question: absence is final for the session, so stop here instead of
+			// re-testing the same answer on every menu frame.
+			if (!YaOptGlobal.HasMod(GppToggle.GppModId))
 			{
-				// No foreign mod, no question: absence is final for the session, so stop here instead of
-				// re-testing the same answer on every menu frame.
-				if (!YaOptGlobal.HasMod(GppToggle.GppModId))
-				{
-					_menuScanDone = true;
-					return;
-				}
+				_menuScanDone = true;
+				return;
+			}
 
-				// Their settings object is not published yet; the next frame tries again instead of burning
-				// the one scan this session gets.
-				if (YaOptGlobal.Settings == null || !Gpp.IsPresent)
-					return;
-				ResolveInPatchPass();
+			// Their settings object is not published yet; the next frame tries again instead of burning
+			// the one scan this session gets.
+			var settings = YaOptGlobal.Settings;
+			if (settings == null || !Gpp.IsPresent)
+				return;
+
+			// Still applies saved choices and defaults, but no longer queues rows itself.
+			ResolveInPatchPass();
+
+			var clickable = CollectClickableRows();
+			var sig = ComputePromptSignature();
+
+			if (clickable.Count > 0 && sig != null
+				&& !string.Equals(sig, settings.DuplicatePromptSignature, StringComparison.Ordinal))
+			{
+				LogPromptChange(sig, clickable);
+				PendingPrompts.Clear();
+				PendingPrompts.AddRange(clickable);
+				ShowPrompt();
 			}
 
 			// Also set when the scan produced no row at all, so an empty table does not re-scan every menu
 			// frame for the rest of the session.
 			_menuScanDone = true;
-
-			if (PendingPrompts.Count > 0)
-				ShowPrompt();
 		}
 
 		/// <summary>
@@ -568,6 +586,10 @@ namespace YaOpt.Helpers
 				SetNote(cap, null);
 			}
 
+			// Resetting answers also invalidates the stored prompt signature, so the next menu scan
+			// prompts over the fresh clickable set instead of comparing against a stale snapshot.
+			settings.ClearDuplicatePromptSignature();
+
 			YaOptGlobal.InvalidateMarkers();
 		}
 
@@ -581,26 +603,20 @@ namespace YaOpt.Helpers
 		/// </remarks>
 		private static void ShowPrompt()
 		{
-			var settings = YaOptGlobal.Settings;
-			var queued = PendingPrompts.Count;
-			if (settings == null)
+			if (YaOptGlobal.Settings == null)
 			{
 				PendingPrompts.Clear();
 				return;
 			}
 
-			var rows = new List<DuplicateCapability>(queued);
-			for (var i = 0; i < queued; i++)
+			// The queue was filled by CollectClickableRows, which already excluded answered, locked and
+			// parallel-held rows; no second ownership filter belongs here.
+			var rows = new List<DuplicateCapability>(PendingPrompts.Count);
+			for (var i = 0; i < PendingPrompts.Count; i++)
 			{
 				var cap = PendingPrompts[i];
-
-				// A capability the player already answered is never asked again, and a capability whose own
-				// option a hard ban settles cannot be honoured, so neither belongs in the list.
-				if (settings.GetDuplicateChoice(cap.Name).HasValue || cap.LockedByCounterpart)
-					continue;
-				if (rows.Contains(cap))
-					continue;
-				rows.Add(cap);
+				if (cap != null && !rows.Contains(cap))
+					rows.Add(cap);
 			}
 
 			PendingPrompts.Clear();
@@ -711,9 +727,6 @@ namespace YaOpt.Helpers
 					" runs parallel ticks (" + GppParallel.Describe() + ") and our implementation is not " +
 					"written for concurrent access.");
 			}
-
-			if (!YaOptGlobal.IsMultiplayer && !AlreadyQueued(cap))
-				PendingPrompts.Add(cap);
 		}
 
 		/// <summary>
@@ -722,19 +735,21 @@ namespace YaOpt.Helpers
 		/// </summary>
 		private static void ReportTakenOver(DuplicateCapability cap)
 		{
-			if (string.IsNullOrEmpty(cap.ForeignField))
+			var fields = cap.ForeignFields;
+			if (fields == null || fields.Length == 0)
 				return;
-			if (!Gpp.TryReadOn(cap.ForeignField, out var on) || !on)
+			if (!AnyForeignOn(cap))
 			{
 				SetNote(cap, null);
 				return;
 			}
 
-			SetNote(cap, "YaOpt.Setting.Note.TakenOver".Translate(GppToggle.GppModName, cap.ForeignField));
+			var fieldLabel = FieldList(cap);
+			SetNote(cap, "YaOpt.Setting.Note.TakenOver".Translate(GppToggle.GppModName, fieldLabel));
 			if (TakenOverLogged.Add(cap.Name))
 			{
 				YaOptMod.Warning("Our patch for " + cap.Name + " is stripped at runtime by " +
-					GppToggle.GppModName + " (" + cap.ForeignField + "); " + cap.SelfSettingId +
+					GppToggle.GppModName + " (" + fieldLabel + "); " + cap.SelfSettingId +
 					" therefore does not apply to " + cap.Target + ".");
 			}
 		}
@@ -769,7 +784,8 @@ namespace YaOpt.Helpers
 		/// </remarks>
 		private static bool WriteForeignOff(DuplicateCapability cap)
 		{
-			if ((!cap.Surgical && !cap.RetireForeign) || string.IsNullOrEmpty(cap.ForeignField))
+			var fields = cap.ForeignFields;
+			if ((!cap.Surgical && !cap.RetireForeign) || fields == null || fields.Length == 0)
 				return false;
 
 			// Their settings file is per machine; writing it from one client of a multiplayer session
@@ -777,11 +793,20 @@ namespace YaOpt.Helpers
 			if (YaOptGlobal.IsMultiplayer)
 				return false;
 
-			if (!Gpp.TryReadOn(cap.ForeignField, out var on))
-				return false;
-			if (!on)
+			// A multi-field capability counts as on while any of its switches is on; every listed field
+			// is written off together.
+			var anyOn = false;
+			for (var i = 0; i < fields.Length; i++)
+			{
+				if (!Gpp.TryReadOn(fields[i], out var on))
+					return false;
+				if (on)
+					anyOn = true;
+			}
+			if (!anyOn)
 				return true;
 
+			var fieldLabel = FieldList(cap);
 			Reasserts.TryGetValue(cap.Name, out var count);
 			count++;
 
@@ -789,29 +814,55 @@ namespace YaOpt.Helpers
 			{
 				if (Stopped.Add(cap.Name))
 				{
-					YaOptMod.Warning(GppToggle.GppModName + " re-enabled " + cap.ForeignField + " after " +
+					YaOptMod.Warning(GppToggle.GppModName + " re-enabled " + fieldLabel + " after " +
 						MaxReassert + " reasserts; leaving " + cap.Name + " contested.");
 					SetNote(cap, "YaOpt.Setting.Arbitration.Stopped".Translate(GppToggle.GppModName, MaxReassert));
 				}
 				return false;
 			}
 
-			if (!Gpp.TrySetOff(cap.ForeignField))
-				return false;
+			for (var i = 0; i < fields.Length; i++)
+			{
+				if (!Gpp.TrySetOff(fields[i]))
+					return false;
+			}
 
 			Reasserts[cap.Name] = count;
 			if (count >= 2)
 			{
-				YaOptMod.Warning(GppToggle.GppModName + " re-enabled " + cap.ForeignField +
+				YaOptMod.Warning(GppToggle.GppModName + " re-enabled " + fieldLabel +
 					"; reasserted our choice for " + cap.Name + " (attempt " + count + " of " + MaxReassert + ").");
 			}
 
 			Stopped.Remove(cap.Name);
 			SetNote(cap, null);
 			_pendingPersist = true;
-			_persistFor = "YaOpt.Message.ForeignOff".Translate(GppToggle.GppModName, cap.ForeignField)
+			_persistFor = "YaOpt.Message.ForeignOff".Translate(GppToggle.GppModName, fieldLabel)
 				.ToString();
 			return true;
+		}
+
+		/// <summary>Joins the row's foreign fields for a log or note; empty when the row has no field.</summary>
+		private static string FieldList(DuplicateCapability cap)
+		{
+			var fields = cap.ForeignFields;
+			if (fields == null || fields.Length == 0)
+				return string.Empty;
+			return string.Join(", ", fields);
+		}
+
+		/// <summary>True while any listed foreign switch reads on for this capability.</summary>
+		private static bool AnyForeignOn(DuplicateCapability cap)
+		{
+			var fields = cap.ForeignFields;
+			if (fields == null || fields.Length == 0)
+				return false;
+			for (var i = 0; i < fields.Length; i++)
+			{
+				if (Gpp.TryReadOn(fields[i], out var on) && on)
+					return true;
+			}
+			return false;
 		}
 
 		/// <summary>
@@ -1019,7 +1070,7 @@ namespace YaOpt.Helpers
 
 		private static bool BothOn(DuplicateCapability cap)
 		{
-			if (!Gpp.TryReadOn(cap.ForeignField, out var foreignOn) || !foreignOn)
+			if (!AnyForeignOn(cap))
 				return false;
 			if (string.IsNullOrEmpty(cap.SelfSettingId))
 				return false;
@@ -1027,24 +1078,218 @@ namespace YaOpt.Helpers
 			return option != null && option.Enabled;
 		}
 
-		private static bool AlreadyQueued(DuplicateCapability cap)
-		{
-			for (var i = 0; i < PendingPrompts.Count; i++)
-			{
-				if (PendingPrompts[i] == cap)
-					return true;
-			}
-			return false;
-		}
-
 		private static bool IsArbitrable(DuplicateCapability cap)
 		{
 			return !cap.ReportOnly && cap.Relation == DuplicateRelation.Duplicate;
 		}
 
+		/// <summary>
+		/// The single source of truth for whether a row can be answered in the window. The dialog's
+		/// clickable flag is derived from the same set, so the two never disagree.
+		/// </summary>
+		private static bool IsClickable(DuplicateCapability cap)
+		{
+			if (YaOptGlobal.IsMultiplayer)
+				return false;
+			if (cap.Relation == DuplicateRelation.TakenOver)
+				return false;
+			if (cap.LockedByCounterpart)
+				return false;
+			if (!IsArbitrable(cap))
+				return false;
+			if (GppParallel.Blocks(cap.ParallelAxis))
+				return false;
+
+			var settings = YaOptGlobal.Settings;
+			if (settings == null)
+				return false;
+			if (settings.GetDuplicateChoice(cap.Name).HasValue)
+				return false;
+
+			// A retirement row has no our-side option, so its trigger is the foreign switch still on;
+			// every other row needs both sides running.
+			return cap.RetireForeign ? AnyForeignOn(cap) : BothOn(cap);
+		}
+
+		/// <summary>Every registry row that can be answered right now, in registry order.</summary>
+		private static List<DuplicateCapability> CollectClickableRows()
+		{
+			var list = new List<DuplicateCapability>();
+			var caps = ForeignDuplicateRegistry.Capabilities;
+			for (var i = 0; i < caps.Length; i++)
+			{
+				if (IsClickable(caps[i]))
+					list.Add(caps[i]);
+			}
+			return list;
+		}
+
+		/// <summary>
+		/// Stable snapshot of the table's prompt-relevant state, one segment per row in registry order:
+		/// <c>name|clickable|field bits|blocked|self option on</c>, joined by <c>;</c>, with a row-count
+		/// prefix. ASCII digits and the registry name only; no culture-sensitive formatting.
+		/// Returns null when the snapshot cannot be computed (no settings, or the foreign mod absent).
+		/// </summary>
+		private static string ComputePromptSignature()
+		{
+			var settings = YaOptGlobal.Settings;
+			if (!Gpp.IsPresent || settings == null)
+				return null;
+
+			var caps = ForeignDuplicateRegistry.Capabilities;
+			var sb = new StringBuilder();
+			sb.Append(caps.Length).Append(';');
+
+			for (var i = 0; i < caps.Length; i++)
+			{
+				var cap = caps[i];
+				var clickable = IsClickable(cap) ? 1 : 0;
+				var blocked = GppParallel.Blocks(cap.ParallelAxis) ? 1 : 0;
+				var option = settings.FindOption(cap.SelfSettingId);
+				var selfOn = option != null && option.Enabled ? 1 : 0;
+
+				var fields = cap.ForeignFields;
+				var fieldBits = new StringBuilder();
+				if (fields != null)
+				{
+					for (var f = 0; f < fields.Length; f++)
+					{
+						if (f > 0)
+							fieldBits.Append(',');
+						fieldBits.Append(Gpp.TryReadOn(fields[f], out var on) && on ? 1 : 0);
+					}
+				}
+
+				if (i > 0)
+					sb.Append(';');
+				sb.Append(cap.Name).Append('|').Append(clickable).Append('|')
+					.Append(fieldBits).Append('|').Append(blocked).Append('|').Append(selfOn);
+			}
+
+			return sb.ToString();
+		}
+
+		/// <summary>
+		/// Logs what changed between the stored signature and the live one before the prompt opens.
+		/// Covers added/removed clickable rows and field, parallel-axis and option flips.
+		/// </summary>
+		private static void LogPromptChange(string newSignature, List<DuplicateCapability> clickable)
+		{
+			var settings = YaOptGlobal.Settings;
+			var oldSignature = settings != null ? settings.DuplicatePromptSignature : null;
+
+			YaOptMod.Log("clickable set changed, prompting again: stored signature "
+				+ SignatureSummary(oldSignature) + ", live signature " + SignatureSummary(newSignature)
+				+ ", " + clickable.Count + " clickable row(s).");
+
+			var oldSegments = ParseSignature(oldSignature);
+			var currentClickable = new HashSet<string>(StringComparer.Ordinal);
+			for (var i = 0; i < clickable.Count; i++)
+				currentClickable.Add(clickable[i].Name);
+
+			var added = new List<string>();
+			var removed = new List<string>();
+			var flips = new List<string>();
+
+			var caps = ForeignDuplicateRegistry.Capabilities;
+			for (var i = 0; i < caps.Length; i++)
+			{
+				var cap = caps[i];
+				var old = oldSegments != null && oldSegments.TryGetValue(cap.Name, out var oldSeg)
+					? oldSeg : null;
+				var nowClickable = currentClickable.Contains(cap.Name);
+
+				if (nowClickable && (old == null || old.Clickable == 0))
+					added.Add(cap.Name);
+				if (!nowClickable && old != null && old.Clickable == 1)
+					removed.Add(cap.Name);
+
+				if (old == null)
+					continue;
+
+				var blockedNow = GppParallel.Blocks(cap.ParallelAxis) ? 1 : 0;
+				var option = settings?.FindOption(cap.SelfSettingId);
+				var selfOnNow = option != null && option.Enabled ? 1 : 0;
+				var fields = cap.ForeignFields;
+				var fieldBitsNow = FieldBits(cap, fields);
+
+				if (old.Blocked != blockedNow)
+					flips.Add(cap.Name + " parallel-axis " + old.Blocked + "->" + blockedNow);
+				if (old.SelfOn != selfOnNow)
+					flips.Add(cap.Name + " our option " + old.SelfOn + "->" + selfOnNow);
+				if (old.Fields != fieldBitsNow)
+					flips.Add(cap.Name + " foreign fields " + old.Fields + "->" + fieldBitsNow);
+			}
+
+			if (added.Count > 0)
+				YaOptMod.Log("New clickable rows: " + string.Join(", ", added));
+			if (removed.Count > 0)
+				YaOptMod.Log("Clickable rows no longer pending: " + string.Join(", ", removed));
+			if (flips.Count > 0)
+				YaOptMod.Log("State flips: " + string.Join("; ", flips));
+		}
+
+		private static string SignatureSummary(string signature)
+		{
+			if (string.IsNullOrEmpty(signature))
+				return "(none)";
+			var prefixEnd = signature.IndexOf(';');
+			var prefix = prefixEnd < 0 ? signature : signature.Substring(0, prefixEnd);
+			return prefix + " (" + signature.Length + " chars)";
+		}
+
+		private static Dictionary<string, SignatureSegment> ParseSignature(string signature)
+		{
+			if (string.IsNullOrEmpty(signature))
+				return null;
+			var result = new Dictionary<string, SignatureSegment>(StringComparer.Ordinal);
+			var segments = signature.Split(';');
+			for (var i = 1; i < segments.Length; i++)
+			{
+				var parts = segments[i].Split('|');
+				if (parts.Length < 5)
+					continue;
+				result[parts[0]] = new SignatureSegment
+				{
+					Clickable = ParseBit(parts[1]),
+					Fields = parts[2],
+					Blocked = ParseBit(parts[3]),
+					SelfOn = ParseBit(parts[4])
+				};
+			}
+			return result;
+		}
+
+		private static int ParseBit(string value)
+		{
+			return value == "1" ? 1 : 0;
+		}
+
+		private static string FieldBits(DuplicateCapability cap, string[] fields)
+		{
+			if (fields == null || fields.Length == 0)
+				return string.Empty;
+			var sb = new StringBuilder();
+			for (var f = 0; f < fields.Length; f++)
+			{
+				if (f > 0)
+					sb.Append(',');
+				sb.Append(Gpp.TryReadOn(fields[f], out var on) && on ? 1 : 0);
+			}
+			return sb.ToString();
+		}
+
+		private sealed class SignatureSegment
+		{
+			internal int Clickable;
+			internal string Fields;
+			internal int Blocked;
+			internal int SelfOn;
+		}
+
 		private static string ConflictReason(DuplicateCapability cap)
 		{
-			return GppToggle.GppModName + " (" + cap.ForeignField + ")";
+			return GppToggle.GppModName + " (" + FieldList(cap) + ")";
 		}
 
 		private static bool SafeForSettings

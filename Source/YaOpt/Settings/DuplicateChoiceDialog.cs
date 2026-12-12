@@ -36,13 +36,26 @@ namespace YaOpt.Settings
 		/// <summary>Current resolution state of one row; drives the read-only status word, never the choice enum.</summary>
 		private enum RowStatus
 		{
-			NeedsChoice,
-			Foreign,
-			StepAside,
-			LockedOff,
-			BothActive,
-			NoteOnly,
-			Ours
+			/// <summary>Our option runs, and the row has no foreign field to write.</summary>
+			SelfOwned,
+
+			/// <summary>Our option runs; the foreign field can be written off if needed.</summary>
+			SelfByWrite,
+
+			/// <summary>The foreign side holds the capability today.</summary>
+			ForeignOwned,
+
+			/// <summary>The parallel axis holds ours; while it stays on theirs keeps the capability.</summary>
+			ParallelYield,
+
+			/// <summary>The foreign side takes the method over; report only, nothing to write.</summary>
+			ReportOnlyTakenOver,
+
+			/// <summary>No settled owner yet; waiting for the player's decision. Only appears on a pickable row.</summary>
+			Undecided,
+
+			/// <summary>Version-forced off; shown only in a settings tooltip, never in this list.</summary>
+			VersionForcedOff
 		}
 
 		/// <summary>Everything the window needs about one capability, resolved once at construction.</summary>
@@ -82,7 +95,7 @@ namespace YaOpt.Settings
 		private static readonly Color DisabledColor = new Color(1f, 1f, 1f, 0.4f);
 		private static readonly Color SeparatorColor = new Color(1f, 1f, 1f, 0.08f);
 
-		private readonly List<Row> _rows = new List<Row>(16);
+		private readonly List<Row> _rows = new List<Row>(23);
 
 		private Vector2 _scroll;
 
@@ -101,6 +114,13 @@ namespace YaOpt.Settings
 		private string _parallelDisable;
 		private string _noOption;
 		private string _sameName;
+		private string _summaryCount;
+		private string _selfBuiltin;
+		private string _axisPawnTick;
+		private string _axisWorkScan;
+		private string _axisRender;
+		private string _parallelAxisTip;
+		private string _retireClosed;
 
 		internal DuplicateChoiceDialog(IReadOnlyList<DuplicateCapability> pending)
 		{
@@ -126,7 +146,7 @@ namespace YaOpt.Settings
 			_intro = "YaOpt.Duplicate.Intro".Translate(GppToggle.GppModName).ToString();
 			_colSelf = "YaOpt.Duplicate.ColumnSelf".Translate().ToString();
 			_colForeign = "YaOpt.Duplicate.ColumnForeign".Translate(GppToggle.GppModName).ToString();
-			_colStatus = "YaOpt.Duplicate.ColumnStatus".Translate().ToString();
+			_colStatus = "YaOpt.Duplicate.Column.Choose".Translate().ToString();
 			_applyHint = "YaOpt.Duplicate.ApplyHint".Translate().ToString();
 			_applyKey = "YaOpt.Duplicate.Apply";
 			_parallelRule = "YaOpt.Duplicate.ParallelRule".Translate().ToString();
@@ -134,6 +154,12 @@ namespace YaOpt.Settings
 			_parallelDisable = "YaOpt.Duplicate.ParallelDisable".Translate(GppToggle.GppModName).ToString();
 			_noOption = "YaOpt.Duplicate.NoOption".Translate().ToString();
 			_sameName = "YaOpt.Duplicate.SameName".Translate().ToString();
+			_selfBuiltin = "YaOpt.Duplicate.SelfBuiltin".Translate().ToString();
+			_axisPawnTick = "YaOpt.Duplicate.Axis.PawnTick".Translate().ToString();
+			_axisWorkScan = "YaOpt.Duplicate.Axis.WorkScan".Translate().ToString();
+			_axisRender = "YaOpt.Duplicate.Axis.Render".Translate().ToString();
+			_parallelAxisTip = "YaOpt.Duplicate.ParallelAxisTip".Translate().ToString();
+			_retireClosed = "YaOpt.Duplicate.RetireClosed".Translate().ToString();
 
 			var labelSelf = "YaOpt.Duplicate.ChooseSelf".Translate().ToString();
 			var labelRetire = "YaOpt.Duplicate.ChooseRetire".Translate().ToString();
@@ -145,17 +171,31 @@ namespace YaOpt.Settings
 				var cap = caps[i];
 				var option = settings?.FindOption(cap.SelfSettingId);
 				var saved = settings?.GetDuplicateChoice(cap.Name);
-				var foreignOn = foreign != null
-					&& foreign.TryReadOn(cap.ForeignField, out var on) && on;
+				var foreignOn = ForeignAnyOn(foreign, cap);
 				var blocked = GppParallel.Blocks(cap.ParallelAxis);
-				var status = DeriveStatus(cap, option, saved, foreignOn, blocked);
+				var clickable = pendingSet.Contains(cap.Name);
+				// Only rows the player can actually change are drawn. A row that is handed over, yielded,
+				// hard-locked or already settled has no answer to give, so showing it would be a status line
+				// in a window that only accepts decisions. Those states stay in the settings panel notes.
+				if (!clickable)
+					continue;
+				var status = DeriveStatus(cap, option, saved, foreignOn, blocked, clickable);
 
-				var title = option != null ? option.Name.Translate().ToString() : null;
-				var foreignLabel = RowText(cap, "Foreign");
-				if (title == null)
+				string title;
+				if (option != null)
+					title = option.Name.Translate().ToString();
+				else if (!string.IsNullOrEmpty(cap.SelfPatch))
+					title = RowText(cap, "SelfName") + " · " + _selfBuiltin;
+				else
 					title = _noOption;
-				else if (title == foreignLabel)
+
+				var foreignLabel = RowText(cap, "Foreign");
+				if (title != _noOption && title.Trim() == foreignLabel.Trim())
 					foreignLabel = foreignLabel + _sameName;
+
+				var tip = BuildTip(cap);
+				if (blocked && cap.ParallelAxis != GppParallelAxis.None)
+					tip += "\n" + _parallelAxisTip.Translate(AxisName(cap.ParallelAxis)).ToString();
 
 				var row = new Row
 				{
@@ -163,12 +203,12 @@ namespace YaOpt.Settings
 					Selection = saved.HasValue ? saved.Value : cap.DefaultOwner,
 					Status = status,
 					Blocked = blocked,
-					Clickable = pendingSet.Contains(cap.Name),
+					Clickable = clickable,
 					HasOption = option != null,
 					Badge = BadgeText(option != null ? option.Category : cap.Category),
 					Title = title,
 					ForeignLabel = foreignLabel,
-					Tip = BuildTip(cap),
+					Tip = tip,
 					StatusText = StatusText(status),
 					LabelSelf = cap.RetireForeign ? labelRetire : labelSelf,
 					LabelForeign = labelForeign,
@@ -177,45 +217,99 @@ namespace YaOpt.Settings
 				_rows.Add(row);
 				_anyBlocked |= blocked;
 			}
+
+			_summaryCount = "YaOpt.Duplicate.Summary.Count".Translate(_rows.Count).ToString();
 		}
 
 		public override Vector2 InitialSize => new Vector2(WindowWidth, WindowHeight);
 
+		// Status derivation order, top to bottom; an earlier rule wins:
+		// 1. A parallel axis that blocks ours holds the capability on their side.
+		// 2. A TakenOver row is handed to the foreign mod at runtime; report only.
+		// 3. Our option is hard locked off, so the foreign side keeps it.
+		// 4. A retirement row has no YaOpt implementation: its action is writing the foreign switch off.
+		// 5. A saved choice settles the row: Self (by field when one exists), Foreign, or Contested.
+		// 6. Default owner is Foreign.
+		// 7. Writable field and theirs is currently on: no settled owner yet.
+		// 8. Remaining rows: ours (by field when one exists).
+		// "Undecided" is only drawn on a pickable row; a row that cannot be answered here falls back to
+		// the owner its real switch state describes. A row with neither an option nor a SelfPatch has no
+		// YaOpt implementation, so it never reads "ours".
 		private static RowStatus DeriveStatus(DuplicateCapability cap, OptimizationOption option,
-			DuplicateOwner? saved, bool foreignOn, bool blocked)
+			DuplicateOwner? saved, bool foreignOn, bool blocked, bool clickable)
 		{
-			if (cap.LockedByCounterpart || (option != null && option.IsLockedOff))
-				return RowStatus.LockedOff;
-			if (cap.Relation == DuplicateRelation.TakenOver || cap.ReportOnly)
-				return RowStatus.NoteOnly;
-			if (cap.Relation == DuplicateRelation.Yielded)
-				return RowStatus.StepAside;
-			if (cap.Relation == DuplicateRelation.Trample)
-				return RowStatus.BothActive;
+			var selfImpl = option != null || !string.IsNullOrEmpty(cap.SelfPatch);
 
-			// The parallel rule outranks a saved "let us run": while their workers tick our targets the
-			// capability stays on their side, even if the stored answer says ours.
-			if (blocked)
-				return RowStatus.Foreign;
+			if (blocked && cap.ParallelAxis != GppParallelAxis.None)
+				return RowStatus.ParallelYield;
+
+			if (cap.Relation == DuplicateRelation.TakenOver)
+				return RowStatus.ReportOnlyTakenOver;
+
+			if (cap.LockedByCounterpart || (option != null && option.IsLockedOff))
+				return RowStatus.ForeignOwned;
+
+			if (cap.RetireForeign)
+			{
+				// A retirement row has no YaOpt implementation. Its only action is writing the foreign
+				// switch off; once that answer is saved the switch is closed and the capability reads as
+				// theirs, never as ours.
+				if (saved.HasValue)
+				{
+					switch (saved.Value)
+					{
+						case DuplicateOwner.Foreign:
+						case DuplicateOwner.Self:
+							return RowStatus.ForeignOwned;
+						case DuplicateOwner.Contested:
+							return clickable ? RowStatus.Undecided : RowStatus.ForeignOwned;
+						default:
+							return RowStatus.ForeignOwned;
+					}
+				}
+				return foreignOn && clickable ? RowStatus.Undecided : RowStatus.ForeignOwned;
+			}
 
 			if (saved.HasValue)
 			{
 				switch (saved.Value)
 				{
 					case DuplicateOwner.Foreign:
-						return RowStatus.Foreign;
+						return RowStatus.ForeignOwned;
 					case DuplicateOwner.Contested:
-						return RowStatus.BothActive;
+						return clickable ? RowStatus.Undecided : RowStatus.ForeignOwned;
 					default:
-						return RowStatus.Ours;
+						if (!selfImpl)
+							return RowStatus.ForeignOwned;
+						return cap.WritesField ? RowStatus.SelfByWrite : RowStatus.SelfOwned;
 				}
 			}
 
-			if (cap.RetireForeign)
-				return foreignOn ? RowStatus.NeedsChoice : RowStatus.Foreign;
 			if (cap.DefaultOwner == DuplicateOwner.Foreign)
-				return RowStatus.Foreign;
-			return RowStatus.NeedsChoice;
+				return RowStatus.ForeignOwned;
+
+			if (cap.WritesField && foreignOn)
+				return clickable ? RowStatus.Undecided : RowStatus.ForeignOwned;
+
+			if (!selfImpl)
+				return RowStatus.ForeignOwned;
+
+			return cap.WritesField ? RowStatus.SelfByWrite : RowStatus.SelfOwned;
+		}
+
+		private string AxisName(GppParallelAxis axis)
+		{
+			switch (axis)
+			{
+				case GppParallelAxis.PawnTick:
+					return _axisPawnTick;
+				case GppParallelAxis.WorkScan:
+					return _axisWorkScan;
+				case GppParallelAxis.Render:
+					return _axisRender;
+				default:
+					return string.Empty;
+			}
 		}
 
 		private static string BadgeText(OptimizationCategory category)
@@ -244,12 +338,28 @@ namespace YaOpt.Settings
 			return ("YaOpt.Duplicate.Row." + cap.Key + "." + suffix).Translate().ToString();
 		}
 
-		private static string BuildTip(DuplicateCapability cap)
+		private string BuildTip(DuplicateCapability cap)
 		{
 			var tip = RowText(cap, "Tip");
-			if (!string.IsNullOrEmpty(cap.ForeignField))
-				tip += "\n" + "YaOpt.Duplicate.TipField".Translate(cap.ForeignField).ToString();
+			if (cap.RetireForeign)
+				tip += "\n" + _retireClosed;
+			var fields = cap.ForeignFields;
+			if (fields != null && fields.Length > 0)
+				tip += "\n" + "YaOpt.Duplicate.TipField".Translate(string.Join(" / ", fields)).ToString();
 			return tip;
+		}
+
+		private static bool ForeignAnyOn(IForeignToggle foreign, DuplicateCapability cap)
+		{
+			var fields = cap.ForeignFields;
+			if (foreign == null || fields == null || fields.Length == 0)
+				return false;
+			for (var i = 0; i < fields.Length; i++)
+			{
+				if (foreign.TryReadOn(fields[i], out var on) && on)
+					return true;
+			}
+			return false;
 		}
 
 		private static string StatusText(RowStatus status)
@@ -257,26 +367,26 @@ namespace YaOpt.Settings
 			string key;
 			switch (status)
 			{
-				case RowStatus.NeedsChoice:
-					key = "YaOpt.Duplicate.Status.NeedsChoice";
+				case RowStatus.SelfOwned:
+					key = "YaOpt.Duplicate.Status.SelfOwned";
 					break;
-				case RowStatus.Foreign:
-					key = "YaOpt.Duplicate.Status.Foreign";
+				case RowStatus.SelfByWrite:
+					key = "YaOpt.Duplicate.Status.SelfByWrite";
 					break;
-				case RowStatus.StepAside:
-					key = "YaOpt.Duplicate.Status.StepAside";
+				case RowStatus.ForeignOwned:
+					key = "YaOpt.Duplicate.Status.ForeignOwned";
 					break;
-				case RowStatus.LockedOff:
-					key = "YaOpt.Duplicate.Status.LockedOff";
+				case RowStatus.ParallelYield:
+					key = "YaOpt.Duplicate.Status.ParallelYield";
 					break;
-				case RowStatus.BothActive:
-					key = "YaOpt.Duplicate.Status.BothActive";
+				case RowStatus.ReportOnlyTakenOver:
+					key = "YaOpt.Duplicate.Status.ReportOnlyTakenOver";
 					break;
-				case RowStatus.NoteOnly:
-					key = "YaOpt.Duplicate.Status.NoteOnly";
+				case RowStatus.Undecided:
+					key = "YaOpt.Duplicate.Status.Undecided";
 					break;
 				default:
-					key = "YaOpt.Duplicate.Status.Ours";
+					key = "YaOpt.Duplicate.Status.VersionForcedOff";
 					break;
 			}
 			return key.Translate().ToString();
@@ -293,7 +403,10 @@ namespace YaOpt.Settings
 			var listTop = TitleHeight + IntroHeight + 4f;
 			var listRect = new Rect(0f, listTop + ColumnHeadHeight, inRect.width,
 				inRect.height - listTop - ColumnHeadHeight - FooterHeight);
-			var width = listRect.width;
+			var scrollbarWidth = GUI.skin != null && GUI.skin.verticalScrollbar != null
+				? GUI.skin.verticalScrollbar.fixedWidth
+				: 24f;
+			var width = listRect.width - scrollbarWidth;
 
 			DrawColumnHeadings(width);
 
@@ -350,7 +463,7 @@ namespace YaOpt.Settings
 			Text.Anchor = TextAnchor.MiddleLeft;
 			Text.Font = GameFont.Small;
 			var prevColor = GUI.color;
-			if (!row.HasOption)
+			if (row.Title == _noOption)
 				GUI.color = DisabledColor;
 			Widgets.Label(titleRect, row.Title);
 			GUI.color = prevColor;
@@ -384,7 +497,7 @@ namespace YaOpt.Settings
 
 		private void DrawRadio(Row row, Rect rect, DuplicateOwner owner, string label)
 		{
-			var disabled = owner == DuplicateOwner.Self && row.Blocked;
+			var disabled = row.Blocked;
 			var prev = GUI.color;
 			if (disabled)
 				GUI.color = DisabledColor;
@@ -431,7 +544,7 @@ namespace YaOpt.Settings
 			}
 
 			Text.Font = GameFont.Tiny;
-			Widgets.Label(new Rect(0f, y + 6f, inRect.width - 200f, 30f), _applyHint);
+			Widgets.Label(new Rect(0f, y + 6f, inRect.width - 200f, 30f), _summaryCount + "  " + _applyHint);
 			Text.Font = GameFont.Small;
 
 			if (Widgets.ButtonText(new Rect(inRect.width - 190f, y, 190f, 34f),
