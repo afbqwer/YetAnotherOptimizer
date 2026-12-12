@@ -107,20 +107,25 @@ namespace YaOpt.Helpers
 		private static int _survivalCheckedAt = -1;
 
 		/// <summary>
-		/// Last tick at which the post-write re-check still runs. The foreign mod detaches its patches
-		/// from its own settings poll rather than from our write, so one immediate re-check still sees the
-		/// prefix attached and would leave the ban - and with it our option - off for the whole session.
+		/// Attempts left in the post-write re-check. The foreign mod detaches its patches from its own
+		/// settings poll rather than from our write, so one immediate re-check still sees the prefix
+		/// attached and would leave the ban - and with it our option - off for the whole session.
 		/// </summary>
-		private static int _recheckUntilTick = -1;
+		/// <remarks>
+		/// Counted in calls of <see cref="Tick"/>, not in game ticks: the same code also runs on the main
+		/// menu, where there is no tick manager to read, and no clock is needed for "try a few more times".
+		/// One call is one game tick once a colony runs.
+		/// </remarks>
+		private static int _recheckAttemptsLeft;
 
-		/// <summary>Next tick at which that re-check may run; the detectors walk patch tables, so not every tick.</summary>
-		private static int _nextRecheckTick;
+		/// <summary>Calls still to skip before the next attempt; the detectors walk patch tables, so not every call.</summary>
+		private static int _recheckGapLeft;
 
-		/// <summary>How long the post-write re-check keeps trying, in ticks of play.</summary>
-		private const int RecheckWindow = 1800;
+		/// <summary>How many times the post-write re-check runs before it gives up.</summary>
+		private const int RecheckAttempts = 60;
 
-		/// <summary>Spacing between the re-checks inside that window.</summary>
-		private const int RecheckInterval = 30;
+		/// <summary>Calls between two attempts.</summary>
+		private const int RecheckGap = 30;
 
 		/// <summary>Foreign switch adapter, exposed so the dialog can name the mod and field.</summary>
 		internal static IForeignToggle Foreign => Gpp;
@@ -556,13 +561,8 @@ namespace YaOpt.Helpers
 		}
 
 		/// <summary>
-		/// Starts the window in which the compatibility detectors are re-run after a switch write, so a
-		/// ban that was only restating "their patch is attached" is lifted once they detach it.
-		/// </summary>
-		/// <summary>
 		/// Tick counter that also works on the main menu. <c>Find.TickManager</c> resolves through the
-		/// current map, so reading it outside a loaded game throws instead of returning null - and the
-		/// dialog can be answered from the menu, which is precisely where a write is cleanest.
+		/// current map, so reading it outside a loaded game throws instead of returning null.
 		/// </summary>
 		private static int NowTicks()
 		{
@@ -577,33 +577,33 @@ namespace YaOpt.Helpers
 			}
 		}
 
+		/// <summary>
+		/// Opens the post-write re-check: the detectors are re-run a bounded number of times so a ban that
+		/// was only restating "their patch is attached" is lifted once they detach it.
+		/// </summary>
 		private static void RequestRecheck()
 		{
-			var now = NowTicks();
-			_recheckUntilTick = now + RecheckWindow;
-			_nextRecheckTick = now;
+			_recheckAttemptsLeft = RecheckAttempts;
+			_recheckGapLeft = 0;
 		}
 
 		/// <summary>
-		/// Re-runs the detectors a few times after a write and re-patches when one of them flipped. Runs
-		/// only inside the window opened by <see cref="RequestRecheck"/>; outside it this is two
-		/// comparisons.
+		/// Re-runs the detectors a few times after a write and re-patches when one of them flipped. Counts
+		/// its own calls, so it needs no clock and no tick manager; outside the window this is one comparison.
 		/// </summary>
 		private static void RunPendingRechecks()
 		{
-			if (_recheckUntilTick < 0)
+			if (_recheckAttemptsLeft <= 0)
 				return;
 
-			var now = NowTicks();
-			if (now > _recheckUntilTick)
+			if (_recheckGapLeft > 0)
 			{
-				_recheckUntilTick = -1;
+				_recheckGapLeft--;
 				return;
 			}
-			if (now < _nextRecheckTick)
-				return;
 
-			_nextRecheckTick = now + RecheckInterval;
+			_recheckAttemptsLeft--;
+			_recheckGapLeft = RecheckGap;
 			try
 			{
 				Patcher.RefreshSettingsCompatibility();
