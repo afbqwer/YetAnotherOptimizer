@@ -650,4 +650,5 @@
 	<YaOpt.Setting.Option.HediffPortraitSkip.Aggressive.Desc>Also trusts hediff classes from other mods on the same def check; a class that draws in its own code without declaring it is the remaining risk.</YaOpt.Setting.Option.HediffPortraitSkip.Aggressive.Desc>
 	<YaOpt.Duplicate.SelectAllSelf>All ours</YaOpt.Duplicate.SelectAllSelf>
 	<YaOpt.Duplicate.SelectAllForeign>All theirs</YaOpt.Duplicate.SelectAllForeign>
+		<YaOpt.Duplicate.SelectAllLater>All later</YaOpt.Duplicate.SelectAllLater>
 </LanguageData>

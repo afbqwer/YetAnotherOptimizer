@@ -134,6 +134,7 @@ namespace YaOpt.Settings
 		private string _applyKey;
 		private string _allSelf;
 		private string _allForeign;
+		private string _allLater;
 		private string _parallelRule;
 		private string _parallelHold;
 		private string _parallelDisable;
@@ -180,6 +181,7 @@ namespace YaOpt.Settings
 			_colStatus = "YaOpt.Duplicate.Column.Choose".Translate().ToString();
 			_allSelf = "YaOpt.Duplicate.SelectAllSelf".Translate().ToString();
 			_allForeign = "YaOpt.Duplicate.SelectAllForeign".Translate().ToString();
+			_allLater = "YaOpt.Duplicate.SelectAllLater".Translate().ToString();
 			_applyKey = "YaOpt.Duplicate.Apply";
 			_parallelRule = "YaOpt.Duplicate.ParallelRule".Translate().ToString();
 			_parallelHold = "YaOpt.Duplicate.Parallel".Translate(GppToggle.GppModName).ToString();
@@ -202,6 +204,7 @@ namespace YaOpt.Settings
 
 			_suppress = settings != null && settings.SuppressDuplicateDialog;
 
+			var built = new List<Row>(caps.Length);
 			for (var i = 0; i < caps.Length; i++)
 			{
 				var cap = caps[i];
@@ -251,8 +254,22 @@ namespace YaOpt.Settings
 					LabelForeign = labelForeign,
 					LabelUndecided = labelUndecided
 				};
-				_rows.Add(row);
+				built.Add(row);
 				_anyBlocked |= blocked;
+			}
+
+			// Answerable rows first, read-only ones last. The pickable part is what the player came for, and
+			// a row they cannot move only explains its own state - keeping it in registry order would have
+			// put it between questions and pushed the ones still open off the visible area.
+			for (var i = 0; i < built.Count; i++)
+			{
+				if (built[i].Clickable)
+					_rows.Add(built[i]);
+			}
+			for (var i = 0; i < built.Count; i++)
+			{
+				if (!built[i].Clickable)
+					_rows.Add(built[i]);
 			}
 
 			_summaryCount = "YaOpt.Duplicate.Summary.Count".Translate(_rows.Count).ToString();
@@ -462,16 +479,26 @@ namespace YaOpt.Settings
 			Widgets.BeginScrollView(listRect, ref _scroll, view);
 
 			var y = 0f;
-			if (_anyBlocked)
+			// The banner explains why the blocked rows sit on the other side, so it belongs directly above
+			// the read-only block instead of above the questions the player is here to answer.
+			var bannerDrawn = !_anyBlocked;
+			for (var i = 0; i < _rows.Count; i++)
+			{
+				if (!bannerDrawn && !_rows[i].Clickable)
+				{
+					y = DrawParallelSection(width, y);
+					_parallelSectionHeight = y;
+					bannerDrawn = true;
+				}
+
+				DrawRow(_rows[i], new Rect(0f, y, width, RowHeight), width);
+				y += RowHeight + RowGap;
+			}
+
+			if (!bannerDrawn)
 			{
 				y = DrawParallelSection(width, y);
 				_parallelSectionHeight = y;
-			}
-
-			for (var i = 0; i < _rows.Count; i++)
-			{
-				DrawRow(_rows[i], new Rect(0f, y, width, RowHeight), width);
-				y += RowHeight + RowGap;
 			}
 
 			Widgets.EndScrollView();
@@ -612,14 +639,17 @@ namespace YaOpt.Settings
 					clickable++;
 			}
 
-			// Two bulk buttons, so a player who wants one side everywhere does not have to click every row.
-			// They only move the radio selection; Apply still commits, so a bulk answer can be reviewed first.
+			// Three bulk buttons, so a player who wants one answer everywhere does not have to click every
+			// row. They only move the radio selection; Apply still commits, so a bulk answer can be reviewed
+			// first. "Later" exists because this window cannot be cancelled: it is the whole-table form of
+			// the per-row "later", not a second way to leave.
 			// Their width gives way first on a small window, so the row never runs off the left edge.
 			const float buttonsHeight = 34f;
-			var bulkWidth = Mathf.Max(0f, Mathf.Min(132f, (inRect.width - 190f - 16f) / 2f));
+			var bulkWidth = Mathf.Max(0f, Mathf.Min(132f, (inRect.width - 190f - 24f) / 3f));
 			var buttonsY = inRect.height - buttonsHeight - 8f;
 			var applyRect = new Rect(inRect.width - 190f, buttonsY, 190f, buttonsHeight);
-			var foreignRect = new Rect(applyRect.x - 8f - bulkWidth, buttonsY, bulkWidth, buttonsHeight);
+			var laterRect = new Rect(applyRect.x - 8f - bulkWidth, buttonsY, bulkWidth, buttonsHeight);
+			var foreignRect = new Rect(laterRect.x - 8f - bulkWidth, buttonsY, bulkWidth, buttonsHeight);
 			var selfRect = new Rect(foreignRect.x - 8f - bulkWidth, buttonsY, bulkWidth, buttonsHeight);
 
 			var footerTop = inRect.height - FooterHeight;
@@ -646,6 +676,8 @@ namespace YaOpt.Settings
 				SetAll(DuplicateOwner.Self);
 			if (Widgets.ButtonText(foreignRect, _allForeign))
 				SetAll(DuplicateOwner.Foreign);
+			if (Widgets.ButtonText(laterRect, _allLater))
+				SetAll(DuplicateOwner.Contested);
 
 			if (Widgets.ButtonText(applyRect, _applyKey.Translate(clickable).ToString()))
 			{
@@ -654,7 +686,7 @@ namespace YaOpt.Settings
 		}
 
 		/// <summary>
-		/// Sets every answerable row to one side. Read-only rows keep their state: they have no answer to
+		/// Sets every answerable row to one answer. Read-only rows keep their state: they have no answer to
 		/// give, and moving their unseen selection would only make the bulk button lie.
 		/// </summary>
 		private void SetAll(DuplicateOwner owner)

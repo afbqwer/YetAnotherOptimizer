@@ -650,4 +650,5 @@
 	<YaOpt.Setting.Option.HediffPortraitSkip.Aggressive.Desc>在同样的 def 证明之上，额外信任其他 mod 的 Hediff 类；残余风险是 def 不声明、代码里自己画东西的那种类。</YaOpt.Setting.Option.HediffPortraitSkip.Aggressive.Desc>
 	<YaOpt.Duplicate.SelectAllSelf>全部选 YaOpt</YaOpt.Duplicate.SelectAllSelf>
 	<YaOpt.Duplicate.SelectAllForeign>全部选对方</YaOpt.Duplicate.SelectAllForeign>
+		<YaOpt.Duplicate.SelectAllLater>全部稍后</YaOpt.Duplicate.SelectAllLater>
 </LanguageData>
