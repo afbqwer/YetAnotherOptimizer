@@ -20,6 +20,12 @@ namespace YaOpt.Patches
 	/// method is an instance member: other callers may invoke it on a different def than
 	/// <c>part.def</c>. Returning the field keeps every call site exact, including a null part.
 	/// </para>
+	/// <para>
+	/// A null <c>hediffs</c> list is a supported call, not an error. Vanilla reaches the list only
+	/// through the part loop, so <c>IsSolid(null, null)</c> answers the def's own <c>solid</c> field
+	/// without touching it; foreign mods use exactly that to read the definition value. A null list
+	/// therefore means "no added parts" here too.
+	/// </para>
 	/// </remarks>
 	/// <seealso cref="YaOptSettings.OptIsSolidFastPath"/>
 	[HarmonyPatch(typeof(BodyPartDef), nameof(BodyPartDef.IsSolid))]
@@ -35,10 +41,15 @@ namespace YaOpt.Patches
 		[HarmonyPriority(Priority.Low)]
 		static bool Prefix(BodyPartDef __instance, List<Hediff> hediffs, ref bool __result)
 		{
-			for (var i = 0; i < hediffs.Count; i++)
+			// A foreign caller may pass a null list to ask for the def's own value; vanilla only reaches
+			// its list inside the part loop, so a null list means "no added parts", not a crash.
+			if (hediffs != null)
 			{
-				if (hediffs[i] is Hediff_AddedPart)
-					return true;
+				for (var i = 0; i < hediffs.Count; i++)
+				{
+					if (hediffs[i] is Hediff_AddedPart)
+						return true;
+				}
 			}
 
 			__result = __instance.solid;
