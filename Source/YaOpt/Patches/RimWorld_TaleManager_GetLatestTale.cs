@@ -30,12 +30,13 @@ namespace YaOpt.Patches
 	/// analysis §4.7.
 	/// </para>
 	/// <para>
-	/// Miss equivalence: when the fingerprint check passes, the index already covers the whole list —
-	/// <c>Rebuild</c> enumerates every tale and Add/RemoveTale maintain it incrementally, and tales
-	/// only ever enter the list through <c>Add</c>, which <c>AddSlot</c> covers. So an absent key is
-	/// equivalent to the vanilla scan returning null: a miss sets <c>__result = null</c> and short-
-	/// circuits instead of falling through to the O(N) scan. The only non-decidable boundary is
-	/// <c>def == null</c>, which keeps <c>return true</c>; vanilla scans there and necessarily nulls.
+	/// Answers come from the index, including its misses: when the fingerprint check passes, the
+	/// slots describe the whole list, and a key that is absent is resolved by one scan that caches
+	/// the answer (a negative slot when vanilla would return null). Two cases are why a miss cannot
+	/// be treated as null. After a load the index is empty until the first query rebuilds it, and a
+	/// key whose slot owner was removed would answer with the next-newest tale in vanilla while a
+	/// dropped key would answer null. The only non-decidable boundary is <c>def == null</c>, which
+	/// keeps <c>return true</c>; vanilla scans there and necessarily nulls.
 	/// </para>
 	/// </remarks>
 	[HarmonyPatch(typeof(TaleManager), nameof(TaleManager.GetLatestTale))]
@@ -56,15 +57,12 @@ namespace YaOpt.Patches
 			if (def == null)
 				return true;
 
-			if (TaleLatestIndex.TryGetLatest(__instance, def, pawn, out var tale))
-			{
-				__result = tale;
-				return false;
-			}
+			// The index answers every non-null def, miss and negative slot included. False only when the
+			// probe folded it after a failed assertion, which is when the original method must run.
+			if (!TaleLatestIndex.TryGetLatest(__instance, def, pawn, out var tale))
+				return true;
 
-			// Key absent: the covered index agrees with a null vanilla result. Short-circuit rather
-			// than paying the full-list scan on this common negative case.
-			__result = null;
+			__result = tale;
 			return false;
 		}
 	}

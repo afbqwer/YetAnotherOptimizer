@@ -8,17 +8,32 @@
 //
 // What is measured:
 //
-//   - Call count, hit rate and per-call elapsed of TaleLatestIndex.TryGetLatest.
-//   - A 1/4096 sample cross-checked against a full vanilla scan of AllTalesListForReading,
-//     replicating the original GetLatestTale comparison (def reference ==, DominantPawn reference
-//     ==, strict AgeTicks <, tie keeps the list-earlier tale). The mismatch count must be 0.
+//   - Call count, cached/scanned/null answer split, per-call elapsed of TaleLatestIndex.TryGetLatest.
+//   - A 1/4096 sample, plus 1/64 of negative misses, cross-checked against a full vanilla scan of
+//     AllTalesListForReading, replicating the original GetLatestTale comparison (def reference ==,
+//     DominantPawn reference ==, strict AgeTicks <, tie keeps the list-earlier tale).
+//
+// Assertions, each run as a full-scan comparison and each fatal for the option:
+//
+//   1. The first query after a load (ExposeData PostLoadInit) or after a TaleManager swap must equal
+//      the vanilla answer - this is the case a cleared index hidden behind a matching fingerprint got
+//      wrong.
+//   2. The first query for a key whose slot owner was removed must equal the vanilla answer, i.e. the
+//      next-newest tale of that key, not null.
+//   3. Equal-date ties keep the list-earlier tale. The cross-check enforces it; the tie counter proves
+//      the population was actually exercised.
+//   4. A cached negative answer (date = int.MinValue, tale = null) must be replaced by the next Add of
+//      a matching tale.
+//
+// A failed assertion folds the index: TaleLatestIndex.Folded is set, every later query returns false
+// and the patch then runs the original method, so a probe build never keeps a wrong answer alive.
 //
 // Accounting rules:
 //
 //   - Two Stopwatch timestamp reads per call are the whole hot-path cost; no dictionary lookup,
 //     closure or allocation is added on the query path.
 //   - The window is TickManager.DoSingleTick, so time is accumulated only while the simulation
-//     runs. Counters reset after every 600-tick dump.
+//     runs. Counters reset after every 600-tick dump; the fold latch does not.
 //
 // Known limits:
 //
@@ -39,17 +54,44 @@ namespace YaOpt.Helpers
 	internal static class TaleLatestProbe
 	{
 		private const int WindowTicks = 600;
-		private const int SampleMask = 0xFFF; // 1/4096 sampling
+		private const int SampleMask = 0xFFF; // 1/4096 sampling of every query
+		private const int NegativeMask = 0x3F; // 1/64 sampling of negative misses
+		private const int KindSample = 0;
+		private const int KindLoad = 1;
+		private const int KindDrop = 2;
 
 		private static readonly double PerMs = Stopwatch.Frequency / 1000.0;
 
 		private static long _calls;
-		private static long _hits;
+		private static long _cachedAnswers;
+		private static long _scannedAnswers;
+		private static long _nullAnswers;
+		private static long _negativeMisses;
 		private static long _totalTicks;
 		private static long _maxTicks;
+
+		// Assertion ledgers.
 		private static long _samples;
 		private static long _mismatches;
+		private static long _negativeSamples;
+		private static long _loadChecks;
+		private static long _loadMismatches;
+		private static long _rebuilds;
+		private static long _dropChecks;
+		private static long _dropMismatches;
+		private static long _tieChecks;
+		private static long _negSlotChecks;
+		private static long _negSlotFailures;
+
 		private static int _windowTicks;
+
+		// Pending assertion triggers.
+		private static bool _loadPending;
+		private static TaleDef _dropDef;
+		private static Pawn _dropPawn;
+		private static bool _dropPending;
+
+		private static bool _folded;
 
 		/// <summary>Starts one query's timing frame. Called by the index on every lookup.</summary>
 		internal static void Begin(out long startedAt)
@@ -57,45 +99,186 @@ namespace YaOpt.Helpers
 			startedAt = Stopwatch.GetTimestamp();
 		}
 
-		/// <summary>Charges one finished lookup and runs the sampled vanilla cross-check.</summary>
-		internal static void End(long startedAt, bool hit, TaleManager manager, TaleDef def, Pawn pawn, Tale indexed)
+		/// <summary>Assertion 1: the next query must be cross-checked, the index was just cleared.</summary>
+		internal static void RecordLoad()
+		{
+			_loadPending = true;
+		}
+
+		/// <summary>Counts a rebuild, which is where assertion 1 and 2 answers are recomputed.</summary>
+		internal static void RecordRebuild()
+		{
+			_rebuilds++;
+		}
+
+		/// <summary>Assertion 2: the next query for this key must be cross-checked.</summary>
+		internal static void RecordSlotDrop(TaleDef def, Pawn pawn)
+		{
+			_dropDef = def;
+			_dropPawn = pawn;
+			_dropPending = true;
+		}
+
+		/// <summary>Assertion 4: a cached negative answer must lose to an Add of a matching tale.</summary>
+		internal static void RecordNegativeSlotReplace(bool replaced)
+		{
+			_negSlotChecks++;
+			if (replaced)
+				return;
+
+			_negSlotFailures++;
+			Fold("a cached negative answer survived an Add of a matching tale");
+		}
+
+		/// <summary>Charges one finished lookup and runs the applicable cross-check.</summary>
+		internal static void End(long startedAt, bool cached, TaleManager manager, TaleDef def, Pawn pawn,
+			Tale indexed)
 		{
 			var elapsed = Stopwatch.GetTimestamp() - startedAt;
 			if (elapsed < 0)
 				elapsed = 0;
 
 			_calls++;
-			if (hit)
-				_hits++;
+			if (cached)
+				_cachedAnswers++;
+			else
+				_scannedAnswers++;
+			if (indexed == null)
+				_nullAnswers++;
 			_totalTicks += elapsed;
 			if (elapsed > _maxTicks)
 				_maxTicks = elapsed;
 
+			// Assertion 1 fires on the first query after any clear, whatever the sampling rate.
+			if (_loadPending)
+			{
+				_loadPending = false;
+				Check(manager, def, pawn, indexed, KindLoad);
+				return;
+			}
+
+			// Assertion 2 fires on the first query of the key that lost its slot owner.
+			if (_dropPending && def == _dropDef && pawn == _dropPawn)
+			{
+				_dropPending = false;
+				_dropDef = null;
+				_dropPawn = null;
+				Check(manager, def, pawn, indexed, KindDrop);
+				return;
+			}
+
 			if ((_calls & SampleMask) == 0)
 			{
-				_samples++;
-				var vanilla = VanillaScan(manager, def, pawn);
-				if (!ReferenceEquals(vanilla, indexed))
-					_mismatches++;
+				Check(manager, def, pawn, indexed, KindSample);
+				return;
+			}
+
+			// Negative misses and negative slots are the rarest answers and the two the previous
+			// implementation got wrong, so they get a denser sample of their own.
+			if (!cached && indexed == null && (++_negativeMisses & NegativeMask) == 0)
+			{
+				_negativeSamples++;
+				Check(manager, def, pawn, indexed, KindSample);
 			}
 		}
 
-		/// <summary>Replicates the vanilla GetLatestTale scan verbatim for the sampled cross-check.</summary>
-		private static Tale VanillaScan(TaleManager manager, TaleDef def, Pawn pawn)
+		private static void Check(TaleManager manager, TaleDef def, Pawn pawn, Tale indexed, int kind)
+		{
+			var vanilla = VanillaScan(manager, def, pawn, out var ties);
+
+			// Assertion 3 is enforced by the comparison itself; ties > 1 records that a tie population
+			// was actually seen, so a passing run is not just a run that never met a tie.
+			if (ties > 1)
+				_tieChecks++;
+
+			switch (kind)
+			{
+				case KindLoad:
+					_loadChecks++;
+					break;
+				case KindDrop:
+					_dropChecks++;
+					break;
+				default:
+					_samples++;
+					break;
+			}
+
+			if (ReferenceEquals(vanilla, indexed))
+				return;
+
+			_mismatches++;
+			switch (kind)
+			{
+				case KindLoad:
+					_loadMismatches++;
+					break;
+				case KindDrop:
+					_dropMismatches++;
+					break;
+			}
+
+			Fold((kind == KindLoad ? "first query after load"
+					: kind == KindDrop ? "first query after the slot owner was removed"
+					: "sampled query") +
+				": index=" + Describe(indexed) + ", vanilla=" + Describe(vanilla));
+		}
+
+		/// <summary>
+		/// Replicates the vanilla GetLatestTale scan verbatim for the cross-check, and reports how many
+		/// entries tied at the winning age.
+		/// </summary>
+		private static Tale VanillaScan(TaleManager manager, TaleDef def, Pawn pawn, out int ties)
 		{
 			var list = manager.AllTalesListForReading;
 			Tale best = null;
 			var bestAge = 0;
+			ties = 0;
 			for (var i = 0; i < list.Count; i++)
 			{
 				var tale = list[i];
-				if (tale.def == def && tale.DominantPawn == pawn && (best == null || tale.AgeTicks < bestAge))
+				if (tale?.def == null)
+					continue;
+				if (tale.def != def || tale.DominantPawn != pawn)
+					continue;
+				if (best == null)
 				{
 					best = tale;
 					bestAge = tale.AgeTicks;
+					ties = 1;
+					continue;
+				}
+
+				if (tale.AgeTicks < bestAge)
+				{
+					best = tale;
+					bestAge = tale.AgeTicks;
+					ties = 1;
+				}
+				else if (tale.AgeTicks == bestAge)
+				{
+					ties++;
 				}
 			}
 			return best;
+		}
+
+		/// <summary>Folds the index once: the option stops answering and vanilla takes over.</summary>
+		private static void Fold(string detail)
+		{
+			if (_folded)
+				return;
+			_folded = true;
+			TaleLatestIndex.Folded = true;
+			YaOptMod.Warning("[YaOpt-TaleProbe] OptTaleIndex folded, answers now come from the vanilla scan: " +
+				detail);
+		}
+
+		private static string Describe(Tale tale)
+		{
+			if (tale == null)
+				return "<null>";
+			return tale.def != null ? tale.def.defName + "@" + tale.date : "<no def>@" + tale.date;
 		}
 
 		/// <summary>Advances the 600-tick window and dumps the ledger when it closes.</summary>
@@ -118,11 +301,16 @@ namespace YaOpt.Helpers
 				var sb = new StringBuilder();
 				sb.AppendLine("[YaOpt-TaleProbe] ===== window " + WindowTicks + " ticks =====");
 				var ms = _totalTicks / PerMs;
-				sb.AppendLine("[YaOpt-TaleProbe] QUERIES: " + _calls + ", hits=" + _hits +
-					" (" + (_calls > 0 ? _hits * 100.0 / _calls : 0).ToString("F1") + "%), " +
+				sb.AppendLine("[YaOpt-TaleProbe] QUERIES: " + _calls + ", cached=" + _cachedAnswers +
+					", scanned=" + _scannedAnswers + ", null=" + _nullAnswers + ", " +
 					Us(_totalTicks, _calls) + " us/call, max=" + Us(_maxTicks, 1) + " us, " +
 					ms.ToString("F2") + " ms total");
-				sb.AppendLine("[YaOpt-TaleProbe] SAMPLE: " + _samples + " sampled, mismatches=" + _mismatches);
+				sb.AppendLine("[YaOpt-TaleProbe] SAMPLE: " + _samples + " sampled, " + _negativeSamples +
+					" negative-miss sampled, mismatches=" + _mismatches);
+				sb.AppendLine("[YaOpt-TaleProbe] ASSERT: load=" + _loadChecks + "/" + _loadMismatches +
+					" bad, drop=" + _dropChecks + "/" + _dropMismatches + " bad, ties=" + _tieChecks +
+					", negSlot=" + _negSlotChecks + "/" + _negSlotFailures + " bad, rebuilds=" + _rebuilds +
+					", folded=" + _folded);
 				YaOptMod.Log(sb.ToString());
 			}
 			catch (Exception ex)
@@ -134,12 +322,28 @@ namespace YaOpt.Helpers
 		private static void Reset()
 		{
 			_calls = 0;
-			_hits = 0;
+			_cachedAnswers = 0;
+			_scannedAnswers = 0;
+			_nullAnswers = 0;
+			_negativeMisses = 0;
 			_totalTicks = 0;
 			_maxTicks = 0;
 			_samples = 0;
 			_mismatches = 0;
+			_negativeSamples = 0;
+			_loadChecks = 0;
+			_loadMismatches = 0;
+			_rebuilds = 0;
+			_dropChecks = 0;
+			_dropMismatches = 0;
+			_tieChecks = 0;
+			_negSlotChecks = 0;
+			_negSlotFailures = 0;
 			_windowTicks = 0;
+			_loadPending = false;
+			_dropPending = false;
+			_dropDef = null;
+			_dropPawn = null;
 		}
 
 		private static string Us(long ticks, long calls)
