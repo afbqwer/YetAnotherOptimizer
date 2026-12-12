@@ -55,6 +55,12 @@ namespace YaOpt.Helpers
 		internal static bool GroupsPatched;
 
 		/// <summary>
+		/// Milliseconds the precomputed group pass took in the last build. It is the only part of the
+		/// index that grows faster than the database, so its cost is reported beside the total.
+		/// </summary>
+		internal static long LastGroupsMilliseconds;
+
+		/// <summary>
 		/// How often the index is rebuilt because the database changed after startup. A mod that keeps
 		/// creating defs at runtime would otherwise re-index on every addition.
 		/// </summary>
@@ -644,6 +650,7 @@ namespace YaOpt.Helpers
 			{
 				var stopwatch = Stopwatch.StartNew();
 				var recipeIndex = BuildRecipeIndexes(thingDefs, recipes);
+				var recipeMs = stopwatch.ElapsedMilliseconds;
 
 				// Names the mod whose patch owns the getter, so a composed index can be traced back to
 				// it. A boolean prefix at high priority is not a conflict for the option, but it does
@@ -671,7 +678,9 @@ namespace YaOpt.Helpers
 				_recipesComposed = recipesPatched;
 				_usersComposed = usersPatched;
 
+				var researchStart = stopwatch.ElapsedMilliseconds;
 				var research = BuildResearchIndexes(thingDefs, recipes);
+				var researchMs = stopwatch.ElapsedMilliseconds - researchStart;
 				PrerequisitesByDef = research.PrerequisitesByDef;
 				DefsByProject = research.DefsByProject;
 				UnlockedGroupsByProject = research.Groups;
@@ -689,12 +698,16 @@ namespace YaOpt.Helpers
 				_projectCount = DefDatabase<ResearchProjectDef>.DefCount;
 				_terrainCount = DefDatabase<TerrainDef>.DefCount;
 				_ritualCount = DefDatabase<PsychicRitualDef>.DefCount;
+				var shapeStart = stopwatch.ElapsedMilliseconds;
 				_shape = ComputeShape();
+				var shapeMs = stopwatch.ElapsedMilliseconds - shapeStart;
 				_hasShape = true;
 
 				YaOptMod.Log($"Def lookup index: {ByDef.Count} recipe users, {recipeIndex.UsersByRecipe.Count} recipes " +
 							 $"and {DefsByProject.Count} research projects in {stopwatch.ElapsedMilliseconds} ms " +
 							 $"(triggered by {source})." +
+							 $" [recipe {recipeMs} ms, research {researchMs} ms of which groups " +
+							 $"{LastGroupsMilliseconds} ms, shape {shapeMs} ms]" +
 							 (addedSinceLastBuild == 0
 								 ? string.Empty
 								 : $" {addedSinceLastBuild} recipe/thing defs were created after the previous build.") +
@@ -950,6 +963,11 @@ namespace YaOpt.Helpers
 			}
 
 			// Same LINQ as UnlockedDefsGroupedByPrerequisites, precomputed for every project.
+			// This is the one part that is not linear in the database: a def unlocked by k projects costs
+			// k headers of k-1 entries each, so the total is sum over defs of k squared, and every GroupBy
+			// compares those headers with UnlockedHeader.Equals (a SequenceEqual over both lists). It is
+			// timed on its own because it is the only candidate for a large mod list's seconds.
+			var groupsStopwatch = Stopwatch.StartNew();
 			var groups = new Dictionary<ResearchProjectDef, List<Pair<UnlockedHeader, List<Def>>>>(projects.Count);
 			foreach (var project in projects)
 			{
@@ -974,6 +992,8 @@ namespace YaOpt.Helpers
 					.Select(grouped => new Pair<UnlockedHeader, List<Def>>(grouped.Key, grouped.ToList()))
 					.ToList();
 			}
+
+			LastGroupsMilliseconds = groupsStopwatch.ElapsedMilliseconds;
 
 			return (prerequisitesByDef, defsByProject, groups);
 
