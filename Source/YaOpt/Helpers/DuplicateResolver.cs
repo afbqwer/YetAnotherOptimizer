@@ -458,6 +458,10 @@ namespace YaOpt.Helpers
 		/// </remarks>
 		internal static void Tick()
 		{
+			// One bool, before the three guards: the queue is empty for all but the frame after a click.
+			if (!_pendingPersist)
+				return;
+
 			if (!SafeForSettings)
 				return;
 
@@ -475,6 +479,11 @@ namespace YaOpt.Helpers
 		/// </remarks>
 		internal static void TickMenu()
 		{
+			// Two bools, before the six menu guards: after the one scan and with nothing queued there is
+			// nothing left to do on any later menu frame.
+			if (_menuScanDone && !_pendingPersist)
+				return;
+
 			if (!SafeForMenu)
 				return;
 
