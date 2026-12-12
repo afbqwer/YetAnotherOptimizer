@@ -11,7 +11,8 @@ namespace YaOpt.Patches
 	/// <remarks>
 	/// Vanilla scans the hediff list for a <c>Hediff_AddedPart</c> on the part. The index stores the
 	/// first such hediff per part, so both the boolean answer and the identity query are one read. When
-	/// the set has no added part at all the answer is false for every part, including null.
+	/// the set has no added part at all the answer is false for every part; a null part keeps the
+	/// vanilla scan, because the index cannot represent an added part whose own Part is null.
 	/// </remarks>
 	/// <seealso cref="YaOptSettings.OptMissingPartsIndex"/>
 	[HarmonyPatch(typeof(HediffSet), nameof(HediffSet.HasDirectlyAddedPartFor))]
@@ -30,6 +31,12 @@ namespace YaOpt.Patches
 			ref var state = ref __instance.MissingPartState();
 			if (!MissingPartsIndex.IsUsable(__instance, ref state))
 				return true;
+
+			// Vanilla matches a directly added part whose Part is null; the index cannot hold one, so a
+			// null part keeps the vanilla scan whatever the set contains.
+			if (part == null)
+				return true;
+
 			if (state.AddedParts == null)
 			{
 				__result = false;
