@@ -614,6 +614,12 @@ namespace YaOpt.Settings
 					.Append(option.NoteCompatibility.Translate()).Append("</color>");
 			}
 
+			if (!string.IsNullOrWhiteSpace(option.NoteSuggestion))
+			{
+				sb.Append("\n\n").Append("<color=#40C080>").Append("YaOpt.Setting.Note.Suggestion".Translate()).Append("\n")
+					.Append(option.NoteSuggestion.Translate()).Append("</color>");
+			}
+
 			if (!string.IsNullOrWhiteSpace(option.NoteMultithread))
 			{
 				sb.Append("\n\n").Append("<color=#0044FF>").Append("YaOpt.Setting.Note.Multithread".Translate()).Append("\n")

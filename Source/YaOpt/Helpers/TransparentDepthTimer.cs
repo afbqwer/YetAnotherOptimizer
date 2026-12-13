@@ -1,3 +1,4 @@
+#if YAOPT_RENDER_PROBE
 using System.Diagnostics;
 
 namespace YaOpt.Helpers
@@ -45,3 +46,4 @@ namespace YaOpt.Helpers
 		}
 	}
 }
+#endif

@@ -20,7 +20,7 @@ The 1.6 parallel tick/work-giver implementation, lock-injection framework, old P
   - `ThreadLocal/ThreadLocalHelper.cs` only creates per-thread scratch sets.
   - `ThreadSafe/GreedySpinLock.cs` and `LockException.cs` support `TransientPool<T>`; the old lock-injection framework is gone.
   - `WorldObjectTickScheduler` replaces the `WorldObjectsHolderTick` loop with a 15-phase ring; membership is derived from the ID hash, so it holds no per-object state. Objects that do per-tick work stay on the every-tick path.
-- `Probes/`: All diagnostic probe sources (`AiTickProbe`, `NeedTickProbe`, `TickListProbe`, `PreceptTickProbe`, `PatherTickProbe`, `PathfinderWaitProbe`, `RegionBfsProbe`, `WorldObjectsHolderTickProbe`, `Temp_XmlLoadTimingProbe`). Every file is `#if`-gated by its probe build symbol and compiled out of normal builds; probe call sites stay in `Patches/` and `Helpers/`.
+- `Probes/`: All diagnostic probe sources (`AiTickProbe`, `NeedTickProbe`, `TickListProbe`, `PreceptTickProbe`, `PatherTickProbe`, `PathfinderWaitProbe`, `RegionBfsProbe`, `WorldObjectsHolderTickProbe`, `Temp_XmlLoadTimingProbe`). Every file is `#if`-gated by its probe build symbol and compiled out of normal builds; probe call sites stay in `Patches/` and `Helpers/`. The renderer profiling probe is the exception to the directory: `Helpers/MapRenderProfiler.cs`, `Helpers/TransparentDepthTimer.cs`, `Helpers/MapRenderMicroBench.cs` and the four `Patches/Waylith_*Profiling|*Bench|*Timer` files instrument engine render methods and stay next to them, under `YAOPT_RENDER_PROBE`.
 - `YaOptMod.cs`: Mod entry point, settings loading, early patching and logging.
 - `YaOptGlobal.cs`: Shared state, soft-dependency lookups, main-thread marker and option snapshots.
 - `CompatibilityChecker.cs`: Compatibility checks for other optimizer mods.
@@ -129,6 +129,7 @@ The project compiles against a publicized `Assembly-CSharp` (`Krafs.Publicizer`)
 - Output: `1.7/Assemblies/YaOpt.dll`.
 - `.github/workflows/build.yml` builds the managed assembly on Linux (no game install) and packages the mod folder. It runs on version tag pushes (`v*`, `[0-9]*`) and publishes the zip as a release asset; the tag must equal `<modVersion>` in `About/About.xml`. Manual dispatch builds the artifacts without a release. Nothing needs to be committed to `1.7/`: the folder holds build output only.
 - `DEBUG` enables diagnostic patches and profiling output.
+- Renderer profiling (the `MapRenderFeature.CaptureFrame` stage scopes and the `DrawItemFactory.TryMake` sub-stages) is a probe build, not a setting: `dotnet build Source/YaOpt.sln -c Release -p:YaOptRenderProbe=true` compiles `MapRenderProfiler` and its four render patches under `YAOPT_RENDER_PROBE`, and a normal build contains none of them. Rebuild without the flag after a profiling run; the probe build must never ship.
 - In-game verification is still required for save loading, map changes and long-running stability. See `1.7-MIGRATION-AUDIT.md` for the remaining smoke-test checklist.
 
 ## 5. Adding a New Optimization

@@ -1,3 +1,4 @@
+#if YAOPT_RENDER_PROBE
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -31,7 +32,8 @@ namespace YaOpt.Helpers
 	/// <c>cache - bare</c> is what the two memo tables actually cost. It runs twice at startup
 	/// and then never again, so the log carries the numbers without affecting normal play.
 	///
-	/// Diagnostic only: it is installed alongside the map-render profiler and shares its switch.
+	/// Diagnostic only: compiled only into a probe build (<c>YAOPT_RENDER_PROBE</c>), alongside the
+	/// map-render profiler it measures.
 	/// </remarks>
 	/// <seealso cref="Patches.Waylith_MeshDrawSubmission_Bench"/>
 	internal static class MapRenderMicroBench
@@ -389,3 +391,4 @@ namespace YaOpt.Helpers
 		}
 	}
 }
+#endif

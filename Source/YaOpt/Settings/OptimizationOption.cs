@@ -201,6 +201,13 @@ namespace YaOpt.Settings
 
 		public string NoteCompatibility { get; set; } = string.Empty;
 
+		/// <summary>
+		/// A pairing or setting change this option makes worth doing, shown as its own note. Unlike
+		/// <see cref="NoteCompatibility"/> this is about how the option works with the rest of this mod rather
+		/// than with a foreign one, so it reads as advice, not as a caveat.
+		/// </summary>
+		public string NoteSuggestion { get; set; } = string.Empty;
+
 		public string NoteMultithread { get; set; } = string.Empty;
 
 		public string RequiredMod { get; set; } = string.Empty;

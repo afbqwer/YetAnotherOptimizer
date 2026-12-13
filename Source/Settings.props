@@ -57,5 +57,12 @@
          build with -p:YaOptTaleProbe=true, or set it in the gitignored UserSettings.props. It must
          never be on for a shipped assembly. -->
     <YaOptTaleProbe Condition="'$(YaOptTaleProbe)' == ''">false</YaOptTaleProbe>
+
+    <!-- Renderer profiling probe (MapRenderProfiler.cs and the render patches that install its
+         scopes): MapRenderFeature.CaptureFrame split into flush, drain, snapshot, depth order and
+         draw-item stages, plus the sub-stages inside DrawItemFactory.TryMake. Off in normal builds.
+         Enable per build with -p:YaOptRenderProbe=true, or set it in the gitignored
+         UserSettings.props. It must never be on for a shipped assembly. -->
+    <YaOptRenderProbe Condition="'$(YaOptRenderProbe)' == ''">false</YaOptRenderProbe>
   </PropertyGroup>
 </Project>

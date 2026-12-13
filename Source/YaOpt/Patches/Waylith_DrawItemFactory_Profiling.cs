@@ -1,3 +1,4 @@
+#if YAOPT_RENDER_PROBE
 using System;
 using System.Collections.Generic;
 using System.Reflection;
@@ -22,7 +23,7 @@ namespace YaOpt.Patches
 	/// measured. The transpiler emits a single static call for the per-command counter instead;
 	/// the TryMake context itself is owned by the enclosing loop in CaptureFrame.
 	/// </remarks>
-	/// <seealso cref="YaOptSettings.OptMapRenderProfiling"/>
+	/// <seealso cref="MapRenderProfiler"/>
 	[ManualPatch]
 	internal static class Waylith_DrawItemFactory_Profiling
 	{
@@ -30,9 +31,6 @@ namespace YaOpt.Patches
 
 		static void Patch(Harmony harmony)
 		{
-			if (!YaOptGlobal.Settings.OptMapRenderProfiling.Enabled)
-				return;
-
 			var factoryType = AccessTools.TypeByName("Waylith.Rendering.DrawItemFactory");
 			var tryMake = factoryType == null ? null : AccessTools.Method(factoryType, "TryMake");
 			var bindingUpdate = AccessTools.TypeByName("Waylith.Rendering.MaterialBinding") == null
@@ -286,3 +284,4 @@ namespace YaOpt.Patches
 		}
 	}
 }
+#endif

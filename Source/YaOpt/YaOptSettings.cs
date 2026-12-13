@@ -26,25 +26,6 @@ namespace YaOpt
 		};
 
 		/// <summary>
-		/// Adds frame-profiler scopes inside MapRenderFeature.CaptureFrame so the flush, upload,
-		/// snapshot, sort and draw-item stages can be measured separately.
-		/// </summary>
-		/// <remarks>
-		/// Hidden diagnostic switch: it patches engine rendering code and is meant to be enabled
-		/// only for a profiling run by editing <c>Mod_YetAnotherOptimizer_YaOptMod.xml</c>.
-		/// </remarks>
-		public OptimizationOption OptMapRenderProfiling { get; } = new OptimizationOption
-		{
-			Name = "YaOpt.Setting.Option.MapRenderProfiling",
-			Desc = "YaOpt.Setting.Option.MapRenderProfiling.Desc",
-			Category = OptimizationCategory.Main,
-			SubCategory = OptimizationSubCategory.Diagnostics,
-			Flags = OptimizationFlags.IgnoreEnableAll | OptimizationFlags.IgnoreDisableAll | OptimizationFlags.NoSnapshot,
-			FuncShow = (_) => false,
-			Default = false
-		};
-
-		/// <summary>
 		/// Caps how many toils a driver may advance through in one tick.
 		/// </summary>
 		/// <remarks>
@@ -391,6 +372,11 @@ namespace YaOpt
 		/// before the next flush, which sees the previous contents; nothing in vanilla reads a portrait
 		/// back, and every built-in readback works on its own capture target.
 		/// </para>
+		/// <para>
+		/// This option takes the reason <see cref="OptPortraitRebuildThrottle"/> exists away from it: a
+		/// throttled rebuild is cheap because a single bake no longer blocks the main thread on the GPU, so
+		/// the window only buys latency on faces and damage flashes. The settings row says so.
+		/// </para>
 		/// </remarks>
 		/// <seealso cref="Patches.RimWorldWaylith_CameraTextureBaker_Render"/>
 		/// <seealso cref="Patches.RimWorldWaylith_ImGuiHost_EndFrame"/>
@@ -399,6 +385,7 @@ namespace YaOpt
 		{
 			Name = "YaOpt.Setting.Option.PortraitBakeBatching",
 			Desc = "YaOpt.Setting.Option.PortraitBakeBatching.Desc",
+			NoteSuggestion = "YaOpt.Setting.Option.PortraitBakeBatching.Suggestion",
 			Category = OptimizationCategory.Fps,
 			SubCategory = OptimizationSubCategory.Interface,
 			// Off until the batched record path has been seen working in game: it is the only

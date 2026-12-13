@@ -1,3 +1,4 @@
+#if YAOPT_RENDER_PROBE
 using HarmonyLib;
 using Waylith.Rendering;
 using YaOpt.Helpers;
@@ -10,9 +11,9 @@ namespace YaOpt.Patches
 	/// arena and factory a real frame uses.
 	/// </summary>
 	/// <remarks>
-	/// Gated by the map-render profiler switch: the benchmark measures instrumented code paths,
-	/// so it is only meaningful while those patches are installed. It runs a fixed number of
-	/// times and then unhooks itself from the hot path.
+	/// Compiled only into a probe build (<c>YAOPT_RENDER_PROBE</c>): the benchmark measures
+	/// instrumented code paths, so it is only meaningful while those patches are installed. It runs
+	/// a fixed number of times and then unhooks itself from the hot path.
 	/// </remarks>
 	/// <seealso cref="MapRenderMicroBench"/>
 	[ManualPatch]
@@ -20,9 +21,6 @@ namespace YaOpt.Patches
 	{
 		static void Patch(Harmony harmony)
 		{
-			if (!YaOptGlobal.Settings.OptMapRenderProfiling.Enabled)
-				return;
-
 			var submissionType = AccessTools.TypeByName("Waylith.Rendering.MeshDrawSubmission");
 			var capture = submissionType == null
 				? null
@@ -51,3 +49,4 @@ namespace YaOpt.Patches
 		}
 	}
 }
+#endif

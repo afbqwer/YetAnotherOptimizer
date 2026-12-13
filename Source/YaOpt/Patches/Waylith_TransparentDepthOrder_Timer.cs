@@ -1,3 +1,4 @@
+#if YAOPT_RENDER_PROBE
 using System;
 using System.Collections.Generic;
 using System.Reflection;
@@ -12,7 +13,7 @@ namespace YaOpt.Patches
 	/// stage's time can be split into "sort" and "everything else".
 	/// </summary>
 	/// <remarks>
-	/// Diagnostic only, and only installed while the render profiling option is on. The inserted
+	/// Diagnostic only, and compiled only into a probe build (<c>YAOPT_RENDER_PROBE</c>). The inserted
 	/// calls are void and take no arguments, which leaves the sort's arguments already on the
 	/// evaluation stack untouched.
 	///
@@ -26,9 +27,6 @@ namespace YaOpt.Patches
 
 		static void Patch(Harmony harmony)
 		{
-			if (!YaOptGlobal.Settings.OptMapRenderProfiling.Enabled)
-				return;
-
 			var depthOrderType = AccessTools.TypeByName("RimWorldWaylith.Rendering.TransparentDepthOrder");
 			var compute = depthOrderType == null ? null : AccessTools.Method(depthOrderType, "Compute");
 			if (compute == null)
@@ -116,3 +114,4 @@ namespace YaOpt.Patches
 		}
 	}
 }
+#endif

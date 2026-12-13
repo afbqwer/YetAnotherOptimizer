@@ -188,7 +188,12 @@ namespace YaOpt.Helpers
 		/// two) is worth building: if the steady-state miss rate is high, a fused fast path would
 		/// pay for a lookup and then still fall through to the original method.
 		/// </summary>
-		public static bool Counting;
+		/// <remarks>
+		/// The only writer is the renderer probe (<see cref="MapRenderProfiler"/>), which is compiled
+		/// only into a probe build, so in a normal build this stays false and every counter branch is a
+		/// field read that the JIT folds away against the constant.
+		/// </remarks>
+		public static bool Counting = false;
 
 		public static int GeometryHits;
 

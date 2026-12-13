@@ -68,6 +68,7 @@
 	<YaOpt.Setting.Note.FromMod>{0} (from {1})</YaOpt.Setting.Note.FromMod>
 	<YaOpt.Setting.Note.Stability>[Stability Note]</YaOpt.Setting.Note.Stability>
 	<YaOpt.Setting.Note.Compatibility>[Mod Compatibility Note]</YaOpt.Setting.Note.Compatibility>
+	<YaOpt.Setting.Note.Suggestion>[Suggestion]</YaOpt.Setting.Note.Suggestion>
 	<YaOpt.Setting.Note.Multithread>[Multithread]</YaOpt.Setting.Note.Multithread>
 	<YaOpt.Setting.Note.RestartRequired>[Restart Required] This option is installed by a load-time patch, so changes only take effect after restarting the game.</YaOpt.Setting.Note.RestartRequired>
 	<YaOpt.Setting.Note.FastListerRemove.Skipped>[Skipped] {0} has already rewritten the same code, so this optimization is not active in this session and the other implementation is used instead.</YaOpt.Setting.Note.FastListerRemove.Skipped>
@@ -646,6 +647,7 @@
 	<YaOpt.Setting.Option.PortraitRebuildThrottle.WindowMs>Rebuild Window: {0} ms</YaOpt.Setting.Option.PortraitRebuildThrottle.WindowMs>
 	<YaOpt.Setting.Option.PortraitBakeBatching>Batch Portrait Bakes</YaOpt.Setting.Option.PortraitBakeBatching>
 	<YaOpt.Setting.Option.PortraitBakeBatching.Desc>Every portrait re-rendered in one frame shares a single submit, and nothing waits for it in that frame - the next batch settles it. Animating faces and damage flashes no longer cost one GPU round trip per pawn per frame, and by submit order the frame buffer still samples portraits after they are drawn.</YaOpt.Setting.Option.PortraitBakeBatching.Desc>
+	<YaOpt.Setting.Option.PortraitBakeBatching.Suggestion>With this on, Portrait Rebuild Throttle is worth turning off (rebuild window 0): a batched bake is cheap, so what the throttle saves in repeated re-renders it pays back as a few frames of delay on faces and damage flashes.</YaOpt.Setting.Option.PortraitBakeBatching.Suggestion>
 	<YaOpt.Setting.Option.HediffPortraitSkip>Portrait Skip Without Visible Hediffs</YaOpt.Setting.Option.HediffPortraitSkip>
 	<YaOpt.Setting.Option.HediffPortraitSkip.Desc>Skips the portrait mark while no hediff on the pawn shows in it. A def that shows or anchors a wound still marks, and so does anything unknown. Off by default.</YaOpt.Setting.Option.HediffPortraitSkip.Desc>
 	<YaOpt.Setting.Option.HediffPortraitSkip.Compatibility>Off when another mod rewrites the same call.</YaOpt.Setting.Option.HediffPortraitSkip.Compatibility>

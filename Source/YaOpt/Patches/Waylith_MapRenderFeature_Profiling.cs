@@ -1,3 +1,4 @@
+#if YAOPT_RENDER_PROBE
 using System;
 using System.Collections.Generic;
 using System.Reflection;
@@ -21,7 +22,6 @@ namespace YaOpt.Patches
 	/// Every anchor is validated before the first insertion; a mismatch leaves the method body
 	/// unchanged and the whole patch set is rolled back.
 	/// </remarks>
-	/// <seealso cref="YaOptSettings.OptMapRenderProfiling"/>
 	/// <seealso cref="MapRenderProfiler"/>
 	[ManualPatch]
 	internal static class Waylith_MapRenderFeature_Profiling
@@ -30,9 +30,6 @@ namespace YaOpt.Patches
 
 		static void Patch(Harmony harmony)
 		{
-			if (!YaOptGlobal.Settings.OptMapRenderProfiling.Enabled)
-				return;
-
 			var mapRenderType = AccessTools.TypeByName("RimWorldWaylith.Rendering.MapRenderFeature");
 			var depthOrderType = AccessTools.TypeByName("RimWorldWaylith.Rendering.TransparentDepthOrder");
 			var capture = mapRenderType == null ? null : AccessTools.Method(mapRenderType, "CaptureFrame");
@@ -308,3 +305,4 @@ namespace YaOpt.Patches
 		}
 	}
 }
+#endif

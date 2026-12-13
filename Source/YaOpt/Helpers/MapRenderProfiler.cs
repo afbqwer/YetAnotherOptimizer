@@ -1,3 +1,4 @@
+#if YAOPT_RENDER_PROBE
 using System;
 using System.Diagnostics;
 using Waylith.Profiling;
@@ -9,10 +10,11 @@ namespace YaOpt.Helpers
 	/// Frame-profiler scopes and diagnostic counters for <c>MapRenderFeature.CaptureFrame()</c>.
 	/// </summary>
 	/// <remarks>
-	/// Diagnostic-only instrumentation, gated by a hidden setting. All state is thread-static:
-	/// engine helpers are shared with other render features and with the render thread, so a
-	/// scope is only opened while a map capture is in progress on the current thread.
-	/// A default ScopeHandle is a no-op on Dispose, so End/Abort calls are safe even when the
+	/// Diagnostic-only instrumentation, and compiled only into a probe build
+	/// (<c>-p:YaOptRenderProbe=true</c>, <c>YAOPT_RENDER_PROBE</c>): no normal build contains it. All
+	/// state is thread-static: engine helpers are shared with other render features and with the
+	/// render thread, so a scope is only opened while a map capture is in progress on the current
+	/// thread. A default ScopeHandle is a no-op on Dispose, so End/Abort calls are safe even when the
 	/// matching Begin was skipped.
 	/// </remarks>
 	internal static class MapRenderProfiler
@@ -89,10 +91,11 @@ namespace YaOpt.Helpers
 		private static bool _inMapCapture;
 
 		/// <summary>
-		/// Set once when the profiling patches are installed. The settings lookup behind
-		/// <c>OptMapRenderProfiling.Enabled</c> walks a flag check, a multiplayer check and a banned-
-		/// definition set, and it used to run several times per TryMake call. That cost was charged
-		/// to the very stages being measured, which inflated the per-command numbers.
+		/// Set once when the profiling patches are installed. It used to be a settings lookup, which
+		/// walked a flag check, a multiplayer check and a banned-definition set several times per
+		/// TryMake call; that cost was charged to the very stages being measured and inflated the per-command
+		/// numbers. The build switch is now a compile-time one, so this only separates "probe build, patches
+		/// not yet installed" from "installed".
 		/// </summary>
 		private static bool _enabled;
 
@@ -565,3 +568,4 @@ namespace YaOpt.Helpers
 		}
 	}
 }
+#endif
