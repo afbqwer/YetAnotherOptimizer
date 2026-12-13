@@ -73,6 +73,32 @@
 			<HintPath>$(RimWorldDir)RimWorldWaylith.PrepatcherCompat.dll</HintPath>
 			<Private>false</Private>
 		</Reference>
+		<!-- The renderer side of the engine: the camera texture baker that bakes portraits, and the
+		     Vulkan wrappers its record/submit path is written against. -->
+		<Reference Include="RimWorld">
+			<HintPath>$(RimWorldDir)RimWorld.dll</HintPath>
+			<Private>false</Private>
+		</Reference>
+		<Reference Include="Brutal.Core.Common">
+			<HintPath>$(RimWorldDir)Brutal.Core.Common.dll</HintPath>
+			<Private>false</Private>
+		</Reference>
+		<Reference Include="Brutal.Core.Numerics">
+			<HintPath>$(RimWorldDir)Brutal.Core.Numerics.dll</HintPath>
+			<Private>false</Private>
+		</Reference>
+		<Reference Include="Brutal.Vulkan.Abstractions">
+			<HintPath>$(RimWorldDir)Brutal.Vulkan.Abstractions.dll</HintPath>
+			<Private>false</Private>
+		</Reference>
+		<Reference Include="Brutal.Vulkan">
+			<HintPath>$(RimWorldDir)Brutal.Vulkan.dll</HintPath>
+			<Private>false</Private>
+		</Reference>
+		<Reference Include="Brutal.Vulkan.Vma">
+			<HintPath>$(RimWorldDir)Brutal.Vulkan.Vma.dll</HintPath>
+			<Private>false</Private>
+		</Reference>
 	</ItemGroup>
 
 	<!-- The same assemblies as reference-only packages. RimRef ships Assembly-CSharp,
@@ -103,6 +129,9 @@
 	<ItemGroup>
 		<Publicize Include="0Harmony" IncludeVirtualMembers="false" IncludeCompilerGeneratedMembers="false" />
 		<Publicize Include="Assembly-CSharp" IncludeVirtualMembers="false" IncludeCompilerGeneratedMembers="false" />
+		<!-- The portrait bake batcher shares CameraTextureBaker's command buffer, fence and target
+		     bookkeeping instead of duplicating them, so the baker's private members are read here. -->
+		<Publicize Include="RimWorld" IncludeVirtualMembers="false" IncludeCompilerGeneratedMembers="false" />
 		<Publicize Include="Assembly-CSharp:Verse.Thing.MinTickIntervalRate" />
 		<Publicize Include="Assembly-CSharp:Verse.Thing.MaxTickIntervalRate" />
 		<Publicize Include="Assembly-CSharp:Verse.Thing.UpdateRateTickOffset" />

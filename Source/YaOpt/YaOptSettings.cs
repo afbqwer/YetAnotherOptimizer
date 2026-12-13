@@ -367,6 +367,46 @@ namespace YaOpt
 		}
 
 		/// <summary>
+		/// Bakes every portrait raised in one frame together, sharing one command buffer, one submit and
+		/// one fence wait.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// Each portrait bake costs a full submit-and-wait round trip on the main thread, inside the UI
+		/// build where the portraits are read. A colony that re-renders its portraits every frame - a
+		/// damage flash, an animated face mod - pays that round trip once per pawn per frame, which is
+		/// what makes a per-frame portrait cost more than the handful of draws it contains.
+		/// </para>
+		/// <para>
+		/// The batcher records the whole frame's bakes into one command buffer and submits them once, and
+		/// nothing waits for that submission in the same frame: the wait moves to the next flush, by which
+		/// time the GPU has finished. It also resolves each draw command into its final draw item
+		/// immediately, so the property arena it points into is still the one the command was recorded
+		/// against, and drains the pending texture and mesh uploads only when a command fails to resolve.
+		/// </para>
+		/// <para>
+		/// The bakes are recorded before the frame's own command buffer, so a portrait read during the UI
+		/// build is sampled after the bake has completed, by queue order rather than by a blocked main
+		/// thread. The one observable difference is a CPU readback of a portrait render texture taken
+		/// before the next flush, which sees the previous contents; nothing in vanilla reads a portrait
+		/// back, and every built-in readback works on its own capture target.
+		/// </para>
+		/// </remarks>
+		/// <seealso cref="Patches.RimWorldWaylith_CameraTextureBaker_Render"/>
+		/// <seealso cref="Patches.RimWorldWaylith_ImGuiHost_EndFrame"/>
+		/// <seealso cref="Helpers.PortraitBakeBatcher"/>
+		public OptimizationOption OptPortraitBakeBatching { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.PortraitBakeBatching",
+			Desc = "YaOpt.Setting.Option.PortraitBakeBatching.Desc",
+			Category = OptimizationCategory.Fps,
+			SubCategory = OptimizationSubCategory.Interface,
+			// Off until the batched record path has been seen working in game: it is the only
+			// optimisation here that writes a command buffer and submits it itself.
+			Default = false
+		};
+
+		/// <summary>
 		/// Skips the portrait invalidation that <c>HediffSet.DirtyCache</c> raises for a pawn whose hediffs
 		/// cannot change how it looks.
 		/// </summary>

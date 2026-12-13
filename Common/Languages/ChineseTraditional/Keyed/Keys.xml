@@ -644,6 +644,8 @@
 	<YaOpt.Setting.Option.PortraitRebuildThrottle>肖像重建限速</YaOpt.Setting.Option.PortraitRebuildThrottle>
 	<YaOpt.Setting.Option.PortraitRebuildThrottle.Desc>肖像被標髒後每個視窗最多重建一次，連續受傷或每幀標髒的 mod 不再讓殖民者欄每次讀取都重畫。代價：受擊閃光按視窗頻率重繪（250 毫秒約每秒 4 次）。</YaOpt.Setting.Option.PortraitRebuildThrottle.Desc>
 	<YaOpt.Setting.Option.PortraitRebuildThrottle.WindowMs>重建視窗：{0} 毫秒</YaOpt.Setting.Option.PortraitRebuildThrottle.WindowMs>
+	<YaOpt.Setting.Option.PortraitBakeBatching>肖像烘焙合批</YaOpt.Setting.Option.PortraitBakeBatching>
+	<YaOpt.Setting.Option.PortraitBakeBatching.Desc>同一幀裡要重畫的肖像合併成一次提交，本幀不等 GPU 做完，等下一次合批開始時再確認；動態表情和受擊閃光不再每個殖民者各付一次 GPU 往返。按提交順序，幀緩衝仍是在肖像畫好之後才取樣。畫面不變。</YaOpt.Setting.Option.PortraitBakeBatching.Desc>
 	<YaOpt.Setting.Option.HediffPortraitSkip>無可見 Hediff 的肖像跳過</YaOpt.Setting.Option.HediffPortraitSkip>
 	<YaOpt.Setting.Option.HediffPortraitSkip.Desc>角色身上沒有看得見的 Hediff 時跳過這次肖像標髒。傷口是畫進肖像的，所以顯示傷口或設了傷口錨點的 def 一律照舊；拿不準的也算。預設關閉。</YaOpt.Setting.Option.HediffPortraitSkip.Desc>
 	<YaOpt.Setting.Option.HediffPortraitSkip.Compatibility>同一條呼叫被其他 mod 改寫時自動關閉。</YaOpt.Setting.Option.HediffPortraitSkip.Compatibility>
