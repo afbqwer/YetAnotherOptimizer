@@ -4,8 +4,10 @@ using System.Diagnostics;
 using System.Threading;
 using Brutal.VulkanApi;
 using Brutal.VulkanApi.Abstractions;
+using HarmonyLib;
 using RimWorldWaylith.Rendering;
 using UnityStubs.Rendering;
+using Verse;
 using Waylith.Graphics;
 using Waylith.Rendering;
 using Color = UnityEngine.Color;
@@ -16,8 +18,8 @@ using Shader = UnityEngine.Shader;
 namespace YaOpt.Helpers
 {
 	/// <summary>
-	/// Collects the portrait bake requests raised during one frame and records them into a single
-	/// command buffer that is submitted once, without anything waiting for it.
+	/// Records each portrait bake into one per-frame command buffer at the bake's own call site, and
+	/// submits that buffer once at the end of the frame, without anything waiting for it.
 	/// </summary>
 	/// <remarks>
 	/// <para>
@@ -40,17 +42,36 @@ namespace YaOpt.Helpers
 	/// re-creates its framebuffer exactly as before.
 	/// </para>
 	/// <para>
-	/// The queue is drained at the end of the UI build (<c>ImGuiHost.EndFrame</c>), the last point in a
-	/// frame where a portrait request can still be raised while the frame's own command buffer - recorded
-	/// afterwards on the render thread - samples the finished texture. ImGui binds an external render
-	/// texture by image view instead of copying it, so a bake that lands between the UI build and that
-	/// record is still sampled after it has completed. The submit itself is left to the render thread,
-	/// which sends it just before the frame's own submit: the graphics queue mutex is held across the
-	/// present call, so a submit raised from the main thread waits out the rest of a frame for it. Queue
-	/// order is unchanged, and a request raised after the drain waits for the next frame's drain. Nothing
-	/// is ever left stranded: a queue that outgrows its cap is baked inline, a slot the render thread has
-	/// not collected yet is sent by the main thread instead, and a request the batch cannot take - no
-	/// baker, a disposed baker, a failed resolve - is handed back to the vanilla immediate path.
+	/// The recording itself happens where the vanilla body does it, not at the end of the frame: inside the
+	/// bake's own call, on the main thread, under the baker's lock. The first bake of a frame begins the
+	/// command buffer and the encoder's frame; every bake after it records its render pass into the same
+	/// buffer, clearing the per-frame caches first; the end of the UI build (<c>ImGuiHost.EndFrame</c>)
+	/// closes it and publishes it, and the render thread sends it just before the frame's own submit, where
+	/// the graphics queue mutex is free. Recording every bake at the drain instead reads a draw's material
+	/// data later than the bake that produced it, which is observable: a layer whose material the game
+	/// rewrites later in the same frame comes out in that later state. Only the submit is deferred.
+	/// </para>
+	/// <para>
+	/// What is given up against vanilla is the per-bake fence wait - <c>WaitForFence(_fence, -1)</c> after
+	/// every bake's submit - and nothing else. ImGui binds an external render texture by image view instead
+	/// of copying it, so a bake that lands before the frame's own record is still sampled after it has
+	/// completed. Queue order is unchanged, and a request raised after the drain waits for the next frame's
+	/// drain. Nothing is ever left stranded: a slot the render thread has not collected yet is sent by the
+	/// main thread instead, the entry points that destroy a target first submit what is still pending and
+	/// then wait, and a request the batch cannot take - no baker, a disposed baker, a worker thread, a
+	/// failed resolve or a failed record - is handed back to the vanilla immediate path.
+	/// </para>
+	/// <para>
+	/// Re-audit this on every engine update. The batcher is a structural replica of a method the game
+	/// rewrites between versions, not a call into it: it re-does the baker's target lookup, its pass
+	/// indices, its clear handling and its submit, and it keeps its own idea of what the renderer has
+	/// in flight (<c>SubmissionFrameIndex</c> slots). It also runs a second scheduler over the same
+	/// <c>baker._frameNumber</c> counter the engine measures material retirement against, so a change in
+	/// when the engine bumps that counter - or in how many frames a submission stays in flight - is
+	/// silently wrong here rather than a compile error. Read
+	/// <c>CameraTextureBaker.Render</c>, <c>RecordAndSubmit</c> and the encoder frame-state in
+	/// <c>GraphicsDevice</c> before trusting the two-slot ring again; the frame-state mirror around
+	/// <c>SubmissionFrameIndex</c> is the part most likely to differ.
 	/// </para>
 	/// </remarks>
 	/// <seealso cref="YaOptSettings.OptPortraitBakeBatching"/>
@@ -58,32 +79,62 @@ namespace YaOpt.Helpers
 	/// <seealso cref="Patches.RimWorldWaylith_ImGuiHost_EndFrame"/>
 	internal static class PortraitBakeBatcher
 	{
-		// Hard stop for a queue that is never drained: a frame window that never closes must not be
-		// able to hold unbounded rented draw items.
-		private const int MaxQueued = 64;
-
-		private sealed class PendingBake
-		{
-			public RenderTexture Target;
-
-			public List<FinalDrawItem> Items;
-
-			public CameraView View;
-
-			public Rect Rect;
-
-			public Color ClearColor;
-
-			public bool Clear;
-		}
-
-		private static readonly List<PendingBake> _pending = new List<PendingBake>(32);
-
-		private static readonly List<PendingBake> _flushing = new List<PendingBake>(64);
-
 		private static volatile bool _failed;
 
-		private static CameraTextureBaker _lastBaker;
+		// The frame's open command buffer. A bake records its pass into it at its own call site - the point
+		// in the frame the vanilla body records at, so what a draw resolves out of its material is the state
+		// that belongs to this bake rather than whatever the end of the frame leaves behind - and the UI
+		// build's end closes it and hands it to the render thread. Only the main thread touches these; a
+		// worker-raised bake keeps the vanilla path.
+		private static bool _recording;
+
+		private static bool _passOpen;
+
+		private static int _recordingBakes;
+
+		private static CameraTextureBaker _recordingBaker;
+
+		private static CommandBuffer _recordingBuffer;
+
+		// The engine's frame index at the moment the buffer above was opened. A bake that arrives with a
+		// different index means the frame that opened the buffer never reached ImGuiHost.EndFrame, which is
+		// the only point that closes it; that is handled by closing it there instead of leaving it open.
+		// -1 until the first frame opens.
+		private static int _recordingFrame = -1;
+
+		private static long _frameStarted;
+
+		private static long _frameDrained;
+
+		private static long _frameAcquired;
+
+		// Per-bake frame-state isolation. A vanilla bake begins its own frame, and the engine's BeginFrame
+		// clears three caches that the draw path fills - the per-frame material descriptor sets, the
+		// texture image-info map and its two fallback slots - so every vanilla bake started from empty ones.
+		// A flush begins once, so without this a later bake renders with a descriptor set or an image view
+		// an earlier bake had cached, which is how an override-material layer ends up painted from another
+		// graphic's texture.
+		//
+		// These members live in the Waylith assembly, which is publicized for this project, so they are read
+		// and written directly: a renamed member or a call on the wrong instance is a compile error, not a
+		// run-time throw. What direct access cannot catch is a shipped engine that differs from the copy we
+		// compiled against, so the install still probes the four names and the method once (see
+		// BindFrameIsolation) and refuses the option when one is gone.
+		//
+		// A run-time read that comes back null only skips its own step; these three keep that to one log line
+		// per member per session.
+		private static bool _imageInfoSkipLogged;
+
+		private static bool _nullInfoSkipLogged;
+
+		private static bool _materialSetSkipLogged;
+
+		private static string _installNote;
+
+		private static bool _frameIsolationProbed;
+
+		/// <summary>The engine members that the install probe could not find, or null when it found all.</summary>
+		internal static string FrameIsolationMissing;
 
 		// Two slots, one submit per flush, and the submit itself handed to the render thread. A slot is
 		// only reused two frames later, which keeps the main thread from ever blocking on a bake it
@@ -123,8 +174,173 @@ namespace YaOpt.Helpers
 		// that is first touched from a worker cannot capture the wrong thread and stay silent forever.
 		private static int _mainThreadId;
 
+		// Set while the vanilla bake body runs for this thread, around the queueing decision in the Render
+		// prefix. A bake that could not be recorded - no draw item maker, a resolved list that came back
+		// empty, a worker thread, a failed record - renders inline and drains the upload queue inside that
+		// same call, so the deferred submit would land after the CB that draws its result. Per thread because
+		// a worker-raised bake blocks nothing.
+		[ThreadStatic]
+		private static int _vanillaBakeDepth;
+
+		/// <summary>True while this thread is inside the vanilla bake body rather than the batch.</summary>
+		public static bool InVanillaBake => _vanillaBakeDepth > 0;
+
+		public static void BeginVanillaBake()
+		{
+			_vanillaBakeDepth++;
+		}
+
+		public static void EndVanillaBake()
+		{
+			if (_vanillaBakeDepth > 0)
+				_vanillaBakeDepth--;
+		}
+
 		/// <summary>
-		/// Queues a bake, or answers false when the caller must run the vanilla immediate render.
+		/// Checks the engine members this batch reads by name, once, before the install decides.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The isolation below is ordinary field access against the publicized engine assembly, so anything
+		/// wrong on our side is a compile error. The case this probe exists for is the other direction: the
+		/// game ships an engine whose private members differ from the copy we were built against - a member
+		/// moved or renamed between game updates - and the mismatch would otherwise surface as a type-load or
+		/// field-access failure on the first bake. Probing the four names and the method here turns that into
+		/// the ordinary runtime-skip channel: the option does not install, the warning names the member.
+		/// </para>
+		/// <para>
+		/// Nothing is cached to be invoked later: the probe answers yes or no and keeps nothing that could go
+		/// stale, and every access below reads the instance out of its field at the moment of use.
+		/// </para>
+		/// </remarks>
+		internal static bool BindFrameIsolation()
+		{
+			if (_frameIsolationProbed)
+				return FrameIsolationMissing == null;
+
+			_frameIsolationProbed = true;
+			var type = typeof(MeshBatchRenderer);
+			var missing = string.Empty;
+			if (AccessTools.Field(type, "frameImageInfoCache") == null)
+				missing = Append(missing, "MeshBatchRenderer.frameImageInfoCache");
+			if (AccessTools.Field(type, "frameNullImageInfoCache") == null)
+				missing = Append(missing, "MeshBatchRenderer.frameNullImageInfoCache");
+			if (AccessTools.Field(type, "frameNullArrayImageInfoCache") == null)
+				missing = Append(missing, "MeshBatchRenderer.frameNullArrayImageInfoCache");
+			if (AccessTools.Field(type, "perFrameMaterialSetCache") == null)
+				missing = Append(missing, "MeshBatchRenderer.perFrameMaterialSetCache");
+			if (AccessTools.Method(type, "InvalidateCommandBufferBindings", Type.EmptyTypes) == null)
+				missing = Append(missing, "MeshBatchRenderer.InvalidateCommandBufferBindings");
+
+			FrameIsolationMissing = missing.Length == 0 ? null : missing;
+			return FrameIsolationMissing == null;
+		}
+
+		private static string Append(string list, string member)
+		{
+			return list.Length == 0 ? member : list + ", " + member;
+		}
+
+		/// <summary>
+		/// Clears what a vanilla <c>BeginFrame</c> would have cleared, before one bake records its pass.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// Only the caches and the bound-state flags are cleared. The encoder's frame state - its transient
+		/// uniform/instance/storage/indirect rings and its descriptor pools - is deliberately left alone:
+		/// resetting it would rewind rings that the passes recorded earlier in this command buffer are still
+		/// pointing into, overwriting their uniforms before the submission runs. That is why the flush begins
+		/// once, and why this exists instead of a <c>BeginFrame</c> per bake.
+		/// </para>
+		/// <para>
+		/// Nothing here throws. A field that reads null skips its own step, says so once, and lets the bake
+		/// proceed: a bake without that clearing is no worse than the one the engine would have recorded, and
+		/// throwing here would take the whole flush down on its first frame and quietly return the session to
+		/// the vanilla path.
+		/// </para>
+		/// </remarks>
+		private static void IsolateFrameState(MeshBatchRenderer renderer)
+		{
+			var imageInfos = renderer.frameImageInfoCache;
+			if (imageInfos != null)
+				imageInfos.Clear();
+			else
+				MissingOnce(ref _imageInfoSkipLogged, "frameImageInfoCache");
+
+			var nullInfos = renderer.frameNullImageInfoCache;
+			if (nullInfos != null && nullInfos.Length != 0)
+				Array.Clear(nullInfos, 0, nullInfos.Length);
+			else
+				MissingOnce(ref _nullInfoSkipLogged, "frameNullImageInfoCache");
+
+			renderer.frameNullArrayImageInfoCache = null;
+
+			var materialSets = renderer.perFrameMaterialSetCache;
+			if (materialSets != null)
+				materialSets.Clear();
+			else
+				MissingOnce(ref _materialSetSkipLogged, "perFrameMaterialSetCache");
+
+			// The engine does the same on a fresh frame: no pipeline, frame set, material set or mesh binding
+			// may survive into another bake's render pass.
+			renderer.InvalidateCommandBufferBindings();
+		}
+
+		private static void MissingOnce(ref bool logged, string member)
+		{
+			if (logged)
+				return;
+
+			logged = true;
+			YaOptMod.Debug("portrait bake batching: MeshBatchRenderer." + member + " read null, so that " +
+				"cache is not cleared between bakes this session");
+		}
+
+		/// <summary>Drops any refusal recorded by an earlier install pass.</summary>
+		internal static void ForgetInstallRefusal()
+		{
+			_installNote = null;
+		}
+
+		/// <summary>
+		/// Records that this install pass could not attach, with the detail that says why.
+		/// </summary>
+		/// <remarks>
+		/// The row note cannot be written here: the install pass clears every capability row's runtime-skip
+		/// reason right after the installs it ran, so <see cref="ApplyInstallNote" /> writes it afterwards.
+		/// </remarks>
+		internal static void RefuseInstall(string detail)
+		{
+			YaOptMod.Warning(detail);
+			_installNote = "YaOpt.Setting.Note.PortraitBakeNeedsFrameIsolation";
+		}
+
+		/// <summary>
+		/// Writes the row note for a refused install. Called once after the patch pass has cleared the notes
+		/// it was about to invalidate, so this one survives until the next pass.
+		/// </summary>
+		internal static void ApplyInstallNote()
+		{
+			var note = _installNote;
+			if (note == null)
+				return;
+
+			var settings = YaOptGlobal.Settings;
+			if (settings == null)
+				return;
+
+			var option = settings.FindOption("OptPortraitBakeBatching");
+			if (option == null)
+				return;
+
+			var reason = note.Translate().ToString();
+			if (option.RuntimeSkipReason != reason)
+				option.RuntimeSkipReason = reason;
+		}
+
+		/// <summary>
+		/// Records one bake into the frame's command buffer, or answers false when the caller must run the
+		/// vanilla immediate render.
 		/// </summary>
 		public static bool TryQueue(CameraTextureBaker baker, RenderTexture target,
 			IReadOnlyList<MeshDrawCommand> commands, CameraView view, Rect viewportRect,
@@ -141,10 +357,6 @@ namespace YaOpt.Helpers
 			var maker = MeshDrawSubmission.DrawItemMaker;
 			if (maker == null)
 				return false;
-
-			// A queue that reached the cap means no flush point ran; bake it now rather than grow.
-			if (_pending.Count >= MaxQueued)
-				Flush(baker);
 
 			var arena = MeshDrawSubmission.ActiveArena;
 			var keywordKey = Shader.GlobalKeywordKey;
@@ -189,52 +401,58 @@ namespace YaOpt.Helpers
 			if (items.Count == 0)
 				return false;
 
-			_pending.Add(new PendingBake
+			try
 			{
-				Target = target,
-				Items = items,
-				View = view,
-				Rect = viewportRect,
-				ClearColor = clearColor.GetValueOrDefault(),
-				Clear = clearColor.HasValue
-			});
-			_lastBaker = baker;
-			return true;
+				RecordBake(baker, target, items, view, viewportRect, clearColor);
+				return true;
+			}
+			catch (Exception exception)
+			{
+				// A failure inside the record leaves the open buffer in a state nothing can describe, and a
+				// buffer left begun would hold its slot for the rest of the session. Close it without
+				// publishing, and let every later bake take the vanilla path: the earlier bakes of this frame
+				// are then simply not sent, and their targets keep their previous content.
+				_failed = true;
+				YaOptMod.Warning("Portrait bake batching failed and will stay off: " + exception);
+				AbandonRecording();
+				return false;
+			}
 		}
 
 		/// <summary>
-		/// Records everything queued so far into one command buffer and submits it, without waiting for
-		/// the GPU; the wait happens at the start of the next flush.
+		/// Closes the frame's command buffer and publishes it for the render thread. Called at the end of the
+		/// UI build, the last point in a frame where a portrait request can still be raised while the frame's
+		/// own command buffer - recorded afterwards on the render thread - samples the finished texture.
 		/// </summary>
+		/// <remarks>
+		/// The buffer that gets closed belongs to the baker that recorded into it, not to whichever instance
+		/// the renderer exposes now, so the argument is only there for the drain site's symmetry.
+		/// </remarks>
 		public static void Flush(CameraTextureBaker baker)
 		{
-			if (_pending.Count == 0)
+			CloseRecording();
+		}
+
+		/// <summary>
+		/// Ends the frame's command buffer, publishes it, and logs how the frame split its time.
+		/// </summary>
+		private static void CloseRecording()
+		{
+			if (!_recording)
 				return;
 
-			// The queue belongs to the baker that produced the draw items, not to whichever instance
-			// the renderer exposes now, so prefer that one when the caller has none.
-			baker = baker ?? _lastBaker;
-
-			_flushing.AddRange(_pending);
-			_pending.Clear();
+			var commandBuffer = _recordingBuffer;
+			var bakes = _recordingBakes;
+			var started = _frameStarted;
+			var drained = _frameDrained;
+			var acquired = _frameAcquired;
+			var recorded = Stopwatch.GetTimestamp();
+			var published = false;
 
 			try
 			{
-				// Unreachable while the queue is populated - only a bake that came from a baker lands
-				// here - but if it ever happens the render textures are not ours to write any more and
-				// dropping the batch leaves them at their previous, still valid, content.
-				if (baker == null)
-					return;
-
-				lock (baker._sync)
-				{
-					// A disposed baker has released its targets: the render textures went with them, so
-					// there is nothing left to bake into. Dropping here is a shutdown, not a stale frame.
-					if (baker._disposed)
-						return;
-
-					Record(baker, _flushing);
-				}
+				EndRecording(commandBuffer);
+				published = true;
 			}
 			catch (Exception exception)
 			{
@@ -243,66 +461,192 @@ namespace YaOpt.Helpers
 			}
 			finally
 			{
-				for (var i = 0; i < _flushing.Count; i++)
-				{
-					var items = _flushing[i].Items;
-					for (var j = 0; j < items.Count; j++)
-					{
-						FinalDrawItem.Return(items[j]);
-					}
-				}
-				_flushing.Clear();
+				_recording = false;
+				_passOpen = false;
+				_recordingBakes = 0;
+				_recordingBaker = null;
+				_recordingBuffer = default;
+				_recordingFrame = -1;
 			}
+
+			// Published, not submitted. The submit belongs to the render thread, where the queue mutex is
+			// free; taking it here would wait out the render thread's present, which holds the same mutex
+			// across vkQueuePresentKHR - a whole frame of waiting, inside the UI build.
+			if (published)
+				PublishSlot();
+
+			var ended = Stopwatch.GetTimestamp();
+			LogBatch(started, drained, acquired, recorded, ended, bakes);
 		}
 
-		private static unsafe void Record(CameraTextureBaker baker, List<PendingBake> bakes)
+		/// <summary>
+		/// Ends the open render pass, then the command buffer itself.
+		/// </summary>
+		private static void EndRecording(CommandBuffer commandBuffer)
 		{
-			var started = Stopwatch.GetTimestamp();
+			if (_passOpen)
+			{
+				commandBuffer.EndRenderPass();
+				_passOpen = false;
+			}
+
+			commandBuffer.End();
+		}
+
+		/// <summary>
+		/// Drops the frame's buffer without submitting it, after a record failed part-way through.
+		/// </summary>
+		/// <remarks>
+		/// The buffer is still closed: one that was begun has to leave the recording state, and the
+		/// session-long failure flag keeps the slot it occupies from being recorded into again. Nothing is
+		/// published, so it cannot reach the queue either.
+		/// </remarks>
+		private static void AbandonRecording()
+		{
+			if (!_recording)
+				return;
+
+			var commandBuffer = _recordingBuffer;
+			try
+			{
+				EndRecording(commandBuffer);
+			}
+			catch (Exception)
+			{
+				// Best effort. An end that fails leaves a buffer the device cannot describe, which the
+				// session-long failure flag already keeps from being reused.
+			}
+
+			_recording = false;
+			_passOpen = false;
+			_recordingBakes = 0;
+			_recordingBaker = null;
+			_recordingBuffer = default;
+			_recordingFrame = -1;
+		}
+
+		/// <summary>
+		/// Begins the frame's command buffer and the encoder's frame, once per frame.
+		/// </summary>
+		/// <remarks>
+		/// The drains here are the ones the vanilla body performs at the top of every bake. They run once,
+		/// when the frame opens, and again on the failure path in <see cref="TryQueue" />, which is the only
+		/// case where a newly uploaded mesh changes what gets resolved.
+		/// <para>
+		/// What the setting row does not spell out, and what this buffer therefore has to: a frame is recorded
+		/// bake by bake, each bake at the moment its own draw request arrives, so colors, facing and textures
+		/// are the ones that request saw rather than the ones the frame ends with. The buffer is closed at
+		/// ImGuiHost.EndFrame and submitted once per frame on the render thread; the frame that recorded never
+		/// waits on it, and the previous frame's submit is settled here, in AcquireCommandBuffer's WaitSlot, as
+		/// the next frame opens. The recording frame's own command buffer goes out later inside that same submit
+		/// call (the bake submit is a Priority.Normal prefix of GraphicsDevice.SubmitGraphicsAndPresent, and the
+		/// main frame's buffer is submitted after it in the same method body), and the GPU executes in submit
+		/// order - so a frame samples what it wrote before it sampled, and a portrait baked in a frame is
+		/// visible in that frame rather than one frame late.
+		/// </para>
+		/// <para>
+		/// Retirement is collected here too, and therefore once per frame instead of once per bake: a
+		/// material set retired by a later bake of this frame is collected at the next frame's open, so it
+		/// stays resident for one more frame. That is a residency effect only - the set is retired, not
+		/// reused in place, and the version check on the persistent path is what decides reuse - so it raises
+		/// the pool's peak by at most one frame's worth of sets and cannot change what a draw samples.
+		/// </para>
+		/// </remarks>
+		private static void OpenFrame(CameraTextureBaker baker)
+		{
+			_frameStarted = Stopwatch.GetTimestamp();
 			GpuTextureService.FlushPendingTextureCommands();
 			baker._graphicsDevice.MeshUploads.DrainPendingUploads();
-			var drained = Stopwatch.GetTimestamp();
+			_frameDrained = Stopwatch.GetTimestamp();
 
 			var commandBuffer = AcquireCommandBuffer(baker);
-			var acquired = Stopwatch.GetTimestamp();
-			var device = baker._device;
+			_frameAcquired = Stopwatch.GetTimestamp();
+
+			commandBuffer.Begin(VkCommandBufferUsageFlags.OneTimeSubmitBit);
+			_recording = true;
+			_passOpen = false;
+			_recordingBakes = 0;
+			_recordingBaker = baker;
+			_recordingBuffer = commandBuffer;
+
 			var viewContext = baker._renderContext;
 			var frameResources = viewContext.FrameResources;
 			var frameIndex = viewContext.FrameIndex;
+			_recordingFrame = frameIndex;
 			var resources = (uint)frameIndex < (uint)frameResources.Length
 				? frameResources[frameIndex]
 				: frameResources[0];
 
-			var begun = false;
-			var passOpen = false;
+			// One BeginFrame for the whole frame. It resets the encoder's per-submission frame state - the
+			// transient uniform/instance/storage/indirect rings and their descriptor pools - which every pass
+			// in this buffer points into, so a BeginFrame per bake would rewind those rings and overwrite what
+			// the earlier bakes recorded, before the one submit this frame makes ever runs. What each bake does
+			// need from a fresh frame is the trio of caches and the bound-state flags, and those are cleared
+			// per bake in RecordBake (IsolateFrameState) instead of by resetting the frame state. Do not
+			// "complete" this into one BeginFrame per bake: the rings would be rewound inside a single
+			// command buffer.
+			//
+			// The number is the retirement horizon of the uploaded material ranges, and the vanilla baker
+			// bumps it per bake (CameraTextureBaker.RecordAndSubmit). It is bumped per bake here too, even
+			// though the frame is begun once, so a frame leaves the counter where the same number of vanilla
+			// bakes would have left it - for the single-bake frame that is exactly the vanilla sequence.
+			var viewFrame = new FrameContext(viewContext, resources, commandBuffer);
+			baker._renderer.BeginFrame(in viewFrame, ++baker._frameNumber);
+		}
 
-			// Reused for every pass: BeginRenderPass consumes the pointer synchronously, so the same
-			// stack slot can carry each bake's clear values.
-			var clearValues = stackalloc VkClearValue[2];
+		/// <summary>
+		/// Records one bake's render pass into the frame's open command buffer.
+		/// </summary>
+		/// <remarks>
+		/// This runs inside the bake's own call, on the main thread, under the baker's lock - the place the
+		/// vanilla body records at - so the pass is recorded against what the materials hold at that moment.
+		/// Recording at the drain instead would read whatever the end of the frame leaves in them, and a layer
+		/// the game rewrites later in the frame would come out in its later state.
+		/// </remarks>
+		private static unsafe void RecordBake(CameraTextureBaker baker, RenderTexture target,
+			List<FinalDrawItem> items, CameraView view, Rect rect, Color? clearColor)
+		{
 			try
 			{
-				commandBuffer.Begin(VkCommandBufferUsageFlags.OneTimeSubmitBit);
-				begun = true;
-
-				// One BeginFrame for the whole flush, the way the engine's own multi-target recorder
-				// drives the batch renderer: it resets the encoder's per-submission frame state, which
-				// carries the transient uniform ring and its descriptor pool, so a call per pass would
-				// discard what the passes before it recorded. The number it takes is the retirement
-				// horizon of the uploaded material ranges; the vanilla baker bumps it per bake because
-				// each bake waits before the next one, but here the single submit has not been made yet,
-				// so the whole flush shares one number and the baker's counter advances per flush.
-				var viewFrame = new FrameContext(viewContext, resources, commandBuffer);
-				baker._renderer.BeginFrame(in viewFrame, ++baker._frameNumber);
-
-				for (var i = 0; i < bakes.Count; i++)
+				lock (baker._sync)
 				{
-					var bake = bakes[i];
-					var target = baker.GetOrCreateTarget(bake.Target);
-					if (target == null)
-						continue;
+					// A disposed baker has released its targets: the render textures went with them, so there
+					// is nothing left to bake into.
+					if (baker._disposed)
+						return;
 
-					var area = ResolveArea(bake.Rect, target.Width, target.Height);
+					var viewContext = baker._renderContext;
+					var frameIndex = viewContext.FrameIndex;
+
+					if (_recording &&
+						(!ReferenceEquals(_recordingBaker, baker) || _recordingFrame != frameIndex))
+					{
+						// Two things end a frame's buffer early. A different baker took the frame over, so the
+						// slot must be handed on with the old buffer closed. And the frame that opened this
+						// buffer never reached the drain - a skipped UI build, or a path that ends the frame
+						// elsewhere - so this is the first chance to notice that it is still open: closing it
+						// publishes it, and the bakes land at the next present instead of accumulating across
+						// frames in a buffer nothing would ever submit.
+						CloseRecording();
+					}
+
+					if (!_recording)
+						OpenFrame(baker);
+
+					var frameResources = viewContext.FrameResources;
+					var resources = (uint)frameIndex < (uint)frameResources.Length
+						? frameResources[frameIndex]
+						: frameResources[0];
+
+					var commandBuffer = _recordingBuffer;
+
+					var renderTarget = baker.GetOrCreateTarget(target);
+					if (renderTarget == null)
+						return;
+
+					var area = ResolveArea(rect, renderTarget.Width, renderTarget.Height);
 					if (area.Extent.Width == 0 || area.Extent.Height == 0)
-						continue;
+						return;
 
 					// The baker itself wraps the real context in an OffscreenRenderContext, which only
 					// overrides the render pass, the extent and the two formats; the nine-argument
@@ -312,23 +656,26 @@ namespace YaOpt.Helpers
 						viewContext,
 						resources,
 						commandBuffer,
-						target.RenderPass,
+						renderTarget.RenderPass,
 						resources.Framebuffer,
 						new VkExtent2D
 						{
-							Width = target.Width,
-							Height = target.Height
+							Width = renderTarget.Width,
+							Height = renderTarget.Height
 						},
 						VkSampleCountFlags._1Bit,
 						VkFormat.R8G8B8A8UNorm,
 						VkFormat.D32SFloatS8UInt);
 
+					// Reused for every pass: BeginRenderPass consumes the pointer synchronously, so the same
+					// stack slot can carry each bake's clear values.
+					var clearValues = stackalloc VkClearValue[2];
+					var clear = clearColor.GetValueOrDefault();
 					clearValues[0] = new VkClearValue
 					{
 						Color = new VkClearColorValue
 						{
-							Float32 = new Brutal.Numerics.float4(bake.ClearColor.r, bake.ClearColor.g,
-								bake.ClearColor.b, bake.ClearColor.a)
+							Float32 = new Brutal.Numerics.float4(clear.r, clear.g, clear.b, clear.a)
 						}
 					};
 					clearValues[1] = new VkClearValue
@@ -340,15 +687,26 @@ namespace YaOpt.Helpers
 						}
 					};
 
+					// The one thing a vanilla bake got from beginning its own frame that the passes in this
+					// frame cannot get the same way: empty per-frame caches and no bound-state guess left over
+					// from a previous pass. Cleared here, per bake, so a later bake never records with a
+					// descriptor set or an image view an earlier bake filled in.
+					IsolateFrameState(baker._renderer);
+
+					// The vanilla baker takes a fresh number for every bake; keep the counter moving the same
+					// way here, so the retirement horizon this frame reports is the one N bakes would report.
+					if (_recordingBakes > 0)
+						baker._frameNumber++;
+
 					commandBuffer.BeginRenderPass(new VkRenderPassBeginInfo
 					{
-						RenderPass = bake.Clear ? target.ClearRenderPass : target.RenderPass,
-						Framebuffer = target.Framebuffer,
+						RenderPass = clearColor.HasValue ? renderTarget.ClearRenderPass : renderTarget.RenderPass,
+						Framebuffer = renderTarget.Framebuffer,
 						RenderArea = area,
 						ClearValueCount = 2,
 						ClearValues = clearValues
 					}, VkSubpassContents.Inline);
-					passOpen = true;
+					_passOpen = true;
 
 					var viewport = new VkViewport
 					{
@@ -362,31 +720,25 @@ namespace YaOpt.Helpers
 					commandBuffer.SetViewport(0, new ReadOnlySpan<VkViewport>(in viewport));
 					commandBuffer.SetScissor(0, new ReadOnlySpan<VkRect2D>(in area));
 
-					baker._renderer.RecordBatch(in frameContext, bake.Items, bake.View, null);
+					baker._renderer.RecordBatch(in frameContext, items, view, null);
 
 					commandBuffer.EndRenderPass();
-					passOpen = false;
+					_passOpen = false;
+					_recordingBakes++;
 				}
 			}
 			finally
 			{
-				if (passOpen)
-					commandBuffer.EndRenderPass();
-
-				// A begin that threw never opened anything: ending it anyway would be a command buffer
-				// state error on top of the original failure.
-				if (begun)
-					commandBuffer.End();
+				ReturnItems(items);
 			}
+		}
 
-			var recorded = Stopwatch.GetTimestamp();
-
-			// Published, not submitted. The submit belongs to the render thread, where the queue mutex is
-			// free; taking it here would wait out the render thread's present, which holds the same mutex
-			// across vkQueuePresentKHR - a whole frame of waiting, inside the UI build.
-			PublishSlot();
-			var ended = Stopwatch.GetTimestamp();
-			LogBatch(started, drained, acquired, recorded, ended, bakes.Count);
+		private static void ReturnItems(List<FinalDrawItem> items)
+		{
+			for (var i = 0; i < items.Count; i++)
+			{
+				FinalDrawItem.Return(items[i]);
+			}
 		}
 
 		/// <summary>
@@ -423,6 +775,24 @@ namespace YaOpt.Helpers
 		/// an offscreen GUI bake does not: it resets the encoder state of <c>SubmissionFrameIndex</c>, and
 		/// our submission used the slot of the frame before, which the engine keeps separate for at least
 		/// two frames in flight.
+		/// <para>
+		/// A slot that was published but not sent is settled before anything is waited for. It holds passes
+		/// recorded against exactly what the caller is about to destroy, and a wait on a slot the queue has
+		/// never seen would return at once while the submission it protects is still unsent - the destroy
+		/// would then land on objects a buffer nobody has sent still refers to. An open frame is closed and
+		/// published first for the same reason: until it is published, its buffer refers to the same objects
+		/// and cannot be waited for at all. Only the recording thread can close it; a readback raised off
+		/// the main thread settles just the published slots.
+		/// </para>
+		/// <para>
+		/// What that leaves uncovered, deliberately: a readback on the render thread while the main thread has
+		/// a frame open. The bake it wants is recorded but not published, so the readback sees the target's
+		/// previous content. Closing the frame from there would race the main thread's recording state - the
+		/// pass index, the render pass flag and the encoder's frame all belong to that thread - and the only
+		/// sound alternative is a handshake that blocks the main thread in the middle of its UI build, which
+		/// costs more than the one stale read it prevents. The readback path therefore waits for what was
+		/// published and stops there.
+		/// </para>
 		/// </remarks>
 		public static void WaitInFlight()
 		{
@@ -433,6 +803,12 @@ namespace YaOpt.Helpers
 				if (baker == null)
 					return;
 			}
+
+			if (Environment.CurrentManagedThreadId == _mainThreadId)
+				CloseRecording();
+
+			for (var i = 0; i < _slotState.Length; i++)
+				SubmitSlot(baker, i);
 
 			for (var i = 0; i < _slotState.Length; i++)
 				WaitSlot(baker, i);
@@ -557,12 +933,20 @@ namespace YaOpt.Helpers
 		}
 
 		/// <summary>
-		/// Waits for everything in flight, then destroys the fences and frees the command buffers, so the
-		/// baker can destroy the pool they came from. Called before <c>CameraTextureBaker.Dispose</c>.
+		/// Settles what is outstanding, then destroys the fences and frees the command buffers, so the baker
+		/// can destroy the pool they came from. Called before <c>CameraTextureBaker.Dispose</c>.
 		/// </summary>
 		/// <remarks>
-		/// The device idle that <c>Dispose</c> performs right after this covers the GPU anyway; this is
-		/// what makes the handles we allocated ours to hand back rather than the pool's to sweep up.
+		/// The device idle that <c>Dispose</c> performs right after this covers the GPU anyway; this is what
+		/// makes the handles we allocated ours to hand back rather than the pool's to sweep up.
+		/// <para>
+		/// A frame that is still recording owns one of those buffers, and a buffer cannot be freed while it
+		/// is in the recording state, so it is closed first. It is abandoned rather than published: at
+		/// dispose the bakes it holds are not wanted, and a published one would be sent to a queue that is
+		/// about to go away. A slot that was already published is sent and waited for before it is dropped,
+		/// because this also runs when the baker is replaced mid-session and dropping that frame's bakes
+		/// there would leave their targets stale.
+		/// </para>
 		/// </remarks>
 		public static void Release()
 		{
@@ -572,11 +956,19 @@ namespace YaOpt.Helpers
 				baker = _bufferOwner;
 				if (baker == null)
 					return;
+			}
 
+			AbandonRecording();
+
+			lock (_flightSync)
+			{
 				for (var i = 0; i < _fences.Length; i++)
 				{
-					// Only a slot that actually reached the queue is waited for; a published one never
-					// signals and is simply dropped with its command buffer.
+					// A published slot is sent before it is waited for: a fence that was never submitted
+					// never signals, so waiting on one would hang instead of settling anything.
+					if (_slotState[i] == SlotPending)
+						SubmitSlot(baker, i);
+
 					if (_slotState[i] == SlotInFlight)
 						baker._device.WaitForFence(_fences[i], -1);
 

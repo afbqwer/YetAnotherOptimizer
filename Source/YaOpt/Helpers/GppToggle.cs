@@ -33,7 +33,59 @@ namespace YaOpt.Helpers
 	{
 		internal const string GppModId = "wowgag.guiperformancepatch";
 
-		internal const string GppModName = "WOWGAG's Performance Patch";
+		/// <summary>The About.xml display name, used until the running mod list is published.</summary>
+		private const string GppModNameFallback = "WOWGAG's Performance Patch";
+
+		private static string _gppModName;
+
+		/// <summary>
+		/// The other mod's display name exactly as its About.xml spells it, for every player-visible
+		/// string and log line that names it.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// Read from <see cref="LoadedModManager.RunningMods"/> rather than from its Mod class: the content
+		/// pack is published before any settings object exists, and this name is also needed by log lines
+		/// written before that resolution. Their About name carries a tag prefix the short form we used to
+		/// hard-code did not, so a fixed string here drifts the moment they rename.
+		/// </para>
+		/// <para>
+		/// Only a successful lookup is cached. A call that lands before the mod list is filled, or on a
+		/// session without the mod, must not latch the fallback for the rest of the run; the scan walks the
+		/// running mod list and runs only on player-triggered paths, never per frame.
+		/// </para>
+		/// </remarks>
+		internal static string GppModName
+		{
+			get
+			{
+				if (_gppModName != null)
+					return _gppModName;
+
+				try
+				{
+					var mods = LoadedModManager.RunningMods;
+					if (mods != null)
+					{
+						foreach (var pack in mods)
+						{
+							if (pack == null || pack.PackageId != GppModId)
+								continue;
+							var name = pack.Name;
+							if (!string.IsNullOrEmpty(name))
+								_gppModName = name;
+							break;
+						}
+					}
+				}
+				catch (Exception)
+				{
+					// The list is not published yet; the fallback below is the About name.
+				}
+
+				return _gppModName ?? GppModNameFallback;
+			}
+		}
 
 		private const string SettingsHostType = "GUIPerformancePatch.GppMod17";
 

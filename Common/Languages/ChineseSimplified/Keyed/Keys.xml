@@ -643,11 +643,19 @@
 	<YaOpt.Setting.Button.RecheckDuplicates>重新检测</YaOpt.Setting.Button.RecheckDuplicates>
 	<YaOpt.Message.RecheckQueued>已重新排队：回到主菜单后会再询问一次。</YaOpt.Message.RecheckQueued>
 	<YaOpt.Setting.Option.PortraitRebuildThrottle>肖像重建限速</YaOpt.Setting.Option.PortraitRebuildThrottle>
-	<YaOpt.Setting.Option.PortraitRebuildThrottle.Desc>肖像被标脏后每个窗口最多重建一次，连续受伤或每帧标脏的 mod 不再让殖民者栏每次读取都重画。代价：受击闪光按窗口频率重绘（250 毫秒约每秒 4 次）。</YaOpt.Setting.Option.PortraitRebuildThrottle.Desc>
+	<YaOpt.Setting.Option.PortraitRebuildThrottle.Desc>肖像被标脏后每个窗口最多重建一次，连续受伤或每帧标脏的 mod 不再让殖民者栏每次读取都重画。代价：受击闪光按窗口频率重绘，窗口越大闪得越慢。</YaOpt.Setting.Option.PortraitRebuildThrottle.Desc>
 	<YaOpt.Setting.Option.PortraitRebuildThrottle.WindowMs>重建窗口：{0} 毫秒</YaOpt.Setting.Option.PortraitRebuildThrottle.WindowMs>
+	<YaOpt.Setting.Option.PortraitRebuildThrottle.WindowMs.Off>重建限速：关闭</YaOpt.Setting.Option.PortraitRebuildThrottle.WindowMs.Off>
+	<YaOpt.Setting.Option.PortraitRebuildThrottle.Suggestion>与【肖像烘焙合批】二选一：合批已默认开启，单次重建不再阻塞主线程，限速只让表情和受击闪光更新变晚；只有关掉合批时才值得打开限速。</YaOpt.Setting.Option.PortraitRebuildThrottle.Suggestion>
 	<YaOpt.Setting.Option.PortraitBakeBatching>肖像烘焙合批</YaOpt.Setting.Option.PortraitBakeBatching>
-	<YaOpt.Setting.Option.PortraitBakeBatching.Desc>同一帧里要重画的肖像合并成一次提交，本帧不等 GPU 干完，等下一次合批开始时再确认；动态表情和受击闪光不再每个殖民者各付一次 GPU 往返。按提交顺序，帧缓冲仍是在肖像画好之后才采样。画面不变。</YaOpt.Setting.Option.PortraitBakeBatching.Desc>
-	<YaOpt.Setting.Option.PortraitBakeBatching.Suggestion>开启本项后建议把【肖像重建限速】关掉（重建窗口设为 0）：合批之后单次烘焙已经很便宜，限速省下的那点重复重画，换来的是表情和受击闪光晚几帧更新。</YaOpt.Setting.Option.PortraitBakeBatching.Suggestion>
+	<YaOpt.Setting.Option.PortraitBakeBatching.Desc>同一帧里要重画的肖像合并成一次提交：每张仍按它被请求那一刻的颜色、朝向和贴图绘制，本帧不等 GPU，下一次开始时才确认上一次。省掉的是每张肖像一次 GPU 往返，画面不变。</YaOpt.Setting.Option.PortraitBakeBatching.Desc>
+	<YaOpt.Setting.Option.PortraitBakeBatching.Suggestion>两项解同一个问题：开启本项后把【肖像重建限速】关掉（重建窗口设为 0）。合批之后单次烘焙已经很便宜，限速只会让表情和受击闪光晚几帧更新。</YaOpt.Setting.Option.PortraitBakeBatching.Suggestion>
+	<YaOpt.Setting.Option.PortraitBakeBatching.Compatibility>与 {0} 里推迟烘焙等待的那一项抢同一个渲染目标：两项同开时肖像可能半张脸、旧表情或一帧背景色。首次进主菜单让你选边，选本项会关掉对方项，重启生效。本项也接管动态表情 mod 自渲染脸部的相机目标；面部异常先关本项。</YaOpt.Setting.Option.PortraitBakeBatching.Compatibility>
+	<YaOpt.Duplicate.Row.PortraitBake.Foreign>烘焙头像时推迟等待GPU</YaOpt.Duplicate.Row.PortraitBake.Foreign>
+	<YaOpt.Duplicate.Row.PortraitBake.Tip>「{0}」只是把每次烘焙末尾的 GPU 等待挪到下一次烘焙之前或该帧末尾，提交仍在主线程；我们的把整帧烘焙收进一条命令缓冲、在渲染线程提交。两者同开会在同一张 RT 上争用尚未完成的资源，因此只能留一边。</YaOpt.Duplicate.Row.PortraitBake.Tip>
+	<YaOpt.Setting.Note.Conflict.PortraitBake>本项本会话让路：「{0}」（{1}）与本项争用同一个渲染目标。可在主菜单的重复能力选择里改选本项，重启后生效。</YaOpt.Setting.Note.Conflict.PortraitBake>
+	<YaOpt.Setting.Note.InstallWaitsForForeign>对方那一项本会话仍开着，重启后本项才会生效</YaOpt.Setting.Note.InstallWaitsForForeign>
+	<YaOpt.Setting.Note.PortraitBakeNeedsFrameIsolation>引擎缺少逐烘焙隔离成员，本项已停用</YaOpt.Setting.Note.PortraitBakeNeedsFrameIsolation>
 	<YaOpt.Setting.Option.HediffPortraitSkip>无可见 Hediff 的肖像跳过</YaOpt.Setting.Option.HediffPortraitSkip>
 	<YaOpt.Setting.Option.HediffPortraitSkip.Desc>角色身上没有看得见的 Hediff 时跳过这次肖像标脏。伤口是画进肖像的，所以显示伤口或设了伤口锚点的 def 一律照旧；拿不准的也算。默认关闭。</YaOpt.Setting.Option.HediffPortraitSkip.Desc>
 	<YaOpt.Setting.Option.HediffPortraitSkip.Compatibility>同一条调用被其他 mod 改写时自动关闭。</YaOpt.Setting.Option.HediffPortraitSkip.Compatibility>

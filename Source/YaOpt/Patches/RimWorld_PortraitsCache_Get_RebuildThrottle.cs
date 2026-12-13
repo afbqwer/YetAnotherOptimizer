@@ -34,7 +34,8 @@ namespace YaOpt.Patches
 	/// <c>SetAnimatedPortraitsDirty</c> every frame, and that marks every portrait whose pawn has
 	/// <c>Flasher.FlashingNowOrRecently</c> set. A pawn under fire is therefore dirtied every frame on
 	/// purpose, so its hit flash in the colonist bar rebuilds at the window rate instead of every frame -
-	/// about 4 fps at the default 250 ms. The flash still plays, at that rate.
+	/// slower the wider the window is. The flash still plays, at that rate. The shipped default is a zero
+	/// window, which is no throttle, so this side effect only applies once a player sets a window.
 	/// </para>
 	/// </remarks>
 	/// <seealso cref="YaOptSettings.OptPortraitRebuildThrottle"/>

@@ -235,11 +235,14 @@ namespace YaOpt.Settings
 				else
 					title = _noOption;
 
-				var foreignLabel = RowText(cap, "Foreign");
+				// The foreign name comes from the other mod's own translation key when the row declares
+				// one, so the player reads it in their language and in that mod's own wording; our key is
+				// only the fallback for a mod that is absent or has renamed the label.
+				var foreignLabel = DuplicateResolver.ForeignName(cap);
 				if (title != _noOption && title.Trim() == foreignLabel.Trim())
 					foreignLabel = foreignLabel + _sameName;
 
-				var tip = BuildTip(cap, foreignOn);
+				var tip = BuildTip(cap, foreignOn, foreignLabel);
 				if (blocked && cap.ParallelAxis != GppParallelAxis.None)
 					tip += "\n" + _parallelAxisTip.Translate(AxisName(cap.ParallelAxis)).ToString();
 
@@ -393,9 +396,35 @@ namespace YaOpt.Settings
 			return ("YaOpt.Duplicate.Row." + cap.Key + "." + suffix).Translate().ToString();
 		}
 
-		private string BuildTip(DuplicateCapability cap, bool foreignOn)
+		/// <summary>
+		/// Row text that names the foreign side, filling <c>{0}</c> with the resolved foreign label.
+		/// </summary>
+		/// <remarks>
+		/// Only used where the row declares <see cref="DuplicateCapability.ForeignLabelKey"/>: the other
+		/// rows' templates carry no placeholder, and passing one through <c>Format</c> would break on a
+		/// stray brace in a translation. For a naming row the placeholder is filled with the same name the
+		/// label on the row shows, so the two cannot disagree.
+		/// </remarks>
+		private static string RowText(DuplicateCapability cap, string suffix, string foreignLabel)
 		{
-			var tip = RowText(cap, "Tip");
+			if (string.IsNullOrEmpty(cap.ForeignLabelKey))
+				return RowText(cap, suffix);
+
+			var template = ("YaOpt.Duplicate.Row." + cap.Key + "." + suffix).Translate().ToString();
+			try
+			{
+				return string.Format(template, foreignLabel);
+			}
+			catch (FormatException)
+			{
+				// A translation with an unbalanced brace: show it verbatim rather than throw while drawing.
+				return template;
+			}
+		}
+
+		private string BuildTip(DuplicateCapability cap, bool foreignOn, string foreignLabel)
+		{
+			var tip = RowText(cap, "Tip", foreignLabel);
 			// The sentence describes a finished state, so it belongs on the row only while the switch it
 			// talks about really is closed; a row that is still asking has not been retired yet.
 			if (cap.RetireForeign && !foreignOn)

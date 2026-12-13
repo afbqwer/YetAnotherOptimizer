@@ -610,8 +610,11 @@ namespace YaOpt.Settings
 
 			if (!string.IsNullOrWhiteSpace(option.NoteCompatibility))
 			{
+				// Formatted with the foreign mod's runtime name: some compatibility notes name it through
+				// {0} so a rename on their side cannot leave us quoting a title that no longer exists. The
+				// rest of the corpus carries no placeholder, and string.Format leaves them untouched.
 				sb.Append("\n\n").Append("<color=#DEB0D0>").Append("YaOpt.Setting.Note.Compatibility".Translate()).Append("\n")
-					.Append(option.NoteCompatibility.Translate()).Append("</color>");
+					.Append(option.NoteCompatibility.Translate(GppToggle.GppModName)).Append("</color>");
 			}
 
 			if (!string.IsNullOrWhiteSpace(option.NoteSuggestion))
@@ -928,12 +931,18 @@ namespace YaOpt.Settings
 
 			listing.Indent();
 			listing.Gap(1);
-			var result = (int)listing.SliderLabeled(
-				"YaOpt.Setting.Option.PortraitRebuildThrottle.WindowMs".Translate(
-					panel._settings.PortraitRebuildWindowMs),
-				panel._settings.PortraitRebuildWindowMs, SettingDefaults.PortraitRebuildThrottle.MinWindowMs,
+			// Zero reads as off in the row itself: the window is the throttle, so a player who sees "0 ms"
+			// has no way to tell a disabled throttle from an aggressive one.
+			var window = panel._settings.PortraitRebuildWindowMs;
+			var label = window <= SettingDefaults.PortraitRebuildThrottle.MinWindowMs
+				? "YaOpt.Setting.Option.PortraitRebuildThrottle.WindowMs.Off".Translate()
+				: "YaOpt.Setting.Option.PortraitRebuildThrottle.WindowMs".Translate(window);
+			var result = (int)listing.SliderLabeled(label, window,
+				SettingDefaults.PortraitRebuildThrottle.MinWindowMs,
 				SettingDefaults.PortraitRebuildThrottle.MaxWindowMs);
-			panel._settings.PortraitRebuildWindowMs = result / 50 * 50;
+			// Nearest step, not a truncation: truncating would swallow the first drag of the handle into
+			// zero and read as "off" while the player is trying to set a small window.
+			panel._settings.PortraitRebuildWindowMs = (result + 25) / 50 * 50;
 			listing.Outdent();
 		}
 

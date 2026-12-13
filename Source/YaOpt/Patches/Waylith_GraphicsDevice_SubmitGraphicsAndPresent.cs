@@ -25,6 +25,11 @@ namespace YaOpt.Patches
 	/// reaches the queue before the frame's command buffer, which is what the UI samples, and the batcher
 	/// falls back to submitting on the spot if the render thread never gets here.
 	/// </para>
+	/// <para>
+	/// The mesh upload copies no longer have a prefix on this method - they are submitted inline by
+	/// <c>MeshUploader</c> again, on the main thread, in the order the draw loop asks for them - so the only
+	/// thing ordered here is the bake submit itself.
+	/// </para>
 	/// </remarks>
 	/// <seealso cref="YaOptSettings.OptPortraitBakeBatching"/>
 	/// <seealso cref="Helpers.PortraitBakeBatcher"/>
@@ -41,6 +46,9 @@ namespace YaOpt.Patches
 			});
 		}
 
+		/// <summary>
+		/// Answers false when the batched bake submit is not wanted, true when the patch is in.
+		/// </summary>
 		static bool Prepare()
 		{
 			if (!YaOptGlobal.Settings.OptPortraitBakeBatching.Enabled)
@@ -54,6 +62,9 @@ namespace YaOpt.Patches
 			return false;
 		}
 
+		// The bake submit is the only prefix left on this method: mesh upload copies are submitted inline by
+		// MeshUploader again, so nothing has to be ordered ahead of it here.
+		[HarmonyPriority(Priority.Normal)]
 		static void Prefix()
 		{
 			PortraitBakeBatcher.SubmitPending();

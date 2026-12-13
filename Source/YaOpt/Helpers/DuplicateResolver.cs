@@ -802,6 +802,95 @@ namespace YaOpt.Helpers
 			return string.Join(", ", fields);
 		}
 
+		/// <summary>
+		/// The foreign side's own name for the switch behind this row, resolved at runtime.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// A row that names the foreign label carries the other mod's own translation key, so the player
+		/// reads the name in the current language and in the wording the other mod's settings page uses -
+		/// Kimi, French and German users each get their own string without us shipping a copy of it, and a
+		/// rename on their side cannot leave us pointing at a stale name.
+		/// </para>
+		/// <para>
+		/// Two failures fall back to our own <c>YaOpt.Duplicate.Row.&lt;Key&gt;.Foreign</c> key: RimWorld's
+		/// <c>Translate</c> hands back the key itself when nothing is registered for it (their mod absent,
+		/// or the key renamed), and the keyed table may not be populated yet when the patch pass records a
+		/// conflict. The whole lookup is inside a try/catch for that second case - a missing language table
+		/// must never throw while patches are being installed.
+		/// </para>
+		/// </remarks>
+		internal static string ForeignName(DuplicateCapability cap)
+		{
+			if (cap == null)
+				return string.Empty;
+
+			var key = cap.ForeignLabelKey;
+			if (!string.IsNullOrEmpty(key))
+			{
+				var translated = TranslateOrNull(key);
+				if (translated != null)
+					return translated;
+			}
+
+			var fallback = "YaOpt.Duplicate.Row." + cap.Key + ".Foreign";
+			var own = TranslateOrNull(fallback);
+			return own ?? fallback;
+		}
+
+		/// <summary>
+		/// Translates one key, or returns null when it is unregistered or the language data is not ready.
+		/// </summary>
+		private static string TranslateOrNull(string key)
+		{
+			try
+			{
+				var text = key.Translate();
+				if (text == null)
+					return null;
+				var value = text.ToString();
+				if (string.IsNullOrEmpty(value) || string.Equals(value, key, StringComparison.Ordinal))
+					return null;
+				return value;
+			}
+			catch (Exception)
+			{
+				// The keyed table is swapped while the language reloads; a lookup during the patch pass can
+				// land in that window. There is nothing to report: the caller falls back to our own key.
+				return null;
+			}
+		}
+
+		/// <summary>
+		/// True while a row whose install waits for the other side's switch must keep its patch off.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The criterion is the switch, not any flag of the other mod's install machinery: its settings
+		/// object exists from its <c>Mod</c> constructor, which the loader runs before any
+		/// <c>StaticConstructorOnStartup</c> constructor, so the answer does not depend on which of the two
+		/// mods installed its patches first. Its own "attached" flag would - that one is only set after its
+		/// patch install ran, and our patch pass can come earlier, which would read "not there yet" as
+		/// "no conflict".
+		/// </para>
+		/// <para>
+		/// It also keeps the gate and the duplicate answer in step: choosing ours writes that switch off, so
+		/// the next launch finds it off and installs - exactly the restart the dialog promises. A switch that
+		/// cannot be read reads as on; a session without the other mod reads as nothing to wait for.
+		/// </para>
+		/// </remarks>
+		internal static bool ForeignSwitchHoldsInstall(DuplicateCapability cap)
+		{
+			if (cap == null || !cap.InstallWaitsForForeignOff)
+				return false;
+
+			var fields = cap.ForeignFields;
+			if (fields == null || fields.Length == 0 || !Gpp.IsPresent)
+				return false;
+
+			return !Gpp.TryReadOn(fields[0], out var on) || on;
+		}
+
 		/// <summary>True while any listed foreign switch reads on for this capability.</summary>
 		private static bool AnyForeignOn(DuplicateCapability cap)
 		{
@@ -940,8 +1029,23 @@ namespace YaOpt.Helpers
 					continue;
 
 				var option = settings.FindOption(cap.SelfSettingId);
-				if (option == null || !option.Applied || option.IsLockedOff)
+				if (option == null || option.IsLockedOff)
 					continue;
+
+				if (!option.Applied)
+				{
+					// A row whose install waits for the other side's switch: enabled, nothing of ours
+					// attached, and the note is the restart the dialog already promised. This branch has to
+					// live here rather than in the patch's own gate, because the install pass clears every
+					// runtime skip reason right after the installs it just ran.
+					if (option.Enabled && ForeignSwitchHoldsInstall(cap))
+					{
+						var heldBy = "YaOpt.Setting.Note.InstallWaitsForForeign".Translate().ToString();
+						if (option.RuntimeSkipReason != heldBy)
+							option.RuntimeSkipReason = heldBy;
+					}
+					continue;
+				}
 
 				var owned = TargetsOf(cap);
 				if (owned == null || owned.Count == 0)

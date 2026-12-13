@@ -82,13 +82,16 @@ namespace YaOpt.Settings
 		}
 
 		/// <summary>
-		/// <see cref="YaOptSettings.OptPortraitRebuildThrottle"/>. A quarter of a second is the same order as
-		/// the one-second portrait cache duration and well under the flash animation, so a rebuilt portrait
-		/// still looks immediate while repeated invalidation collapses to at most four renders per second.
+		/// <see cref="YaOptSettings.OptPortraitRebuildThrottle"/>. Zero, i.e. off, because
+		/// <see cref="YaOptSettings.OptPortraitBakeBatching"/> is on by default: a batched bake no longer
+		/// blocks the main thread on the GPU, so the window only delays faces and damage flashes instead of
+		/// saving frame time. A quarter of a second is still the value a player reaches for when batching is
+		/// turned off by hand - the same order as the one-second portrait cache duration and well under the
+		/// flash animation, so four renders per second still look immediate.
 		/// </summary>
 		internal static class PortraitRebuildThrottle
 		{
-			internal const int WindowMs = 250;
+			internal const int WindowMs = 0;
 
 			internal const int MinWindowMs = 0;
 

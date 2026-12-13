@@ -94,6 +94,25 @@ namespace YaOpt.Helpers
 		/// <summary>Foreign settings switches behind this capability; empty when there is no field.</summary>
 		internal string[] ForeignFields;
 
+		/// <summary>
+		/// Translation key of the foreign mod's own label for the switch, when the row has one. The key is
+		/// resolved at runtime so the player reads the name in the same language and the same wording the
+		/// other mod's settings page shows; <see cref="Key"/>'s <c>Foreign</c> entry is only the fallback
+		/// for a mod that renames or drops it.
+		/// </summary>
+		internal string ForeignLabelKey;
+
+		/// <summary>
+		/// True for a row whose install has to wait for the other side's switch to go off, because the
+		/// duplicate answer is only written on the next launch.
+		/// </summary>
+		/// <remarks>
+		/// Distinct from <see cref="Surgical"/>: that one says a write-off sticks, this one says the two
+		/// features cannot coexist for even one session. The install gate reads it, and so does the runtime
+		/// note that explains an enabled row with nothing attached.
+		/// </remarks>
+		internal bool InstallWaitsForForeignOff;
+
 		internal DuplicateRelation Relation;
 
 		internal DuplicateOwner DefaultOwner;
@@ -498,6 +517,38 @@ namespace YaOpt.Helpers
 				DefaultOwner = DuplicateOwner.Self,
 				Surgical = true,
 				WritesField = true
+			},
+			// 25. portrait.bake: the same GPU wait-and-submit round trip, spent differently.
+			//
+			// Their option keeps the submit on the main thread and only moves the fence wait to the next
+			// entry into the baker (GppBakeWaitDefer17 patches CameraTextureBaker.Render's six entry
+			// points and rewrites the tail of RecordAndSubmit). Ours records the frame's bakes into its own
+			// command buffer and submits them from the render thread. Both touch the same render target, the
+			// same per-frame encoder state and the same retirement counter, so only one may run.
+			//
+			// ParallelAxis stays None: this entry point is only ever reached from the UI build and the
+			// render-tree build on the main thread (PortraitsCache.Get -> Camera.Render -> Render), and the
+			// batcher refuses to queue anything else - TryQueue bails out on a non-main-thread call. None of
+			// their parallel axes moves a camera render onto a worker, so claiming one would report a
+			// blocking relation that does not exist.
+			new DuplicateCapability
+			{
+				Name = "portrait.bake",
+				Key = "PortraitBake",
+				ParallelAxis = GppParallelAxis.None,
+				SelfSettingId = "OptPortraitBakeBatching",
+				SelfPatch = "Patches/RimWorldWaylith_CameraTextureBaker_Render",
+				Target = "RimWorldWaylith.Rendering.CameraTextureBaker.Render (5-arg)",
+				ForeignFields = new[] { "bakeWaitDefer" },
+				ForeignLabelKey = "Gpp_Set_BakeWaitDefer",
+				Relation = DuplicateRelation.Duplicate,
+				DefaultOwner = DuplicateOwner.Self,
+				Surgical = true,
+				WritesField = true,
+				// Both sides drive the same render target and the same in-flight bookkeeping, so unlike
+				// every other row they cannot share a single session: ours holds the install until the
+				// restart that applies the answer, while the switch stays as the player left it.
+				InstallWaitsForForeignOff = true
 			}
 		};
 

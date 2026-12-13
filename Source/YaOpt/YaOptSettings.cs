@@ -317,6 +317,11 @@ namespace YaOpt
 		/// cached entry dirty, so the next read after the window renders the current appearance. The window is
 		/// therefore the worst-case staleness, not a lost repaint.
 		/// </para>
+		/// <para>
+		/// Off by default, because <see cref="OptPortraitBakeBatching"/> is on by default: a batched bake no
+		/// longer blocks the main thread on the GPU, so the window buys no frame time and only delays faces.
+		/// The two are alternatives of the same problem, and the row says so.
+		/// </para>
 		/// </remarks>
 		/// <seealso cref="Patches.RimWorld_PortraitsCache_Get_RebuildThrottle"/>
 		/// <seealso cref="Helpers.PortraitRebuildThrottle"/>
@@ -324,6 +329,7 @@ namespace YaOpt
 		{
 			Name = "YaOpt.Setting.Option.PortraitRebuildThrottle",
 			Desc = "YaOpt.Setting.Option.PortraitRebuildThrottle.Desc",
+			NoteSuggestion = "YaOpt.Setting.Option.PortraitRebuildThrottle.Suggestion",
 			Category = OptimizationCategory.Fps,
 			SubCategory = OptimizationSubCategory.Interface,
 			FuncPostDraw = SettingsPanel.PortraitRebuildThrottlePostDraw,
@@ -377,20 +383,42 @@ namespace YaOpt
 		/// throttled rebuild is cheap because a single bake no longer blocks the main thread on the GPU, so
 		/// the window only buys latency on faces and damage flashes. The settings row says so.
 		/// </para>
+		/// <para>
+		/// GPP's bake-wait deferral (<c>bakeWaitDefer</c>) is the one foreign feature that contends with this
+		/// batch. It removes the fence wait at the tail of <c>RecordAndSubmit</c> and waits again only at
+		/// the next entry into six methods of the same baker - <c>Render</c>, <c>RenderItems</c>,
+		/// <c>RecordIntoTarget</c>, <c>TryReadPixels</c>, <c>ReleaseTarget</c>, <c>Dispose</c> - plus its own
+		/// per-frame flush. Our flush is none of those, and it reuses exactly what that wait protects: the
+		/// renderer's frame state for the current <c>SubmissionFrameIndex</c> slot, the framebuffer of the
+		/// same <c>TargetResources</c>, and <c>baker._frameNumber</c>, which carries the material retirement
+		/// horizon. With both on, a deferred submission is still in flight while the batch reuses those, so
+		/// a portrait can arrive half drawn, with the previous expression, or cleared to the background for
+		/// one frame.
+		/// </para>
+		/// <para>
+		/// The pair is settled by the duplicate table, not by this option: <c>portrait.bake</c> is a row in
+		/// <see cref="Helpers.ForeignDuplicateRegistry"/> whose default owner is ours, so the conflict
+		/// detector reports it as arbitrable and the main menu asks the player to pick a side. Picking ours
+		/// turns theirs off for the next launch; this session still steps aside, because the switch it
+		/// writes is only read at the next install. The batch keeps running when GPP installed the deferral
+		/// but removed no wait.
+		/// </para>
 		/// </remarks>
 		/// <seealso cref="Patches.RimWorldWaylith_CameraTextureBaker_Render"/>
 		/// <seealso cref="Patches.RimWorldWaylith_ImGuiHost_EndFrame"/>
 		/// <seealso cref="Helpers.PortraitBakeBatcher"/>
+		/// <seealso cref="Helpers.PatchConflictDetector.CheckPortraitBakeBatching"/>
 		public OptimizationOption OptPortraitBakeBatching { get; } = new OptimizationOption
 		{
 			Name = "YaOpt.Setting.Option.PortraitBakeBatching",
 			Desc = "YaOpt.Setting.Option.PortraitBakeBatching.Desc",
+			NoteCompatibility = "YaOpt.Setting.Option.PortraitBakeBatching.Compatibility",
 			NoteSuggestion = "YaOpt.Setting.Option.PortraitBakeBatching.Suggestion",
 			Category = OptimizationCategory.Fps,
 			SubCategory = OptimizationSubCategory.Interface,
-			// Off until the batched record path has been seen working in game: it is the only
-			// optimisation here that writes a command buffer and submits it itself.
-			Default = false
+			// Enabled by default once the batched record path was seen working in game: a per-frame portrait
+			// redraw no longer pays one GPU round trip per pawn.
+			Default = true
 		};
 
 		/// <summary>

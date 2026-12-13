@@ -16,5 +16,6 @@ using System.Runtime.CompilerServices;
 [assembly: IgnoresAccessChecksTo("Assembly-CSharp")]
 [assembly: IgnoresAccessChecksTo("0Harmony")]
 [assembly: IgnoresAccessChecksTo("RimWorld")]
+[assembly: IgnoresAccessChecksTo("Waylith")]
 
 #pragma warning restore CS0436

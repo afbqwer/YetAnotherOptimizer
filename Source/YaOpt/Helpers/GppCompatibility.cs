@@ -29,11 +29,20 @@ namespace YaOpt.Helpers
 	internal static class GppCompatibility
 	{
 		private const string GppHarmonyPrefix = "wowgag.guiperformancepatch";
-		private const string MaterialReason = "WOWGAG's Performance Patch (pawn material patches)";
-		private const string CorpseReason = "WOWGAG's Performance Patch (reuse corpse rendering)";
-		private const string FightTargetReason = "WOWGAG's Performance Patch (fight target reuse)";
-		private const string InvisibilityReason = "WOWGAG's Performance Patch (invisibility judgment reuse)";
-		private const string ConnectivityReason = "WOWGAG's Performance Patch (connectivity dedup)";
+
+		// The mod's own About name, resolved at runtime so a rename on their side cannot leave these
+		// tooltip reasons naming a title that no longer exists; see GppToggle.GppModName. Built as
+		// properties rather than static fields: a static field would freeze whatever the name resolved to
+		// when this class first initialised, which can be before the running mod list is published.
+		private static string MaterialReason => GppToggle.GppModName + " (pawn material patches)";
+
+		private static string CorpseReason => GppToggle.GppModName + " (reuse corpse rendering)";
+
+		private static string FightTargetReason => GppToggle.GppModName + " (fight target reuse)";
+
+		private static string InvisibilityReason => GppToggle.GppModName + " (invisibility judgment reuse)";
+
+		private static string ConnectivityReason => GppToggle.GppModName + " (connectivity dedup)";
 
 		private const string ParallelPawnTickType = "GUIPerformancePatch.GppParPawnTick";
 		private const string ConnDedupType = "GUIPerformancePatch.GppConnDedup";
@@ -41,7 +50,7 @@ namespace YaOpt.Helpers
 		private const string EmptyWorldObjectType = "GUIPerformancePatch.GppWorldObjTick";
 		private const string TickProfilerType = "GUIPerformancePatch.GppTicks";
 
-		private const string ParallelReason = "WOWGAG's Performance Patch (parallel pawn ticking)";
+		private static string ParallelReason => GppToggle.GppModName + " (parallel pawn ticking)";
 
 		private static string _parallelVerdict;
 

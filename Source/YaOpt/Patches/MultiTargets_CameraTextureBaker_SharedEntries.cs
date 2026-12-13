@@ -11,8 +11,11 @@ namespace YaOpt.Patches
 	/// <remarks>
 	/// <para>
 	/// The batcher submits once per frame into a two-slot ring and does not wait for it, so a submission
-	/// the frame before can still be on the queue when the vanilla paths run. Only two of them break an
-	/// assumption that held while every bake waited for its own fence:
+	/// the frame before can still be on the queue when the vanilla paths run, and the frame being recorded
+	/// can still be unpublished. <c>WaitInFlight</c> closes and sends whatever is still unpublished before it
+	/// waits, so a caller that destroys something a recorded pass refers to destroys it after the GPU has run
+	/// that pass. Only two entry points break an assumption that held while every bake waited for its own
+	/// fence:
 	/// </para>
 	/// <list type="bullet">
 	/// <item><c>ReleaseTarget</c> destroys the target's framebuffer and releases its depth buffer on the

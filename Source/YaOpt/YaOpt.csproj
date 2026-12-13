@@ -134,6 +134,11 @@
 		<!-- The portrait bake batcher shares CameraTextureBaker's command buffer, fence and target
 		     bookkeeping instead of duplicating them, so the baker's private members are read here. -->
 		<Publicize Include="RimWorld" IncludeVirtualMembers="false" IncludeCompilerGeneratedMembers="false" />
+		<!-- The portrait bake batcher clears the batch renderer's per-frame caches between bakes, which are
+		     private members of the Waylith assembly. Read and called only, never overridden, so the virtual
+		     slots stay protected like the three above. Publicizing them is what makes a wrong name or a call
+		     on the wrong instance a compile error instead of a run-time throw. -->
+		<Publicize Include="Waylith" IncludeVirtualMembers="false" IncludeCompilerGeneratedMembers="false" />
 		<Publicize Include="Assembly-CSharp:Verse.Thing.MinTickIntervalRate" />
 		<Publicize Include="Assembly-CSharp:Verse.Thing.MaxTickIntervalRate" />
 		<Publicize Include="Assembly-CSharp:Verse.Thing.UpdateRateTickOffset" />

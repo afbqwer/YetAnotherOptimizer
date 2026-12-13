@@ -32,6 +32,11 @@ namespace YaOpt.Helpers
 		private const string CommonSenseHarmonyId = "net.avilmask.rimworld.mod.CommonSense";
 		private const string AchtungHarmonyId = "net.pardeike.rimworld.mods.achtung";
 
+		// GPP's bake-wait deferral: the class whose prefix sits on the bake entry point, and the owner
+		// prefix its harmony instances use ("wowgag.guiperformancepatch" and its ".xxx" variants).
+		private const string GppHarmonyIdPrefix = "wowgag.guiperformancepatch";
+		private const string GppBakeWaitDeferTypeName = "GUIPerformancePatch.GppBakeWaitDefer17";
+
 		private static readonly HashSet<string> WarnedDropOnlyPatches = new HashSet<string>();
 
 		private static readonly MethodInfo WaitAutoAttackTarget =
@@ -39,6 +44,23 @@ namespace YaOpt.Helpers
 
 		private static readonly MethodInfo EndCurrentJobTarget =
 			AccessTools.Method(typeof(Pawn_JobTracker), nameof(Pawn_JobTracker.EndCurrentJob));
+
+		private static readonly MethodInfo CameraTextureBakerRenderTarget =
+			AccessTools.Method(typeof(RimWorldWaylith.Rendering.CameraTextureBaker), "Render", new[]
+			{
+				typeof(UnityEngine.RenderTexture),
+				typeof(System.Collections.Generic.IReadOnlyList<Waylith.Rendering.MeshDrawCommand>),
+				typeof(Waylith.Rendering.CameraView),
+				typeof(UnityEngine.Rect),
+				typeof(UnityEngine.Color?)
+			});
+
+		// Resolved once and kept: the deferral flag lives in another mod's assembly, and the settings
+		// window rebuilds this detector on every change.
+		private static bool _gppBakeWaitDeferResolved;
+		private static Type _gppBakeWaitDeferType;
+		private static FieldInfo _gppBakeWaitDeferAttachedField;
+		private static PropertyInfo _gppBakeWaitDeferAttachedProperty;
 
 		internal static void Refresh()
 		{
@@ -80,6 +102,7 @@ namespace YaOpt.Helpers
 			CheckPawnRenderPreparation();
 			CheckEarlyRenderPrepare();
 			CheckGraphicTextureCache();
+			CheckPortraitBakeBatching();
 			CheckFastThinkKeyAssign();
 			CheckDriverConditionCadence();
 			CheckPostInheritanceMerge();
@@ -972,6 +995,238 @@ namespace YaOpt.Helpers
 					PatchConflictGuard.CollectForeignTranspilers(target, reasons,
 						IsCompatibleGppTextureProbePatch);
 			}
+		}
+
+		/// <summary>
+		/// Reports a foreign patch on the bake entry point. The row is arbitrable, so the reason says who
+		/// competes and where the player settles it; it does not tell them to change the other mod's
+		/// settings by hand, and it does not claim the option was switched off behind their back.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// GPP moves the fence wait at the tail of <c>RecordAndSubmit</c> to the next entry into six methods
+		/// of the same baker (<c>Render</c>, <c>RenderItems</c>, <c>RecordIntoTarget</c>, <c>TryReadPixels</c>,
+		/// <c>ReleaseTarget</c>, <c>Dispose</c>) and to its own per-frame flush. Our flush is none of those,
+		/// and it reuses exactly what that wait protects: the renderer's frame state for the current
+		/// <c>SubmissionFrameIndex</c> slot, the framebuffer of the same <c>TargetResources</c>, and the
+		/// baker's frame counter that the material retirement horizon is measured against.
+		/// </para>
+		/// <para>
+		/// The deferral's <c>Attached</c> flag is read as evidence only. While it is false the station
+		/// removed no wait, so the two do not actually contend and the marker is dropped; it is never used
+		/// to switch the option off a second time - that decision belongs to the duplicate table, the
+		/// conflict default and the player's answer in the main menu. A state that cannot be read, or a
+				/// patch of any other origin on the same method, stays a conflict.
+		/// </para>
+		/// </remarks>
+		/// <seealso cref="YaOptSettings.OptPortraitBakeBatching"/>
+		private static void CheckPortraitBakeBatching()
+		{
+			const string settingId = nameof(YaOptSettings.OptPortraitBakeBatching);
+			if (CameraTextureBakerRenderTarget == null)
+			{
+				CompatibilityDefines.PatchConflict(settingId,
+					"目标方法缺失：CameraTextureBaker.Render（5 参），本项无法接管烘焙");
+				return;
+			}
+
+			var reasons = new List<string>();
+			PatchConflictGuard.CollectForeignConflicts(CameraTextureBakerRenderTarget, includeAll: true, reasons);
+			if (reasons.Count == 0)
+			{
+				// Nothing foreign is on the entry point any more. A marker recorded by an earlier pass no
+				// longer describes what is installed now, so the option comes back without a restart.
+				CompatibilityDefines.ClearPatchConflict(settingId);
+				return;
+			}
+
+			// Split the list: everything that is not GPP's deferral decides on its own, before the flag is
+			// even read.
+			var others = new List<string>();
+			PatchConflictGuard.CollectForeignConflicts(CameraTextureBakerRenderTarget, includeAll: true, others,
+				IsGppBakeWaitDeferPatch);
+			if (others.Count > 0)
+			{
+				reasons.Add(GenericArbitrationNote);
+				CompatibilityDefines.PatchConflict(settingId, reasons);
+				return;
+			}
+
+			var active = GppBakeWaitDeferActive();
+			if (active == null)
+			{
+				YaOptMod.Debug("OptPortraitBakeBatching: GppBakeWaitDefer17.Attached could not be read;"
+					+ " treating the foreign deferral as in effect");
+				reasons.Add(ConflictNote(DuplicateCapabilityName));
+				CompatibilityDefines.PatchConflict(settingId, reasons);
+				return;
+			}
+
+			if (!active.Value)
+			{
+				YaOptMod.Debug("OptPortraitBakeBatching: guiperformancepatch's bake-wait deferral is installed"
+					+ " but not in effect (GppBakeWaitDefer17.Attached == false, so it removed no wait);"
+					+ " keeping the batch, the two no longer share a wait.");
+				CompatibilityDefines.ClearPatchConflict(settingId);
+				return;
+			}
+
+			reasons.Add(ConflictNote(DuplicateCapabilityName));
+			CompatibilityDefines.PatchConflict(settingId, reasons);
+		}
+
+		/// <summary>The capability row this check reports on, named once.</summary>
+		private const string DuplicateCapabilityName = "portrait.bake";
+
+		/// <summary>
+		/// The conflict reason for the arbitrable bake row, with the foreign switch's own name filled in.
+		/// </summary>
+		/// <remarks>
+		/// The name goes through the same runtime resolution the dialog uses, so a player reads the switch
+		/// in their own language and in that mod's own wording. Both the lookup and the format are
+		/// protected: this runs while patches are being installed, where a language table that has not
+		/// loaded yet must cost a name, not an exception.
+		/// </remarks>
+		private static string ConflictNote(string capability)
+		{
+			var cap = ForeignDuplicateRegistry.Find(capability);
+			var foreignName = cap != null
+				? DuplicateResolver.ForeignName(cap)
+				: "YaOpt.Duplicate.Row.PortraitBake.Foreign".Translate().ToString();
+			try
+			{
+				return "YaOpt.Setting.Note.Conflict.PortraitBake"
+					.Translate(foreignName, GppToggle.GppModName).ToString();
+			}
+			catch (Exception)
+			{
+				return "YaOpt.Setting.Note.Conflict.PortraitBake";
+			}
+		}
+
+		/// <summary>
+		/// The reason for a foreign patch on the same entry point that is not GPP's deferral.
+		/// </summary>
+		private const string GenericArbitrationNote =
+			"本项默认让路：上面列出的外来补丁与本项共用同一个烘焙入口。"
+			+ "可在主菜单的重复能力选择里改选本项，重启后生效。";
+
+		/// <summary>
+		/// True for GPP's bake-wait deferral only: the owner is one of GPP's harmony instances and the patch
+		/// method is declared by <c>GppBakeWaitDefer17</c>. GPP's own bake probe is not this class and counts
+		/// as another origin.
+		/// </summary>
+		private static bool IsGppBakeWaitDeferPatch(MethodBase target, Patch patch)
+		{
+			var method = patch?.PatchMethod;
+			if (method == null)
+				return false;
+			var owner = patch.owner;
+			if (owner == null || !owner.StartsWith(GppHarmonyIdPrefix, StringComparison.Ordinal))
+				return false;
+			return method.DeclaringType?.FullName == GppBakeWaitDeferTypeName;
+		}
+
+		/// <summary>
+		/// True while the other mod's bake-wait deferral is switched on for this session, i.e. while the
+		/// batcher has to keep out of the way.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The criterion is the setting field, not their <c>Attached</c> flag, because the flag is only set
+		/// once their own <c>Install</c> has run - and that runs from a <c>StaticConstructorOnStartup</c>
+		/// constructor, whose order against ours is whatever the loader registered first. Our patch pass can
+		/// therefore run before their install, read a flag that is still false, and attach the batch into the
+		/// very state it must avoid. Their settings object exists from the <c>Mod</c> constructor, which the
+		/// loader runs before any of those constructors, so the field answers the same way regardless of that
+		/// order.
+		/// </para>
+		/// <para>
+		/// It also keeps the answer and the duplicate answer consistent: choosing ours writes that field
+		/// off, so the next launch installs the batch, which is exactly the restart the dialog promises.
+		/// An unreadable field reads as on: skipping one session costs speed, attaching on a guess costs a
+		/// corrupt portrait.
+		/// </para>
+		/// </remarks>
+		internal static bool PortraitBakeDeferralInForce
+		{
+			get { return DuplicateResolver.ForeignSwitchHoldsInstall(ForeignDuplicateRegistry.Find(DuplicateCapabilityName)); }
+		}
+
+		/// <summary>
+		/// Reads GPP's deferral flag: true when it removed at least one wait, false when it is installed but
+		/// in effect nowhere or not installed at all, null when the type is there but the flag cannot be read.
+		/// </summary>
+		/// <remarks>
+		/// <c>Attached</c> is set only after its transpiler went in, and it stays false when the setting is
+		/// off, when the tail of <c>RecordAndSubmit</c> did not match, when a foreign transpiler made it
+		/// yield, or when one of the six entry points was missing - all cases where no wait was removed. The
+		/// type and the accessor are resolved once; a field that is not a static bool falls through to a
+		/// property of that name, and neither present reads as "unreadable".
+		/// </remarks>
+		/// <remarks>
+		/// Absence is not unreadable. <see cref="ResolveGppBakeWaitDefer"/> leaves the accessors null when the
+		/// type is missing too, so the two cases have to be told apart here: a session without the other mod
+		/// has no deferral, and reading that as "unreadable, so assume attached" would keep the batch off for
+		/// that session and every one after it.
+		/// </remarks>
+		private static bool? GppBakeWaitDeferActive()
+		{
+			if (!_gppBakeWaitDeferResolved)
+				ResolveGppBakeWaitDefer();
+
+			if (_gppBakeWaitDeferType == null)
+				return false;
+
+			if (_gppBakeWaitDeferAttachedField != null)
+			{
+				try
+				{
+					return (bool)_gppBakeWaitDeferAttachedField.GetValue(null);
+				}
+				catch (Exception e)
+				{
+					YaOptMod.Debug("OptPortraitBakeBatching: reading GppBakeWaitDefer17.Attached failed: "
+						+ e.GetType().Name + ": " + e.Message);
+					return null;
+				}
+			}
+
+			if (_gppBakeWaitDeferAttachedProperty != null)
+			{
+				try
+				{
+					return (bool)_gppBakeWaitDeferAttachedProperty.GetValue(null, null);
+				}
+				catch (Exception e)
+				{
+					YaOptMod.Debug("OptPortraitBakeBatching: reading GppBakeWaitDefer17.Attached failed: "
+						+ e.GetType().Name + ": " + e.Message);
+					return null;
+				}
+			}
+
+			return null;
+		}
+
+		private static void ResolveGppBakeWaitDefer()
+		{
+			_gppBakeWaitDeferResolved = true;
+			_gppBakeWaitDeferType = AccessTools.TypeByName(GppBakeWaitDeferTypeName);
+			if (_gppBakeWaitDeferType == null)
+				return;
+
+			var field = AccessTools.Field(_gppBakeWaitDeferType, "Attached");
+			if (field != null && field.IsStatic && field.FieldType == typeof(bool))
+			{
+				_gppBakeWaitDeferAttachedField = field;
+				return;
+			}
+
+			var property = AccessTools.Property(_gppBakeWaitDeferType, "Attached");
+			var getter = property?.GetGetMethod(true);
+			if (getter != null && getter.IsStatic && property.PropertyType == typeof(bool))
+				_gppBakeWaitDeferAttachedProperty = property;
 		}
 
 		/// <summary>
