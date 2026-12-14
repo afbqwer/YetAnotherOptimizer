@@ -665,4 +665,8 @@
 	<YaOpt.Duplicate.SelectAllForeign>All theirs</YaOpt.Duplicate.SelectAllForeign>
 		<YaOpt.Duplicate.SelectAllLater>All later</YaOpt.Duplicate.SelectAllLater>
 		<YaOpt.Duplicate.Close>Close</YaOpt.Duplicate.Close>
+	<YaOpt.Setting.Option.VEFCleanPawnCache>VEF Scaling Cache Short-circuit</YaOpt.Setting.Option.VEFCleanPawnCache>
+	<YaOpt.Setting.Option.VEFCleanPawnCache.Desc>VEF rebuilds one scaling cache per pawn from eight of its own stats, and every read walks traits, hediffs, precepts, genes, life stage and gear. The slow queue rebuilds one pawn every 25 ticks and the dirty set drains every frame. For a pawn that carries no scaling content the result can only be zeroes and ones, so those rebuilds get that exact neutral set written instead of a full stat pipeline evaluation. Pawns that do carry scaling content run VEF's own code unchanged. The test reads def data only, so it cannot miss a change, and a pawn that loses a scaling gene is updated on that same rebuild.</YaOpt.Setting.Option.VEFCleanPawnCache.Desc>
+	<YaOpt.Setting.Option.VEFCleanPawnCache.Compatibility>Disables itself, naming the reason in the settings page and the log, when one of those eight stats gains a stat part, a custom worker, capacity, skill or no-skill terms, a non-neutral base value or a post-process curve; when VEF's cache members change; or when another mod already patches the same method. No VEF patch is removed and no save data changes.</YaOpt.Setting.Option.VEFCleanPawnCache.Compatibility>
+	<YaOpt.Setting.Option.VEFCleanPawnCache.Skip>{0}</YaOpt.Setting.Option.VEFCleanPawnCache.Skip>
 </LanguageData>

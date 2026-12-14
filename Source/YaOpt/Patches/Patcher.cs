@@ -59,6 +59,12 @@ namespace YaOpt.Patches
 			start = StartupTiming.Now();
 			StageSeverity.Prewarm();
 			StartupTiming.Report("StageSeverity.Prewarm", start);
+
+			// Same reasoning as the stage tables: the def data a VEF clean-pawn verdict needs is loaded
+			// now, and building the tables here keeps that cost off the first tick that rebuilds a cache.
+			start = StartupTiming.Now();
+			VEFScalingCleanPawn.Prewarm();
+			StartupTiming.Report("VEFScalingCleanPawn.Prewarm", start);
 		}
 
 		/// <summary>

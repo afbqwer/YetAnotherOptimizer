@@ -3272,6 +3272,34 @@ namespace YaOpt
 		};
 
 		/// <summary>
+		/// Skips VEF's per-pawn scaling rebuild for pawns that carry no scaling content, writing the
+		/// neutral result the rebuild would have produced.
+		/// </summary>
+		/// <remarks>
+		/// VEF rebuilds a per-pawn cache from eight of its own stat defs, and each read walks the pawn's
+		/// traits, hediffs, precepts, genes, life stage and gear through
+		/// <c>StatWorker.GetValueUnfinalized</c>. The slow queue rebuilds one pawn every 25 ticks and the
+		/// dirty set drains every frame, so a colony whose pawns mostly carry no scaling content pays
+		/// full pipeline evaluations that can only produce zeroes and ones. Those eight stats have no
+		/// stat parts, no worker and no capacity or skill offsets - checked at install, and the option
+		/// refuses itself when a mod adds one - which makes "no scaling content" answerable from the
+		/// pawn's def data alone. The skip writes the neutral state and never suppresses an
+		/// invalidation, so a pawn that loses a scaling gene still updates on that same rebuild. No
+		/// save data changes and no VEF patch is removed.
+		/// </remarks>
+		/// <seealso cref="Patches.Compatibility.VEF.VEF_CachedPawnData_RegenerateCache"/>
+		/// <seealso cref="Helpers.VEFScalingCleanPawn"/>
+		public OptimizationOption OptVEFCleanPawnCache { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.VEFCleanPawnCache",
+			Desc = "YaOpt.Setting.Option.VEFCleanPawnCache.Desc",
+			NoteCompatibility = "YaOpt.Setting.Option.VEFCleanPawnCache.Compatibility",
+			RequiredMod = "oskarpotocki.vanillafactionsexpanded.core",
+			Category = OptimizationCategory.Tps,
+			SubCategory = OptimizationSubCategory.ModIntegration
+		};
+
+		/// <summary>
 		/// Caches ReBuild: Doors and Corners' appearance-texture folder enumeration per graphic initialization.
 		/// </summary>
 		/// <seealso cref="Patches.Compatibility.ReBuildDoorsAndCorners.ReBuildDoorsAndCorners_Graphic_AppearancesMulti_Init"/>

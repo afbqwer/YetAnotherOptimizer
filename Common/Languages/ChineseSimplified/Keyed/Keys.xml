@@ -665,4 +665,8 @@
 	<YaOpt.Duplicate.SelectAllForeign>全部选对方</YaOpt.Duplicate.SelectAllForeign>
 		<YaOpt.Duplicate.SelectAllLater>全部稍后</YaOpt.Duplicate.SelectAllLater>
 		<YaOpt.Duplicate.Close>关闭</YaOpt.Duplicate.Close>
+	<YaOpt.Setting.Option.VEFCleanPawnCache>VEF 体型缩放缓存短路</YaOpt.Setting.Option.VEFCleanPawnCache>
+	<YaOpt.Setting.Option.VEFCleanPawnCache.Desc>VEF 用自己八个 stat 为每个 pawn 重建一份体型缩放缓存，每次读取都要遍历特质、hediff、戒律、基因、人生阶段和装备。慢队列每 25 tick 重建一个 pawn，脏集合每帧排空。对完全不带缩放内容的 pawn，这套重建的结果只可能是 0 和 1，于是这里直接写入这组中性值，省掉一次完整 stat 管线求值。真正带缩放内容的 pawn 仍走 VEF 原逻辑，判据只读 def 数据、不会漏掉变化，pawn 失去缩放基因时会在同一次重建里更新。</YaOpt.Setting.Option.VEFCleanPawnCache.Desc>
+	<YaOpt.Setting.Option.VEFCleanPawnCache.Compatibility>当这八个 stat 被加上 stat part、自定义 worker、容量／技能／无技能项、非中性基础值或后处理曲线，或 VEF 缓存字段变动，或已有别的模组 patch 同一方法时自动停用，并在设置页与日志里写明原因。不摘除任何 VEF 补丁，不改存档数据。</YaOpt.Setting.Option.VEFCleanPawnCache.Compatibility>
+	<YaOpt.Setting.Option.VEFCleanPawnCache.Skip>{0}</YaOpt.Setting.Option.VEFCleanPawnCache.Skip>
 </LanguageData>
