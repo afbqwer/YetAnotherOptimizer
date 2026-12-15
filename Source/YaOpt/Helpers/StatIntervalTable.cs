@@ -100,7 +100,7 @@ namespace YaOpt.Helpers
 
 		static StatIntervalTable()
 		{
-			UpdateCallbackHelper.RegisterClearCacheCallback(Clear);
+			UpdateCallbackHelper.RegisterClearCacheCallback(ClearAndRebuild);
 		}
 
 		/// <summary>
@@ -113,6 +113,36 @@ namespace YaOpt.Helpers
 		internal static void Clear()
 		{
 			_entries = null;
+		}
+
+		/// <summary>
+		/// Clear-cache callback: drops the table and rebuilds it in the same step.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// Dropping alone is not enough. <see cref="Patches.Patcher.TryPatch"/> returns without a patch
+		/// pass when neither the options nor the compatibility verdict changed, so loading a save with
+		/// unchanged settings never re-runs <see cref="Patches.RimWorld_StatWorker_GetValue_IntervalCache.Prepare"/>.
+		/// A table left null here would stay null for the whole session: the prefix keeps returning at
+		/// its own null check and every stat it was meant to serve silently loses its window while the
+		/// installed patch set still reports the option as applied.
+		/// </para>
+		/// <para>
+		/// The rebuild only reads <see cref="DefDatabase{T}.DefCount"/>, the def list and the option
+		/// snapshot (<see cref="Settings.OptimizationOption.Applied"/>), none of which a game load
+		/// resets, so it is correct while the outgoing game is still being torn down. It is also safe to
+		/// run twice: a patch pass that does follow this callback rebuilds the table again from the
+		/// current option values, so the two can never disagree.
+		/// </para>
+		/// </remarks>
+		private static void ClearAndRebuild()
+		{
+			_entries = null;
+			Rebuild();
+
+			if (YaOptGlobal.Settings?.DebugLogging == true)
+				YaOptMod.Debug("StatIntervalTable rebuilt after cache clear: " +
+					(_entries?.Length.ToString() ?? "0") + " stat slots");
 		}
 
 		/// <summary>
