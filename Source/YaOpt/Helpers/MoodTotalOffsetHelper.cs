@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Reflection;
 using RimWorld;
 
 namespace YaOpt.Helpers
@@ -44,6 +46,63 @@ namespace YaOpt.Helpers
 		private static readonly List<Thought> TmpVanillaGroups = new List<Thought>(8);
 
 		/// <summary>
+		/// RimTalk's postfix on GetDistinctMoodThoughtGroups only tracks newly appeared situational
+		/// thoughts from the list it receives and does not alter grouping or mood values. Replay it
+		/// on our equivalent distinct list so the fast path no longer has to disable itself for it.
+		/// Any other patch, or a signature change in RimTalk, keeps the normal conflict fallback.
+		/// </summary>
+		private static Action<ThoughtHandler, List<Thought>> _postDistinctMoodGroupsHook;
+		private static MethodInfo _postDistinctMoodGroupsHookMethod;
+
+		internal static bool IsReplayableRimTalkPostfix(MethodInfo method)
+		{
+			if (method == null || !method.IsStatic || method.ReturnType != typeof(void))
+				return false;
+
+			var declaringType = method.DeclaringType;
+			if (declaringType == null ||
+				declaringType.FullName != "RimTalk.Patch.PatchThoughtHandlerGetDistinctMoodThoughtGroups" ||
+				method.Name != "Postfix")
+			{
+				return false;
+			}
+
+			var parameters = method.GetParameters();
+			return parameters.Length == 2 &&
+				parameters[0].ParameterType == typeof(ThoughtHandler) &&
+				parameters[1].ParameterType == typeof(List<Thought>);
+		}
+
+		internal static bool SetRimTalkPostfix(MethodInfo method)
+		{
+			if (ReferenceEquals(_postDistinctMoodGroupsHookMethod, method))
+				return method == null || _postDistinctMoodGroupsHook != null;
+
+			Action<ThoughtHandler, List<Thought>> hook = null;
+			if (method != null)
+			{
+				if (!IsReplayableRimTalkPostfix(method))
+					return false;
+
+				try
+				{
+					hook = (Action<ThoughtHandler, List<Thought>>)Delegate.CreateDelegate(
+						typeof(Action<ThoughtHandler, List<Thought>>), method);
+				}
+				catch (Exception)
+				{
+					_postDistinctMoodGroupsHook = null;
+					_postDistinctMoodGroupsHookMethod = null;
+					return false;
+				}
+			}
+
+			_postDistinctMoodGroupsHook = hook;
+			_postDistinctMoodGroupsHookMethod = method;
+			return true;
+		}
+
+		/// <summary>
 		/// One-pass equivalent of <see cref="ThoughtHandler.TotalMoodOffset"/>.
 		/// </summary>
 		public static float TotalMoodOffset(ThoughtHandler handler)
@@ -82,6 +141,10 @@ namespace YaOpt.Helpers
 					if (!duplicate)
 						TmpRepresentatives.Add(candidate);
 				}
+
+				var postDistinctHook = _postDistinctMoodGroupsHook;
+				if (postDistinctHook != null)
+					postDistinctHook(handler, TmpRepresentatives);
 
 				var total = 0f;
 				for (var r = 0; r < TmpRepresentatives.Count; r++)

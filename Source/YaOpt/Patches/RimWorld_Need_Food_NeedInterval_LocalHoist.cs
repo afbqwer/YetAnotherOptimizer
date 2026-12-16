@@ -107,8 +107,19 @@ namespace YaOpt.Patches
 			if (FrozenGetter == null || FallGetter == null || StarvingGetter == null || Setter == null ||
 				CategoryGetter == null)
 			{
-				YaOptMod.Warning("Food need local hoist: Need_Food.NeedInterval or one of its members " +
-					"could not be resolved; the option is inactive.");
+				var missing = new List<string>(5);
+				if (FrozenGetter == null)
+					missing.Add("Need.IsFrozen");
+				if (FallGetter == null)
+					missing.Add("Need_Food.FoodFallPerTick");
+				if (StarvingGetter == null)
+					missing.Add("Need_Food.Starving");
+				if (Setter == null)
+					missing.Add("Need.CurLevel setter");
+				if (CategoryGetter == null)
+					missing.Add("Need_Food.CurCategory");
+				YaOptMod.Warning("Food need local hoist: required members could not be resolved (" +
+					string.Join(", ", missing) + "); the option is inactive.");
 				ReportSkipped();
 				return false;
 			}
@@ -215,13 +226,24 @@ namespace YaOpt.Patches
 				ThreshUrgentlyGetter != null && ThreshHungryGetter != null && CategoryGetter != null &&
 				CategoryGetter.GetMethodBody() != null;
 
-			var tierB = tierBAvailable && !HasForeignHoistTargetPatch();
-			if (tierBAvailable && !tierB)
+			var tierBConflicts = new List<string>(4);
+			if (tierBAvailable)
 			{
-				YaOptMod.Warning("Food need local hoist: external patch on the food category, max " +
-					"level or frozen getter; Tier B stays off to avoid bypassing it, Tier A installs " +
-					"instead.");
+				CollectForeignHoistTargetConflicts(tierBConflicts);
+				if (tierBConflicts.Count != 0)
+				{
+					YaOptMod.Warning("Food need local hoist: external patch conflicts detected, Tier B " +
+						"stays off to avoid bypassing them and Tier A installs instead. Conflicts: " +
+						string.Join("; ", tierBConflicts));
+				}
 			}
+			else
+			{
+				YaOptMod.Warning("Food need local hoist: Tier B members could not be resolved (" +
+					DescribeMissingTierBMembers() + "); Tier A installs instead.");
+			}
+
+			var tierB = tierBAvailable && tierBConflicts.Count == 0;
 
 			if (generator == null)
 			{
@@ -439,15 +461,83 @@ namespace YaOpt.Patches
 		}
 
 		/// <summary>
-		/// True when any foreign Harmony patch touches one of the getters Tier B inline-bypasses:
+		/// Appends every foreign Harmony patch that touches one of the getters Tier B inline-bypasses:
 		/// the food category, max level or frozen getter. Our own probe prefixes are owned by our
-		/// harmony ID and are excluded by <see cref="PatchConflictGuard.HasForeignPatch"/>.
+		/// harmony ID and are excluded by <see cref="PatchConflictGuard.CollectForeignConflicts"/>.
 		/// </summary>
-		private static bool HasForeignHoistTargetPatch()
+		private static void CollectForeignHoistTargetConflicts(List<string> results)
 		{
-			return PatchConflictGuard.HasForeignPatch(CategoryGetter) ||
-				PatchConflictGuard.HasForeignPatch(MaxLevelGetter) ||
-				PatchConflictGuard.HasForeignPatch(FrozenGetter);
+			CollectForeignHoistTargetConflicts(CategoryGetter, results);
+			CollectForeignHoistTargetConflicts(MaxLevelGetter, results);
+			CollectForeignHoistTargetConflicts(FrozenGetter, results);
+		}
+
+		private static void CollectForeignHoistTargetConflicts(MethodBase target, List<string> results)
+		{
+			if (target == null)
+				return;
+			PatchConflictGuard.CollectForeignConflicts(target, includeAll: true, results,
+				IsKnownCompatibleHoistTargetPatch);
+		}
+
+		/// <summary>
+		/// A few patches still behave identically when the getter is read once at interval entry:
+		/// VEF's FoodCapacity postfix only scales MaxLevel from pawn data, GPP's PreFood/PostFood
+		/// cache MaxLevel for the current tick, and GPP's FrozenTranspiler only swaps the suspended
+		/// check inside Need.IsFrozen for an equivalent cached check. The entry call still goes
+		/// through the patched getters, so these do not need to force the vanilla fallback.
+		/// </summary>
+		private static bool IsKnownCompatibleHoistTargetPatch(MethodBase target, Patch patch)
+		{
+			if (patch == null || patch.PatchMethod == null)
+				return false;
+
+			if (ReferenceEquals(target, MaxLevelGetter))
+			{
+				return IsPatchMethod(patch, "OskarPotocki.VEF",
+						"VEF.Genes.VanillaExpandedFramework_Patch_FoodCapacity", "Postfix") ||
+					IsPatchMethod(patch, "wowgag.guiperformancepatch",
+						"GUIPerformancePatch.GppStatCallers", "PreFood") ||
+					IsPatchMethod(patch, "wowgag.guiperformancepatch",
+						"GUIPerformancePatch.GppStatCallers", "PostFood");
+			}
+
+			if (ReferenceEquals(target, FrozenGetter))
+			{
+				return IsPatchMethod(patch, "wowgag.guiperformancepatch",
+					"GUIPerformancePatch.GppWorldSuspend17", "FrozenTranspiler");
+			}
+
+			return false;
+		}
+
+		private static bool IsPatchMethod(Patch patch, string owner, string typeFullName,
+			string methodName)
+		{
+			if (patch == null || patch.owner != owner || patch.PatchMethod == null)
+				return false;
+
+			var declaringType = patch.PatchMethod.DeclaringType;
+			return declaringType != null && declaringType.FullName == typeFullName &&
+				patch.PatchMethod.Name == methodName;
+		}
+
+		private static string DescribeMissingTierBMembers()
+		{
+			var missing = new List<string>(5);
+			if (MaxLevelGetter == null)
+				missing.Add("Need_Food.MaxLevel");
+			if (CurLevelGetter == null)
+				missing.Add("Need.CurLevel");
+			if (ThreshUrgentlyGetter == null)
+				missing.Add("Need_Food.PercentageThreshUrgentlyHungry");
+			if (ThreshHungryGetter == null)
+				missing.Add("Need_Food.PercentageThreshHungry");
+			if (CategoryGetter == null)
+				missing.Add("Need_Food.CurCategory");
+			else if (CategoryGetter.GetMethodBody() == null)
+				missing.Add("Need_Food.CurCategory method body");
+			return missing.Count == 0 ? "unknown member" : string.Join(", ", missing);
 		}
 	}
 }

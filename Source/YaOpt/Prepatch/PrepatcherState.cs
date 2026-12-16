@@ -385,6 +385,8 @@ namespace YaOpt.Prepatch
 
 		private static bool _warnedMoodTotalOffsetInactive;
 
+		private static MethodInfo _detectedMoodRimTalkPostfix;
+
 		internal static void MarkListerPatched()
 		{
 			ListerPatched = true;
@@ -597,8 +599,21 @@ namespace YaOpt.Prepatch
 			var moodTotalMethod = AccessTools.Method(typeof(ThoughtHandler),
 				nameof(ThoughtHandler.TotalMoodOffset));
 			var moodConflicts = new List<string>(4);
+			_detectedMoodRimTalkPostfix = null;
 			PatchConflictGuard.CollectForeignTranspilers(moodTotalMethod, moodConflicts);
 			CollectBypassedMoodConflicts(moodConflicts);
+			if (_detectedMoodRimTalkPostfix != null)
+			{
+				if (!MoodTotalOffsetHelper.SetRimTalkPostfix(_detectedMoodRimTalkPostfix))
+				{
+					moodConflicts.Add("cj.rimtalk: PatchThoughtHandlerGetDistinctMoodThoughtGroups.Postfix " +
+						"(postfix) → ThoughtHandler.GetDistinctMoodThoughtGroups (replay hook could not be bound)");
+				}
+			}
+			else
+			{
+				MoodTotalOffsetHelper.SetRimTalkPostfix(null);
+			}
 			if (moodConflicts.Count != 0)
 			{
 				CompatibilityDefines.PatchConflict(
@@ -1130,7 +1145,37 @@ namespace YaOpt.Prepatch
 					new[] { typeof(Thought), typeof(List<Thought>) }),
 			};
 			for (var i = 0; i < bypassed.Length; i++)
-				PatchConflictGuard.CollectForeignConflicts(bypassed[i], includeAll: true, results);
+				PatchConflictGuard.CollectForeignConflicts(bypassed[i], includeAll: true, results,
+					IsReplayableBypassedMoodPatch);
+		}
+
+		/// <summary>
+		/// RimTalk's postfix on GetDistinctMoodThoughtGroups only observes the distinct list to mark
+		/// newly appeared situational thoughts as processed. The fast path builds an identical list, so
+		/// this one patch can be replayed from the helper instead of disabling the whole option.
+		/// </summary>
+		private static bool IsReplayableBypassedMoodPatch(MethodBase target, Patch patch)
+		{
+			if (target == null || target.DeclaringType != typeof(ThoughtHandler) ||
+				target.Name != nameof(ThoughtHandler.GetDistinctMoodThoughtGroups))
+			{
+				return false;
+			}
+
+			if (patch == null || patch.owner != "cj.rimtalk" ||
+				!MoodTotalOffsetHelper.IsReplayableRimTalkPostfix(patch.PatchMethod))
+			{
+				return false;
+			}
+
+			if (_detectedMoodRimTalkPostfix != null &&
+				!ReferenceEquals(_detectedMoodRimTalkPostfix, patch.PatchMethod))
+			{
+				return false;
+			}
+
+			_detectedMoodRimTalkPostfix = patch.PatchMethod;
+			return true;
 		}
 
 		/// <summary>Concise cause the mood fast path stayed closed, for the settings row and log line.</summary>
