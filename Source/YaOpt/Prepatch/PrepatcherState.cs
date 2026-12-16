@@ -159,6 +159,12 @@ namespace YaOpt.Prepatch
 		/// <summary>Set when the <c>Thing.Spawned</c> getter body was replaced at load time.</summary>
 		internal static bool ThingSpawnedPatched;
 
+		/// <summary>
+		/// Set when the <c>JobDriver.CurToil</c> and <c>JobDriver.HaveCurToil</c> getter bodies were
+		/// replaced at load time.
+		/// </summary>
+		internal static bool JobDriverCurToilPatched;
+
 		/// <summary>Set when the <c>GenTicks.IsTickInterval</c> body was replaced at load time.</summary>
 		internal static bool TickIntervalPatched;
 
@@ -334,6 +340,8 @@ namespace YaOpt.Prepatch
 
 		private static bool _warnedThingSpawnedInactive;
 
+		private static bool _warnedCurToilInactive;
+
 		private static bool _warnedTickIntervalInactive;
 
 		private static bool _warnedThingPhaseInactive;
@@ -418,6 +426,11 @@ namespace YaOpt.Prepatch
 		internal static void MarkThingSpawnedPatched()
 		{
 			ThingSpawnedPatched = true;
+		}
+
+		internal static void MarkJobDriverCurToilPatched()
+		{
+			JobDriverCurToilPatched = true;
 		}
 
 		internal static void MarkTickIntervalPatched()
@@ -554,8 +567,9 @@ namespace YaOpt.Prepatch
 
 			// The prepended IL stays installed; that gate only chooses between the short path and the
 			// vanilla-equivalent fallback, so it can be flipped without a reload. WorldPawnFast.Active is
-			// public because Assembly-CSharp reads it directly. The fast Spawned gate is latched once by
-			// SpawnedGate after conflict detection, so it has no refreshable flag here.
+			// public because Assembly-CSharp reads it directly. The fast Spawned and CurToil gates are
+			// latched once by their gate classes after conflict detection, so they have no refreshable
+			// flag here.
 			WorldPawnFastActive = WorldPawnFastPatched && settings.OptFastWorldPawn.Enabled;
 			WorldPawnFast.Active = WorldPawnFastActive;
 			if (settings.OptFastSpawned.Enabled && !ThingSpawnedPatched && !_warnedThingSpawnedInactive)
@@ -563,6 +577,12 @@ namespace YaOpt.Prepatch
 				_warnedThingSpawnedInactive = true;
 				YaOptMod.Warning(
 					"The fast spawned check is enabled but stayed inactive: its load-time body replacement could not be installed.");
+			}
+			if (settings.OptFastCurToil.Enabled && !JobDriverCurToilPatched && !_warnedCurToilInactive)
+			{
+				_warnedCurToilInactive = true;
+				YaOptMod.Warning(
+					"The fast CurToil checks are enabled but stayed inactive: their load-time body replacements could not be installed.");
 			}
 			if (settings.OptFastTickInterval.Enabled && !TickIntervalPatched &&
 				!_warnedTickIntervalInactive)

@@ -3908,6 +3908,30 @@ namespace YaOpt
 		};
 
 		/// <summary>
+		/// Rewrites <see cref="Verse.AI.JobDriver"/>'s <c>CurToil</c> and <c>HaveCurToil</c> getters so
+		/// their hot paths can be inlined, moving the <c>CurToil</c> error log into a cold helper.
+		/// </summary>
+		/// <remarks>
+		/// The vanilla <c>CurToil</c> getter is 211 IL bytes and <c>HaveCurToil</c> is 58; both are
+		/// rejected by the .NET 10 inline heuristic and are called repeatedly per tick from
+		/// <c>JobDriver.DriverTick</c> and related paths. The replacements keep the exact same results,
+		/// check order and log text; the option gate only chooses between the fast path and a vanilla
+		/// fallback.
+		/// </remarks>
+		/// <seealso cref="Prepatch.PrepatcherMethods.JobDriverCurToil"/>
+		/// <seealso cref="Prepatch.PrepatcherFreePatches"/>
+		public OptimizationOption OptFastCurToil { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.FastCurToil",
+			Desc = "YaOpt.Setting.Option.FastCurToil.Desc",
+			RequiresRestart = true,
+			NoteCompatibility = "YaOpt.Setting.Option.FastCurToil.Compatibility",
+			Category = OptimizationCategory.Tps,
+			SubCategory = OptimizationSubCategory.StatsAndCaches,
+			Default = true
+		};
+
+		/// <summary>
 		/// Answers <c>WorldPawnsUtility.IsWorldPawn</c> and <c>Pawn.Suspended</c> from the pawn's map
 		/// association before falling back to the world-pawn set lookups.
 		/// </summary>

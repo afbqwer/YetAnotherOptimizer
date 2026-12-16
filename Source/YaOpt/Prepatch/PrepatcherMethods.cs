@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using Verse;
+using Verse.AI;
 using YaOpt.Helpers;
 
 namespace YaOpt.Prepatch
@@ -402,6 +403,92 @@ namespace YaOpt.Prepatch
 		{
 			Log.ErrorOnce($"Thing {thing.ThingID} is associated with invalid map index {thing.mapIndexOrState}",
 				LogKeyInvalidMapIndex);
+			return false;
+		}
+
+		/// <summary>
+		/// Replacement body for <c>JobDriver.CurToil</c>. The hot path is deliberately small so the JIT
+		/// can inline it at the many reads inside <c>JobDriver.DriverTick</c> and the other vanilla
+		/// callers; the error log and the option-off fallback are separate cold helpers.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The vanilla getter is 211 IL bytes, of which about 133 are the never-taken error log with
+		/// its string array and concatenation, so RyuJIT rejects it as too large to inline. Moving that
+		/// branch behind a <see cref="MethodImplOptions.NoInlining"/> helper leaves a small hot body,
+		/// but on .NET 10 the trimmed helper is still rejected by the discretionary inline heuristic;
+		/// the explicit <see cref="MethodImplOptions.AggressiveInlining"/> is what makes the wrapper
+		/// collapse into its callers.
+		/// </para>
+		/// <para>
+		/// The option gate is a <c>static readonly</c> latch (see <see cref="CurToilGate"/>) so CoreCLR
+		/// folds it into a constant after startup. The check order, null behavior and log text match
+		/// vanilla exactly.
+		/// </para>
+		/// </remarks>
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
+		public static Toil JobDriverCurToil(JobDriver driver)
+		{
+			if (!CurToilGate.Active)
+				return VanillaJobDriverCurToil(driver);
+
+			var index = driver.curToilIndex;
+			if (index < 0 || driver.job == null || driver.pawn.CurJob != driver.job)
+				return null;
+
+			var toils = driver.toils;
+			if (index >= toils.Count)
+				return InvalidCurToil(driver);
+
+			return toils[index];
+		}
+
+		[MethodImpl(MethodImplOptions.NoInlining)]
+		private static Toil VanillaJobDriverCurToil(JobDriver driver)
+		{
+			if (driver.curToilIndex < 0 || driver.job == null || driver.pawn.CurJob != driver.job)
+				return null;
+			if (driver.curToilIndex >= driver.toils.Count)
+			{
+				Log.Error(driver.pawn?.ToString() + " with job " + driver.pawn.CurJob?.ToString() +
+					" tried to get CurToil with curToilIndex=" + driver.curToilIndex + " but only has " +
+					driver.toils.Count + " toils.");
+				return null;
+			}
+			return driver.toils[driver.curToilIndex];
+		}
+
+		[MethodImpl(MethodImplOptions.NoInlining)]
+		private static Toil InvalidCurToil(JobDriver driver)
+		{
+			Log.Error(driver.pawn?.ToString() + " with job " + driver.pawn.CurJob?.ToString() +
+				" tried to get CurToil with curToilIndex=" + driver.curToilIndex + " but only has " +
+				driver.toils.Count + " toils.");
+			return null;
+		}
+
+		/// <summary>
+		/// Replacement body for <c>JobDriver.HaveCurToil</c>. The vanilla body is 58 IL bytes and calls
+		/// <c>List&lt;T&gt;.get_Count</c> and <c>Pawn.CurJob</c>, which is still enough for the .NET 10
+		/// inline heuristic to leave it as a call; the replacement is force-inlined instead.
+		/// </summary>
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
+		public static bool JobDriverHaveCurToil(JobDriver driver)
+		{
+			if (!CurToilGate.Active)
+				return VanillaJobDriverHaveCurToil(driver);
+
+			var index = driver.curToilIndex;
+			if (index >= 0 && index < driver.toils.Count && driver.job != null)
+				return driver.pawn.CurJob == driver.job;
+			return false;
+		}
+
+		[MethodImpl(MethodImplOptions.NoInlining)]
+		private static bool VanillaJobDriverHaveCurToil(JobDriver driver)
+		{
+			if (driver.curToilIndex >= 0 && driver.curToilIndex < driver.toils.Count && driver.job != null)
+				return driver.pawn.CurJob == driver.job;
 			return false;
 		}
 

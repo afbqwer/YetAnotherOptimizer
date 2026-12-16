@@ -7,6 +7,7 @@ using System;
 using System.Linq;
 using System.Reflection;
 using Verse;
+using Verse.AI;
 using YaOpt.Helpers;
 using Instruction = Mono.Cecil.Cil.Instruction;
 using OpCodes = Mono.Cecil.Cil.OpCodes;
@@ -667,6 +668,30 @@ namespace YaOpt.Prepatch
 					typeof(Thing)));
 
 			PrepatcherState.MarkThingSpawnedPatched();
+		}
+
+		/// <summary>
+		/// Replaces <c>JobDriver.CurToil</c> and <c>JobDriver.HaveCurToil</c> with bodies whose hot
+		/// paths can be inlined, moving <c>CurToil</c>'s error log into a cold helper.
+		/// </summary>
+		/// <remarks>
+		/// Both are non-virtual direct calls in vanilla; a body replacement covers every caller,
+		/// including mod job drivers, without touching the call sites. A Harmony prefix or postfix
+		/// would keep the getters out of the inline set altogether.
+		/// </remarks>
+		[FreePatch]
+		private static void PatchJobDriverCurToil(ModuleDefinition module)
+		{
+			var type = module.GetType("Verse.AI", "JobDriver") ??
+					   throw new MissingTypeException("Verse.AI.JobDriver");
+			Replace(module, FindInstanceMethod(type, "get_CurToil"),
+				Import(module, typeof(PrepatcherMethods), nameof(PrepatcherMethods.JobDriverCurToil),
+					typeof(JobDriver)));
+			Replace(module, FindInstanceMethod(type, "get_HaveCurToil"),
+				Import(module, typeof(PrepatcherMethods), nameof(PrepatcherMethods.JobDriverHaveCurToil),
+					typeof(JobDriver)));
+
+			PrepatcherState.MarkJobDriverCurToilPatched();
 		}
 
 		/// <summary>

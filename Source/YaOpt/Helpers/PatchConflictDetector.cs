@@ -108,6 +108,7 @@ namespace YaOpt.Helpers
 			CheckDriverConditionCadence();
 			CheckPostInheritanceMerge();
 			CheckFastSpawned();
+			CheckFastCurToil();
 			CheckFastWorldPawn();
 			CheckFastTickInterval();
 			CheckSlowWorldObjectTick();
@@ -121,6 +122,7 @@ namespace YaOpt.Helpers
 			// Latch the fast Spawned gate only after conflicts have settled its option. A static readonly
 			// field lets CoreCLR fold the check away, so it must not be read before this point.
 			SpawnedGate.Lock();
+			CurToilGate.Lock();
 			VerbTickGate.Lock();
 			AllMeleeVerbGate.Lock();
 			ThingCompTickGate.Lock();
@@ -239,6 +241,30 @@ namespace YaOpt.Helpers
 
 			if (reasons.Count > 0)
 				CompatibilityDefines.PatchConflict(nameof(YaOptSettings.OptFastSpawned), reasons);
+		}
+
+		/// <summary>
+		/// The <c>JobDriver.CurToil</c> and <c>HaveCurToil</c> bodies are replaced at load time, so a
+		/// foreign transpiler written against the vanilla instructions has nothing to match. Prefixes
+		/// and postfixes still run around the replacements, which is why only transpilers are reported.
+		/// </summary>
+		private static void CheckFastCurToil()
+		{
+			var reasons = new List<string>();
+			var curToil = AccessTools.Method(typeof(Verse.AI.JobDriver), "get_CurToil", Type.EmptyTypes);
+			if (curToil == null)
+				reasons.Add("目标方法缺失：JobDriver.CurToil");
+			else
+				PatchConflictGuard.CollectForeignTranspilers(curToil, reasons);
+
+			var haveCurToil = AccessTools.Method(typeof(Verse.AI.JobDriver), "get_HaveCurToil", Type.EmptyTypes);
+			if (haveCurToil == null)
+				reasons.Add("目标方法缺失：JobDriver.HaveCurToil");
+			else
+				PatchConflictGuard.CollectForeignTranspilers(haveCurToil, reasons);
+
+			if (reasons.Count > 0)
+				CompatibilityDefines.PatchConflict(nameof(YaOptSettings.OptFastCurToil), reasons);
 		}
 
 		/// <summary>
