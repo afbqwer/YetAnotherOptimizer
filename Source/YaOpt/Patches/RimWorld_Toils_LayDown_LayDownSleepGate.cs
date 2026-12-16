@@ -75,7 +75,7 @@ namespace YaOpt.Patches
 		static MethodBase TargetMethod()
 		{
 			MethodBase found = null;
-			foreach (var nestedType in typeof(Toils_LayDown).GetNestedTypes(BindingFlags.NonPublic))
+			foreach (var nestedType in typeof(Toils_LayDown).GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic))
 			{
 				foreach (var method in nestedType.GetMethods(BindingFlags.Instance | BindingFlags.NonPublic |
 					BindingFlags.Public | BindingFlags.DeclaredOnly))
@@ -110,6 +110,25 @@ namespace YaOpt.Patches
 			return found;
 		}
 
+		private static bool HasCompatibleSignature(MethodInfo original, MethodInfo replacement)
+		{
+			if (original == null || replacement == null || !original.IsStatic || !replacement.IsStatic)
+				return false;
+			if (original.ReturnType != replacement.ReturnType)
+				return false;
+
+			var originalParameters = original.GetParameters();
+			var replacementParameters = replacement.GetParameters();
+			if (originalParameters.Length != replacementParameters.Length)
+				return false;
+			for (var i = 0; i < originalParameters.Length; i++)
+			{
+				if (originalParameters[i].ParameterType != replacementParameters[i].ParameterType)
+					return false;
+			}
+			return true;
+		}
+
 		static bool Prepare()
 		{
 			if (YaOptGlobal.Settings.OptLayDownSleepGate.Enabled != true)
@@ -117,18 +136,26 @@ namespace YaOpt.Patches
 				ReportSkip(string.Empty);
 				return false;
 			}
-			if (TargetMethod() == null)
-			{
-				YaOptMod.Warning("Lay-down sleep gate: the Toils_LayDown.LayDown tickAction lambda could " +
-					"not be located; the option is inactive.");
-				ReportSkipped();
-				return false;
-			}
 			if (ShouldWakeUpTarget == null || CanFallAsleepTarget == null ||
 				ShouldWakeUpHelper == null || CanFallAsleepHelper == null)
 			{
 				YaOptMod.Warning("Lay-down sleep gate: RestUtility methods or the gate helper could not be " +
 					"resolved; the option is inactive.");
+				ReportSkipped();
+				return false;
+			}
+			if (!HasCompatibleSignature(ShouldWakeUpTarget, ShouldWakeUpHelper) ||
+				!HasCompatibleSignature(CanFallAsleepTarget, CanFallAsleepHelper))
+			{
+				YaOptMod.Warning("Lay-down sleep gate: the gate helper signature does not match the " +
+					"RestUtility call it replaces; the option is inactive.");
+				ReportSkipped();
+				return false;
+			}
+			if (TargetMethod() == null)
+			{
+				YaOptMod.Warning("Lay-down sleep gate: the Toils_LayDown.LayDown tickAction lambda could " +
+					"not be located; the option is inactive.");
 				ReportSkipped();
 				return false;
 			}

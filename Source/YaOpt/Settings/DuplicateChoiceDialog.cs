@@ -342,7 +342,9 @@ namespace YaOpt.Settings
 		/// <summary>True when our implementation would run right now; a built-in row has no option to ask.</summary>
 		private static bool OursRunning(DuplicateCapability cap, OptimizationOption option)
 		{
-			return option != null ? option.Enabled : !string.IsNullOrEmpty(cap.SelfPatch);
+			return option != null
+				? DuplicateResolver.OurSideRuns(cap)
+				: !string.IsNullOrEmpty(cap.SelfPatch);
 		}
 
 		/// <summary>True when this row has a foreign switch that answering "ours" would write off.</summary>

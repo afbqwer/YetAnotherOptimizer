@@ -85,8 +85,16 @@ namespace YaOpt.Helpers
 		/// </summary>
 		internal OptimizationCategory Category;
 
-		/// <summary>Internal evidence: patch class used by the survival snapshot; never shown to players.</summary>
+		/// <summary>
+		/// Internal evidence: patch class used by the survival snapshot; never shown to players.
+		/// </summary>
 		internal string SelfPatch;
+
+		/// <summary>
+		/// Additional YaOpt options whose patches the same foreign switch removes, so the row's answer
+		/// covers all of them and the survival check watches every patch class.
+		/// </summary>
+		internal DuplicateSelfSide[] ExtraSelfSides;
 
 		/// <summary>Internal evidence: target method, used in logs and read-only notes; never shown to players.</summary>
 		internal string Target;
@@ -149,6 +157,15 @@ namespace YaOpt.Helpers
 	}
 
 	/// <summary>
+	/// One additional YaOpt option and patch class covered by the same shared capability.
+	/// </summary>
+	internal sealed class DuplicateSelfSide
+	{
+		internal string SettingId;
+		internal string Patch;
+	}
+
+	/// <summary>
 	/// The shared-capability table. Order is the order the dialog lists in.
 	/// </summary>
 	/// <remarks>
@@ -204,12 +221,21 @@ namespace YaOpt.Helpers
 				ParallelAxis = GppParallelAxis.PawnTick,
 				SelfSettingId = "OptIdleThrottle",
 				SelfPatch = "Patches/RimWorld_Toils_LayDown_LayDown.Transpiler",
+				ExtraSelfSides = new[]
+				{
+					new DuplicateSelfSide
+					{
+						SettingId = "OptLayDownSleepGate",
+						Patch = "Patches/RimWorld_Toils_LayDown_LayDownSleepGate"
+					}
+				},
 				Target = "Toils_LayDown.LayDown(...) compiler-generated tickAction",
 				ForeignFields = new[] { "layDownOverrideRate" },
-				// Their transplier strips ours while their switch is on (GppLayDownOverrideRate.cs:165
-				// TakeOver(target, "YetAnotherOptimizer"...)), but the stripping is driven by that switch:
-				// writing it off keeps their install gate shut and ours comes back on the next launch.
-				// So this is an answerable duplicate, not a report.
+				// Their transpiler strips every YaOpt patch on this lambda while their switch is on
+				// (GppLayDownOverrideRate.cs:165 TakeOver(target, "YetAnotherOptimizer"...)), including
+				// OptLayDownSleepGate. The stripping is driven by that switch: writing it off keeps
+				// their install gate shut and both of our patches come back on the next launch.
+				// So this is an answerable duplicate covering both options, not a report.
 				Relation = DuplicateRelation.Duplicate,
 				DefaultOwner = DuplicateOwner.Self,
 				Surgical = true,

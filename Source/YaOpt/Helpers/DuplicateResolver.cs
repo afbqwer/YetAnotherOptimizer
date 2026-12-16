@@ -70,7 +70,7 @@ namespace YaOpt.Helpers
 		private static readonly List<DuplicateCapability> PendingPrompts =
 			new List<DuplicateCapability>(8);
 
-		/// <summary>Methods each capability's patch classes were attached to, as of the first patch pass.</summary>
+		/// <summary>Methods each registered self setting's patch classes were attached to, as of the first patch pass.</summary>
 		private static readonly Dictionary<string, List<MethodBase>> Targets =
 			new Dictionary<string, List<MethodBase>>(16, StringComparer.Ordinal);
 
@@ -95,6 +95,21 @@ namespace YaOpt.Helpers
 		private static string _persistFor;
 
 		private static float _lastPageDrawAt = -1f;
+
+		private static int SelfSideCount(DuplicateCapability cap)
+		{
+			return 1 + (cap.ExtraSelfSides == null ? 0 : cap.ExtraSelfSides.Length);
+		}
+
+		private static string SelfSettingIdAt(DuplicateCapability cap, int side)
+		{
+			return side == 0 ? cap.SelfSettingId : cap.ExtraSelfSides[side - 1].SettingId;
+		}
+
+		private static string SelfPatchAt(DuplicateCapability cap, int side)
+		{
+			return side == 0 ? cap.SelfPatch : cap.ExtraSelfSides[side - 1].Patch;
+		}
 
 		/// <summary>Foreign switch adapter, exposed so the dialog can name the mod and field.</summary>
 		internal static IForeignToggle Foreign => Gpp;
@@ -340,17 +355,31 @@ namespace YaOpt.Helpers
 				ParallelDefaults.Remove(cap.Name);
 				ClearOwnConflict(cap);
 
-				var option = settings.FindOption(cap.SelfSettingId);
-				if (option != null && !option.IsLockedOff)
-					option.Enabled = true;
+				var sideCount = SelfSideCount(cap);
+				for (var side = 0; side < sideCount; side++)
+				{
+					var option = settings.FindOption(SelfSettingIdAt(cap, side));
+					if (option != null && !option.IsLockedOff)
+						option.Enabled = true;
+				}
 
 				WriteForeignOff(cap);
 
 				// The write changes their field, not their patch table: until they detach the patch - at
-				// the next launch, when their install gate reads the field - this option stays banned and
-				// nothing of ours runs. Say so on the row instead of letting "our side" be a label for a
-				// patch that is not there.
-				if (option != null && !option.Enabled)
+				// the next launch, when their install gate reads the field - our options stay unavailable
+				// and nothing of ours runs. Say so on the row instead of letting "our side" be a label for
+				// patches that are not there.
+				var held = false;
+				for (var side = 0; side < sideCount; side++)
+				{
+					var option = settings.FindOption(SelfSettingIdAt(cap, side));
+					if (option != null && !option.Enabled)
+					{
+						held = true;
+						break;
+					}
+				}
+				if (held)
 				{
 					SetNote(cap, "YaOpt.Setting.Note.RestartRequired".Translate());
 					YaOptMod.Log("Our side for " + cap.Name + " is written but not in force yet: " +
@@ -579,8 +608,18 @@ namespace YaOpt.Helpers
 			for (var i = 0; i < caps.Length; i++)
 			{
 				var cap = caps[i];
-				var option = settings.FindOption(cap.SelfSettingId);
-				if (option == null || (option.Category & category) <= 0)
+				var touches = false;
+				var sideCount = SelfSideCount(cap);
+				for (var side = 0; side < sideCount; side++)
+				{
+					var option = settings.FindOption(SelfSettingIdAt(cap, side));
+					if (option != null && (option.Category & category) > 0)
+					{
+						touches = true;
+						break;
+					}
+				}
+				if (!touches)
 					continue;
 
 				settings.ClearDuplicateChoice(cap.Name);
@@ -659,18 +698,23 @@ namespace YaOpt.Helpers
 		/// </remarks>
 		private static void ReassertOurSide(DuplicateCapability cap)
 		{
-			if (string.IsNullOrEmpty(cap.SelfSettingId))
-				return;
-
 			var settings = YaOptGlobal.Settings;
-			if (settings == null || !settings.IsPatchConflictDefaulted(cap.SelfSettingId))
+			if (settings == null)
 				return;
 
-			var option = settings.FindOption(cap.SelfSettingId);
-			if (option == null || option.IsLockedOff)
-				return;
+			var sideCount = SelfSideCount(cap);
+			for (var side = 0; side < sideCount; side++)
+			{
+				var settingId = SelfSettingIdAt(cap, side);
+				if (string.IsNullOrEmpty(settingId) || !settings.IsPatchConflictDefaulted(settingId))
+					continue;
 
-			option.Enabled = true;
+				var option = settings.FindOption(settingId);
+				if (option == null || option.IsLockedOff)
+					continue;
+
+				option.Enabled = true;
+			}
 		}
 
 		/// <summary>
@@ -679,9 +723,14 @@ namespace YaOpt.Helpers
 		/// </summary>
 		private static void ApplyForeign(DuplicateCapability cap)
 		{
-			if (string.IsNullOrEmpty(cap.SelfSettingId))
-				return;
-			CompatibilityDefines.PatchConflict(cap.SelfSettingId, ConflictReason(cap));
+			var sideCount = SelfSideCount(cap);
+			for (var side = 0; side < sideCount; side++)
+			{
+				var settingId = SelfSettingIdAt(cap, side);
+				if (string.IsNullOrEmpty(settingId))
+					continue;
+				CompatibilityDefines.PatchConflict(settingId, ConflictReason(cap));
+			}
 		}
 
 		/// <summary>
@@ -689,11 +738,15 @@ namespace YaOpt.Helpers
 		/// </summary>
 		private static void ApplyParallelDefault(DuplicateCapability cap)
 		{
-			if (string.IsNullOrEmpty(cap.SelfSettingId))
-				return;
-
-			CompatibilityDefines.PatchConflict(cap.SelfSettingId,
-				"YaOpt.Setting.Note.Parallel".Translate(GppToggle.GppModName, GppParallel.Describe()));
+			var reason = "YaOpt.Setting.Note.Parallel".Translate(GppToggle.GppModName, GppParallel.Describe());
+			var sideCount = SelfSideCount(cap);
+			for (var side = 0; side < sideCount; side++)
+			{
+				var settingId = SelfSettingIdAt(cap, side);
+				if (string.IsNullOrEmpty(settingId))
+					continue;
+				CompatibilityDefines.PatchConflict(settingId, reason);
+			}
 			ParallelDefaults.Add(cap.Name);
 		}
 
@@ -709,11 +762,19 @@ namespace YaOpt.Helpers
 			if (settings == null)
 				return;
 
-			CompatibilityDefines.ClearPatchConflict(cap.SelfSettingId);
+			var sideCount = SelfSideCount(cap);
+			for (var side = 0; side < sideCount; side++)
+			{
+				var settingId = SelfSettingIdAt(cap, side);
+				if (string.IsNullOrEmpty(settingId))
+					continue;
 
-			var option = settings.FindOption(cap.SelfSettingId);
-			if (option != null && !option.IsLockedOff)
-				option.Enabled = true;
+				CompatibilityDefines.ClearPatchConflict(settingId);
+
+				var option = settings.FindOption(settingId);
+				if (option != null && !option.IsLockedOff)
+					option.Enabled = true;
+			}
 
 			SetNote(cap, null);
 			YaOptGlobal.InvalidateMarkers();
@@ -738,9 +799,14 @@ namespace YaOpt.Helpers
 
 		private static void ClearOwnConflict(DuplicateCapability cap)
 		{
-			if (string.IsNullOrEmpty(cap.SelfSettingId))
-				return;
-			CompatibilityDefines.ClearPatchConflict(cap.SelfSettingId);
+			var sideCount = SelfSideCount(cap);
+			for (var side = 0; side < sideCount; side++)
+			{
+				var settingId = SelfSettingIdAt(cap, side);
+				if (string.IsNullOrEmpty(settingId))
+					continue;
+				CompatibilityDefines.ClearPatchConflict(settingId);
+			}
 		}
 
 		/// <summary>
@@ -932,12 +998,20 @@ namespace YaOpt.Helpers
 		}
 
 		/// <summary>True while our own option for this row would actually install its patch.</summary>
-		private static bool OurSideRuns(DuplicateCapability cap)
+		internal static bool OurSideRuns(DuplicateCapability cap)
 		{
-			if (string.IsNullOrEmpty(cap.SelfSettingId))
+			var settings = YaOptGlobal.Settings;
+			if (settings == null)
 				return false;
-			var option = YaOptGlobal.Settings?.FindOption(cap.SelfSettingId);
-			return option != null && !option.IsLockedOff && option.Enabled;
+
+			var sideCount = SelfSideCount(cap);
+			for (var side = 0; side < sideCount; side++)
+			{
+				var option = settings.FindOption(SelfSettingIdAt(cap, side));
+				if (option != null && !option.IsLockedOff && option.Enabled)
+					return true;
+			}
+			return false;
 		}
 
 		/// <summary>
@@ -973,13 +1047,18 @@ namespace YaOpt.Helpers
 			var caps = ForeignDuplicateRegistry.Capabilities;
 			for (var i = 0; i < caps.Length; i++)
 			{
-				var settingId = caps[i].SelfSettingId;
-				if (string.IsNullOrEmpty(settingId))
-					continue;
+				var cap = caps[i];
+				var sideCount = SelfSideCount(cap);
+				for (var side = 0; side < sideCount; side++)
+				{
+					var settingId = SelfSettingIdAt(cap, side);
+					if (string.IsNullOrEmpty(settingId))
+						continue;
 
-				var option = settings.FindOption(settingId);
-				if (option != null && option.RuntimeSkipReason.Length != 0)
-					option.RuntimeSkipReason = string.Empty;
+					var option = settings.FindOption(settingId);
+					if (option != null && option.RuntimeSkipReason.Length != 0)
+						option.RuntimeSkipReason = string.Empty;
+				}
 			}
 		}
 
@@ -1025,47 +1104,52 @@ namespace YaOpt.Helpers
 			for (var i = 0; i < caps.Length; i++)
 			{
 				var cap = caps[i];
-				if (string.IsNullOrEmpty(cap.SelfSettingId))
-					continue;
-
-				var option = settings.FindOption(cap.SelfSettingId);
-				if (option == null || option.IsLockedOff)
-					continue;
-
-				if (!option.Applied)
+				var sideCount = SelfSideCount(cap);
+				for (var side = 0; side < sideCount; side++)
 				{
-					// A row whose install waits for the other side's switch: enabled, nothing of ours
-					// attached, and the note is the restart the dialog already promised. This branch has to
-					// live here rather than in the patch's own gate, because the install pass clears every
-					// runtime skip reason right after the installs it just ran.
-					if (option.Enabled && ForeignSwitchHoldsInstall(cap))
+					var settingId = SelfSettingIdAt(cap, side);
+					if (string.IsNullOrEmpty(settingId))
+						continue;
+
+					var option = settings.FindOption(settingId);
+					if (option == null || option.IsLockedOff)
+						continue;
+
+					if (!option.Applied)
 					{
-						var heldBy = "YaOpt.Setting.Note.InstallWaitsForForeign".Translate().ToString();
-						if (option.RuntimeSkipReason != heldBy)
-							option.RuntimeSkipReason = heldBy;
+						// A row whose install waits for the other side's switch: enabled, nothing of ours
+						// attached, and the note is the restart the dialog already promised. This branch has to
+						// live here rather than in the patch's own gate, because the install pass clears every
+						// runtime skip reason right after the installs it just ran.
+						if (option.Enabled && ForeignSwitchHoldsInstall(cap))
+						{
+							var heldBy = "YaOpt.Setting.Note.InstallWaitsForForeign".Translate().ToString();
+							if (option.RuntimeSkipReason != heldBy)
+								option.RuntimeSkipReason = heldBy;
+						}
+						continue;
 					}
-					continue;
-				}
 
-				var owned = TargetsOf(cap);
-				if (owned == null || owned.Count == 0)
-					continue;
+					var owned = TargetsOf(settingId);
+					if (owned == null || owned.Count == 0)
+						continue;
 
-				var lost = false;
-				for (var j = 0; j < owned.Count; j++)
-				{
-					if (!StillOurs(owned[j]))
+					var lost = false;
+					for (var j = 0; j < owned.Count; j++)
 					{
-						lost = true;
-						break;
+						if (!StillOurs(owned[j]))
+						{
+							lost = true;
+							break;
+						}
 					}
-				}
 
-				var reason = lost
-					? "YaOpt.Setting.Note.PatchGone".Translate(GppToggle.GppModName).ToString()
-					: string.Empty;
-				if (option.RuntimeSkipReason != reason)
-					option.RuntimeSkipReason = reason;
+					var reason = lost
+						? "YaOpt.Setting.Note.PatchGone".Translate(GppToggle.GppModName).ToString()
+						: string.Empty;
+					if (option.RuntimeSkipReason != reason)
+						option.RuntimeSkipReason = reason;
+				}
 			}
 		}
 
@@ -1099,21 +1183,29 @@ namespace YaOpt.Helpers
 				if (YaOptMod.Instance?.EarlyHarmony != null)
 					ours.Add(YaOptMod.Instance.EarlyHarmony.Id);
 
-				// Class name to the rows that name it, built once. PatchClassName cuts substrings, so asking
-				// it per method would allocate one string per row per patched method.
-				var byClass = new Dictionary<string, List<DuplicateCapability>>(caps.Length,
-					StringComparer.Ordinal);
+				// Class name to the self settings that name it, built once. PatchClassName cuts substrings, so
+				// asking it per method would allocate one string per side per patched method.
+				var byClass = new Dictionary<string, List<string>>(caps.Length, StringComparer.Ordinal);
 				for (var i = 0; i < caps.Length; i++)
 				{
-					var className = PatchClassName(caps[i]);
-					if (className == null)
-						continue;
-					if (!byClass.TryGetValue(className, out var rows))
+					var cap = caps[i];
+					var sideCount = SelfSideCount(cap);
+					for (var side = 0; side < sideCount; side++)
 					{
-						rows = new List<DuplicateCapability>(1);
-						byClass[className] = rows;
+						var settingId = SelfSettingIdAt(cap, side);
+						if (string.IsNullOrEmpty(settingId))
+							continue;
+						var className = PatchClassName(SelfPatchAt(cap, side));
+						if (className == null)
+							continue;
+						if (!byClass.TryGetValue(className, out var settingIds))
+						{
+							settingIds = new List<string>(1);
+							byClass[className] = settingIds;
+						}
+						if (!settingIds.Contains(settingId))
+							settingIds.Add(settingId);
 					}
-					rows.Add(caps[i]);
 				}
 
 				foreach (var method in Harmony.GetAllPatchedMethods())
@@ -1129,16 +1221,21 @@ namespace YaOpt.Helpers
 					CollectTargets(info.Transpilers, ours, byClass, method);
 				}
 
-				// A row whose own side is a helper or a Prepatcher replacement leaves no Harmony record to
-				// hold against a later strip, so its survival check cannot report anything. Say that once,
-				// instead of letting the row look covered by a check that never runs for it.
+				// A side whose patch is a helper or a Prepatcher replacement leaves no Harmony record to hold
+				// against a later strip, so its survival check cannot report anything. Say that once, instead
+				// of letting the option look covered by a check that never runs for it.
 				for (var i = 0; i < caps.Length; i++)
 				{
 					var cap = caps[i];
-					if (string.IsNullOrEmpty(cap.SelfSettingId) || Targets.ContainsKey(cap.Name))
-						continue;
-					YaOptMod.Debug("No Harmony record for the self side of " + cap.Name + " (" +
-						cap.SelfPatch + "); the survival check skips this row.");
+					var sideCount = SelfSideCount(cap);
+					for (var side = 0; side < sideCount; side++)
+					{
+						var settingId = SelfSettingIdAt(cap, side);
+						if (string.IsNullOrEmpty(settingId) || Targets.ContainsKey(settingId))
+							continue;
+						YaOptMod.Debug("No Harmony record for the self side of " + cap.Name + " (" +
+							SelfPatchAt(cap, side) + "); the survival check skips this row.");
+					}
 				}
 			}
 			catch (Exception ex)
@@ -1156,7 +1253,7 @@ namespace YaOpt.Helpers
 		/// <c>SelfPatch</c>: a row points at a prefix, postfix or transpiler class.
 		/// </remarks>
 		private static void CollectTargets(IReadOnlyList<Patch> patches, HashSet<string> ours,
-			Dictionary<string, List<DuplicateCapability>> byClass, MethodBase method)
+			Dictionary<string, List<string>> byClass, MethodBase method)
 		{
 			if (patches == null)
 				return;
@@ -1170,16 +1267,16 @@ namespace YaOpt.Helpers
 				var owner = patch.PatchMethod?.DeclaringType;
 				if (owner == null)
 					continue;
-				if (!byClass.TryGetValue(owner.Name, out var rows))
+				if (!byClass.TryGetValue(owner.Name, out var settingIds))
 					continue;
 
-				for (var j = 0; j < rows.Count; j++)
+				for (var j = 0; j < settingIds.Count; j++)
 				{
-					var cap = rows[j];
-					if (!Targets.TryGetValue(cap.Name, out var list))
+					var settingId = settingIds[j];
+					if (!Targets.TryGetValue(settingId, out var list))
 					{
 						list = new List<MethodBase>(2);
-						Targets[cap.Name] = list;
+						Targets[settingId] = list;
 					}
 					if (!list.Contains(method))
 						list.Add(method);
@@ -1191,9 +1288,8 @@ namespace YaOpt.Helpers
 		/// The patch class name a registry row names, e.g. <c>Patches/Verse_Thing_DoTick_TickDue.Transpiler</c>
 		/// answers <c>Verse_Thing_DoTick_TickDue</c>. A multi-target row names its primary class first.
 		/// </summary>
-		private static string PatchClassName(DuplicateCapability cap)
+		private static string PatchClassName(string patch)
 		{
-			var patch = cap.SelfPatch;
 			if (string.IsNullOrEmpty(patch))
 				return null;
 
@@ -1209,9 +1305,9 @@ namespace YaOpt.Helpers
 			return patch.Length == 0 ? null : patch;
 		}
 
-		private static List<MethodBase> TargetsOf(DuplicateCapability cap)
+		private static List<MethodBase> TargetsOf(string settingId)
 		{
-			return Targets.TryGetValue(cap.Name, out var list) ? list : null;
+			return Targets.TryGetValue(settingId, out var list) ? list : null;
 		}
 
 		/// <summary>
@@ -1243,9 +1339,17 @@ namespace YaOpt.Helpers
 		{
 			if (!AnyForeignOn(cap))
 				return false;
-			if (string.IsNullOrEmpty(cap.SelfSettingId))
-				return false;
-			return SelfCanWin(cap);
+			var hasSetting = false;
+			var sideCount = SelfSideCount(cap);
+			for (var side = 0; side < sideCount; side++)
+			{
+				if (!string.IsNullOrEmpty(SelfSettingIdAt(cap, side)))
+				{
+					hasSetting = true;
+					break;
+				}
+			}
+			return hasSetting && SelfCanWin(cap);
 		}
 
 		/// <summary>
@@ -1257,20 +1361,34 @@ namespace YaOpt.Helpers
 		/// </summary>
 		private static bool SelfCanWin(DuplicateCapability cap)
 		{
-			var option = YaOptGlobal.Settings?.FindOption(cap.SelfSettingId);
-			if (option == null)
+			var settings = YaOptGlobal.Settings;
+			if (settings == null)
 				return false;
-			if (option.Enabled)
-				return true;
-			if (!cap.Surgical && !cap.RetireForeign)
-				return false;
-			if (CompatibilityDefines.IsForeignConflictBan(cap.SelfSettingId))
-				return true;
 
-			// A default lowered by the ordinary patch-conflict path is not a lock either: the answer
-			// clears that marker and turns the option back on, which is exactly the state the row then
-			// reports.
-			return YaOptGlobal.Settings.IsPatchConflictDefaulted(cap.SelfSettingId);
+			var sideCount = SelfSideCount(cap);
+			for (var side = 0; side < sideCount; side++)
+			{
+				var settingId = SelfSettingIdAt(cap, side);
+				if (string.IsNullOrEmpty(settingId))
+					continue;
+
+				var option = settings.FindOption(settingId);
+				if (option == null)
+					continue;
+				if (option.Enabled)
+					return true;
+				if (!cap.Surgical && !cap.RetireForeign)
+					continue;
+				if (CompatibilityDefines.IsForeignConflictBan(settingId))
+					return true;
+
+				// A default lowered by the ordinary patch-conflict path is not a lock either: the answer
+				// clears that marker and turns the option back on, which is exactly the state the row then
+				// reports.
+				if (settings.IsPatchConflictDefaulted(settingId))
+					return true;
+			}
+			return false;
 		}
 
 		/// <summary>
@@ -1358,8 +1476,7 @@ namespace YaOpt.Helpers
 				var cap = caps[i];
 				var clickable = IsClickable(cap) ? 1 : 0;
 				var blocked = GppParallel.Blocks(cap.ParallelAxis) ? 1 : 0;
-				var option = settings.FindOption(cap.SelfSettingId);
-				var selfOn = option != null && option.Enabled ? 1 : 0;
+				var selfOn = OurSideRuns(cap) ? 1 : 0;
 
 				var fields = cap.ForeignFields;
 				var fieldBits = new StringBuilder();
@@ -1421,8 +1538,7 @@ namespace YaOpt.Helpers
 					continue;
 
 				var blockedNow = GppParallel.Blocks(cap.ParallelAxis) ? 1 : 0;
-				var option = settings?.FindOption(cap.SelfSettingId);
-				var selfOnNow = option != null && option.Enabled ? 1 : 0;
+				var selfOnNow = OurSideRuns(cap) ? 1 : 0;
 				var fields = cap.ForeignFields;
 				var fieldBitsNow = FieldBits(cap, fields);
 
@@ -1473,8 +1589,7 @@ namespace YaOpt.Helpers
 				if (!IsArbitrable(cap))
 					continue;
 				rows++;
-				var option = settings.FindOption(cap.SelfSettingId);
-				var selfOn = option != null && option.Enabled;
+				var selfOn = OurSideRuns(cap);
 				var theirOn = AnyForeignOn(cap);
 				if (selfOn) ourOn++;
 				if (theirOn) foreignOn++;
