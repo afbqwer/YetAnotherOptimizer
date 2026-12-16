@@ -3784,6 +3784,32 @@ namespace YaOpt
 		};
 
 		/// <summary>
+		/// Stops <c>GenClosest.EarlyOutSearch</c> from enumerating a lazy <c>customGlobalSearchSet</c>
+		/// merely to test whether it is empty.
+		/// </summary>
+		/// <remarks>
+		/// <c>GenCollection.EnumerableNullOrEmpty</c> only gets an O(1) answer for non-generic
+		/// <c>ICollection</c> sources; for a C# iterator it runs <c>Enumerable.Any</c>, whose first
+		/// <c>MoveNext</c> executes the iterator body up to the first yield - or the whole scan when
+		/// the iterator is empty. The fifteen iterator
+		/// <c>WorkGiver_Scanner.PotentialWorkThingsGlobal</c> overrides and
+		/// <c>MineAIUtility.PotentialMineables</c> all serve an undefined
+		/// <see cref="Verse.ThingRequest"/>, so the check ran on every call and the global search then
+		/// enumerated the same iterator from the start again. With this option an undefined request
+		/// treats a non-<c>ICollection</c> search set as non-empty: <c>ClosestThing_Global</c> still
+		/// enumerates it once and returns null for an empty iterator, so the result is unchanged.
+		/// </remarks>
+		/// <seealso cref="Patches.Verse_GenClosest_EarlyOutSearch"/>
+		public OptimizationOption OptClosestEarlyOutIteratorCheck { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.ClosestEarlyOutIteratorCheck",
+			Desc = "YaOpt.Setting.Option.ClosestEarlyOutIteratorCheck.Desc",
+			NoteCompatibility = "YaOpt.Setting.Option.ClosestEarlyOutIteratorCheck.Compatibility",
+			Category = OptimizationCategory.Tps,
+			SubCategory = OptimizationSubCategory.ThingsAndRooms,
+		};
+
+		/// <summary>
 		/// Skips the <see cref="Verse.ThingComp"/> entries in a thing's tick chain that do not implement
 		/// the phase being run.
 		/// </summary>

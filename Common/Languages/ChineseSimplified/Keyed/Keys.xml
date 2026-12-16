@@ -287,6 +287,9 @@
 	<YaOpt.Setting.Option.ClosestValidatorFirst>最近物品搜索先校验</YaOpt.Setting.Option.ClosestValidatorFirst>
 	<YaOpt.Setting.Option.ClosestValidatorFirst.Desc>最近可达物品搜索中先运行验证器，再对通过验证的候选做可达性检查。候选集合、优先级比较与选中结果均不变。</YaOpt.Setting.Option.ClosestValidatorFirst.Desc>
 	<YaOpt.Setting.Option.ClosestValidatorFirst.Compatibility>要求验证器无副作用且不依赖可达性；若其他 mod 的验证器会计数或使用随机数，请关闭此项。</YaOpt.Setting.Option.ClosestValidatorFirst.Compatibility>
+	<YaOpt.Setting.Option.ClosestEarlyOutIteratorCheck>最近物品搜索跳过迭代器预扫</YaOpt.Setting.Option.ClosestEarlyOutIteratorCheck>
+	<YaOpt.Setting.Option.ClosestEarlyOutIteratorCheck.Desc>搜索集合是惰性迭代器时，空集检查不再提前枚举一遍（原版会无谓地执行一次迭代器扫描），直接交给全局搜索枚举一次；候选集合、搜索顺序与结果均不变。</YaOpt.Setting.Option.ClosestEarlyOutIteratorCheck.Desc>
+	<YaOpt.Setting.Option.ClosestEarlyOutIteratorCheck.Compatibility>若其他 mod 用 transpiler 改写 GenClosest.EarlyOutSearch，或依赖该方法对空惰性集合的提前返回及其副作用，请关闭此项。</YaOpt.Setting.Option.ClosestEarlyOutIteratorCheck.Compatibility>
 	<YaOpt.Setting.Option.EmptyCompTick>跳过空组件 Tick</YaOpt.Setting.Option.EmptyCompTick>
 	<YaOpt.Setting.Option.EmptyCompTick.Desc>只调用确实实现了该 tick 阶段的组件，不再对每个组件空转发一次。按物品缓存，每次 tick 校验一次。</YaOpt.Setting.Option.EmptyCompTick.Desc>
 	<YaOpt.Setting.Option.EmptyHediffCompTick>跳过空健康状态组件 Tick</YaOpt.Setting.Option.EmptyHediffCompTick>

@@ -98,6 +98,7 @@ namespace YaOpt.Helpers
 			CheckRegionProcessorDistFilter();
 			CheckRegionProcessorPriorityDistFilter();
 			CheckClosestValidatorFirst();
+			CheckClosestEarlyOutIterator();
 			CheckBeautyFastPath();
 			CheckDeteriorationFastPath();
 			CheckTempTerrainMerge();
@@ -950,6 +951,18 @@ namespace YaOpt.Helpers
 					ClosestSearchValidatorOrder.GlobalReachableValidateThingPrefix),
 				ClosestSearchValidatorOrder.FindLocalFunction(
 					ClosestSearchValidatorOrder.ReachableGlobalValidatorPrefix));
+		}
+
+		/// <summary>
+		/// The rewrite swaps the <c>EnumerableNullOrEmpty</c> call inside <c>GenClosest.EarlyOutSearch</c>
+		/// for a helper call that also receives the request, so a foreign transpiler on that method
+		/// may anchor instructions this rewrite moves. Prefixes and postfixes compose and are not
+		/// treated as conflicts.
+		/// </summary>
+		private static void CheckClosestEarlyOutIterator()
+		{
+			Check(nameof(YaOptSettings.OptClosestEarlyOutIteratorCheck), includeAll: false,
+				AccessTools.Method(typeof(GenClosest), "EarlyOutSearch"));
 		}
 
 		/// <summary>
