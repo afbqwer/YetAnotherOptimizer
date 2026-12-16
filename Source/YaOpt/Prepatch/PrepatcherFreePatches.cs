@@ -543,6 +543,8 @@ namespace YaOpt.Prepatch
 			// Validate before any write: a failed anchor check must not leave a half-rewritten body.
 			ValidateHealthTickShape(healthTick);
 			var intervalAnchors = FindIntervalAnchors(interval);
+			PrepatcherState.SetHealthIntervalSkippedMembers(
+				CollectSkippedMemberKeys(interval, intervalAnchors.AfterEntry, intervalAnchors.ContinueAnchor));
 
 			Replace(module, healthTick,
 				Import(module, typeof(PrepatcherMethods), nameof(PrepatcherMethods.HealthTick),
@@ -724,6 +726,31 @@ namespace YaOpt.Prepatch
 
 			// The helper call holds `this` plus the delta argument on the stack at once.
 			body.MaxStackSize = Math.Max(body.MaxStackSize, 2);
+		}
+
+		private static HashSet<string> CollectSkippedMemberKeys(MethodDefinition method,
+			Instruction start, Instruction end)
+		{
+			var keys = new HashSet<string>(StringComparer.Ordinal);
+			for (var instruction = start; instruction != null && !ReferenceEquals(instruction, end);
+				instruction = instruction.Next)
+			{
+				switch (instruction.Operand)
+				{
+					case MethodReference methodReference:
+						keys.Add(MemberKey(methodReference.DeclaringType, methodReference.Name));
+						break;
+					case FieldReference fieldReference:
+						keys.Add(MemberKey(fieldReference.DeclaringType, fieldReference.Name));
+						break;
+				}
+			}
+			return keys;
+		}
+
+		private static string MemberKey(TypeReference type, string name)
+		{
+			return (type?.FullName ?? "") + "::" + name;
 		}
 
 		private static HashSet<string> CollectCalledNames(MethodDefinition method)

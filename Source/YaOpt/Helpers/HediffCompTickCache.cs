@@ -4,6 +4,7 @@ using System.Numerics;
 using System.Reflection;
 using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
+using System.Text;
 using HarmonyLib;
 using Verse;
 using YaOpt.Prepatch;
@@ -754,12 +755,16 @@ namespace YaOpt.Helpers
 		{
 			try
 			{
-				// The health-tracker loops are replaced or branched around: a foreign prefix, postfix,
-				// transpiler or finalizer would either race the inserted fast path or observe side effects
-				// the skipped original would have produced, so every patch kind disables the option.
+				// The health-tracker loops are branched around. Prefixes, postfixes and finalizers wrap
+				// the whole method, so they still run around the inserted fast path and are not
+				// bypassed. A transpiler is only a conflict when it rewrites the hediff loop or sweep
+				// the fast path jumps over; one that edits later parts of HealthTickInterval (healing,
+				// regeneration) still runs after DoneContinue. HealthTick's body is replaced outright,
+				// so any transpiler there is kept as a conflict.
 				for (var i = 0; i < LoopTargets.Length; i++)
 				{
-					var reason = DescribeForeignPatches(LoopTargets[i], LoopTargetNames[i]);
+					var reason = DescribeLoopTranspilers(LoopTargets[i], LoopTargetNames[i],
+						inspectIntervalRegion: i == 1);
 					if (reason != null)
 						return reason;
 				}
@@ -806,6 +811,243 @@ namespace YaOpt.Helpers
 				return "the patch check itself failed (" + ex.GetType().Name + ")";
 			}
 			return null;
+		}
+
+		private static readonly OpCode[] OneByteOpCodes = new OpCode[256];
+		private static readonly OpCode[] TwoByteOpCodes = new OpCode[256];
+		private static bool _opCodeTablesReady;
+
+		/// <summary>
+		/// Foreign transpilers on a loop target. For <c>HealthTickInterval</c>, only a transpiler that
+		/// references a member of the skipped hediff loop/sweep is reported; edits elsewhere in the
+		/// method remain on the DoneContinue path. If the skipped-member set is unavailable, every
+		/// transpiler is treated as a conflict.
+		/// </summary>
+		private static string DescribeLoopTranspilers(MethodBase target, string name, bool inspectIntervalRegion)
+		{
+			var info = target == null ? null : Harmony.GetPatchInfo(target);
+			if (info?.Transpilers == null)
+				return null;
+
+			var names = new List<string>(4);
+			foreach (var patch in info.Transpilers)
+			{
+				if (!IsForeign(patch?.owner))
+					continue;
+				if (inspectIntervalRegion && !TranspilerTouchesIntervalSkippedRegion(patch.PatchMethod))
+					continue;
+				names.Add(patch.owner + " (Transpiler)");
+			}
+			if (names.Count == 0)
+				return null;
+
+			return "a foreign transpiler on " + name + " rewrites the skipped hediff loop: " +
+				string.Join(", ", names);
+		}
+
+		private static bool TranspilerTouchesIntervalSkippedRegion(MethodInfo transpiler)
+		{
+			var skipped = PrepatcherState.HealthIntervalSkippedMembers;
+			if (skipped == null || skipped.Count == 0)
+				return true;
+
+			var skippedNames = new HashSet<string>(StringComparer.Ordinal);
+			foreach (var key in skipped)
+			{
+				var split = key.IndexOf("::", StringComparison.Ordinal);
+				if (split >= 0)
+					skippedNames.Add(key.Substring(split + 2));
+			}
+
+			return MethodTouchesSkippedRegion(transpiler, skipped, skippedNames,
+				new HashSet<MethodInfo>(), 0);
+		}
+
+		private static bool MethodTouchesSkippedRegion(MethodInfo method, HashSet<string> skipped,
+			HashSet<string> skippedNames, HashSet<MethodInfo> visited, int depth)
+		{
+			if (method == null || !visited.Add(method))
+				return false;
+
+			byte[] il;
+			try
+			{
+				il = method.GetMethodBody()?.GetILAsByteArray();
+			}
+			catch (Exception)
+			{
+				// An unreadable patch body cannot be proved harmless.
+				return true;
+			}
+			if (il == null)
+				return true;
+
+			EnsureOpCodeTables();
+			var module = method.Module;
+			Type[] typeArgs = null;
+			Type[] methodArgs = null;
+			try
+			{
+				if (method.DeclaringType != null && method.DeclaringType.IsGenericType)
+					typeArgs = method.DeclaringType.GetGenericArguments();
+				if (method.IsGenericMethod)
+					methodArgs = method.GetGenericArguments();
+			}
+			catch (Exception)
+			{
+				return true;
+			}
+
+			var i = 0;
+			while (i < il.Length)
+			{
+				var first = il[i++];
+				OpCode code;
+				if (first == 0xFE)
+				{
+					if (i >= il.Length)
+						break;
+					code = TwoByteOpCodes[il[i++]];
+				}
+				else
+				{
+					code = OneByteOpCodes[first];
+				}
+				if (code.Size == 0)
+					break;
+
+				var operandType = code.OperandType;
+				if (operandType == OperandType.InlineSwitch)
+				{
+					if (i + 4 > il.Length)
+						break;
+					var count = BitConverter.ToInt32(il, i);
+					var next = (long)i + 4 + (long)count * 4;
+					if (next > il.Length)
+						break;
+					i = (int)next;
+					continue;
+				}
+
+				var size = OperandSize(operandType);
+				if (i + size > il.Length)
+					break;
+
+				if (operandType == OperandType.InlineString)
+				{
+					string text = null;
+					try
+					{
+						text = module.ResolveString(BitConverter.ToInt32(il, i));
+					}
+					catch (Exception)
+					{
+					}
+					if (text != null && skippedNames.Contains(text))
+						return true;
+				}
+				else if (operandType == OperandType.InlineMethod ||
+					operandType == OperandType.InlineField ||
+					operandType == OperandType.InlineTok)
+				{
+					var token = BitConverter.ToInt32(il, i);
+					MemberInfo member = null;
+					if (operandType != OperandType.InlineField)
+					{
+						try
+						{
+							member = module.ResolveMethod(token, typeArgs, methodArgs);
+						}
+						catch (Exception)
+						{
+						}
+					}
+					if (member == null)
+					{
+						try
+						{
+							member = module.ResolveField(token, typeArgs, methodArgs);
+						}
+						catch (Exception)
+						{
+						}
+					}
+
+					if (member != null)
+					{
+						var key = (TypeKey(member.DeclaringType) ?? "") + "::" + member.Name;
+						if (skipped.Contains(key))
+							return true;
+
+						// Transpilers often delegate the matching to a helper in their own assembly.
+						if (depth < 3 && member is MethodInfo called &&
+							called.DeclaringType?.Assembly == method.DeclaringType?.Assembly &&
+							!visited.Contains(called) &&
+							MethodTouchesSkippedRegion(called, skipped, skippedNames, visited, depth + 1))
+							return true;
+					}
+				}
+				i += size;
+			}
+			return false;
+		}
+
+		private static string TypeKey(Type type)
+		{
+			if (type == null)
+				return "";
+			if (!type.IsGenericType)
+				return type.FullName ?? type.Name;
+			var args = type.GetGenericArguments();
+			var builder = new StringBuilder(type.GetGenericTypeDefinition().FullName ?? type.Name);
+			builder.Append('<');
+			for (var i = 0; i < args.Length; i++)
+			{
+				if (i != 0)
+					builder.Append(',');
+				builder.Append(TypeKey(args[i]));
+			}
+			builder.Append('>');
+			return builder.ToString();
+		}
+
+		private static int OperandSize(OperandType operandType)
+		{
+			switch (operandType)
+			{
+				case OperandType.InlineNone:
+					return 0;
+				case OperandType.ShortInlineBrTarget:
+				case OperandType.ShortInlineI:
+				case OperandType.ShortInlineVar:
+					return 1;
+				case OperandType.InlineVar:
+					return 2;
+				case OperandType.InlineI8:
+				case OperandType.InlineR:
+					return 8;
+				case OperandType.InlineSwitch:
+					return -1;
+				default:
+					return 4;
+			}
+		}
+
+		private static void EnsureOpCodeTables()
+		{
+			if (_opCodeTablesReady)
+				return;
+			_opCodeTablesReady = true;
+			foreach (var field in typeof(OpCodes).GetFields(BindingFlags.Public | BindingFlags.Static))
+			{
+				if (!(field.GetValue(null) is OpCode code))
+					continue;
+				var value = (ushort)code.Value;
+				if (value < 0x100)
+					OneByteOpCodes[value] = code;
+				else if ((value & 0xFF00) == 0xFE00)
+					TwoByteOpCodes[value & 0xFF] = code;
+			}
 		}
 
 		/// <summary>

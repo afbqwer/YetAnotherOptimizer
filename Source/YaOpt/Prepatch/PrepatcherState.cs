@@ -409,6 +409,21 @@ namespace YaOpt.Prepatch
 			HealthTickFastPatched = true;
 		}
 
+		/// <summary>
+		/// Members referenced by the <c>HealthTickInterval</c> hediff loop and sweep that the fast path
+		/// jumps over, recorded at load time as <c>Type::Member</c> keys. A foreign transpiler that does
+		/// not reference any of them edits only code the fast path still runs after <c>DoneContinue</c>,
+		/// so it is not a conflict.
+		/// </summary>
+		private static HashSet<string> _healthIntervalSkippedMembers;
+
+		internal static void SetHealthIntervalSkippedMembers(HashSet<string> members)
+		{
+			_healthIntervalSkippedMembers = members;
+		}
+
+		internal static HashSet<string> HealthIntervalSkippedMembers => _healthIntervalSkippedMembers;
+
 		internal static void MarkRegionQueryPatched()
 		{
 			RegionQueryPatched = true;
