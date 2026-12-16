@@ -7,6 +7,7 @@ using Verse;
 using YaOpt.Defines;
 using YaOpt.Helpers;
 using YaOpt.Patches;
+using YaOpt.Prepatch;
 
 namespace YaOpt.Settings
 {
@@ -475,11 +476,13 @@ namespace YaOpt.Settings
 			var isSkipped = option == _settings.OptFastListerRemove &&
 							ListerThingsHelper.FastRemoveConflict != null;
 			// An inert beauty or deterioration rewrite counts as skipped too: the checkbox is on, the
-			// patch is not.
+			// patch is not. The same goes for a load-time body replacement that failed its shape check.
 			var isBlocked = (option == _settings.OptBeautyFastPath &&
 							!string.IsNullOrEmpty(BeautyFastPath.FailReason)) ||
 							(option == _settings.OptDeteriorationFastPath &&
-							!string.IsNullOrEmpty(DeteriorationFastPath.FailReason));
+							!string.IsNullOrEmpty(DeteriorationFastPath.FailReason)) ||
+							(option == _settings.OptFastCurToil && option.Enabled &&
+							!PrepatcherState.JobDriverCurToilPatched);
 			// A sub-path can be closed by a foreign patch while the option itself stays usable.
 			var hasRuntimeSkip = !string.IsNullOrEmpty(option.RuntimeSkipReason);
 			// The compatibility check speaks here too: the row may run while the other mod does as well.
@@ -605,6 +608,16 @@ namespace YaOpt.Settings
 					.Append("YaOpt.Setting.DeteriorationFastPath.Blocked".Translate())
 					.AppendLine("</color>");
 				sb.Append("<color=#FF4040>").Append(DeteriorationFastPath.FailReason).AppendLine("</color>");
+			}
+
+			// A refused vanilla body shape leaves the CurToil replacement uninstalled while the
+			// option stays enabled, so the row has to say it is running the vanilla fallback.
+			if (option == _settings.OptFastCurToil && option.Enabled &&
+				!PrepatcherState.JobDriverCurToilPatched)
+			{
+				sb.Append("<color=#FF4040>")
+					.Append("YaOpt.Setting.Option.FastCurToil.Inactive".Translate())
+					.AppendLine("</color>");
 			}
 
 			if (option.RequiresRestart)

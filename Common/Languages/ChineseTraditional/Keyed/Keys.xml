@@ -303,6 +303,7 @@
 	<YaOpt.Setting.Option.FastCurToil>快速 CurToil 判定</YaOpt.Setting.Option.FastCurToil>
 	<YaOpt.Setting.Option.FastCurToil.Desc>重寫 JobDriver.CurToil 與 HaveCurToil，把錯誤日誌分支移出熱路徑，讓 getter 可被 JIT 內聯；結果與日誌不變。</YaOpt.Setting.Option.FastCurToil.Desc>
 	<YaOpt.Setting.Option.FastCurToil.Compatibility>載入期的改寫本身不會撤銷，關閉選項只會走行為等價的原版邏輯回退路徑。前綴和後綴補丁仍照常執行。</YaOpt.Setting.Option.FastCurToil.Compatibility>
+	<YaOpt.Setting.Option.FastCurToil.Inactive>載入期方法體替換未安裝（形狀校驗失敗或補丁被跳過），目前仍走原版邏輯。</YaOpt.Setting.Option.FastCurToil.Inactive>
 	<YaOpt.Setting.Option.FastWorldPawn>快速世界角色判定</YaOpt.Setting.Option.FastWorldPawn>
 	<YaOpt.Setting.Option.FastWorldPawn.Desc>對目前在地圖上的角色直接回答 IsWorldPawn 與 Pawn.Suspended。角色生成時會從 WorldPawns 移除，因此 WorldPawns.Contains 的三次 HashSet 查找對它必然落空；其他角色仍走原版查詢。</YaOpt.Setting.Option.FastWorldPawn.Desc>
 	<YaOpt.Setting.Option.FastWorldPawn.Compatibility>前插檢查是載入期的 IL 編輯且不會撤銷；關閉選項時所有角色都會落回原方法體。</YaOpt.Setting.Option.FastWorldPawn.Compatibility>
