@@ -381,7 +381,8 @@
 	<YaOpt.Setting.Option.PsychicEntropyCache>Entropy屬性快取</YaOpt.Setting.Option.PsychicEntropyCache>
 	<YaOpt.Setting.Option.PsychicEntropyCache.Desc>在 MaxEntropy 和 MaxPotentialEntropy 讀取處快取Entropy上限 60 tick（約 1 秒），避免Entropy Gizmo 和施法路徑重複進行完整屬性計算。預設關閉，因為裝備、基因或 Hediff 的變化最多可能需要 60 tick 才會反映。</YaOpt.Setting.Option.PsychicEntropyCache.Desc>
 	<YaOpt.Setting.Option.CelestialSunGlowCache>太陽光照快取</YaOpt.Setting.Option.CelestialSunGlowCache>
-	<YaOpt.Setting.Option.CelestialSunGlowCache.Desc>在同一個 tick 內重用目前地圖的太陽光照值。天空、光照、陰影和天氣程式碼經常重複請求完全相同的結果。快取以地圖物件和絕對 tick 為鍵，不產生延遲，重力船移動也無需額外檢查 Tile。</YaOpt.Setting.Option.CelestialSunGlowCache.Desc>
+	<YaOpt.Setting.Option.CelestialSunGlowCache.Desc>透過快取 GenCelestial.CelestialSunGlow(Map, ticksAbs)，在同一個 tick 內重用目前地圖的太陽光照值。天空、光照、陰影和天氣程式碼經常重複請求完全相同的結果。快取位置在 CurCelestialSunGlow 之下，因此掛在 CurCelestialSunGlow 上的後置補丁（例如事件 mod 壓暗光照的倍率）每次呼叫仍會正常執行一次。快取以地圖物件和絕對 tick 為鍵，不產生延遲，重力船移動也無需額外檢查 Tile。</YaOpt.Setting.Option.CelestialSunGlowCache.Desc>
+	<YaOpt.Setting.Option.CelestialSunGlowCache.Skipped>GenCelestial.CelestialSunGlow 的預期結構未符合，本次工作階段保持原版行為。</YaOpt.Setting.Option.CelestialSunGlowCache.Skipped>
 	<YaOpt.Setting.Option.FrameWorkToBuildCache>施工框架工作量快取</YaOpt.Setting.Option.FrameWorkToBuildCache>
 	<YaOpt.Setting.Option.FrameWorkToBuildCache.Desc>按建築 Def 和材料快取 Frame.WorkToBuild，不再在每次施工 tick 和進度讀取時重算抽象屬性。無材料場景使用按 Def 索引的平鋪陣列，有材料時使用按 Def 分桶的延遲快取。預設關閉，讀檔和透過原版 API 改寫屬性基礎值時會清空。</YaOpt.Setting.Option.FrameWorkToBuildCache.Desc>
 	<YaOpt.Setting.Option.ThingSetMakerSampleCache>物品生成取樣復用</YaOpt.Setting.Option.ThingSetMakerSampleCache>

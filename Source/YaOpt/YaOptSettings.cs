@@ -2463,9 +2463,10 @@ namespace YaOpt
 		};
 
 		/// <summary>
-		/// Caches <see cref="GenCelestial.CurCelestialSunGlow"/> for the remainder of the current tick.
+		/// Caches <see cref="GenCelestial.CelestialSunGlow(Map, int)"/> for the same map and absolute tick,
+		/// below <see cref="GenCelestial.CurCelestialSunGlow"/> so postfixes on that method still run on every call.
 		/// </summary>
-		/// <seealso cref="Patches.RimWorld_GenCelestial_CurCelestialSunGlow"/>
+		/// <seealso cref="Patches.RimWorld_GenCelestial_CelestialSunGlow"/>
 		public OptimizationOption OptCelestialSunGlowCache { get; } = new OptimizationOption
 		{
 			Name = "YaOpt.Setting.Option.CelestialSunGlowCache",

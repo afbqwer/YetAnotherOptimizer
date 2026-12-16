@@ -381,7 +381,8 @@
 	<YaOpt.Setting.Option.PsychicEntropyCache>精神熵属性缓存</YaOpt.Setting.Option.PsychicEntropyCache>
 	<YaOpt.Setting.Option.PsychicEntropyCache.Desc>在 MaxEntropy 和 MaxPotentialEntropy 读取处缓存精神熵上限 60 tick（约 1 秒），避免精神熵 Gizmo 和施法路径重复进行完整属性计算。默认关闭，因为装备、基因或 Hediff 的变化最多可能需要 60 tick 才会反映。</YaOpt.Setting.Option.PsychicEntropyCache.Desc>
 	<YaOpt.Setting.Option.CelestialSunGlowCache>太阳光照缓存</YaOpt.Setting.Option.CelestialSunGlowCache>
-	<YaOpt.Setting.Option.CelestialSunGlowCache.Desc>在同一 tick 内复用当前地图的太阳光照值。天空、光照、阴影和天气代码经常重复请求完全相同的结果。缓存以地图对象和绝对 tick 为键，不产生延迟，重力船移动也无需额外检查 Tile。</YaOpt.Setting.Option.CelestialSunGlowCache.Desc>
+	<YaOpt.Setting.Option.CelestialSunGlowCache.Desc>通过缓存 GenCelestial.CelestialSunGlow(Map, ticksAbs)，在同一 tick 内复用当前地图的太阳光照值。天空、光照、阴影和天气代码经常重复请求完全相同的结果。缓存位置在 CurCelestialSunGlow 之下，因此挂在 CurCelestialSunGlow 上的后置补丁（例如事件 mod 压暗光照的倍率）每次调用仍会正常执行一次。缓存以地图对象和绝对 tick 为键，不产生延迟，重力船移动也无需额外检查 Tile。</YaOpt.Setting.Option.CelestialSunGlowCache.Desc>
+	<YaOpt.Setting.Option.CelestialSunGlowCache.Skipped>GenCelestial.CelestialSunGlow 的预期结构未匹配，本次会话保持原版行为。</YaOpt.Setting.Option.CelestialSunGlowCache.Skipped>
 	<YaOpt.Setting.Option.FrameWorkToBuildCache>施工框架工作量缓存</YaOpt.Setting.Option.FrameWorkToBuildCache>
 	<YaOpt.Setting.Option.FrameWorkToBuildCache.Desc>按建筑 Def 和材料缓存 Frame.WorkToBuild，不再在每次施工 tick 和进度读取时重算抽象属性。无材料场景使用按 Def 索引的平铺数组，有材料时使用按 Def 分桶的延迟缓存。默认关闭，读档和通过原版 API 改写属性基础值时会清空。</YaOpt.Setting.Option.FrameWorkToBuildCache.Desc>
 	<YaOpt.Setting.Option.ThingSetMakerSampleCache>物品生成采样复用</YaOpt.Setting.Option.ThingSetMakerSampleCache>

@@ -310,6 +310,10 @@ namespace YaOpt.Patches
 			StartupTiming.Report("compat: GridOptimizationCompat", start);
 
 			start = StartupTiming.Now();
+			var lightingChanged = LightingOptimizationCompat.Refresh();
+			StartupTiming.Report("compat: LightingOptimizationCompat", start);
+
+			start = StartupTiming.Now();
 			var pathfindingChanged = PathfindingOptimizationCompat.Refresh();
 			StartupTiming.Report("compat: PathfindingOptimizationCompat", start);
 
@@ -342,7 +346,7 @@ namespace YaOpt.Patches
 
 			return rloChanged || gppChanged || emptyCompChanged || emptyHediffCompChanged ||
 				verbTickChanged || geneTickChanged || preceptTickChanged || worldObjectTickChanged ||
-				taleChanged || gridChanged || pathfindingChanged;
+				taleChanged || gridChanged || lightingChanged || pathfindingChanged;
 		}
 	}
 }
