@@ -1891,6 +1891,28 @@ namespace YaOpt
 		};
 
 		/// <summary>
+		/// Reuses one local <see cref="Verse.AI.Toil"/> across the repeated <c>CurToil</c> getter
+		/// calls in <see cref="Verse.AI.JobDriver.DriverTick"/>.
+		/// </summary>
+		/// <remarks>
+		/// Vanilla reads the current toil through <c>get_CurToil()</c> eleven times per tick: the
+		/// null check, the refresh after the end/fail check, the three complete-mode branches, the
+		/// pre-tick action list, the loop, and the tick action. The rewrite keeps the existing local
+		/// toil slot and only reloads the real getter where a callback could have switched toil or job:
+		/// right after <c>CheckCurrentToilEndOrFail</c>, and again after every pre-tick action. Job
+		/// change detection, branch order and all callbacks run exactly as vanilla. If the method body
+		/// does not match the expected shape, the vanilla body is kept for this session.
+		/// </remarks>
+		/// <seealso cref="Patches.Verse_AI_JobDriver_DriverTick_ReuseCurToil"/>
+		public OptimizationOption OptDriverTickToilReuse { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.DriverTickToilReuse",
+			Desc = "YaOpt.Setting.Option.DriverTickToilReuse.Desc",
+			Category = OptimizationCategory.Tps,
+			SubCategory = OptimizationSubCategory.PawnJobs
+		};
+
+		/// <summary>
 		/// Skips re-scanning a growing settable (grow zone or plant-grower building) for a short window
 		/// after a full scan found no work.
 		/// </summary>

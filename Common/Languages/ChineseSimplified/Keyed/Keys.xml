@@ -79,6 +79,9 @@
 	<YaOpt.Setting.Option.ToilRecursionGuard.Desc>限制单个小人在一个 tick 内能推进的 toil 数量。原版会在当前栈帧上直接执行下一个 toil 的启动动作，而部分 toil 会立即完成（Instant toil，或目标格就是脚下所在格）。如果 toil 图反复跳回这种会立即完成的 toil，就会持续递归直到栈溢出；在 .NET 下栈溢出无法捕获，进程会直接退出。超出上限的推进会被推迟到下一个 tick；若连续 1 秒仍无法推进，则报错并结束该工作，避免小人永久卡死。正常工作流不会触及上限，因此不改变游戏行为。更改此选项后需要重启游戏来生效。</YaOpt.Setting.Option.ToilRecursionGuard.Desc>
 	<YaOpt.Setting.Option.DriverConditionCadence>工作条件检查节流</YaOpt.Setting.Option.DriverConditionCadence>
 	<YaOpt.Setting.Option.DriverConditionCadence.Desc>把工作驱动器的失败/结束条件改为每隔若干 tick 检查一次，工作主体仍每 tick 运行。被征召、精神崩溃、战斗与进食保持每 tick 检查；任务结束最多延迟约半秒。不支持多人模式。</YaOpt.Setting.Option.DriverConditionCadence.Desc>
+	<YaOpt.Setting.Option.DriverTickToilReuse>驱动程序局部 Toil 复用</YaOpt.Setting.Option.DriverTickToilReuse>
+	<YaOpt.Setting.Option.DriverTickToilReuse.Desc>在 JobDriver.DriverTick 中，把反复读取的当前 toil 保存在一个局部变量里复用。结束/失败检查之后以及每个 preTickAction 回调之后仍会重新读取真实的 CurToil，因此切换 toil 或任务时仍能像原版一样察觉；只有未发生切换的读取才走局部变量。若方法体不再匹配预期形状，本次会话保持原版行为。</YaOpt.Setting.Option.DriverTickToilReuse.Desc>
+	<YaOpt.Setting.Option.DriverTickToilReuse.Skipped>JobDriver.DriverTick 未匹配预期形状，本次会话保持原版行为。</YaOpt.Setting.Option.DriverTickToilReuse.Skipped>
 	<YaOpt.Setting.Option.MaterialGetColor>材质颜色缓存</YaOpt.Setting.Option.MaterialGetColor>
 	<YaOpt.Setting.Option.MaterialGetColor.Desc>缓存材质颜色以减少频繁调用底层引擎函数带来的开销。当颜色发生变化时会自动更新缓存。</YaOpt.Setting.Option.MaterialGetColor.Desc>
 	<YaOpt.Setting.Option.GlowGridCombine>光照合并优化</YaOpt.Setting.Option.GlowGridCombine>

@@ -112,6 +112,7 @@ namespace YaOpt.Helpers
 			CheckPostInheritanceMerge();
 			CheckFastSpawned();
 			CheckFastCurToil();
+			CheckDriverTickToilReuse();
 			CheckFastWorldPawn();
 			CheckFastTickInterval();
 			CheckSlowWorldObjectTick();
@@ -281,6 +282,40 @@ namespace YaOpt.Helpers
 
 			if (reasons.Count > 0)
 				CompatibilityDefines.PatchConflict(nameof(YaOptSettings.OptFastCurToil), reasons);
+		}
+
+		/// <summary>
+		/// The transpiler rewrites repeated <c>get_CurToil</c> call sites inside
+		/// <c>JobDriver.DriverTick</c>, so a foreign transpiler on that method can anchor instructions
+		/// the rewrite moved or dropped. Prefixes and postfixes around <c>DriverTick</c> compose with
+		/// the rewritten body and are not conflicts.
+		/// </summary>
+		/// <remarks>
+		/// Every foreign patch on <c>get_CurToil</c> counts: a prefix or postfix changes the value the
+		/// local would cache, and a transpiler or finalizer edits the getter the retained comparison
+		/// still calls. The retained post-callback comparison reads the live getter, so its result
+		/// must match what the rest of the driver sees.
+		/// </remarks>
+		private static void CheckDriverTickToilReuse()
+		{
+			var reasons = new List<string>();
+			var tick = AccessTools.Method(typeof(JobDriver), nameof(JobDriver.DriverTick));
+			if (tick == null)
+				reasons.Add("目标方法缺失：JobDriver.DriverTick");
+			else
+				PatchConflictGuard.CollectForeignTranspilers(tick, reasons);
+
+			var curToil = AccessTools.Method(typeof(JobDriver), "get_CurToil", Type.EmptyTypes);
+			if (curToil == null)
+				reasons.Add("目标方法缺失：JobDriver.CurToil");
+			else
+			{
+				PatchConflictGuard.CollectForeignConflicts(curToil, includeAll: true, reasons);
+				PatchConflictGuard.CollectForeignFinalizers(curToil, reasons);
+			}
+
+			if (reasons.Count > 0)
+				CompatibilityDefines.PatchConflict(nameof(YaOptSettings.OptDriverTickToilReuse), reasons);
 		}
 
 		/// <summary>
