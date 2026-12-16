@@ -290,6 +290,7 @@
 	<YaOpt.Setting.Option.ClosestEarlyOutIteratorCheck>最近物品搜索跳过集合预扫</YaOpt.Setting.Option.ClosestEarlyOutIteratorCheck>
 	<YaOpt.Setting.Option.ClosestEarlyOutIteratorCheck.Desc>搜索集合不是非泛型 ICollection 时（如惰性迭代器、HashSet），空集检查不再提前枚举一遍（原版会为判空执行一次枚举），直接交给全局搜索枚举一次；候选集合、搜索顺序与结果均不变。假定搜索集合的枚举无副作用，也不依赖提前判空时抛出的异常。</YaOpt.Setting.Option.ClosestEarlyOutIteratorCheck.Desc>
 	<YaOpt.Setting.Option.ClosestEarlyOutIteratorCheck.Compatibility>若其他 mod 用 transpiler 改写 GenClosest.EarlyOutSearch，或依赖该方法对自定义集合的副作用、异常时机或提前返回，请关闭此项。</YaOpt.Setting.Option.ClosestEarlyOutIteratorCheck.Compatibility>
+	<YaOpt.Setting.Option.ClosestEarlyOutIteratorCheck.Skipped>GenClosest.EarlyOutSearch 的预期结构未匹配，本次会话保持原版行为。</YaOpt.Setting.Option.ClosestEarlyOutIteratorCheck.Skipped>
 	<YaOpt.Setting.Option.EmptyCompTick>跳过空组件 Tick</YaOpt.Setting.Option.EmptyCompTick>
 	<YaOpt.Setting.Option.EmptyCompTick.Desc>只调用确实实现了该 tick 阶段的组件，不再对每个组件空转发一次。按物品缓存，每次 tick 校验一次。</YaOpt.Setting.Option.EmptyCompTick.Desc>
 	<YaOpt.Setting.Option.EmptyHediffCompTick>跳过空健康状态组件 Tick</YaOpt.Setting.Option.EmptyHediffCompTick>

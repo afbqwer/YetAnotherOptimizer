@@ -39,11 +39,36 @@ namespace YaOpt.Patches
 	[HarmonyPatch]
 	internal static class Verse_GenClosest_EarlyOutSearch
 	{
+		private const string SkippedKey = "YaOpt.Setting.Option.ClosestEarlyOutIteratorCheck.Skipped";
+
 		private static readonly MethodInfo EmptyCheckOpen = typeof(GenCollection)
 			.GetMethod(nameof(GenCollection.EnumerableNullOrEmpty), BindingFlags.Public | BindingFlags.Static);
 
 		private static readonly MethodInfo Helper = typeof(Verse_GenClosest_EarlyOutSearch)
 			.GetMethod(nameof(IsNullOrEmptyForEarlyOut), BindingFlags.NonPublic | BindingFlags.Static);
+
+		/// <summary>
+		/// Mirrors an install refusal into the settings row, which shows an orange marker and this reason
+		/// instead of appearing enabled while the vanilla body stays in place.
+		/// </summary>
+		private static void ReportSkip(string reason)
+		{
+			var option = YaOptGlobal.Settings?.OptClosestEarlyOutIteratorCheck;
+			if (option == null)
+				return;
+
+			var text = reason ?? string.Empty;
+			if (option.RuntimeSkipReason == text)
+				return;
+
+			option.RuntimeSkipReason = text;
+			YaOptGlobal.InvalidateMarkers();
+		}
+
+		private static void ReportSkipped()
+		{
+			ReportSkip(SkippedKey.Translate().ToString());
+		}
 
 		/// <summary>
 		/// <c>GenClosest.EarlyOutSearch(IntVec3, Map, ThingRequest, IEnumerable&lt;Thing&gt;, Predicate&lt;Thing&gt;)</c>.
@@ -61,19 +86,25 @@ namespace YaOpt.Patches
 		static bool Prepare()
 		{
 			if (YaOptGlobal.Settings.OptClosestEarlyOutIteratorCheck.Enabled != true)
+			{
+				ReportSkip(string.Empty);
 				return false;
+			}
 			if (TargetMethod() == null)
 			{
 				YaOptMod.Warning("Closest early-out: GenClosest.EarlyOutSearch no longer has the expected " +
 					"signature; the option is inactive.");
+				ReportSkipped();
 				return false;
 			}
 			if (EmptyCheckOpen == null || Helper == null)
 			{
 				YaOptMod.Warning("Closest early-out: GenCollection.EnumerableNullOrEmpty or the replacement " +
 					"helper could not be resolved; the option is inactive.");
+				ReportSkipped();
 				return false;
 			}
+			ReportSkip(string.Empty);
 			return true;
 		}
 
@@ -97,6 +128,7 @@ namespace YaOpt.Patches
 				{
 					YaOptMod.Warning("Closest early-out: more than one EnumerableNullOrEmpty<Thing> call in " +
 						__originalMethod + "; leaving it unchanged.");
+					ReportSkipped();
 					return list;
 				}
 				match = i;
@@ -106,6 +138,7 @@ namespace YaOpt.Patches
 			{
 				YaOptMod.Warning("Closest early-out: EnumerableNullOrEmpty<Thing> call not found in " +
 					__originalMethod + "; leaving it unchanged.");
+				ReportSkipped();
 				return list;
 			}
 
@@ -113,6 +146,7 @@ namespace YaOpt.Patches
 			{
 				YaOptMod.Warning("Closest early-out: unexpected instruction before the " +
 					"EnumerableNullOrEmpty call in " + __originalMethod + "; leaving it unchanged.");
+				ReportSkipped();
 				return list;
 			}
 
@@ -128,6 +162,7 @@ namespace YaOpt.Patches
 
 			YaOptMod.Debug("Closest early-out: non-ICollection search set is no longer pre-enumerated in " +
 				__originalMethod.Name + ".");
+			ReportSkip(string.Empty);
 			return list;
 		}
 

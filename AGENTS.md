@@ -84,6 +84,7 @@ Root
 - Current Harmony IDs are `YetAnotherOptimizer` and `YetAnotherOptimizer.Early`.
 - `Prepare()` installs from `Enabled`. A body that runs later reads `OptimizationOption.Applied`, which is that value as of the last patch pass and does not follow live edits; reading `Enabled` in a running body answers differently from the patches that are actually installed.
 - Do not test in the body what `Prepare()` already tested: a runtime gate on the option `Prepare()` required is always true, so delete it. A gate stays only when the install condition is broader than the gate (one prefix serving several options) or when it tests a different option on purpose, as a coordination signal. Prepatcher replacement bodies have no `Prepare()`, and are the one case where `Applied` is the only gate.
+- An enabled optimization that fails to activate (missing target, failed shape check or unresolved dependency in `Prepare()`, or a transpiler leaving the body unchanged) must keep vanilla behavior, log with `YaOptMod.Warning` naming the option and failed stage, and expose the failure on the settings page: write the translated reason to the option's `RuntimeSkipReason` and call `YaOptGlobal.InvalidateMarkers()` (clear it once the patch installs successfully) so the row shows `[!]` with the reason in its tooltip instead of looking active. Compatibility conflicts already follow this through `CompatibilityDefines.PatchConflict` (warning, conflict hold, and `[!]` tooltip) and must not degrade to a log-only failure.
 
 ### 3.4 Transpiler Error Handling
 
