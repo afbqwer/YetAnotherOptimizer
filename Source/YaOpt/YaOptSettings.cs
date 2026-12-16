@@ -1999,14 +1999,17 @@ namespace YaOpt
 		};
 
 		/// <summary>
-		/// Computes each <see cref="Verse.AI.ThinkNode_PrioritySorter"/> child's priority once per selection
-		/// pass instead of recomputing the remaining children after every failure.
+		/// Reuses a whitelisted <see cref="Verse.AI.ThinkNode_PrioritySorter"/> child's priority within one
+		/// selection pass instead of recomputing the remaining children after every failure.
 		/// </summary>
 		/// <remarks>
 		/// An idle pawn with fourteen children performs about a hundred <c>GetPriority</c> calls per
-		/// job search in vanilla. The snapshot preserves the randomised insertion order, the
-		/// first-strict-maximum tie break and the per-child exception handling. A foreign transpiler
-		/// on the method is detected as a conflict, because a replacement prefix bypasses it.
+		/// job search in vanilla. Only the base <see cref="ThinkNode.GetPriority"/> implementation and
+		/// unpatched getters of exact vanilla whitelist types are cached; modded, subclassed, overridden
+		/// and foreign-patched getters are recomputed every round as in vanilla. The snapshot preserves
+		/// the randomised insertion order, the first-strict-maximum tie break and the per-child exception
+		/// handling. A foreign transpiler on the method is detected as a conflict, because a replacement
+		/// prefix bypasses it.
 		/// </remarks>
 		/// <seealso cref="Patches.Verse_AI_ThinkNode_PrioritySorter_TryIssueJobPackage"/>
 		public OptimizationOption OptPrioritySorterSnapshot { get; } = new OptimizationOption
