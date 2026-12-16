@@ -3558,6 +3558,29 @@ namespace YaOpt
 		};
 
 		/// <summary>
+		/// Restricts reload ammo searches to stacks of the needed ammo def before running fog,
+		/// forbidden and reservation checks.
+		/// </summary>
+		/// <remarks>
+		/// Vanilla <c>ReloadableUtility.FindEnoughAmmo</c> scans every haulable thing of every
+		/// traversed region and runs fog, forbidden and reservation checks before the ammo def
+		/// predicate rejects a thing. The optimized search checks the def first, skips regions
+		/// without any thing of that def via the region lister's def index, and returns null
+		/// immediately when the map holds less than the minimum needed. Region traversal order
+		/// and per-region list order are unchanged, so the chosen stacks match vanilla.
+		/// </remarks>
+		/// <seealso cref="Helpers.ReloadAmmoSearch"/>
+		/// <seealso cref="Patches.RimWorld_Utility_ReloadableUtility_FindEnoughAmmo"/>
+		public OptimizationOption OptReloadAmmoSearch { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.ReloadAmmoSearch",
+			Desc = "YaOpt.Setting.Option.ReloadAmmoSearch.Desc",
+			NoteCompatibility = "YaOpt.Setting.Option.ReloadAmmoSearch.Compatibility",
+			Category = OptimizationCategory.Tps,
+			SubCategory = OptimizationSubCategory.ThingsAndRooms
+		};
+
+		/// <summary>
 		/// Narrows death-thought witness and relation scans and deduplicates multi-cell witnesses.
 		/// </summary>
 		/// <remarks>

@@ -4,6 +4,7 @@ using System.Reflection;
 using HarmonyLib;
 using RimWorld;
 using RimWorld.Planet;
+using RimWorld.Utility;
 using UnityEngine;
 using Verse;
 using Verse.AI;
@@ -77,6 +78,7 @@ namespace YaOpt.Helpers
 			CheckDrugPolicyCache();
 			CheckDrugScheduleCache();
 			CheckPrioritySorterSnapshot();
+			CheckReloadAmmoSearch();
 			CheckGravshipJobFastExit();
 			CheckOxygenJobFastExit();
 			CheckShamblerStateCache();
@@ -422,6 +424,31 @@ namespace YaOpt.Helpers
 			Check(nameof(YaOptSettings.OptPrioritySorterSnapshot), includeAll: false,
 				AccessTools.Method(typeof(ThinkNode_PrioritySorter),
 					nameof(ThinkNode_PrioritySorter.TryIssueJobPackage)));
+		}
+
+		/// <summary>
+		/// The ammo search replaces the whole body of <c>FindEnoughAmmo</c> with its own copy of the
+		/// <c>FindEnoughReservableThings</c> traversal, so foreign patches on the entry point and on the
+		/// traversal helper are bypassed for reload searches. Foreign postfixes on the helper also
+		/// change its returned list and are treated as conflicts.
+		/// </summary>
+		private static void CheckReloadAmmoSearch()
+		{
+			var reasons = new List<string>();
+			var findEnoughAmmo = AccessTools.Method(typeof(ReloadableUtility),
+				nameof(ReloadableUtility.FindEnoughAmmo));
+			if (findEnoughAmmo == null)
+				reasons.Add("目标方法缺失：" + nameof(YaOptSettings.OptReloadAmmoSearch));
+			else
+				PatchConflictGuard.CollectForeignSkippedByPrefix(findEnoughAmmo, Priority.Normal, reasons);
+
+			var findEnoughReservable = AccessTools.Method(typeof(RefuelWorkGiverUtility),
+				nameof(RefuelWorkGiverUtility.FindEnoughReservableThings));
+			if (findEnoughReservable != null)
+				PatchConflictGuard.CollectForeignConflicts(findEnoughReservable, includeAll: true, reasons);
+
+			if (reasons.Count > 0)
+				CompatibilityDefines.PatchConflict(nameof(YaOptSettings.OptReloadAmmoSearch), reasons);
 		}
 
 		private static void CheckGravshipJobFastExit()

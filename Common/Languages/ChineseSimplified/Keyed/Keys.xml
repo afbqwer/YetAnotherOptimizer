@@ -335,6 +335,9 @@
 	<YaOpt.Setting.Option.ShamblerStateCache.Desc>在每个角色身上注入无分配的布尔字段，由 ShamblerCorpse 的增删事件维护，避免 ShouldCollideWithPawns 等路径重复扫描全身 Hediff。清空、读档和生成时重新同步；蹒跚怪突变体仍直接判定。字段注入不可用时自动保留原版逻辑。</YaOpt.Setting.Option.ShamblerStateCache.Desc>
 	<YaOpt.Setting.Option.RefuelSearchCache>Refuel搜索缓存</YaOpt.Setting.Option.RefuelSearchCache>
 	<YaOpt.Setting.Option.RefuelSearchCache.Desc>在Refuel工作的可执行检查与任务创建之间复用一次最佳燃料和全部燃料的搜索结果，并提供一份地图Refuel候选列表。候选列表在生成和消失时维护；燃料量、自动Refuel开关、雾、预约等动态条件仍由原版实时检查。该列表只用于正常局部扫描之后的全局回退。</YaOpt.Setting.Option.RefuelSearchCache.Desc>
+	<YaOpt.Setting.Option.ReloadAmmoSearch>Reload弹药搜索优化</YaOpt.Setting.Option.ReloadAmmoSearch>
+	<YaOpt.Setting.Option.ReloadAmmoSearch.Desc>FindEnoughAmmo 不再对所有可搬运物体先做雾、禁用和预约检查再比对弹药 Def：先比对 Def，利用区域物品索引跳过没有该弹药的区域，地图上该弹药总量不足时直接返回空结果。区域遍历顺序、逐区域列表顺序和最终选择结果与原版一致。</YaOpt.Setting.Option.ReloadAmmoSearch.Desc>
+	<YaOpt.Setting.Option.ReloadAmmoSearch.Compatibility>自动检测 ReloadableUtility.FindEnoughAmmo 上的 transpiler 或会跳过原版的前缀，以及 RefuelWorkGiverUtility.FindEnoughReservableThings 上的任何其他 mod 补丁；发现冲突时默认关闭本项，可在设置中手动启用。仅统计或记录性质的 postfix 不受影响。</YaOpt.Setting.Option.ReloadAmmoSearch.Compatibility>
 	<YaOpt.Setting.Option.DeathThoughts>死亡想法优化</YaOpt.Setting.Option.DeathThoughts>
 	<YaOpt.Setting.Option.DeathThoughts.Desc>只在死者周围 12 格查找见证者，而不是扫描所有存活角色；对多格角色去重，避免重复叠加见证想法；关系专属想法只扫描关系候选。通用 lost 想法仍覆盖地图、世界和临时角色；跨地图见证会被省略。</YaOpt.Setting.Option.DeathThoughts.Desc>
 	<YaOpt.Setting.Option.AppendThingHolders>物体容器检索优化</YaOpt.Setting.Option.AppendThingHolders>
