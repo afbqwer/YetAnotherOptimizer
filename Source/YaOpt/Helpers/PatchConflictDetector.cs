@@ -430,8 +430,8 @@ namespace YaOpt.Helpers
 		/// <summary>
 		/// The ammo search replaces the whole body of <c>FindEnoughAmmo</c> with its own copy of the
 		/// <c>FindEnoughReservableThings</c> traversal, so foreign patches on the entry point and on the
-		/// traversal helper are bypassed for reload searches. Foreign postfixes on the helper also
-		/// change its returned list and are treated as conflicts.
+		/// traversal helper are bypassed for reload searches. Any foreign patch on the helper, including
+		/// postfixes and finalizers, is treated as a conflict.
 		/// </summary>
 		private static void CheckReloadAmmoSearch()
 		{
@@ -446,7 +446,10 @@ namespace YaOpt.Helpers
 			var findEnoughReservable = AccessTools.Method(typeof(RefuelWorkGiverUtility),
 				nameof(RefuelWorkGiverUtility.FindEnoughReservableThings));
 			if (findEnoughReservable != null)
+			{
 				PatchConflictGuard.CollectForeignConflicts(findEnoughReservable, includeAll: true, reasons);
+				PatchConflictGuard.CollectForeignFinalizers(findEnoughReservable, reasons);
+			}
 
 			if (reasons.Count > 0)
 				CompatibilityDefines.PatchConflict(nameof(YaOptSettings.OptReloadAmmoSearch), reasons);

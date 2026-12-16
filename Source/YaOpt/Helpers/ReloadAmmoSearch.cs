@@ -103,25 +103,29 @@ namespace YaOpt.Helpers
 			if (reloadable == null)
 				return true;
 
-			var ammoDef = reloadable.AmmoDef;
-			if (ammoDef == null)
-				return false;
-
-			var min = reloadable.MinAmmoNeeded(forceReload);
-			var max = reloadable.MaxAmmoNeeded(forceReload);
-
+			// Check every fallback condition before calling the reloadable members so a fallback
+			// does not evaluate MinAmmoNeeded/MaxAmmoNeeded twice.
 			if (pawn == null)
 				return false;
 			var map = pawn.Map;
 			if (map == null)
 				return false;
 
-			if (min > 0 && ammoDef.category == ThingCategory.Item && !HasEnoughOnMap(map, ammoDef, min))
-				return true;
+			var ammoDef = reloadable.AmmoDef;
+			if (ammoDef == null)
+				return false;
 
 			var region = rootCell.GetRegion(map);
 			if (region == null)
 				return false;
+
+			var min = reloadable.MinAmmoNeeded(forceReload);
+			var max = reloadable.MaxAmmoNeeded(forceReload);
+
+			// The map lister is guaranteed to index every spawned Item def; other categories can be
+			// unlisted there (for example invisible motes), so only items use the total-count shortcut.
+			if (min > 0 && ammoDef.category == ThingCategory.Item && !HasEnoughOnMap(map, ammoDef, min))
+				return true;
 
 			var context = new Context(pawn, ammoDef, new IntRange(min, max), TraverseParms.For(pawn));
 			context.ProcessThingList(rootCell.GetThingList(map), region);
