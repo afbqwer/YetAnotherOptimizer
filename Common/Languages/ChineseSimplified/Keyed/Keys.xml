@@ -302,7 +302,7 @@
 	<YaOpt.Setting.Option.FastSpawned.Compatibility>加载期的改写本身不会撤销，关闭选项只会走逐字节等价的原版回退路径。前缀和后缀补丁仍照常运行。</YaOpt.Setting.Option.FastSpawned.Compatibility>
 	<YaOpt.Setting.Option.FastCurToil>快速 CurToil 判定</YaOpt.Setting.Option.FastCurToil>
 	<YaOpt.Setting.Option.FastCurToil.Desc>重写 JobDriver.CurToil 与 HaveCurToil，把错误日志分支移出热路径，让 getter 可被 JIT 内联；结果与日志不变。</YaOpt.Setting.Option.FastCurToil.Desc>
-	<YaOpt.Setting.Option.FastCurToil.Compatibility>加载期的改写本身不会撤销，关闭选项只会走逐字节等价的原版回退路径。前缀和后缀补丁仍照常运行。</YaOpt.Setting.Option.FastCurToil.Compatibility>
+	<YaOpt.Setting.Option.FastCurToil.Compatibility>加载期的改写本身不会撤销，关闭选项只会走行为等价的原版逻辑回退路径。前缀和后缀补丁仍照常运行。</YaOpt.Setting.Option.FastCurToil.Compatibility>
 	<YaOpt.Setting.Option.FastWorldPawn>快速世界角色判定</YaOpt.Setting.Option.FastWorldPawn>
 	<YaOpt.Setting.Option.FastWorldPawn.Desc>对当前在地图上的角色直接回答 IsWorldPawn 与 Pawn.Suspended。角色生成时会从 WorldPawns 移除，因此 WorldPawns.Contains 的三次 HashSet 查找对它必然落空；其他角色仍走原版查找。</YaOpt.Setting.Option.FastWorldPawn.Desc>
 	<YaOpt.Setting.Option.FastWorldPawn.Compatibility>前插检查是加载期的 IL 编辑且不会撤销；关闭选项时所有角色都会落回原方法体。</YaOpt.Setting.Option.FastWorldPawn.Compatibility>

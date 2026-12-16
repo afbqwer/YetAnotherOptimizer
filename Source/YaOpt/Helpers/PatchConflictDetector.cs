@@ -247,6 +247,8 @@ namespace YaOpt.Helpers
 		/// The <c>JobDriver.CurToil</c> and <c>HaveCurToil</c> bodies are replaced at load time, so a
 		/// foreign transpiler written against the vanilla instructions has nothing to match. Prefixes
 		/// and postfixes still run around the replacements, which is why only transpilers are reported.
+		/// Other mods replacing the bodies directly through Prepatcher cannot be seen from here, the
+		/// same blind spot as the other load-time replacements.
 		/// </summary>
 		private static void CheckFastCurToil()
 		{
