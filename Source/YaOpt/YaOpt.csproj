@@ -119,6 +119,27 @@
 		<PackageReference Include="Lib.Harmony" Version="3.0.0-rc.2" />
 	</ItemGroup>
 
+	<!-- Generate only the assembly version attributes from Version in Directory.Build.props.
+	     GenerateAssemblyInfo stays off because it would also emit Publicizer's version of the
+	     IgnoresAccessChecksTo attributes, which AssemblyAttributes.cs declares by hand. -->
+	<Target Name="YaOptGenerateVersionAttributes" BeforeTargets="BeforeCompile">
+		<ItemGroup>
+			<_YaOptVersionAttribute Include="System.Reflection.AssemblyVersionAttribute">
+				<_Parameter1>$(Version)</_Parameter1>
+			</_YaOptVersionAttribute>
+			<_YaOptVersionAttribute Include="System.Reflection.AssemblyFileVersionAttribute">
+				<_Parameter1>$(Version)</_Parameter1>
+			</_YaOptVersionAttribute>
+			<_YaOptVersionAttribute Include="System.Reflection.AssemblyInformationalVersionAttribute">
+				<_Parameter1>$(Version)</_Parameter1>
+			</_YaOptVersionAttribute>
+		</ItemGroup>
+		<WriteCodeFragment AssemblyAttributes="@(_YaOptVersionAttribute)" Language="C#" OutputDirectory="$(IntermediateOutputPath)" OutputFile="YaOptVersionInfo.cs" />
+		<ItemGroup>
+			<Compile Include="$(IntermediateOutputPath)YaOptVersionInfo.cs" />
+		</ItemGroup>
+	</Target>
+
 	<!-- Say which side was compiled against: a warning-free CI log and a local log should not be
 	     confused with each other when a game update moves the two apart. -->
 	<Target Name="YaOptReportReferenceSource" BeforeTargets="PrepareForBuild">
