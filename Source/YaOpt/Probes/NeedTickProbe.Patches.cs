@@ -239,8 +239,8 @@ namespace YaOpt.Helpers
 		}
 	}
 
-	/// <summary>CanInvoluntarySleep gate: job state, CanFallAsleep and life-stage checks.</summary>
-	[HarmonyPatch(typeof(Need_Rest), "CanInvoluntarySleep")]
+	/// <summary>CanInvoluntarilySleep gate: job state, CanFallAsleep and life-stage checks.</summary>
+	[HarmonyPatch(typeof(Need_Rest), "CanInvoluntarilySleep")]
 	internal static class Probe_NeedRestCanSleep
 	{
 		static void Prefix(out NeedTickProbe.StageState __state)

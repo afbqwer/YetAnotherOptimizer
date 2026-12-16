@@ -61,6 +61,20 @@ namespace YaOpt.Bench
 				return;
 			}
 
+			// HealthTick removal-safety overhead: vanilla snapshot copy vs version-gated cached snapshots.
+			if (args.Length > 0 && args[0] == "--healthtick")
+			{
+				HealthTickBench.Run();
+				return;
+			}
+
+			// Empty Tick skip and the combined HealthTick fast-path shape.
+			if (args.Length > 0 && args[0] == "--healthtickfinal")
+			{
+				HealthTickFinalBench.Run();
+				return;
+			}
+
 			BenchmarkSwitcher.FromAssembly(typeof(Program).Assembly).Run(args);
 		}
 	}

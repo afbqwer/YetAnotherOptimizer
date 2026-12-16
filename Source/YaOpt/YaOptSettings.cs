@@ -3941,19 +3941,23 @@ namespace YaOpt
 		};
 
 		/// <summary>
-		/// Skips the <see cref="Verse.HediffComp"/> entries in a hediff's post-tick chain that do not
-		/// implement the phase being run.
+		/// Fast path for the hediff loops in <c>Pawn_HealthTracker.HealthTick</c> and
+		/// <c>HealthTickInterval</c>, plus the empty-comp skip in the hediff post-tick chain.
 		/// </summary>
 		/// <remarks>
-		/// A hediff's comp list is built from its def in <c>InitializeComps</c> and vanilla never changes it
-		/// afterwards, so which comps implement <c>CompPostTick</c> and <c>CompPostTickInterval</c> is fixed
-		/// for the object's lifetime. That set is cached as one 64-bit mask per phase, shared between all
-		/// instances of a def, and the live list is re-checked once per tick. The severity adjustment that
-		/// the vanilla loop accumulates across comps is preserved exactly. Only <see cref="Verse.HediffWithComps"/>
-		/// is covered; derived hediff types keep their own overrides, and a hediff whose comps all implement
-		/// the phase keeps the vanilla loop.
+		/// The tracker walks an in-place per-pawn snapshot keyed to the live list by reference plus
+		/// <c>List._version</c>; a base-empty <see cref="Verse.Hediff.Tick"/> is skipped, while
+		/// <see cref="Verse.Hediff.TickInterval"/> keeps its real logic. A hediff's comp list is built
+		/// from its def in <c>InitializeComps</c> and vanilla never changes it afterwards, so which comps
+		/// implement <c>CompPostTick</c> and <c>CompPostTickInterval</c> is fixed for the object's
+		/// lifetime. That set is cached as one 64-bit mask per phase, shared between all instances of a
+		/// def, and the live list is re-checked once per tick. The severity adjustment the vanilla loop
+		/// accumulates across comps, and the backwards removal sweep, are preserved exactly. Derived
+		/// hediff types keep their own overrides; a hediff whose comps all implement the phase keeps the
+		/// vanilla loop.
 		/// </remarks>
-		/// <seealso cref="Prepatch.PrepatcherMethods.HediffPostTick"/>
+		/// <seealso cref="Prepatch.PrepatcherMethods.HealthTick"/>
+		/// <seealso cref="Helpers.HediffTickFastPath"/>
 		/// <seealso cref="Helpers.HediffCompTickCache"/>
 		public OptimizationOption OptSkipEmptyHediffCompTick { get; } = new OptimizationOption
 		{

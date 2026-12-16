@@ -1,3 +1,4 @@
+using YaOpt;
 using YaOpt.Defines;
 
 namespace YaOpt.Helpers
@@ -27,6 +28,7 @@ namespace YaOpt.Helpers
 
 		private static bool ApplyBan(string conflict)
 		{
+			var option = YaOptMod.Instance?.Settings?.OptSkipEmptyHediffCompTick;
 			if (conflict != null)
 			{
 				if (_bannedByThis && _appliedReason == conflict)
@@ -35,6 +37,14 @@ namespace YaOpt.Helpers
 				CompatibilityDefines.Ban(SettingId, conflict, "empty-hediff-comp");
 				_bannedByThis = true;
 				_appliedReason = conflict;
+
+				// The row has to show the conflict even though the gate also closes: a log-only failure
+				// would leave an enabled-looking option with no explanation.
+				if (option != null)
+				{
+					option.RuntimeSkipReason = conflict;
+					YaOptGlobal.InvalidateMarkers();
+				}
 				return true;
 			}
 
@@ -43,7 +53,16 @@ namespace YaOpt.Helpers
 
 			_bannedByThis = false;
 			_appliedReason = null;
-			return CompatibilityDefines.Unban(SettingId, "empty-hediff-comp");
+			var removed = CompatibilityDefines.Unban(SettingId, "empty-hediff-comp");
+
+			// Recovery clears the marker; the state refresh re-evaluates any remaining gate failure on
+			// its next pass and repopulates its own reason if the fast path still cannot run.
+			if (removed && option != null)
+			{
+				option.RuntimeSkipReason = string.Empty;
+				YaOptGlobal.InvalidateMarkers();
+			}
+			return removed;
 		}
 	}
 }

@@ -597,6 +597,54 @@ namespace YaOpt.Prepatch
 		}
 
 		/// <summary>
+		/// Replacement body for <c>Pawn_HealthTracker.HealthTick</c>. The fast path reads the gate once
+		/// and handles the whole hediff loop; any decline or helper exception falls back to the
+		/// vanilla-equivalent body, so observable behavior stays vanilla when the path cannot run.
+		/// </summary>
+		public static void HealthTick(Pawn_HealthTracker tracker)
+		{
+			if (HediffCompTickGate.Active)
+			{
+				try
+				{
+					if (HediffTickFastPath.TryRunTick(tracker))
+						return;
+				}
+				catch (Exception ex)
+				{
+					YaOptMod.Error("YaOpt HealthTick fast path failed: " + ex);
+				}
+			}
+
+			HediffTickFastPath.RunVanillaTick(tracker);
+		}
+
+		/// <summary>
+		/// Branch target inserted into <c>Pawn_HealthTracker.HealthTickInterval</c>. Returns
+		/// <see cref="HediffTickFastPath.Fallback"/> so the inserted IL keeps the original loop when the
+		/// gate is closed or the fast path declines; <see cref="HediffTickFastPath.DoneContinue"/> and
+		/// <see cref="HediffTickFastPath.DoneReturn"/> tell the branch where to go instead.
+		/// </summary>
+		public static int HealthTickIntervalFast(Pawn_HealthTracker tracker, int delta)
+		{
+			if (!HediffCompTickGate.Active)
+				return HediffTickFastPath.Fallback;
+
+			try
+			{
+				return HediffTickFastPath.RunTickInterval(tracker, delta);
+			}
+			catch (Exception ex)
+			{
+				// The walk is self-contained; if anything still escapes after it started, the original
+				// loop must not be rerun over hediffs already interval-ticked. Return the post-sweep state
+				// instead of Fallback.
+				YaOptMod.Error("YaOpt HealthTickInterval fast path failed: " + ex);
+				return tracker.Dead ? HediffTickFastPath.DoneReturn : HediffTickFastPath.DoneContinue;
+			}
+		}
+
+		/// <summary>
 		/// Replacement body for <c>Ideo.IdeoTick</c>. The cache walks only the precepts whose runtime type
 		/// overrides <c>Tick</c>; every other state keeps the vanilla loop.
 		/// </summary>

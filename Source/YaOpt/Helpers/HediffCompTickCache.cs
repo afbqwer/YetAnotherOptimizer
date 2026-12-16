@@ -11,7 +11,8 @@ using YaOpt.Prepatch;
 namespace YaOpt.Helpers
 {
 	/// <summary>
-	/// Decides, once per hediff, which of its comps actually implement each post-tick phase.
+	/// Decides, once per hediff, which of its comps actually implement each post-tick phase, and how
+	/// the hediff's own virtuals should be dispatched.
 	/// </summary>
 	/// <remarks>
 	/// <c>HediffWithComps.PostTick</c> and <c>PostTickInterval</c> walk every comp and call a virtual that
@@ -21,24 +22,20 @@ namespace YaOpt.Helpers
 	/// lifetime and the answer can be cached as one 64-bit mask per phase.
 	///
 	/// A mask is only usable while the list it was derived from is still the live one, and
-	/// <c>(list reference, List._version)</c> is a complete signature of that: replacing the field
-	/// changes the reference, and <c>Add</c>, <c>Remove</c>, <c>Insert</c>, <c>Clear</c> or an indexer
-	/// write bumps <c>_version</c>. Both are read once before the first callback, so no check is needed
-	/// between callbacks; a mutation made inside a callback is caught on the next tick, and the
-	/// per-index <c>Count</c> clamp keeps the current walk from throwing meanwhile.
-	///
-	/// The stamp is an injected field on <see cref="HediffWithComps"/>, so an object with no plan yet is
-	/// simply a zero-valued stamp. After a save load every hediff is a new instance and its list is
-	/// rebuilt from the def, which means the stamps start empty while the per-def plans survive, because
-	/// <see cref="HediffDef"/> instances are not recreated by loading.
+	/// <c>(list reference, List._version)</c> is a complete signature of that: replacing the field changes
+	/// the reference, and <c>Add</c>, <c>Remove</c>, <c>Insert</c>, <c>Clear</c> or an indexer write bumps
+	/// <c>_version</c>. Both are read once before the first callback, so no check is needed between
+	/// callbacks; a mutation made inside a callback is caught on the next tick, and the per-index
+	/// <c>Count</c> clamp keeps the current walk from throwing meanwhile.
 	/// </remarks>
-	/// <seealso cref="PrepatcherMethods.HediffPostTick"/>
+	/// <seealso cref="Prepatch.PrepatcherMethods.HediffPostTick"/>
 	/// <seealso cref="EmptyHediffCompTickCompatibility"/>
 	public static class HediffCompTickCache
 	{
 		private const int PostTickPhase = 0;
 		private const int IntervalPhase = 1;
-		private const int AllPhases = 3;
+		private const int ShouldRemovePhase = 2;
+		private const int AllPhases = 7;
 
 		/// <summary>A mask describes one bit per comp, so longer lists cannot be represented.</summary>
 		private const int MaxComps = 64;
@@ -46,7 +43,7 @@ namespace YaOpt.Helpers
 		/// <summary>
 		/// One skippable call is enough to use the walk. Both answers pay the gate and stamp validation,
 		/// because the replacement body always checks the cache first, so declining only adds the vanilla
-		/// walk on top of it. Measured on .NET 10 with one active comp among three: about 0.85x of vanilla.
+		/// walk on top of it.
 		/// </summary>
 		private const int MinSkipped = 1;
 
@@ -64,7 +61,31 @@ namespace YaOpt.Helpers
 
 			/// <summary>The plan to apply, either shared by its def or private to this hediff.</summary>
 			public Plan Plan;
+
+			/// <summary>
+			/// Hediff virtual classification, bits of <see cref="KindTickOverride"/> etc. Zero means
+			/// "not classified yet"; the classification is computed once and then read as a field.
+			/// </summary>
+			public byte KindFlags;
 		}
+
+		/// <summary>The runtime type overrides <see cref="Hediff.Tick"/>.</summary>
+		internal const byte KindTickOverride = 1;
+
+		/// <summary>The runtime type overrides <see cref="HediffWithComps.PostTick"/>.</summary>
+		internal const byte KindPostTickOverride = 2;
+
+		/// <summary>The runtime type overrides <see cref="HediffWithComps.PostTickInterval"/>.</summary>
+		internal const byte KindPostTickIntervalOverride = 4;
+
+		/// <summary>The runtime type overrides <see cref="Hediff.ShouldRemove"/>.</summary>
+		internal const byte KindShouldRemoveOverride = 8;
+
+		/// <summary>The runtime type derives from <see cref="HediffWithComps"/>.</summary>
+		internal const byte KindIsComps = 16;
+
+		/// <summary>Conservative answer when reflection cannot inspect the type: take every virtual.</summary>
+		private const byte KindConservative = 0xFF;
 
 		/// <summary>Which comp indices implement each post-tick phase, as one bit per index.</summary>
 		public sealed class Plan
@@ -74,6 +95,7 @@ namespace YaOpt.Helpers
 
 			public ulong PostTickMask;
 			public ulong IntervalMask;
+			public ulong ShouldRemoveMask;
 
 			public int PostTickCount;
 			public int IntervalCount;
@@ -90,6 +112,9 @@ namespace YaOpt.Helpers
 
 		private static readonly Dictionary<HediffDef, Plan> DefPlans =
 			new Dictionary<HediffDef, Plan>(128);
+
+		/// <summary>Type-level memo for the hediff virtual classification.</summary>
+		private static readonly Dictionary<Type, byte> TypeKinds = new Dictionary<Type, byte>(128);
 
 		private static readonly string[] PhaseMethodNames =
 		{
@@ -114,11 +139,39 @@ namespace YaOpt.Helpers
 				new[] { typeof(int) }),
 		};
 
+		/// <summary>The health-tracker loops the fast path replaces or branches around.</summary>
+		private static readonly MethodBase[] LoopTargets =
+		{
+			AccessTools.Method(typeof(Pawn_HealthTracker), nameof(Pawn_HealthTracker.HealthTick)),
+			AccessTools.Method(typeof(Pawn_HealthTracker), nameof(Pawn_HealthTracker.HealthTickInterval),
+				new[] { typeof(int) }),
+		};
+
+		private static readonly string[] LoopTargetNames = { "HealthTick", "HealthTickInterval" };
+
+		/// <summary>Hediff-level virtuals the loop may skip on a base-empty body.</summary>
+		private static readonly MethodBase[] HediffTargets =
+		{
+			AccessTools.Method(typeof(Hediff), nameof(Hediff.Tick)),
+			AccessTools.Method(typeof(Hediff), nameof(Hediff.TickInterval), new[] { typeof(int) }),
+			AccessTools.Method(typeof(Hediff), "get_ShouldRemove"),
+			AccessTools.Method(typeof(HediffWithComps), "get_ShouldRemove"),
+		};
+
+		private static readonly string[] HediffTargetNames =
+		{
+			"Hediff.Tick",
+			"Hediff.TickInterval",
+			"Hediff.ShouldRemove",
+			"HediffWithComps.ShouldRemove",
+		};
+
 		private static readonly MethodBase[] PhaseTargets =
 		{
 			AccessTools.Method(typeof(HediffComp), nameof(HediffComp.CompPostTick), PostTickParameters),
 			AccessTools.Method(typeof(HediffComp), nameof(HediffComp.CompPostTickInterval),
 				IntervalParameters),
+			AccessTools.Method(typeof(HediffComp), "get_CompShouldRemove"),
 		};
 
 		[UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_version")]
@@ -154,7 +207,7 @@ namespace YaOpt.Helpers
 				stamp.Source = list;
 				stamp.Version = ProbeVersion;
 				_probePassed = ReferenceEquals(stamp.Source, list) && stamp.Version == ProbeVersion &&
-					BasePhasesAreEmpty();
+					BaseBodiesAreSafe();
 			}
 			catch (Exception)
 			{
@@ -164,13 +217,16 @@ namespace YaOpt.Helpers
 		}
 
 		/// <summary>
-		/// Confirms the premise the masks rest on instead of assuming it: a comp that inherits a phase
-		/// method unchanged has nothing to run, which is only true while those methods on
-		/// <see cref="HediffComp"/> are still empty. If the base ever grows behavior the inherited call
-		/// has to go through, and no accessibility test would reveal that, so the body is read once.
-		/// Harmony patches on the same methods are covered by <see cref="FindConflict"/>.
+		/// Confirms every base premise the masks and the loop fast path rest on. A comp that inherits a
+		/// phase method unchanged has nothing to run, which is only true while those methods on
+		/// <see cref="HediffComp"/> are still empty; the base <c>CompShouldRemove</c> must still return
+		/// false, <see cref="Hediff.Tick"/> must still be an empty body, and the base
+		/// <see cref="Hediff.ShouldRemove"/> must still be the severity test. If any of these grew
+		/// behavior the inherited call has to go through, and no accessibility test would reveal that,
+		/// so the bodies are read once. Harmony patches on the same methods are covered by
+		/// <see cref="FindConflict"/>.
 		/// </summary>
-		private static bool BasePhasesAreEmpty()
+		private static bool BaseBodiesAreSafe()
 		{
 			for (var i = 0; i < PhaseTargets.Length; i++)
 			{
@@ -179,7 +235,15 @@ namespace YaOpt.Helpers
 				if (il == null || il.Length == 0)
 					return false;
 
-				// Single-byte opcodes only, so a real instruction anywhere in the body fails the test.
+				// The two tick phases are empty bodies; the ShouldRemove getter returns the constant
+				// false. Single-byte opcodes only, so a real instruction anywhere in the body fails it.
+				if (i == ShouldRemovePhase)
+				{
+					if (il.Length != 2 || il[0] != OpCodes.Ldc_I4_0.Value || il[1] != OpCodes.Ret.Value)
+						return false;
+					continue;
+				}
+
 				var sawRet = false;
 				for (var b = 0; b < il.Length; b++)
 				{
@@ -194,23 +258,125 @@ namespace YaOpt.Helpers
 				if (!sawRet)
 					return false;
 			}
+
+			// Hediff.Tick is the base empty body the loop skips. TickInterval keeps real logic and
+			// must never be skipped; it is only checked for existence here.
+			var tickBody = (AccessTools.Method(typeof(Hediff), nameof(Hediff.Tick)) as MethodInfo)
+				?.GetMethodBody();
+			var tickIl = tickBody?.GetILAsByteArray();
+			if (tickIl == null || tickIl.Length != 1 || tickIl[0] != OpCodes.Ret.Value)
+				return false;
+
+			// The base ShouldRemove getter is `Severity <= 0f`: it has to read the severity property.
+			// The exact comparison is left to the base method; a body that no longer touches Severity
+			// fails the check and falls back to the virtual call.
+			var removeMethod = AccessTools.Method(typeof(Hediff), "get_ShouldRemove") as MethodInfo;
+			if (removeMethod == null || !ReferencesSeverityGetter(removeMethod))
+				return false;
 			return true;
 		}
 
-		/// <summary>
-		/// True when the walk may run. The load-time body replacement is permanent, so the only runtime
-		/// answer is the gate that <see cref="PrepatcherState.Refresh"/> recomputes from settings and
-		/// compatibility results. Parallel pawn ticking is caught by <see cref="FindConflict"/> at startup.
-		/// </summary>
-		private static bool CanRun()
+		private static bool ReferencesSeverityGetter(MethodInfo method)
 		{
-			return HediffCompTickGate.Active;
+			try
+			{
+				var il = method.GetMethodBody()?.GetILAsByteArray();
+				if (il == null)
+					return false;
+
+				// Resolve every call/callvirt token in the body; the base getter has exactly one, the
+				// Severity property read. Other operand widths are skipped conservatively: a match on
+				// the Severity getter is enough to keep the direct severity test.
+				for (var i = 0; i + 4 < il.Length; i++)
+				{
+					if (il[i] != 0x28 && il[i] != 0x6F)
+						continue;
+					var token = BitConverter.ToInt32(il, i + 1);
+					var called = method.Module.ResolveMethod(token);
+					if (called != null && called.Name == "get_Severity")
+						return true;
+					i += 4;
+				}
+			}
+			catch (Exception)
+			{
+				return false;
+			}
+			return false;
 		}
 
 		/// <summary>
-		/// Returns the plan for the live list, or null when nothing can be applied. A stamp is reused only
-		/// while the list is the same object at the same version.
+		/// Classification flags for a <see cref="HediffWithComps"/>, computed once and cached on its
+		/// stamp. The hot path reads the stamp field only; the type-level memo below is hit once per
+		/// instance until its first classification. A type that cannot be inspected keeps every virtual
+		/// call on the vanilla path.
 		/// </summary>
+		internal static byte GetKindFlags(HediffWithComps hediff)
+		{
+			ref var stamp = ref PrepatcherFields.HediffCompTick(hediff);
+			if (stamp.KindFlags != 0)
+				return stamp.KindFlags;
+
+			var type = hediff.GetType();
+			if (!TypeKinds.TryGetValue(type, out var flags))
+			{
+				flags = ClassifyTypeFlags(type);
+				TypeKinds[type] = flags;
+			}
+
+			if (flags == 0)
+				flags = KindConservative;
+			stamp.KindFlags = flags;
+			return flags;
+		}
+
+		private static byte ClassifyTypeFlags(Type type)
+		{
+			byte flags = KindIsComps;
+			try
+			{
+				if (IsOverride(type, nameof(Hediff.Tick), Type.EmptyTypes, typeof(Hediff)))
+					flags |= KindTickOverride;
+				if (IsOverride(type, nameof(HediffWithComps.PostTick),
+						Type.EmptyTypes, typeof(HediffWithComps)))
+					flags |= KindPostTickOverride;
+				if (IsOverride(type, nameof(HediffWithComps.PostTickInterval),
+						IntervalParameters, typeof(HediffWithComps)))
+					flags |= KindPostTickIntervalOverride;
+				if (IsShouldRemoveOverride(type))
+					flags |= KindShouldRemoveOverride;
+			}
+			catch (Exception)
+			{
+				return KindConservative;
+			}
+			return flags;
+		}
+
+		private static bool IsOverride(Type type, string name, Type[] parameters, Type baseType)
+		{
+			var method = type.GetMethod(name,
+				BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null,
+				parameters, null);
+			return method == null || method.DeclaringType != baseType;
+		}
+
+		/// <summary>
+		/// <see cref="HediffWithComps"/> itself overrides <see cref="Hediff.ShouldRemove"/> with the
+		/// comps-first-then-severity logic the fast path can inline. Only a declaration outside those
+		/// two base types counts as an override.
+		/// </summary>
+		private static bool IsShouldRemoveOverride(Type type)
+		{
+			var method = type.GetMethod("get_ShouldRemove",
+				BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null,
+				Type.EmptyTypes, null);
+			if (method == null)
+				return true;
+			var declaring = method.DeclaringType;
+			return declaring != typeof(Hediff) && declaring != typeof(HediffWithComps);
+		}
+
 		private static Plan Acquire(HediffWithComps hediff, List<HediffComp> comps, int count)
 		{
 			ref var stamp = ref PrepatcherFields.HediffCompTick(hediff);
@@ -220,7 +386,10 @@ namespace YaOpt.Helpers
 
 			plan = Build(hediff, comps, count);
 			if (plan == null)
+			{
+				stamp.Plan = null;
 				return null;
+			}
 
 			stamp.Plan = plan;
 			stamp.Source = comps;
@@ -231,16 +400,13 @@ namespace YaOpt.Helpers
 		private static Plan Build(HediffWithComps hediff, List<HediffComp> comps, int count)
 		{
 			var def = hediff.def;
-			if (def != null)
-			{
-				Plan shared;
-				if (!DefPlans.TryGetValue(def, out shared))
-					shared = Publish(def, count);
+			Plan shared = null;
+			if (def != null && !DefPlans.TryGetValue(def, out shared))
+				shared = Publish(def, count);
 
-				if (shared != null && Matches(shared, comps, count))
-					return shared;
-			}
-			return Compute(comps, count);
+			return shared != null && Matches(shared, comps, count)
+				? shared
+				: Compute(comps, count);
 		}
 
 		/// <summary>
@@ -317,12 +483,14 @@ namespace YaOpt.Helpers
 				plan.IntervalMask |= bit;
 				plan.IntervalCount++;
 			}
+			if ((phases & (1 << ShouldRemovePhase)) != 0)
+				plan.ShouldRemoveMask |= bit;
 		}
 
 		/// <summary>
 		/// Which phases a comp class implements. Vanilla's two base methods are empty, so a class that
-		/// inherits one of them unchanged has nothing to run. An unreadable type is treated as implementing
-		/// everything, which leaves the vanilla walk intact.
+		/// inherits one of them unchanged has nothing to run. An unreadable type is treated as
+		/// implementing everything, which leaves the vanilla walk intact.
 		/// </summary>
 		private static byte TypePhasesOf(Type type)
 		{
@@ -340,6 +508,8 @@ namespace YaOpt.Helpers
 						continue;
 					phases |= (byte)(1 << i);
 				}
+				if (OverridesPhase(type, "get_CompShouldRemove", Type.EmptyTypes))
+					phases |= (byte)(1 << ShouldRemovePhase);
 			}
 			catch (Exception)
 			{
@@ -363,9 +533,10 @@ namespace YaOpt.Helpers
 		}
 
 		/// <summary>
-		/// Walks the comps that override <c>CompPostTick</c>. The count is re-read per index so a list that
-		/// shrank inside a callback stops the walk instead of throwing, which is what the vanilla loop
-		/// does in that situation. The accumulated severity adjustment is applied exactly like vanilla.
+		/// Walks the comps that override <c>CompPostTick</c> behind the replaced <c>PostTick</c> body.
+		/// The count is re-read per index so a list that shrank inside a callback stops the walk instead
+		/// of throwing, which is what the vanilla loop does in that situation. The accumulated severity
+		/// adjustment is applied exactly like vanilla.
 		/// </summary>
 		internal static bool PostTick(HediffWithComps hediff)
 		{
@@ -389,15 +560,7 @@ namespace YaOpt.Helpers
 				return false;
 
 			var severityAdjustment = 0f;
-			var mask = plan.PostTickMask;
-			while (mask != 0)
-			{
-				var index = BitOperations.TrailingZeroCount(mask);
-				if ((uint)index >= (uint)comps.Count)
-					break;
-				comps[index].CompPostTick(ref severityAdjustment);
-				mask &= mask - 1;
-			}
+			WalkPostTickMask(comps, plan.PostTickMask, ref severityAdjustment);
 			if (severityAdjustment != 0f)
 				hediff.Severity += severityAdjustment;
 			return true;
@@ -425,7 +588,139 @@ namespace YaOpt.Helpers
 				return false;
 
 			var severityAdjustment = 0f;
-			var mask = plan.IntervalMask;
+			WalkPostIntervalMask(comps, plan.IntervalMask, delta, ref severityAdjustment);
+			if (severityAdjustment != 0f)
+				hediff.Severity += severityAdjustment;
+			return true;
+		}
+
+		/// <summary>
+		/// Ungated comp core for the health-tracker fast path. No gate is read here; the tracker entry
+		/// already read it. A null/empty comp list has nothing to do. When the list is too long for a
+		/// mask or no plan could be acquired, the full vanilla comp loop runs ungated here instead of
+		/// bouncing back through the replaced <c>PostTick</c> body (which would re-read the gate).
+		/// </summary>
+		internal static void RunPostTickCore(HediffWithComps hediff)
+		{
+			var comps = hediff.comps;
+			if (comps == null)
+				return;
+
+			var count = comps.Count;
+			if (count == 0)
+				return;
+
+			Plan plan = count <= MaxComps ? Acquire(hediff, comps, count) : null;
+			if (plan == null)
+			{
+				WalkAllPostTick(comps, count, hediff);
+				return;
+			}
+
+			var severityAdjustment = 0f;
+			WalkPostTickMask(comps, plan.PostTickMask, ref severityAdjustment);
+			if (severityAdjustment != 0f)
+				hediff.Severity += severityAdjustment;
+		}
+
+		/// <summary>Ungated <c>CompPostTickInterval</c> core for the fast path.</summary>
+		internal static void RunPostTickIntervalCore(HediffWithComps hediff, int delta)
+		{
+			var comps = hediff.comps;
+			if (comps == null)
+				return;
+
+			var count = comps.Count;
+			if (count == 0)
+				return;
+
+			Plan plan = count <= MaxComps ? Acquire(hediff, comps, count) : null;
+			if (plan == null)
+			{
+				WalkAllPostInterval(comps, count, delta, hediff);
+				return;
+			}
+
+			var severityAdjustment = 0f;
+			WalkPostIntervalMask(comps, plan.IntervalMask, delta, ref severityAdjustment);
+			if (severityAdjustment != 0f)
+				hediff.Severity += severityAdjustment;
+		}
+
+		/// <summary>
+		/// Comps-first removal check for the fast path sweep. Returns false when the answer cannot be
+		/// quick-decided (list too long, no plan), in which case the caller keeps the virtual
+		/// <c>ShouldRemove</c> - which runs the vanilla comps-first-then-severity body. On a quick
+		/// decision <paramref name="compRemove"/> is true when any comp says so.
+		/// </summary>
+		internal static bool TryAnyCompShouldRemove(HediffWithComps hediff, out bool compRemove)
+		{
+			compRemove = false;
+			var comps = hediff.comps;
+			if (comps == null)
+				return true;
+
+			var count = comps.Count;
+			if (count == 0)
+				return true;
+			if (count > MaxComps)
+				return false;
+
+			var plan = Acquire(hediff, comps, count);
+			if (plan == null)
+				return false;
+
+			var mask = plan.ShouldRemoveMask;
+			while (mask != 0)
+			{
+				var index = BitOperations.TrailingZeroCount(mask);
+				if ((uint)index >= (uint)comps.Count)
+					break;
+				if (comps[index].CompShouldRemove)
+				{
+					compRemove = true;
+					return true;
+				}
+				mask &= mask - 1;
+			}
+			return true;
+		}
+
+		private static void WalkAllPostTick(List<HediffComp> comps, int count, HediffWithComps hediff)
+		{
+			var severityAdjustment = 0f;
+			for (var i = 0; i < count; i++)
+				comps[i].CompPostTick(ref severityAdjustment);
+			if (severityAdjustment != 0f)
+				hediff.Severity += severityAdjustment;
+		}
+
+		private static void WalkAllPostInterval(List<HediffComp> comps, int count, int delta,
+			HediffWithComps hediff)
+		{
+			var severityAdjustment = 0f;
+			for (var i = 0; i < count; i++)
+				comps[i].CompPostTickInterval(ref severityAdjustment, delta);
+			if (severityAdjustment != 0f)
+				hediff.Severity += severityAdjustment;
+		}
+
+		private static void WalkPostTickMask(List<HediffComp> comps, ulong mask,
+			ref float severityAdjustment)
+		{
+			while (mask != 0)
+			{
+				var index = BitOperations.TrailingZeroCount(mask);
+				if ((uint)index >= (uint)comps.Count)
+					break;
+				comps[index].CompPostTick(ref severityAdjustment);
+				mask &= mask - 1;
+			}
+		}
+
+		private static void WalkPostIntervalMask(List<HediffComp> comps, ulong mask, int delta,
+			ref float severityAdjustment)
+		{
 			while (mask != 0)
 			{
 				var index = BitOperations.TrailingZeroCount(mask);
@@ -434,9 +729,16 @@ namespace YaOpt.Helpers
 				comps[index].CompPostTickInterval(ref severityAdjustment, delta);
 				mask &= mask - 1;
 			}
-			if (severityAdjustment != 0f)
-				hediff.Severity += severityAdjustment;
-			return true;
+		}
+
+		/// <summary>
+		/// True when the walk may run. The load-time body replacement is permanent, so the only runtime
+		/// answer is the gate that <see cref="PrepatcherState.Refresh"/> recomputes from settings and
+		/// compatibility results. Parallel pawn ticking is caught by <see cref="FindConflict"/> at startup.
+		/// </summary>
+		private static bool CanRun()
+		{
+			return HediffCompTickGate.Active;
 		}
 
 		/// <summary>
@@ -452,18 +754,41 @@ namespace YaOpt.Helpers
 		{
 			try
 			{
-				for (var i = 0; i < Targets.Length; i++)
+				// The health-tracker loops are replaced or branched around: a foreign prefix, postfix,
+				// transpiler or finalizer would either race the inserted fast path or observe side effects
+				// the skipped original would have produced, so every patch kind disables the option.
+				for (var i = 0; i < LoopTargets.Length; i++)
 				{
-					// The original body is skipped, so a transpiler's rewritten instructions would never
-					// run. A bool-returning prefix could already have skipped the original for us; its side
-					// effects would then depend on whether ours ran first. Postfixes and finalizers still
-					// run when a prefix skips the original, so they are not a conflict here.
-					var reason = DescribeShortCircuitingPatches(Targets[i], i);
+					var reason = DescribeForeignPatches(LoopTargets[i], LoopTargetNames[i]);
 					if (reason != null)
 						return reason;
+				}
 
-					// These calls are skipped per comp, so every patch kind on them would be lost.
-					reason = DescribeForeignPatches(PhaseTargets[i], PhaseMethodNames[i]);
+				// Hediff-level virtuals the loop may skip on a base-empty body; any patch on them would
+				// be lost for those hediffs.
+				for (var i = 0; i < HediffTargets.Length; i++)
+				{
+					var reason = DescribeForeignPatches(HediffTargets[i], HediffTargetNames[i]);
+					if (reason != null)
+						return reason;
+				}
+
+				// The fast-path loops call the comp mask core directly for exact HediffWithComps
+				// instead of these replaced bodies, so any foreign patch (prefix, postfix, transpiler
+				// or finalizer) would be skipped for those hediffs and must disable the option.
+				for (var i = 0; i < Targets.Length; i++)
+				{
+					var reason = DescribeForeignPatches(Targets[i], TargetNames[i]);
+					if (reason != null)
+						return reason;
+				}
+
+				// These calls are skipped per comp, so every patch kind on them would be lost.
+				for (var i = 0; i < PhaseTargets.Length; i++)
+				{
+					var name = i == ShouldRemovePhase ? nameof(HediffComp.CompShouldRemove)
+						: PhaseMethodNames[i];
+					var reason = DescribeForeignPatches(PhaseTargets[i], name);
 					if (reason != null)
 						return reason;
 				}
@@ -531,7 +856,7 @@ namespace YaOpt.Helpers
 			if (names.Count == 0)
 				return null;
 
-			return "a foreign patch on " + name + " would be skipped for empty comps: " +
+			return "a foreign patch on " + name + " would be bypassed by the fast path: " +
 				string.Join(", ", names);
 		}
 

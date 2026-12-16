@@ -296,8 +296,8 @@
 	<YaOpt.Setting.Option.ClosestEarlyOutIteratorCheck.Skipped>GenClosest.EarlyOutSearch 的預期結構未符合，本次工作階段保持原版行為。</YaOpt.Setting.Option.ClosestEarlyOutIteratorCheck.Skipped>
 	<YaOpt.Setting.Option.EmptyCompTick>跳過空元件 Tick</YaOpt.Setting.Option.EmptyCompTick>
 	<YaOpt.Setting.Option.EmptyCompTick.Desc>只呼叫確實實作了該 tick 階段的元件，不再對每個元件空轉一次。依物品快取，每次 tick 校驗一次。</YaOpt.Setting.Option.EmptyCompTick.Desc>
-	<YaOpt.Setting.Option.EmptyHediffCompTick>跳過空健康狀態元件 Tick</YaOpt.Setting.Option.EmptyHediffCompTick>
-	<YaOpt.Setting.Option.EmptyHediffCompTick.Desc>只呼叫確實實作了 CompPostTick 或 CompPostTickInterval 的健康狀態元件，不再對每個元件空轉一次。依健康狀態快取，每次 tick 校驗一次；累積的嚴重度修正與實作與原版完全一致。</YaOpt.Setting.Option.EmptyHediffCompTick.Desc>
+	<YaOpt.Setting.Option.EmptyHediffCompTick>Hediff tick 快速路徑</YaOpt.Setting.Option.EmptyHediffCompTick>
+	<YaOpt.Setting.Option.EmptyHediffCompTick.Desc>以原地快照遍歷取代 HealthTick 與 HealthTickInterval 的健康狀態循環，並跳過未實作 CompPostTick 或 CompPostTickInterval 的元件。依健康狀態快取並對照即時列表校驗；累積的嚴重度修正與移除順序與原版一致。</YaOpt.Setting.Option.EmptyHediffCompTick.Desc>
 	<YaOpt.Setting.Option.EmptyGeneTick>跳過空基因 Tick</YaOpt.Setting.Option.EmptyGeneTick>
 	<YaOpt.Setting.Option.EmptyGeneTick.Desc>當所有基因都繼承原版空的 Tick 時，直接跳過 Pawn_GeneTracker 的逐基因 Tick 迴圈；當沒有基因可能觸發精神崩潰時，同樣跳過 Interval 迴圈。原版 Gene.Tick 沒有任何覆寫，TickInterval 又被 mentalBreakMtbDays 攔住，所以一般基因清單沒有實際工作。重寫了這兩個方法的基因子類別仍走原版迴圈。</YaOpt.Setting.Option.EmptyGeneTick.Desc>
 	<YaOpt.Setting.Option.VerbTickSkip>跳過閒置 Verb Tick</YaOpt.Setting.Option.VerbTickSkip>

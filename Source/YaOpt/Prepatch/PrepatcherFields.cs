@@ -131,6 +131,15 @@ namespace YaOpt.Prepatch
 		public static extern ref HediffCompTickCache.Stamp HediffCompTick(this HediffWithComps target);
 
 		/// <summary>
+		/// Per-pawn in-place hediff snapshot for the health-tracker fast path. A zero stamp means "no
+		/// snapshot yet", which is also the correct answer before the first tick. See
+		/// <see cref="YaOpt.Helpers.HediffTickFastPath"/>.
+		/// </summary>
+		[PrepatcherField]
+		public static extern ref HediffTickSnapshot HediffTickSnapshot(
+			this Pawn_HealthTracker target);
+
+		/// <summary>
 		/// Verb tick audit stamp. A zero value means "not audited yet", which is also the correct answer
 		/// for a tracker that has not ticked since it was created, so no initializer is needed. See
 		/// <see cref="YaOpt.Helpers.VerbTrackSkip"/> for why the list reference and version are enough.

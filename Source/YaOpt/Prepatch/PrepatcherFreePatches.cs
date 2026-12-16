@@ -4,12 +4,14 @@ using Prepatcher;
 using RimWorld;
 using RimWorld.Planet;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using Verse;
 using Verse.AI;
 using YaOpt.Helpers;
 using Instruction = Mono.Cecil.Cil.Instruction;
+using MethodBody = Mono.Cecil.Cil.MethodBody;
 using OpCodes = Mono.Cecil.Cil.OpCodes;
 
 namespace YaOpt.Prepatch
@@ -499,6 +501,278 @@ namespace YaOpt.Prepatch
 					typeof(HediffWithComps), typeof(int)));
 
 			PrepatcherState.MarkHediffCompTickPatched();
+		}
+
+		/// <summary>
+		/// Installs the health-tracker fast path: <c>HealthTick</c> is replaced outright, and a gated
+		/// three-way branch is inserted into <c>HealthTickInterval</c> ahead of its hediff loop.
+		/// </summary>
+		/// <remarks>
+		/// Every anchor is resolved and shape-checked before the first mutation, so a mismatch leaves
+		/// both original bodies untouched. The interval insertion only prepends a branch; the original
+		/// loop, its per-hediff try/catch and the post-loop immunity logic all keep their instructions,
+		/// labels and exception handlers. A thrown <see cref="MissingMethodException"/> aborts the free
+		/// patch and the state flag stays clear, which closes the gate through <see cref="PrepatcherState"/>.
+		/// </remarks>
+		[FreePatch]
+		private static void PatchHealthTickFast(ModuleDefinition module)
+		{
+			try
+			{
+				InstallHealthTickFast(module);
+			}
+			catch (Exception ex)
+			{
+				// The state flag stays clear and the gate closes through PrepatcherState; log the stage
+				// so the failure is not silent. Re-thrown so the runner reports the install failure and
+				// the original bodies remain the ones in charge.
+				YaOptMod.Warning("OptSkipEmptyHediffCompTick: HealthTick fast path installation failed: " + ex);
+				throw;
+			}
+		}
+
+		private static void InstallHealthTickFast(ModuleDefinition module)
+		{
+			var type = module.GetType("Verse", "Pawn_HealthTracker") ??
+					   throw new MissingTypeException("Verse.Pawn_HealthTracker");
+
+			var healthTick = FindInstanceMethod(type, nameof(Pawn_HealthTracker.HealthTick));
+			var interval = FindInstanceMethod(type, nameof(Pawn_HealthTracker.HealthTickInterval),
+				"System.Int32");
+
+			// Validate before any write: a failed anchor check must not leave a half-rewritten body.
+			ValidateHealthTickShape(healthTick);
+			var intervalAnchors = FindIntervalAnchors(interval);
+
+			Replace(module, healthTick,
+				Import(module, typeof(PrepatcherMethods), nameof(PrepatcherMethods.HealthTick),
+					typeof(Pawn_HealthTracker)));
+
+			InsertIntervalFastPath(module, interval, intervalAnchors);
+
+			PrepatcherState.MarkHealthTickFastPatched();
+		}
+
+		private static void ValidateHealthTickShape(MethodDefinition method)
+		{
+			if (method.IsStatic || method.ReturnType.FullName != "System.Void")
+				throw new MissingMethodException(method.FullName, "HealthTick shape");
+
+			var names = CollectCalledNames(method);
+			foreach (var required in new[] { "Tick", "PostTick", "get_ShouldRemove", "RemoveHediff" })
+			{
+				if (!names.Contains(required))
+					throw new MissingMethodException(method.FullName, "HealthTick missing " + required);
+			}
+		}
+
+		/// <summary>
+		/// Resolves the interval's entry body anchor, the entry early return the <c>DoneReturn</c>
+		/// branch reuses, and the post-sweep <c>if (Dead)</c> check the <c>DoneContinue</c> branch
+		/// re-enters. Every anchor is shape-checked before the body is edited.
+		/// </summary>
+		private static (Instruction AfterEntry, Instruction EntryBranch, Instruction EntryRet,
+			Instruction ContinueAnchor) FindIntervalAnchors(MethodDefinition method)
+		{
+			var body = method.Body;
+			var instructions = body.Instructions;
+
+			Instruction immunity = null;
+			foreach (var instruction in instructions)
+			{
+				if (instruction.Operand is MethodReference reference &&
+					reference.Name == "ImmunityHandlerTickInterval")
+				{
+					immunity = instruction;
+					break;
+				}
+			}
+			if (immunity == null)
+				throw new MissingMethodException(method.FullName, "immunity anchor");
+
+			// Entry check: `ldarg.0; call get_Dead; <conditional branch>; ret; <body>`.
+			Instruction entryDead = null;
+			foreach (var instruction in instructions)
+			{
+				if (IsDeadCall(instruction))
+				{
+					entryDead = instruction;
+					break;
+				}
+			}
+			if (entryDead == null)
+				throw new MissingMethodException(method.FullName, "entry Dead check");
+
+			var entryIndex = instructions.IndexOf(entryDead);
+			var entryBranch = instructions[entryIndex + 1];
+			if (!IsConditionalBranch(entryBranch))
+				throw new MissingMethodException(method.FullName, "entry Dead branch");
+
+			var afterEntry = entryBranch.Operand as Instruction;
+			if (afterEntry == null)
+				throw new MissingMethodException(method.FullName, "entry body anchor");
+
+			var entryRet = instructions[entryIndex + 2];
+			if (entryRet.OpCode.Code != Code.Ret)
+				throw new MissingMethodException(method.FullName, "entry early return");
+
+			// Any other branch into the body anchor would skip the inserted guard. Reject the shape
+			// rather than silently leave a second unreachable path.
+			foreach (var instruction in instructions)
+			{
+				if (!ReferenceEquals(instruction, entryBranch) &&
+					instruction.Operand is Instruction target &&
+					ReferenceEquals(target, afterEntry))
+					throw new MissingMethodException(method.FullName, "extra branch into body anchor");
+			}
+
+			// Post-sweep check: `ldarg.0; call get_Dead; <conditional branch>; ret; <immunity>`.
+			// The in-loop Dead check lives inside the per-hediff try/catch, so the post-sweep check is
+			// the last get_Dead call before the immunity call that sits outside an exception handler.
+			var immunityIndex = instructions.IndexOf(immunity);
+			Instruction postDead = null;
+			for (var i = immunityIndex - 1; i >= 0; i--)
+			{
+				if (IsDeadCall(instructions[i]) && !InExceptionHandler(body, instructions[i]))
+				{
+					postDead = instructions[i];
+					break;
+				}
+			}
+			if (postDead == null)
+				throw new MissingMethodException(method.FullName, "post-sweep Dead check");
+
+			var postIndex = instructions.IndexOf(postDead);
+			var continueAnchor = instructions[postIndex - 1];
+			if (continueAnchor == null || continueAnchor.OpCode.Name != "ldarg.0")
+				throw new MissingMethodException(method.FullName, "post-sweep check anchor");
+
+			var postBranch = instructions[postIndex + 1];
+			if (!IsConditionalBranch(postBranch))
+				throw new MissingMethodException(method.FullName, "post-sweep Dead branch");
+			var postRet = instructions[postIndex + 2];
+			if (postRet.OpCode.Code != Code.Ret)
+				throw new MissingMethodException(method.FullName, "post-sweep early return");
+
+			var names = CollectCalledNames(method);
+			foreach (var required in new[]
+				{ "TickInterval", "PostTickInterval", "get_ShouldRemove", "RemoveHediff",
+					"ImmunityHandlerTickInterval" })
+			{
+				if (!names.Contains(required))
+					throw new MissingMethodException(method.FullName, "interval missing " + required);
+			}
+
+			if (InExceptionHandler(body, afterEntry) || InExceptionHandler(body, continueAnchor))
+				throw new MissingMethodException(method.FullName, "anchor inside exception handler");
+
+			return (afterEntry, entryBranch, entryRet, continueAnchor);
+		}
+
+		private static bool IsDeadCall(Instruction instruction)
+		{
+			return instruction.Operand is MethodReference reference && reference.Name == "get_Dead";
+		}
+
+		/// <summary>
+		/// Prepends the gated branch to the interval body. <see cref="HediffTickFastPath.Fallback"/>
+		/// falls through to the original loop; <see cref="HediffTickFastPath.DoneContinue"/> re-enters the
+		/// post-sweep Dead check; <see cref="HediffTickFastPath.DoneReturn"/> branches to the existing
+		/// entry early return. No new <c>ret</c> is inserted into the original fall-through path.
+		/// </summary>
+		private static void InsertIntervalFastPath(ModuleDefinition module, MethodDefinition method,
+			(Instruction AfterEntry, Instruction EntryBranch, Instruction EntryRet,
+				Instruction ContinueAnchor) anchors)
+		{
+			var body = method.Body;
+			var il = body.GetILProcessor();
+			var helper = Import(module, typeof(PrepatcherMethods),
+				nameof(PrepatcherMethods.HealthTickIntervalFast),
+				typeof(Pawn_HealthTracker), typeof(int));
+
+			var outcome = new VariableDefinition(module.TypeSystem.Int32);
+			body.Variables.Add(outcome);
+
+			var loadThis = il.Create(OpCodes.Ldarg_0);
+			var loadDelta = il.Create(OpCodes.Ldarg, method.Parameters[0]);
+			var call = il.Create(OpCodes.Call, helper);
+			var storeOutcome = il.Create(OpCodes.Stloc, outcome);
+			var loadFallback = il.Create(OpCodes.Ldloc, outcome);
+			var ldcFallback = il.Create(OpCodes.Ldc_I4, HediffTickFastPath.Fallback);
+			var beqFallback = il.Create(OpCodes.Beq, anchors.AfterEntry);
+			var loadReturn = il.Create(OpCodes.Ldloc, outcome);
+			var ldcReturn = il.Create(OpCodes.Ldc_I4, HediffTickFastPath.DoneReturn);
+			var beqReturn = il.Create(OpCodes.Beq, anchors.EntryRet);
+			var brContinue = il.Create(OpCodes.Br, anchors.ContinueAnchor);
+
+			// The original entry branch used to land directly on AfterEntry, which would skip the guard.
+			// Repoint it at the first guard instruction so the fast path is reachable; the fallback
+			// branch below still returns to AfterEntry.
+			anchors.EntryBranch.Operand = loadThis;
+
+			il.InsertBefore(anchors.AfterEntry, loadThis);
+			il.InsertBefore(anchors.AfterEntry, loadDelta);
+			il.InsertBefore(anchors.AfterEntry, call);
+			il.InsertBefore(anchors.AfterEntry, storeOutcome);
+			il.InsertBefore(anchors.AfterEntry, loadFallback);
+			il.InsertBefore(anchors.AfterEntry, ldcFallback);
+			il.InsertBefore(anchors.AfterEntry, beqFallback);
+			il.InsertBefore(anchors.AfterEntry, loadReturn);
+			il.InsertBefore(anchors.AfterEntry, ldcReturn);
+			il.InsertBefore(anchors.AfterEntry, beqReturn);
+			il.InsertBefore(anchors.AfterEntry, brContinue);
+
+			// The helper call holds `this` plus the delta argument on the stack at once.
+			body.MaxStackSize = Math.Max(body.MaxStackSize, 2);
+		}
+
+		private static HashSet<string> CollectCalledNames(MethodDefinition method)
+		{
+			var names = new HashSet<string>();
+			foreach (var instruction in method.Body.Instructions)
+			{
+				if (instruction.Operand is MethodReference reference)
+					names.Add(reference.Name);
+			}
+			return names;
+		}
+
+		private static bool IsConditionalBranch(Instruction instruction)
+		{
+			var name = instruction.OpCode.Name;
+			return name == "beq" || name == "beq.s" ||
+				name == "bne.un" || name == "bne.un.s" ||
+				name == "blt" || name == "blt.s" || name == "blt.un" || name == "blt.un.s" ||
+				name == "bgt" || name == "bgt.s" || name == "bgt.un" || name == "bgt.un.s" ||
+				name == "ble" || name == "ble.s" || name == "ble.un" || name == "ble.un.s" ||
+				name == "bge" || name == "bge.s" || name == "bge.un" || name == "bge.un.s" ||
+				name == "brtrue" || name == "brtrue.s" ||
+				name == "brfalse" || name == "brfalse.s";
+		}
+
+		private static bool InExceptionHandler(MethodBody body, Instruction target)
+		{
+			foreach (var handler in body.ExceptionHandlers)
+			{
+				if (Covers(handler.TryStart, handler.TryEnd, target) ||
+					Covers(handler.HandlerStart, handler.HandlerEnd, target))
+					return true;
+			}
+			return false;
+		}
+
+		private static bool Covers(Instruction start, Instruction end, Instruction target)
+		{
+			if (start == null)
+				return false;
+			for (var instruction = start; instruction != null; instruction = instruction.Next)
+			{
+				if (ReferenceEquals(instruction, target))
+					return true;
+				if (end != null && ReferenceEquals(instruction, end))
+					return false;
+			}
+			return false;
 		}
 
 		/// <summary>

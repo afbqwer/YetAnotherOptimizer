@@ -34,6 +34,12 @@ namespace YaOpt.Prepatch
 		/// <summary>Set when both HediffWithComps post-tick walks were replaced at load time.</summary>
 		internal static bool HediffCompTickPatched;
 
+		/// <summary>
+		/// Set when the <c>HealthTick</c> replacement and the <c>HealthTickInterval</c> inserted branch
+		/// were installed at load time.
+		/// </summary>
+		internal static bool HealthTickFastPatched;
+
 		/// <summary>Set when <c>Ideo.IdeoTick</c> was replaced at load time.</summary>
 		internal static bool IdeoTickPatched;
 
@@ -396,6 +402,11 @@ namespace YaOpt.Prepatch
 		internal static void MarkHediffCompTickPatched()
 		{
 			HediffCompTickPatched = true;
+		}
+
+		internal static void MarkHealthTickFastPatched()
+		{
+			HealthTickFastPatched = true;
 		}
 
 		internal static void MarkRegionQueryPatched()
@@ -784,17 +795,30 @@ namespace YaOpt.Prepatch
 			// The same stamp pattern is used for hediffs: the accessor name is the exact signal, and
 			// Resolve proves the raw field paths behind it actually read and write.
 			HediffCompTickActive = ComputeHediffCompTickActive(settings);
-			if (settings.OptSkipEmptyHediffCompTick.Enabled && !HediffCompTickActive &&
+
+			// Recomputed on every refresh so the row clears once the path recovers. A ban placed by the
+			// compatibility detector keeps its own reason. When the player has switched the option off
+			// there is nothing to report; a stage failure is only written while the option is enabled.
+			string hediffBanReason;
+			CompatibilityDefines.CachedBannedBy.TryGetValue(
+				nameof(YaOptSettings.OptSkipEmptyHediffCompTick), out hediffBanReason);
+			var hediffOption = settings.OptSkipEmptyHediffCompTick;
+			var hediffReason = !string.IsNullOrEmpty(hediffBanReason)
+				? hediffBanReason
+				: !hediffOption.Enabled || HediffCompTickActive
+					? string.Empty
+					: DescribeHediffFastInactive();
+			if (hediffOption.RuntimeSkipReason != hediffReason)
+			{
+				hediffOption.RuntimeSkipReason = hediffReason;
+				YaOptGlobal.InvalidateMarkers();
+			}
+
+			if (hediffOption.Enabled && !HediffCompTickActive &&
 				!_warnedHediffCompTickInactive)
 			{
 				_warnedHediffCompTickInactive = true;
-				YaOptMod.Warning("Empty hediff comp tick skipping is inactive: " + DescribeClosedGate(
-					HediffCompTickPatched,
-					HasInjectedAccessorField(nameof(PrepatcherFields.HediffCompTick), typeof(HediffWithComps)),
-					HediffCompTickCache.Resolve(),
-					"its load-time replacement is not installed",
-					"the per-hediff stamp field was not injected",
-					"the List version access could not be verified") +
+				YaOptMod.Warning("Hediff tick fast path is inactive: " + hediffReason +
 					"; the optimization stays inactive.");
 			}
 
@@ -1049,9 +1073,32 @@ namespace YaOpt.Prepatch
 		internal static bool ComputeHediffCompTickActive(YaOptSettings settings)
 		{
 			return HediffCompTickPatched &&
+				HealthTickFastPatched &&
 				(settings == null || settings.OptSkipEmptyHediffCompTick.Enabled) &&
 				HasInjectedAccessorField(nameof(PrepatcherFields.HediffCompTick), typeof(HediffWithComps)) &&
+				HasInjectedAccessorField(nameof(PrepatcherFields.HediffTickSnapshot),
+					typeof(Pawn_HealthTracker)) &&
 				HediffCompTickCache.Resolve();
+		}
+
+		/// <summary>
+		/// Concise cause the hediff fast path is unavailable, ordered from load-time installation to
+		/// the runtime probe. Used for both the one-shot warning and the settings-row skip reason.
+		/// </summary>
+		private static string DescribeHediffFastInactive()
+		{
+			if (!HediffCompTickPatched)
+				return "HediffWithComps post-tick replacement unavailable";
+			if (!HealthTickFastPatched)
+				return "HealthTick/HealthTickInterval fast path not installed";
+			if (!HasInjectedAccessorField(nameof(PrepatcherFields.HediffCompTick), typeof(HediffWithComps)))
+				return "the per-hediff stamp field was not injected";
+			if (!HasInjectedAccessorField(nameof(PrepatcherFields.HediffTickSnapshot),
+					typeof(Pawn_HealthTracker)))
+				return "the per-pawn snapshot field was not injected";
+			if (!HediffCompTickCache.Resolve())
+				return "the base bodies or List version access could not be verified";
+			return "the option is off";
 		}
 
 		/// <summary>One-time answer for the empty-gene tick gate.</summary>

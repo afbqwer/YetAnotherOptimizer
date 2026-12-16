@@ -296,8 +296,8 @@
 	<YaOpt.Setting.Option.ClosestEarlyOutIteratorCheck.Skipped>GenClosest.EarlyOutSearch did not match the expected shape; vanilla behavior is kept this session.</YaOpt.Setting.Option.ClosestEarlyOutIteratorCheck.Skipped>
 	<YaOpt.Setting.Option.EmptyCompTick>Empty Comp Tick Skipping</YaOpt.Setting.Option.EmptyCompTick>
 	<YaOpt.Setting.Option.EmptyCompTick.Desc>Only calls the components that actually implement a tick phase, instead of dispatching on every one. Cached per thing and revalidated once per tick.</YaOpt.Setting.Option.EmptyCompTick.Desc>
-	<YaOpt.Setting.Option.EmptyHediffCompTick>Empty Hediff Comp Tick Skipping</YaOpt.Setting.Option.EmptyHediffCompTick>
-	<YaOpt.Setting.Option.EmptyHediffCompTick.Desc>Only calls the hediff components that actually implement CompPostTick or CompPostTickInterval, instead of dispatching on every one. Cached per hediff and revalidated once per tick; the accumulated severity adjustment is applied exactly like vanilla.</YaOpt.Setting.Option.EmptyHediffCompTick.Desc>
+	<YaOpt.Setting.Option.EmptyHediffCompTick>Hediff Tick Fast Path</YaOpt.Setting.Option.EmptyHediffCompTick>
+	<YaOpt.Setting.Option.EmptyHediffCompTick.Desc>Replaces the hediff loops in HealthTick and HealthTickInterval with an in-place snapshot walk, and skips comps that do not implement CompPostTick or CompPostTickInterval. Cached per hediff and revalidated against the live list; the accumulated severity adjustment and removal order match vanilla.</YaOpt.Setting.Option.EmptyHediffCompTick.Desc>
 	<YaOpt.Setting.Option.EmptyGeneTick>Empty Gene Tick Skipping</YaOpt.Setting.Option.EmptyGeneTick>
 	<YaOpt.Setting.Option.EmptyGeneTick.Desc>Skips Pawn_GeneTracker's per-gene Tick loop when every gene inherits the empty vanilla Tick, and skips the interval loop when no gene can trigger a mental break. Vanilla has no Gene.Tick override and TickInterval is gated by mentalBreakMtbDays, so a normal gene list has nothing to run. Subclasses that override either method keep the vanilla loop.</YaOpt.Setting.Option.EmptyGeneTick.Desc>
 	<YaOpt.Setting.Option.VerbTickSkip>Idle Verb Tick Skipping</YaOpt.Setting.Option.VerbTickSkip>
