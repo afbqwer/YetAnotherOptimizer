@@ -2256,6 +2256,34 @@ namespace YaOpt
 		};
 
 		/// <summary>
+		/// Replaces the <see cref="StatDefOf.DeteriorationRate"/> lookup inside
+		/// <see cref="SteadyEnvironmentEffects.TryDoDeteriorate"/> with a table-driven calculation.
+		/// </summary>
+		/// <remarks>
+		/// Steady effects visit each cell about 36 times per game day and run the full stat pipeline for
+		/// every non-filth thing in every cell with a room, because the stat is neither immutable nor
+		/// cacheable. The rewrite reproduces the same rate, keeps the vanilla chance and damage, and
+		/// only replaces the repeated stat computation. The corpse's worn apparel recursion is kept,
+		/// and multi-cell defs fall back to the vanilla stat lookup for exact position semantics.
+		/// <para/>
+		/// Off by default because it replaces the method body: another mod's patch on
+		/// <c>TryDoDeteriorate</c> would be bypassed. <see cref="Helpers.PatchConflictDetector"/>
+		/// lowers the default automatically when such a patch is present.
+		/// </remarks>
+		/// <seealso cref="Patches.RimWorld_SteadyEnvironmentEffects_TryDoDeteriorate"/>
+		/// <seealso cref="Helpers.DeteriorationFastPath"/>
+		public OptimizationOption OptDeteriorationFastPath { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.DeteriorationFastPath",
+			Desc = "YaOpt.Setting.Option.DeteriorationFastPath.Desc",
+			NoteCompatibility = "YaOpt.Setting.Option.DeteriorationFastPath.Compatibility",
+			Category = OptimizationCategory.Tps,
+			SubCategory = OptimizationSubCategory.StatsAndCaches,
+			Default = false,
+			FuncPostDraw = SettingsPanel.DeteriorationFastPathPostDraw
+		};
+
+		/// <summary>
 		/// Skips the rebuild of <c>WorldPawns.AllPawnsAlive</c> and <c>WorldPawns.AllPawnsAliveOrDead</c>
 		/// while the backing pawn sets are unchanged.
 		/// </summary>

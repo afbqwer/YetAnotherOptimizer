@@ -453,6 +453,10 @@
 	<YaOpt.Setting.Option.BeautyFastPath.Desc>用一次走訪取代感知美觀值的取樣，資料來自讀檔時依 Def 預先算好的表。原版每次取樣 241 格，每格查兩次房間，並對每個相關物品跑完整屬性計算，因為 Beauty 屬性既不是 immutable 也不快取。取樣範圍與數值都不變，只是把重複的查詢去掉了。物品和建築的材料、品質、內容物與組件仍然照常計入。</YaOpt.Setting.Option.BeautyFastPath.Desc>
 	<YaOpt.Setting.Option.BeautyFastPath.Compatibility>重寫整個美觀取樣方法，其他 Mod 對該方法的補丁會被繞過。</YaOpt.Setting.Option.BeautyFastPath.Compatibility>
 	<YaOpt.Setting.BeautyFastPath.Blocked>本次遊戲未生效，Beauty 屬性的結構不是本最佳化能重現的形式：</YaOpt.Setting.BeautyFastPath.Blocked>
+	<YaOpt.Setting.Option.DeteriorationFastPath>損毀率快速路徑</YaOpt.Setting.Option.DeteriorationFastPath>
+	<YaOpt.Setting.Option.DeteriorationFastPath.Desc>用依 Def 預先計算的表取代穩定環境效果對每件物品執行的損毀率計算。地圖上每格每天約被存取 36 次，每次存取都會對房間格裡的每件物品重跑完整的 DeteriorationRate 屬性計算，因為該屬性既不是 immutable 也不快取。算出的損毀率不變，原版每次存取按 損毀率/36 判定、低於 0.001 時跳過且命中扣 1 點傷害的流程照舊，只是去掉了重複的屬性計算。天氣、屋頂、房間、地形、污染與遊戲狀態的影響仍然照常生效，而屋頂下普通房間裡的物品幾乎不花開銷。</YaOpt.Setting.Option.DeteriorationFastPath.Desc>
+	<YaOpt.Setting.Option.DeteriorationFastPath.Compatibility>重寫穩定環境效果 tick 中的 TryDoDeteriorate 與五參 FinalDeteriorationRate，因此可跳過原方法的 bool 前綴或 transpiler 會被繞過；兩者的 postfix 仍會執行。偵測到衝突時會自動降低預設值。</YaOpt.Setting.Option.DeteriorationFastPath.Compatibility>
+	<YaOpt.Setting.DeteriorationFastPath.Blocked>本次遊戲未生效，DeteriorationRate 屬性的結構不是本最佳化能重現的形式：</YaOpt.Setting.DeteriorationFastPath.Blocked>
 	<YaOpt.Setting.Option.WorldPawnsListCache>世界 pawn 清單快取</YaOpt.Setting.Option.WorldPawnsListCache>
 	<YaOpt.Setting.Option.WorldPawnsListCache.Desc>重用世界 pawn 清單，不再每次存取都重建。原版每次都會清空並從存活、封存、死亡三個集合重新填充，即使內容沒有變化。只要有 pawn 增刪清單就會正常重建，呼叫方拿到的內容與原版一致。</YaOpt.Setting.Option.WorldPawnsListCache.Desc>
 	<YaOpt.Setting.Option.StorableDefsCache>可儲存物品清單快取</YaOpt.Setting.Option.StorableDefsCache>

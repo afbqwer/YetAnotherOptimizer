@@ -474,9 +474,12 @@ namespace YaOpt.Settings
 			// player sees it without having to hover.
 			var isSkipped = option == _settings.OptFastListerRemove &&
 							ListerThingsHelper.FastRemoveConflict != null;
-			// An inert beauty rewrite counts as skipped too: the checkbox is on, the patch is not.
-			var isBlocked = option == _settings.OptBeautyFastPath &&
-							!string.IsNullOrEmpty(BeautyFastPath.FailReason);
+			// An inert beauty or deterioration rewrite counts as skipped too: the checkbox is on, the
+			// patch is not.
+			var isBlocked = (option == _settings.OptBeautyFastPath &&
+							!string.IsNullOrEmpty(BeautyFastPath.FailReason)) ||
+							(option == _settings.OptDeteriorationFastPath &&
+							!string.IsNullOrEmpty(DeteriorationFastPath.FailReason));
 			// A sub-path can be closed by a foreign patch while the option itself stays usable.
 			var hasRuntimeSkip = !string.IsNullOrEmpty(option.RuntimeSkipReason);
 			// The compatibility check speaks here too: the row may run while the other mod does as well.
@@ -591,6 +594,17 @@ namespace YaOpt.Settings
 					.Append("YaOpt.Setting.BeautyFastPath.Blocked".Translate())
 					.AppendLine("</color>");
 				sb.Append("<color=#FF4040>").Append(BeautyFastPath.FailReason).AppendLine("</color>");
+			}
+
+			// Same for the deterioration rewrite: a refused stat layout leaves the option enabled
+			// while the patch stays inert.
+			if (option == _settings.OptDeteriorationFastPath &&
+				!string.IsNullOrEmpty(DeteriorationFastPath.FailReason))
+			{
+				sb.Append("<color=#FF4040>")
+					.Append("YaOpt.Setting.DeteriorationFastPath.Blocked".Translate())
+					.AppendLine("</color>");
+				sb.Append("<color=#FF4040>").Append(DeteriorationFastPath.FailReason).AppendLine("</color>");
 			}
 
 			if (option.RequiresRestart)
@@ -839,6 +853,27 @@ namespace YaOpt.Settings
 			var oldColor = GUI.color;
 			GUI.color = new Color(1f, 0.42f, 0.42f);
 			DrawLabel(listing, "YaOpt.Setting.BeautyFastPath.Blocked".Translate());
+			DrawLabel(listing, reason);
+			GUI.color = oldColor;
+			listing.Outdent();
+		}
+
+		/// <summary>
+		/// Shows why <see cref="DeteriorationFastPath"/> refused the loaded stat layout. The layout check
+		/// already ran once at load, so this only reads the verdict.
+		/// </summary>
+		public static void DeteriorationFastPathPostDraw(SettingsPanel panel, Listing_Standard listing,
+			OptimizationOption option)
+		{
+			var reason = DeteriorationFastPath.FailReason;
+			if (string.IsNullOrEmpty(reason))
+				return;
+
+			listing.Indent();
+			listing.Gap(1);
+			var oldColor = GUI.color;
+			GUI.color = new Color(1f, 0.42f, 0.42f);
+			DrawLabel(listing, "YaOpt.Setting.DeteriorationFastPath.Blocked".Translate());
 			DrawLabel(listing, reason);
 			GUI.color = oldColor;
 			listing.Outdent();

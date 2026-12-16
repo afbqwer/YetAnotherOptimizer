@@ -97,6 +97,7 @@ namespace YaOpt.Helpers
 			CheckRegionProcessorPriorityDistFilter();
 			CheckClosestValidatorFirst();
 			CheckBeautyFastPath();
+			CheckDeteriorationFastPath();
 			CheckTempTerrainMerge();
 			CheckPawnComputeMatrix();
 			CheckPawnRenderPreparation();
@@ -904,6 +905,48 @@ namespace YaOpt.Helpers
 		{
 			Check(nameof(YaOptSettings.OptBeautyFastPath), includeAll: true,
 				AccessTools.Method(typeof(BeautyUtility), nameof(BeautyUtility.AverageBeautyPerceptible)));
+		}
+
+		/// <summary>
+		/// The deterioration fast path replaces the bodies of <c>TryDoDeteriorate</c> and the
+		/// five-argument <c>FinalDeteriorationRate</c> overload, so a skip-capable prefix or a transpiler
+		/// on either is bypassed.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// Postfixes on both methods are not conflicts: Harmony runs postfixes even when a prefix skipped
+		/// the original, and the fast path has already finished the original's work before returning
+		/// false. That is what keeps Vanilla Furniture Expanded - Factory compatible: its postfix applies
+		/// environmental effects to an unroofed <c>Building_Conveyor</c> and still runs with the original
+		/// arguments, and its inner calls to <c>FinalDeteriorationRate</c> are served by the fast path.
+		/// </para>
+		/// <para>
+		/// The <c>StatWorker</c> pipeline is deliberately not checked: most mods patch it for pawn
+		/// stats (gear factors, moods, stat throttling), which never reach DeteriorationRate on items,
+		/// and flagging that would refuse the option for nearly every load order.
+		/// </para>
+		/// </remarks>
+		private static void CheckDeteriorationFastPath()
+		{
+			var settingId = nameof(YaOptSettings.OptDeteriorationFastPath);
+			var reasons = new List<string>();
+
+			var tryDoDeteriorate = AccessTools.Method(typeof(SteadyEnvironmentEffects), "TryDoDeteriorate");
+			if (tryDoDeteriorate == null)
+				reasons.Add("目标方法缺失：" + settingId);
+			else
+				PatchConflictGuard.CollectForeignConflicts(tryDoDeteriorate, includeAll: false, reasons);
+
+			var finalDeteriorationRate = AccessTools.Method(typeof(SteadyEnvironmentEffects),
+				"FinalDeteriorationRate",
+				new[] { typeof(Thing), typeof(bool), typeof(bool), typeof(TerrainDef), typeof(List<string>) });
+			if (finalDeteriorationRate == null)
+				reasons.Add("目标方法缺失：" + settingId);
+			else
+				PatchConflictGuard.CollectForeignConflicts(finalDeteriorationRate, includeAll: false, reasons);
+
+			if (reasons.Count > 0)
+				CompatibilityDefines.PatchConflict(settingId, reasons);
 		}
 
 		/// <summary>
