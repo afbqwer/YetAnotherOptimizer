@@ -1089,6 +1089,7 @@ namespace YaOpt.Helpers
 					"; roomThingsCache=" + Flag(settings?.OptRoomThingsCache) +
 					"; regionDistFilter=" + Flag(settings?.OptRegionProcessorDistFilter) +
 					"; closestValidatorFirst=" + Flag(settings?.OptClosestValidatorFirst) +
+					"; closestEarlyOutIterator=" + Flag(settings?.OptClosestEarlyOutIteratorCheck) +
 					"; foodPlantBfs=" + Flag(settings?.OptFoodPlantSearchBfs) +
 					"; workers=" + RegionTraverser.NumWorkers +
 					"; instrumented region=" + (BfsInstrumented ? "yes" : "no") +

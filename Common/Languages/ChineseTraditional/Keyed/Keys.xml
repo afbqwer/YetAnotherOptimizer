@@ -287,9 +287,9 @@
 	<YaOpt.Setting.Option.ClosestValidatorFirst>最近物品搜尋先校驗</YaOpt.Setting.Option.ClosestValidatorFirst>
 	<YaOpt.Setting.Option.ClosestValidatorFirst.Desc>最近可達物品搜尋中先執行驗證器，再對通過驗證的候選做可達性檢查。候選集合、優先權比較與選中結果均不變。</YaOpt.Setting.Option.ClosestValidatorFirst.Desc>
 	<YaOpt.Setting.Option.ClosestValidatorFirst.Compatibility>要求驗證器無副作用且不依賴可達性；若其它 mod 的驗證器會計數或使用隨機數，請關閉此項。</YaOpt.Setting.Option.ClosestValidatorFirst.Compatibility>
-	<YaOpt.Setting.Option.ClosestEarlyOutIteratorCheck>最近物品搜尋跳過迭代器預掃</YaOpt.Setting.Option.ClosestEarlyOutIteratorCheck>
-	<YaOpt.Setting.Option.ClosestEarlyOutIteratorCheck.Desc>搜尋集合是惰性迭代器時，空集檢查不再提前列舉一遍（原版會無謂地執行一次迭代器掃描），直接交給全域搜尋列舉一次；候選集合、搜尋順序與結果均不變。</YaOpt.Setting.Option.ClosestEarlyOutIteratorCheck.Desc>
-	<YaOpt.Setting.Option.ClosestEarlyOutIteratorCheck.Compatibility>若其它 mod 用 transpiler 改寫 GenClosest.EarlyOutSearch，或依賴該方法對空惰性集合的提前返回及其副作用，請關閉此項。</YaOpt.Setting.Option.ClosestEarlyOutIteratorCheck.Compatibility>
+	<YaOpt.Setting.Option.ClosestEarlyOutIteratorCheck>最近物品搜尋跳過集合預掃</YaOpt.Setting.Option.ClosestEarlyOutIteratorCheck>
+	<YaOpt.Setting.Option.ClosestEarlyOutIteratorCheck.Desc>搜尋集合不是非泛型 ICollection 時（如惰性迭代器、HashSet），空集檢查不再提前列舉一遍（原版會為判空執行一次列舉），直接交給全域搜尋列舉一次；候選集合、搜尋順序與結果均不變。假定搜尋集合的列舉無副作用，也不依賴提前判空時拋出的例外。</YaOpt.Setting.Option.ClosestEarlyOutIteratorCheck.Desc>
+	<YaOpt.Setting.Option.ClosestEarlyOutIteratorCheck.Compatibility>若其它 mod 用 transpiler 改寫 GenClosest.EarlyOutSearch，或依賴該方法對自訂集合的副作用、例外時機或提前返回，請關閉此項。</YaOpt.Setting.Option.ClosestEarlyOutIteratorCheck.Compatibility>
 	<YaOpt.Setting.Option.EmptyCompTick>跳過空元件 Tick</YaOpt.Setting.Option.EmptyCompTick>
 	<YaOpt.Setting.Option.EmptyCompTick.Desc>只呼叫確實實作了該 tick 階段的元件，不再對每個元件空轉一次。依物品快取，每次 tick 校驗一次。</YaOpt.Setting.Option.EmptyCompTick.Desc>
 	<YaOpt.Setting.Option.EmptyHediffCompTick>跳過空健康狀態元件 Tick</YaOpt.Setting.Option.EmptyHediffCompTick>

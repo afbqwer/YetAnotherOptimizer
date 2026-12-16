@@ -224,6 +224,7 @@ namespace YaOpt.Helpers
 					" SkipMaintainPosture=" + Flag(settings?.OptSkipMaintainPosture) +
 					" MaintainPostureAnyFaction=" + Flag(settings?.OptMaintainPostureAnyFaction) +
 					" ClosestValidatorFirst=" + Flag(settings?.OptClosestValidatorFirst) +
+					" ClosestEarlyOutIterator=" + Flag(settings?.OptClosestEarlyOutIteratorCheck) +
 					" CondCadence=" + Flag(settings?.OptDriverConditionCadence) +
 					" LyingPather=" + Flag(settings?.OptLyingPatherSkip) +
 					" IdlePather=" + Flag(settings?.OptIdlePatherSkip) +

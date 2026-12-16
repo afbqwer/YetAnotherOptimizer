@@ -9,26 +9,27 @@ using Verse;
 namespace YaOpt.Patches
 {
 	/// <summary>
-	/// Stops <c>GenClosest.EarlyOutSearch</c> from enumerating a lazy <c>customGlobalSearchSet</c>
-	/// only to answer whether it is empty.
+	/// Stops <c>GenClosest.EarlyOutSearch</c> from enumerating a non-<c>ICollection</c>
+	/// <c>customGlobalSearchSet</c> (a lazy iterator, a <c>HashSet</c>, and so on) only to answer
+	/// whether it is empty.
 	/// </summary>
 	/// <remarks>
 	/// <para>
 	/// <c>GenCollection.EnumerableNullOrEmpty</c> is O(1) only when the source is a non-generic
-	/// <c>ICollection</c>. For a C# iterator it falls back to <c>Enumerable.Any</c>, whose first
-	/// <c>MoveNext</c> runs the iterator body up to the first yield - or the whole scan when the
-	/// iterator is empty. The fifteen iterator <c>WorkGiver_Scanner.PotentialWorkThingsGlobal</c>
-	/// overrides and <c>MineAIUtility.PotentialMineables</c> all serve an undefined
-	/// <see cref="ThingRequest"/>, so <c>EarlyOutSearch</c> ran that check on every call; when the
-	/// iterator was non-empty, <c>ClosestThing_Global</c> then enumerated the same iterator from the
-	/// start again.
+	/// <c>ICollection</c>. For any other source it falls back to <c>Enumerable.Any</c>, whose first
+	/// <c>MoveNext</c> on a C# iterator runs the iterator body up to the first yield - or the whole
+	/// scan when the iterator is empty. The fifteen iterator
+	/// <c>WorkGiver_Scanner.PotentialWorkThingsGlobal</c> overrides and
+	/// <c>MineAIUtility.PotentialMineables</c> all serve an undefined <see cref="ThingRequest"/>, so
+	/// <c>EarlyOutSearch</c> ran that check on every call; when the iterator was non-empty,
+	/// <c>ClosestThing_Global</c> then enumerated the same iterator from the start again.
 	/// </para>
 	/// <para>
 	/// The transpiler replaces the single <c>call GenCollection.EnumerableNullOrEmpty&lt;Thing&gt;</c>
 	/// (preceded by <c>ldarg.3</c>) with a call to <see cref="IsNullOrEmptyForEarlyOut"/> that also
 	/// receives <c>thingReq</c>. For an undefined request a non-<c>ICollection</c> source is reported
 	/// as non-empty instead of being pre-enumerated: <c>ClosestThingReachable</c> then skips the
-	/// region pass (the request is undefined) and <c>ClosestThing_Global</c> enumerates the iterator
+	/// region pass (the request is undefined) and <c>ClosestThing_Global</c> enumerates the source
 	/// once, returning null for an empty one. When the global search is disallowed the call still
 	/// returns null; either way the result matches the vanilla early return. Requests that are not
 	/// undefined and <c>ICollection</c> sources keep the vanilla check unchanged.
@@ -65,6 +66,12 @@ namespace YaOpt.Patches
 			{
 				YaOptMod.Warning("Closest early-out: GenClosest.EarlyOutSearch no longer has the expected " +
 					"signature; the option is inactive.");
+				return false;
+			}
+			if (EmptyCheckOpen == null || Helper == null)
+			{
+				YaOptMod.Warning("Closest early-out: GenCollection.EnumerableNullOrEmpty or the replacement " +
+					"helper could not be resolved; the option is inactive.");
 				return false;
 			}
 			return true;
@@ -119,7 +126,7 @@ namespace YaOpt.Patches
 			list[match] = loadThingRequest;
 			list.Insert(match + 1, invokeHelper);
 
-			YaOptMod.Debug("Closest early-out: lazy iterator is no longer pre-enumerated in " +
+			YaOptMod.Debug("Closest early-out: non-ICollection search set is no longer pre-enumerated in " +
 				__originalMethod.Name + ".");
 			return list;
 		}

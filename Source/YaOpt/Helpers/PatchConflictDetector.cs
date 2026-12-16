@@ -958,9 +958,9 @@ namespace YaOpt.Helpers
 
 		/// <summary>
 		/// The rewrite swaps the <c>EnumerableNullOrEmpty</c> call inside <c>GenClosest.EarlyOutSearch</c>
-		/// for a helper call that also receives the request, so a foreign transpiler on that method
-		/// may anchor instructions this rewrite moves. Prefixes and postfixes compose and are not
-		/// treated as conflicts.
+		/// for a helper call that also receives the request, so a foreign body-rewriting patch on that
+		/// method (the same scope as <see cref="CheckClosestValidatorFirst"/>) may anchor instructions
+		/// this rewrite moves.
 		/// </summary>
 		private static void CheckClosestEarlyOutIterator()
 		{
