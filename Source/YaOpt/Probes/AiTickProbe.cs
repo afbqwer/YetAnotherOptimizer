@@ -166,6 +166,9 @@ namespace YaOpt.Helpers
 		// hook mods actually use, and they were indistinguishable from vanilla tickAction body.
 		ToilPreTick,
 		ToilTickAction,
+		// job.mote.Maintain() at the end of DriverTick. It is a callvirt, not a delegate, so neither
+		// the Action brackets nor the shape classifier saw it before.
+		ToilMote,
 		// Interval internals: the auto-attack probe and the faction target query it runs.
 		WaitAutoAttack,
 		HostileTargetQuery,
@@ -350,6 +353,21 @@ namespace YaOpt.Helpers
 			public long Self;
 		}
 
+		// One row per delegate method found at DriverTick's two Action.Invoke call sites.
+		// Ticks is wall clock, not subtracted self: a nested probe inside a tickAction is still
+		// inside this delegate's wall time, the same rule BodyTickAction follows.
+		// The JobDefIndex is the last def seen for this delegate, printed next to the name so a
+		// lambda shared by several defs can be spotted.
+		private struct DelegateBodyLedger
+		{
+			public long PreCalls;
+			public long PreTicks;
+			public long TickCalls;
+			public long TickTicks;
+			public long Max;
+			public int JobDefIndex;
+		}
+
 		// One row per JobDriver runtime type. The skip guard can only whitelist by exact type --
 		// JobDriver.DriverTick is one non-virtual method shared by every driver -- so this table is
 		// the only place a per-type decision can be read off. The columns are the reasons a tick
@@ -523,6 +541,28 @@ namespace YaOpt.Helpers
 		// was completely unmeasured, so its per-def cost had to be guessed from StartJob.
 		[ThreadStatic] private static JobLedger[] _threadEndJobs;
 		[ThreadStatic] private static JobLedger[] _threadPreTicks;
+		// tickAction wall time per def. The bucket total says how much tickAction costs overall;
+		// only this table says which JobDef pays it (its Self was inclusive of tickAction before).
+		[ThreadStatic] private static JobLedger[] _threadTickActions;
+		// job.mote.Maintain per def. A non-null job.mote is a per-tick virtual call that runs
+		// after tickAction and used to be folded into DriverSelf.
+		[ThreadStatic] private static JobLedger[] _threadMotes;
+		// Per delegate method, keyed by the global _delegateNames list below.
+		[ThreadStatic] private static DelegateBodyLedger[] _threadDelegateBodies;
+		// Global name registry, same shape as _nodeNames: written once per delegate method,
+		// resolved only on a cache miss so the per-tick path stays a reference comparison.
+		private static readonly List<string> _delegateNames = new List<string>(64);
+		private static readonly object _delegateLock = new object();
+		private static Dictionary<MethodInfo, int> _delegateIndex;
+		[ThreadStatic] private static Action _lastDelegateAction;
+		[ThreadStatic] private static int _lastDelegateId = -1;
+		// Current action's delegate id, captured at Begin* so End* never touches the delegate.
+		[ThreadStatic] private static int _preTickDelegate = -1;
+		[ThreadStatic] private static int _tickActionDelegate = -1;
+		// Mote.Maintain brackets. Same depth rule as preTickActions: Maintain can be re-entered
+		// through a nested DriverTick that starts a job synchronously.
+		[ThreadStatic] private static long _moteStart;
+		[ThreadStatic] private static int _moteDepth;
 		[ThreadStatic] private static Dictionary<Pawn, PawnCost> _threadPawns;
 		// Per driver runtime type. Small and append-only: a session sees a dozen driver classes,
 		// and a linear scan over them is cheaper than a dictionary hit on a per-pawn-tick path.
@@ -1085,10 +1125,13 @@ namespace YaOpt.Helpers
 		[ThreadStatic] private static int _preTickDepth;
 		[ThreadStatic] private static int _tickActionDepth;
 
-		internal static void BeginPreTick()
+		internal static void BeginPreTick(Action action)
 		{
 			if (_preTickDepth++ == 0)
+			{
 				_preTickStart = Stopwatch.GetTimestamp();
+				_preTickDelegate = DelegateIndexOf(action);
+			}
 		}
 
 		internal static void EndPreTick()
@@ -1100,13 +1143,18 @@ namespace YaOpt.Helpers
 			var ticks = Stopwatch.GetTimestamp() - _preTickStart;
 			AddBody(AiProbeBucket.ToilPreTick, ticks);
 			RecordPreTick(_driverJobDef, ticks);
+			RecordDelegateBody(_preTickDelegate, _driverJobDef, ticks, true);
+			_preTickDelegate = -1;
 			_preTickStart = 0;
 		}
 
-		internal static void BeginTickAction()
+		internal static void BeginTickAction(Action action)
 		{
 			if (_tickActionDepth++ == 0)
+			{
 				_tickActionStart = Stopwatch.GetTimestamp();
+				_tickActionDelegate = DelegateIndexOf(action);
+			}
 		}
 
 		internal static void EndTickAction()
@@ -1115,8 +1163,34 @@ namespace YaOpt.Helpers
 				return;
 			if (--_tickActionDepth != 0 || _tickActionStart == 0)
 				return;
-			AddBody(AiProbeBucket.ToilTickAction, Stopwatch.GetTimestamp() - _tickActionStart);
+			var ticks = Stopwatch.GetTimestamp() - _tickActionStart;
+			AddBody(AiProbeBucket.ToilTickAction, ticks);
+			RecordTickAction(_driverJobDef, ticks);
+			RecordDelegateBody(_tickActionDelegate, _driverJobDef, ticks, false);
+			_tickActionDelegate = -1;
 			_tickActionStart = 0;
+		}
+
+		// job.mote.Maintain(). A depth counter keeps a nested DriverTick from closing the outer
+		// frame early; the time is wall clock and already taken out of DriverSelf by AddBody's
+		// bucket only in the ledger sense (DriverTick's own self does not subtract it, exactly
+		// like preTickActions / tickAction).
+		internal static void BeginMote()
+		{
+			if (_moteDepth++ == 0)
+				_moteStart = Stopwatch.GetTimestamp();
+		}
+
+		internal static void EndMote()
+		{
+			if (_moteDepth <= 0)
+				return;
+			if (--_moteDepth != 0 || _moteStart == 0)
+				return;
+			var ticks = Stopwatch.GetTimestamp() - _moteStart;
+			_moteStart = 0;
+			AddBody(AiProbeBucket.ToilMote, ticks);
+			RecordMote(_driverJobDef, ticks);
 		}
 
 		// StartJob's reservation call. TryMakePreToilReservations is abstract, so there is no body to
@@ -1266,11 +1340,15 @@ namespace YaOpt.Helpers
 			// tick goes unmeasured, instead of every later tick for the session.
 			_preTickDepth = 0;
 			_tickActionDepth = 0;
+			_moteDepth = 0;
 			_conditionDepth = 0;
 			_reservationDepth = 0;
 			_reservationStart = 0;
 			_preTickStart = 0;
+			_preTickDelegate = -1;
 			_tickActionStart = 0;
+			_tickActionDelegate = -1;
+			_moteStart = 0;
 			// The collision site tag is set by a transpiler inside PatherTick. A throwing pather
 			// frame can skip its End, so clear the tag and depth here as well.
 			ResetPatherTickState();
@@ -2163,6 +2241,124 @@ namespace YaOpt.Helpers
 				table[jobDefIndex].Max = ticks;
 		}
 
+		// Per-def tickAction wall time. Same shape as RecordPreTick so both tables print through
+		// AppendJobTable and can be compared row for row.
+		internal static void RecordTickAction(int jobDefIndex, long ticks)
+		{
+			if (jobDefIndex < 0)
+				return;
+			var table = Table(ref _threadTickActions);
+			if (jobDefIndex >= table.Length)
+				return;
+			table[jobDefIndex].Calls++;
+			table[jobDefIndex].Inclusive += ticks;
+			if (ticks > table[jobDefIndex].Max)
+				table[jobDefIndex].Max = ticks;
+		}
+
+		internal static void RecordMote(int jobDefIndex, long ticks)
+		{
+			if (jobDefIndex < 0)
+				return;
+			var table = Table(ref _threadMotes);
+			if (jobDefIndex >= table.Length)
+				return;
+			table[jobDefIndex].Calls++;
+			table[jobDefIndex].Inclusive += ticks;
+			if (ticks > table[jobDefIndex].Max)
+				table[jobDefIndex].Max = ticks;
+		}
+
+		// Resolves a delegate to its row in _delegateNames. The hot path is one reference compare:
+		// a pawn's current toil usually invokes the same delegate instance across consecutive
+		// ticks, so the method lookup and lock are only paid when the toil changes.
+		internal static int DelegateIndexOf(Action action)
+		{
+			if (action == null)
+				return -1;
+			if (ReferenceEquals(action, _lastDelegateAction))
+				return _lastDelegateId;
+			MethodInfo method;
+			try
+			{
+				method = action.Method;
+			}
+			catch (Exception)
+			{
+				return -1;
+			}
+			if (method == null)
+				return -1;
+			var map = _delegateIndex;
+			int id;
+			if (map != null && map.TryGetValue(method, out id))
+			{
+				_lastDelegateAction = action;
+				_lastDelegateId = id;
+				return id;
+			}
+			lock (_delegateLock)
+			{
+				map = _delegateIndex;
+				if (map == null)
+					_delegateIndex = map = new Dictionary<MethodInfo, int>(64);
+				if (!map.TryGetValue(method, out id))
+				{
+					id = _delegateNames.Count;
+					_delegateNames.Add(FormatDelegateName(method));
+					map[method] = id;
+				}
+			}
+			_lastDelegateAction = action;
+			_lastDelegateId = id;
+			return id;
+		}
+
+		// A lambda lives in a compiler display class; walk out to the real owner type, but keep
+		// the full synthesized method name (<MakeNewToils>b__5_1) so two lambdas in the same
+		// factory do not collapse into one row. That name is what maps a row back to the vanilla
+		// Toil factory or mod method that installed the delegate.
+		private static string FormatDelegateName(MethodInfo method)
+		{
+			var type = method.DeclaringType;
+			while (type != null && type.Name.IndexOf("<>c", StringComparison.Ordinal) >= 0)
+				type = type.DeclaringType;
+			return (type != null ? type.Name : "?") + "." + method.Name;
+		}
+
+		private static void RecordDelegateBody(int delegateId, int jobDefIndex, long ticks, bool pre)
+		{
+			if (delegateId < 0)
+				return;
+			var rows = _threadDelegateBodies;
+			var needed = _delegateNames.Count;
+			if (rows == null || rows.Length < needed)
+			{
+				var size = Math.Max(needed, 64);
+				var grown = new DelegateBodyLedger[size];
+				if (rows != null)
+					Array.Copy(rows, grown, rows.Length);
+				_threadDelegateBodies = rows = grown;
+			}
+			if (delegateId >= rows.Length)
+				return;
+			ref var row = ref rows[delegateId];
+			if (pre)
+			{
+				row.PreCalls++;
+				row.PreTicks += ticks;
+			}
+			else
+			{
+				row.TickCalls++;
+				row.TickTicks += ticks;
+			}
+			if (ticks > row.Max)
+				row.Max = ticks;
+			if (jobDefIndex >= 0)
+				row.JobDefIndex = jobDefIndex;
+		}
+
 		internal static void SetDriverJob(int jobDefIndex)
 		{
 			_driverJobDef = jobDefIndex;
@@ -2423,7 +2619,11 @@ namespace YaOpt.Helpers
 			var toil = driver.CurToil;
 			if (toil == null)
 				return (byte)DriverShape.NoToil;
-			if (toil.tickAction != null || toil.preTickActions != null)
+			// job.mote.Maintain runs every tick at the end of DriverTick. ClassifySkip already
+			// treats a mote as a blocker, so leaving it out here made a mote-only toil print as
+			// BareWait ("the tick buys nothing") while it was in fact calling Maintain.
+			if (toil.tickAction != null || toil.preTickActions != null ||
+				(driver.job != null && driver.job.mote != null))
 				return (byte)DriverShape.Action;
 			var hasConditions = (toil.endConditions != null && toil.endConditions.Count > 0) ||
 				(driver.globalFailConditions != null && driver.globalFailConditions.Count > 0);

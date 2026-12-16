@@ -101,6 +101,16 @@ namespace YaOpt.Helpers
 			var preTicks = _threadPreTicks;
 			if (preTicks != null)
 				Array.Clear(preTicks, 0, preTicks.Length);
+			var tickActions = _threadTickActions;
+			if (tickActions != null)
+				Array.Clear(tickActions, 0, tickActions.Length);
+			var motes = _threadMotes;
+			if (motes != null)
+				Array.Clear(motes, 0, motes.Length);
+			// Delegate rows keep their slot in the global name registry, only the counters restart.
+			var delegates = _threadDelegateBodies;
+			if (delegates != null)
+				Array.Clear(delegates, 0, delegates.Length);
 
 			// Driver type rows keep their Type so the next window does not have to re-resolve the
 			// names, but every counter has to restart: a row is a value type, so Array.Clear would
@@ -278,6 +288,11 @@ namespace YaOpt.Helpers
 
 				AppendJobTable(sb, "TOP PRETICK (mod preTickAction, wall clock)",
 					"share of all preTick wall time", _threadPreTicks, 6);
+				AppendJobTable(sb, "TOP TICK ACTIONS (tickAction, wall clock)",
+					"share of all tickAction wall time", _threadTickActions, 8);
+				AppendDelegateBodies(sb);
+				AppendJobTable(sb, "TOP MOTE MAINTAIN (job.mote.Maintain, wall clock)",
+					"share of all mote wall time", _threadMotes, 6);
 				AppendJobEnds(sb);
 				AppendErrorRecovers(sb);
 				AppendPawns(sb, frameMs);
@@ -530,6 +545,7 @@ namespace YaOpt.Helpers
 					// These have dedicated tables below; printing them here too reads as a duplicate.
 					i == (int)AiProbeBucket.ThinkNode || i == (int)AiProbeBucket.ThinkPriority ||
 					i == (int)AiProbeBucket.ToilPreTick || i == (int)AiProbeBucket.ToilTickAction ||
+					i == (int)AiProbeBucket.ToilMote ||
 					// Split of StartJob, printed by AppendJobConstruction.
 					i == (int)AiProbeBucket.MakeDriver || i == (int)AiProbeBucket.SetupToils ||
 					i == (int)AiProbeBucket.PreToilReservations ||
@@ -804,7 +820,8 @@ namespace YaOpt.Helpers
 				Us(advance.Max, 1) + " us");
 			var preTick = buckets[(int)AiProbeBucket.ToilPreTick];
 			var tickBody = buckets[(int)AiProbeBucket.ToilTickAction];
-			if (preTick.Calls != 0 || tickBody.Calls != 0)
+			var moteBody = buckets[(int)AiProbeBucket.ToilMote];
+			if (preTick.Calls != 0 || tickBody.Calls != 0 || moteBody.Calls != 0)
 			{
 				sb.AppendLine("[YaOpt-Probe]   BodyPreTick       : " + Ms(preTick.Self) + " ms wall, " +
 					preTick.Calls + " calls, " + Us(preTick.Self, preTick.Calls) +
@@ -812,6 +829,10 @@ namespace YaOpt.Helpers
 				sb.AppendLine("[YaOpt-Probe]   BodyTickAction    : " + Ms(tickBody.Self) + " ms wall, " +
 					tickBody.Calls + " calls, " + Us(tickBody.Self, tickBody.Calls) +
 					" us/call (wall clock, includes nested probes; do not add to DriverSelf)");
+				if (moteBody.Calls != 0)
+					sb.AppendLine("[YaOpt-Probe]   BodyMote          : " + Ms(moteBody.Self) + " ms wall, " +
+						moteBody.Calls + " calls, " + Us(moteBody.Self, moteBody.Calls) +
+						" us/call (job.mote.Maintain; wall clock)");
 			}
 			var autoAttack = buckets[(int)AiProbeBucket.WaitAutoAttack];
 			var hostileQuery = buckets[(int)AiProbeBucket.HostileTargetQuery];
@@ -1335,6 +1356,58 @@ namespace YaOpt.Helpers
 					Us(row.Inclusive, row.Calls) + " us/call, max " + Us(row.Max, 1) + " us");
 			}
 		}
+
+		// DriverTick's Action.Invoke sites attributed to the delegate method itself. The whole-body
+			// rows (BodyTickAction / BodyPreTick) say how much time the delegates take; a profiler sees
+			// only Action.Invoke or a compiler-generated <MakeNewToils>b__N and cannot map that back to
+			// the Toil factory or the mod's AddPreTickAction. The name stored here keeps the full
+			// synthesized method name, so the row points at exactly one lambda.
+			private static void AppendDelegateBodies(StringBuilder sb)
+			{
+				var rows = _threadDelegateBodies;
+				var names = _delegateNames;
+				if (rows == null || names.Count == 0)
+					return;
+				var indices = new List<int>();
+				var total = 0L;
+				var max = rows.Length < names.Count ? rows.Length : names.Count;
+				for (var i = 0; i < max; i++)
+				{
+					var row = rows[i];
+					if (row.TickCalls == 0 && row.PreCalls == 0)
+						continue;
+					indices.Add(i);
+					total += row.TickTicks + row.PreTicks;
+				}
+				if (indices.Count == 0)
+					return;
+				indices.Sort((a, b) => (rows[b].TickTicks + rows[b].PreTicks)
+					.CompareTo(rows[a].TickTicks + rows[a].PreTicks));
+				var defs = DefDatabase<JobDef>.AllDefsListForReading;
+				sb.AppendLine("[YaOpt-Probe] DELEGATE BODY BY METHOD (tickAction / preTickActions, wall clock, " +
+					Ms(total) + " ms total):");
+				sb.AppendLine("[YaOpt-Probe]   " + "delegate".PadRight(58) +
+					" tick ms  calls  us/call  max us | pre ms  calls  us/call | job def");
+				for (var i = 0; i < indices.Count && i < 12; i++)
+				{
+					var idx = indices[i];
+					var row = rows[idx];
+					var name = idx < names.Count ? names[idx] : "delegate" + idx;
+					if (name.Length > 58)
+						name = name.Substring(0, 55) + "...";
+					var job = row.JobDefIndex >= 0 && row.JobDefIndex < defs.Count
+						? defs[row.JobDefIndex].defName
+						: "?";
+					sb.AppendLine("[YaOpt-Probe]   " + name.PadRight(58) + " " +
+						Ms(row.TickTicks).PadLeft(8) +
+						row.TickCalls.ToString().PadLeft(7) + " " +
+						Us(row.TickTicks, row.TickCalls).PadLeft(8) + " " +
+						Us(row.Max, 1).PadLeft(8) + " | " +
+						Ms(row.PreTicks).PadLeft(7) +
+						row.PreCalls.ToString().PadLeft(7) + " " +
+						Us(row.PreTicks, row.PreCalls).PadLeft(8) + " | " + job);
+				}
+			}
 
 		// The interval frame is one number that two unrelated shapes reach. A reading toil runs
 		// CheckForJobOverride on a 600-tick hash window (a whole think tree inside the frame); a chase

@@ -1034,19 +1034,50 @@ namespace YaOpt.Helpers
 			var endPre = AccessTools.Method(typeof(AiTickProbe), nameof(AiTickProbe.EndPreTick));
 			var beginTick = AccessTools.Method(typeof(AiTickProbe), nameof(AiTickProbe.BeginTickAction));
 			var endTick = AccessTools.Method(typeof(AiTickProbe), nameof(AiTickProbe.EndTickAction));
-			if (beginPre == null || endPre == null || beginTick == null || endTick == null)
+			var beginMote = AccessTools.Method(typeof(AiTickProbe), nameof(AiTickProbe.BeginMote));
+			var endMote = AccessTools.Method(typeof(AiTickProbe), nameof(AiTickProbe.EndMote));
+			if (beginPre == null || endPre == null || beginTick == null || endTick == null ||
+				beginMote == null || endMote == null)
 				return list;
 
-			var result = new List<CodeInstruction>(list.Count + 4);
+			var result = new List<CodeInstruction>(list.Count + 8);
 			var matched = 0;
+			var matchedMote = 0;
 			for (var i = 0; i < list.Count; i++)
 			{
 				var ins = list[i];
+				if (ins.opcode == OpCodes.Callvirt && ins.operand is MethodInfo moteMethod &&
+					moteMethod.DeclaringType == typeof(Mote) && moteMethod.Name == nameof(Mote.Maintain))
+				{
+					// job.mote.Maintain() runs at the end of DriverTick after tickAction. It is a
+					// callvirt on the job, not a delegate, and used to be folded into DriverSelf.
+					// Both inserted calls are void static and consume nothing, so the receiver and
+					// stack stay as they are. Any label on the callvirt moves to the begin call so a
+					// branch into this point still opens the frame.
+					var begin = new CodeInstruction(OpCodes.Call, beginMote);
+					begin.labels.AddRange(ins.labels);
+					begin.blocks.AddRange(ins.blocks);
+					ins.labels.Clear();
+					ins.blocks.Clear();
+					result.Add(begin);
+					result.Add(ins);
+					result.Add(new CodeInstruction(OpCodes.Call, endMote));
+					matchedMote++;
+					continue;
+				}
 				var kind = IsActionInvoke(ins) ? ClassifyInvoke(list, i) : 0;
 				if (kind == 1)
+				{
+					// The delegate is already on the stack for Invoke. Dup it so the begin call can
+					// name it without consuming the copy Invoke needs: stack Func -> Func,Func -> Func.
+					result.Add(new CodeInstruction(OpCodes.Dup));
 					result.Add(new CodeInstruction(OpCodes.Call, beginPre));
+				}
 				else if (kind == 2)
+				{
+					result.Add(new CodeInstruction(OpCodes.Dup));
 					result.Add(new CodeInstruction(OpCodes.Call, beginTick));
+				}
 				if (kind != 0)
 					matched++;
 				result.Add(ins);
@@ -1059,9 +1090,11 @@ namespace YaOpt.Helpers
 			// so, instead of inserting a begin without an end.
 			if (matched == 0)
 			{
-				AiTickProbe.WarnUnmatched("JobDriver.DriverTick");
+				AiTickProbe.WarnUnmatched("JobDriver.DriverTick (Action.Invoke)");
 				return list;
 			}
+			if (matchedMote == 0)
+				AiTickProbe.WarnUnmatched("JobDriver.DriverTick (Mote.Maintain)");
 			return result;
 		}
 
