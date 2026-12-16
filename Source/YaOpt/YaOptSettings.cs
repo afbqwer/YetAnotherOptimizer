@@ -388,10 +388,10 @@ namespace YaOpt
 		/// batch. It removes the fence wait at the tail of <c>RecordAndSubmit</c> and waits again only at
 		/// the next entry into six methods of the same baker - <c>Render</c>, <c>RenderItems</c>,
 		/// <c>RecordIntoTarget</c>, <c>TryReadPixels</c>, <c>ReleaseTarget</c>, <c>Dispose</c> - plus its own
-		/// per-frame flush. Our flush is none of those, and it reuses exactly what that wait protects: the
-		/// renderer's frame state for the current <c>SubmissionFrameIndex</c> slot, the framebuffer of the
-		/// same <c>TargetResources</c>, and <c>baker._frameNumber</c>, which carries the material retirement
-		/// horizon. With both on, a deferred submission is still in flight while the batch reuses those, so
+		/// per-frame flush. Our flush is none of those, and both paths still share the baker's targets and framebuffers:
+		/// the deferred bake and the batched bakes draw into the same <c>TargetResources</c>, and a target
+		/// destroyed or rebuilt while either submission is still in flight is a use-after-free of its
+		/// framebuffer or depth image. With both on, a deferred submission can still be in flight, so
 		/// a portrait can arrive half drawn, with the previous expression, or cleared to the background for
 		/// one frame.
 		/// </para>

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading;
+using Brutal.Memory;
 using Brutal.VulkanApi;
 using Brutal.VulkanApi.Abstractions;
 using HarmonyLib;
@@ -64,21 +65,120 @@ namespace YaOpt.Helpers
 	/// <para>
 	/// Re-audit this on every engine update. The batcher is a structural replica of a method the game
 	/// rewrites between versions, not a call into it: it re-does the baker's target lookup, its pass
-	/// indices, its clear handling and its submit, and it keeps its own idea of what the renderer has
-	/// in flight (<c>SubmissionFrameIndex</c> slots). It also runs a second scheduler over the same
-	/// <c>baker._frameNumber</c> counter the engine measures material retirement against, so a change in
-	/// when the engine bumps that counter - or in how many frames a submission stays in flight - is
-	/// silently wrong here rather than a compile error. Read
-	/// <c>CameraTextureBaker.Render</c>, <c>RecordAndSubmit</c> and the encoder frame-state in
-	/// <c>GraphicsDevice</c> before trusting the two-slot ring again; the frame-state mirror around
-	/// <c>SubmissionFrameIndex</c> is the part most likely to differ.
-	/// </para>
+	/// indices, its clear handling and its submit. It owns a separate <see cref="MeshBatchRenderer"/>
+	/// so vanilla entry points cannot reset the encoder frame state its pending command buffer points
+	/// into, and its frame-state slot and retirement counter follow its own two-slot ring rather than
+	/// the baker's <c>SubmissionFrameIndex</c> and <c>_frameNumber</c>. Read
+	/// <c>CameraTextureBaker.Render</c>, <c>RecordAndSubmit</c>, <c>DestroyTarget</c> and the encoder
+	/// frame-state in <c>VulkanMeshDrawEncoder</c> before trusting the two-slot ring again.
+	/// (target destruction is guarded at <c>DestroyTarget</c>.)
+		/// </para>
 	/// </remarks>
 	/// <seealso cref="YaOptSettings.OptPortraitBakeBatching"/>
 	/// <seealso cref="Patches.RimWorldWaylith_CameraTextureBaker_Render"/>
 	/// <seealso cref="Patches.RimWorldWaylith_ImGuiHost_EndFrame"/>
 	internal static class PortraitBakeBatcher
 	{
+		/// <summary>
+		/// A view of the real render context whose encoder frame slot is fixed to the batcher's command
+		/// buffer slot, and whose frame count is fixed to the batcher's two-slot ring.
+		/// </summary>
+		/// <remarks>
+		/// The batcher owns a <see cref="MeshBatchRenderer"/> separate from the baker's, so no vanilla path
+		/// resets the frame state the batched command buffer points into. The encoder still indexes its frame
+		/// states by the context's submission index, and the live context's index is advanced by the render
+		/// thread every engine frame, independently of when the batcher records. Pinning both values here makes
+		/// the encoder's frame state follow the batcher's own slot: the slot is waited in
+		/// <see cref="AcquireCommandBuffer"/> before it is reset in <see cref="OpenFrame"/>.
+		/// </remarks>
+		private sealed class SlotRenderContext : IRenderContext
+		{
+			private readonly IRenderContext _real;
+
+			private readonly int _submissionFrameIndex;
+
+			public SlotRenderContext(IRenderContext real, int submissionFrameIndex)
+			{
+				_real = real;
+				_submissionFrameIndex = submissionFrameIndex;
+			}
+
+			public GraphicsDevice GraphicsDevice => _real.GraphicsDevice;
+
+			public VkSampleCountFlags SampleCount => _real.SampleCount;
+
+			public VkFormat ColorFormat => _real.ColorFormat;
+
+			public VkFormat DepthFormat => _real.DepthFormat;
+
+			public DeviceEx Device => _real.Device;
+
+			public int FrameIndex => _real.FrameIndex;
+
+			public int SubmissionFrameIndex => _submissionFrameIndex;
+
+			public int FramesInFlight => _buffers.Length;
+
+			public int ImageCount => _real.ImageCount;
+
+			public FrameResources[] FrameResources => _real.FrameResources;
+
+			public VkRenderPass GetRenderPass()
+			{
+				return _real.GetRenderPass();
+			}
+
+			public VkExtent2D GetExtent()
+			{
+				return _real.GetExtent();
+			}
+
+			public Device GetDevice()
+			{
+				return _real.GetDevice();
+			}
+
+			public VkCommandPool GetCommandPool()
+			{
+				return _real.GetCommandPool();
+			}
+
+			public void PollEvents()
+			{
+				throw new NotSupportedException("SlotRenderContext only feeds the encoder's frame-state selection.");
+			}
+
+			public FrameAcquireResult TryAcquireNextFrame()
+			{
+				throw new NotSupportedException("SlotRenderContext only feeds the encoder's frame-state selection.");
+			}
+
+			public FrameResult TrySubmitFrame()
+			{
+				throw new NotSupportedException("SlotRenderContext only feeds the encoder's frame-state selection.");
+			}
+
+			public FrameResult TrySubmitFrame(Span<VkSemaphore> additionalWaitSemaphores,
+				Span<VkPipelineStageFlags> additionalWaitStages, Span<VkSemaphore> additionalSignalSemaphores)
+			{
+				throw new NotSupportedException("SlotRenderContext only feeds the encoder's frame-state selection.");
+			}
+
+			public PtrOwner<VkPipelineViewportStateCreateInfo> GetViewportState()
+			{
+				throw new NotSupportedException("SlotRenderContext only feeds the encoder's frame-state selection.");
+			}
+
+			public void Rebuild()
+			{
+				throw new NotSupportedException("SlotRenderContext only feeds the encoder's frame-state selection.");
+			}
+
+			public void Dispose()
+			{
+			}
+		}
+
 		private static volatile bool _failed;
 
 		// The frame's open command buffer. A bake records its pass into it at its own call site - the point
@@ -159,6 +259,20 @@ namespace YaOpt.Helpers
 
 		private static CameraTextureBaker _bufferOwner;
 
+		// The batcher's own MeshBatchRenderer. Vanilla baker entry points (Render fallback, RenderItems,
+		// RecordAndSubmit) keep using baker._renderer, whose encoder frame states are reset by whatever
+		// SubmissionFrameIndex the render thread is on. Sharing it let those resets land on frame states a
+		// pending or in-flight batched command buffer still pointed into; this instance is only begun from
+		// OpenFrame, after AcquireCommandBuffer has waited the frame state's previous command buffer.
+		private static MeshBatchRenderer _batchRenderer;
+
+		private static CameraTextureBaker _batchRendererBaker;
+
+		// Retirement horizon of the batcher's own renderer, counted in batched frames: the renderer's
+		// CollectRetiredMaterialResources frees what was retired at frame N when OpenFrame passes N + 2,
+		// after AcquireCommandBuffer has waited the command buffer recorded at N.
+		private static int _batchFrameNumber;
+
 		// Rate limit for the flush timing line, so a slow batch reports itself without flooding the log.
 		private static long _lastLog;
 
@@ -231,6 +345,8 @@ namespace YaOpt.Helpers
 				missing = Append(missing, "MeshBatchRenderer.perFrameMaterialSetCache");
 			if (AccessTools.Method(type, "InvalidateCommandBufferBindings", Type.EmptyTypes) == null)
 				missing = Append(missing, "MeshBatchRenderer.InvalidateCommandBufferBindings");
+			if (AccessTools.Method(typeof(CameraTextureBaker), "DestroyTarget") == null)
+				missing = Append(missing, "CameraTextureBaker.DestroyTarget");
 
 			FrameIsolationMissing = missing.Length == 0 ? null : missing;
 			return FrameIsolationMissing == null;
@@ -545,11 +661,20 @@ namespace YaOpt.Helpers
 		/// visible in that frame rather than one frame late.
 		/// </para>
 		/// <para>
-		/// Retirement is collected here too, and therefore once per frame instead of once per bake: a
-		/// material set retired by a later bake of this frame is collected at the next frame's open, so it
-		/// stays resident for one more frame. That is a residency effect only - the set is retired, not
-		/// reused in place, and the version check on the persistent path is what decides reuse - so it raises
-		/// the pool's peak by at most one frame's worth of sets and cannot change what a draw samples.
+		/// The encoder frame state belongs to the batcher's own <see cref="MeshBatchRenderer"/>, not the
+		/// baker's: vanilla entry points reset the baker renderer's frame state for whatever submission index
+		/// the render thread is on, which is not synchronised with this buffer's slot. The frame context
+		/// passed to <c>BeginFrame</c> pins the encoder's slot to this buffer's slot through
+		/// <see cref="SlotRenderContext"/>, and <see cref="AcquireCommandBuffer"/> has just waited that slot,
+		/// so the frame state being reset cannot still be referenced by an in-flight submission.
+		/// </para>
+		/// <para>
+		/// The frame number is the retirement horizon of the batcher renderer's uploaded material ranges,
+		/// and advances once per batched frame. A set retired at frame number N gets retireAfterFrame N + 2
+		/// because the batcher context reports <c>FramesInFlight == 2</c>, and is freed here at frame number
+		/// N + 2 - after <see cref="AcquireCommandBuffer"/> has waited the slot recorded at N. Advancing it
+		/// per bake as vanilla does would free last frame's retired sets at this frame's open while last
+		/// frame's slot is still on the queue.
 		/// </para>
 		/// </remarks>
 		private static void OpenFrame(CameraTextureBaker baker)
@@ -585,13 +710,35 @@ namespace YaOpt.Helpers
 			// per bake in RecordBake (IsolateFrameState) instead of by resetting the frame state. Do not
 			// "complete" this into one BeginFrame per bake: the rings would be rewound inside a single
 			// command buffer.
-			//
-			// The number is the retirement horizon of the uploaded material ranges, and the vanilla baker
-			// bumps it per bake (CameraTextureBaker.RecordAndSubmit). It is bumped per bake here too, even
-			// though the frame is begun once, so a frame leaves the counter where the same number of vanilla
-			// bakes would have left it - for the single-bake frame that is exactly the vanilla sequence.
-			var viewFrame = new FrameContext(viewContext, resources, commandBuffer);
-			baker._renderer.BeginFrame(in viewFrame, ++baker._frameNumber);
+			var renderer = EnsureBatchRenderer(baker);
+			_batchFrameNumber++;
+			var slotContext = new SlotRenderContext(viewContext, _slot);
+			var viewFrame = new FrameContext(slotContext, resources, commandBuffer);
+			renderer.BeginFrame(in viewFrame, _batchFrameNumber);
+		}
+
+		/// <summary>
+		/// Returns the batcher's own renderer for this baker, creating it on first use and replacing it when
+		/// the baker changes.
+		/// </summary>
+		/// <remarks>
+		/// The caller has already waited the previous owner's submissions in <see cref="AcquireCommandBuffer"/>,
+		/// so disposing the previous renderer here cannot free frame state still on the queue.
+		/// </remarks>
+		private static MeshBatchRenderer EnsureBatchRenderer(CameraTextureBaker baker)
+		{
+			if (_batchRenderer != null && ReferenceEquals(_batchRendererBaker, baker))
+				return _batchRenderer;
+
+			var previous = _batchRenderer;
+			_batchRenderer = null;
+			_batchRendererBaker = null;
+			_batchFrameNumber = 0;
+			previous?.Dispose();
+
+			_batchRenderer = new MeshBatchRenderer(baker._graphicsDevice, baker._renderContext);
+			_batchRendererBaker = baker;
+			return _batchRenderer;
 		}
 
 		/// <summary>
@@ -630,16 +777,10 @@ namespace YaOpt.Helpers
 						CloseRecording();
 					}
 
-					if (!_recording)
-						OpenFrame(baker);
-
-					var frameResources = viewContext.FrameResources;
-					var resources = (uint)frameIndex < (uint)frameResources.Length
-						? frameResources[frameIndex]
-						: frameResources[0];
-
-					var commandBuffer = _recordingBuffer;
-
+					// Look up the target before opening a frame or taking the buffer: a target that has to be
+					// rebuilt calls DestroyTarget, whose patch waits for this batcher's submissions to retire
+					// and, on the main thread, closes an open recording first. Starting the frame only after
+					// this returns means the bake records into a buffer that was opened after the wait.
 					var renderTarget = baker.GetOrCreateTarget(target);
 					if (renderTarget == null)
 						return;
@@ -647,6 +788,17 @@ namespace YaOpt.Helpers
 					var area = ResolveArea(rect, renderTarget.Width, renderTarget.Height);
 					if (area.Extent.Width == 0 || area.Extent.Height == 0)
 						return;
+
+					if (!_recording)
+						OpenFrame(baker);
+
+					frameIndex = _recordingFrame;
+					var frameResources = viewContext.FrameResources;
+					var resources = (uint)frameIndex < (uint)frameResources.Length
+						? frameResources[frameIndex]
+						: frameResources[0];
+
+					var commandBuffer = _recordingBuffer;
 
 					// The baker itself wraps the real context in an OffscreenRenderContext, which only
 					// overrides the render pass, the extent and the two formats; the nine-argument
@@ -691,12 +843,8 @@ namespace YaOpt.Helpers
 					// frame cannot get the same way: empty per-frame caches and no bound-state guess left over
 					// from a previous pass. Cleared here, per bake, so a later bake never records with a
 					// descriptor set or an image view an earlier bake filled in.
-					IsolateFrameState(baker._renderer);
-
-					// The vanilla baker takes a fresh number for every bake; keep the counter moving the same
-					// way here, so the retirement horizon this frame reports is the one N bakes would report.
-					if (_recordingBakes > 0)
-						baker._frameNumber++;
+					var renderer = EnsureBatchRenderer(baker);
+					IsolateFrameState(renderer);
 
 					commandBuffer.BeginRenderPass(new VkRenderPassBeginInfo
 					{
@@ -720,7 +868,7 @@ namespace YaOpt.Helpers
 					commandBuffer.SetViewport(0, new ReadOnlySpan<VkViewport>(in viewport));
 					commandBuffer.SetScissor(0, new ReadOnlySpan<VkRect2D>(in area));
 
-					baker._renderer.RecordBatch(in frameContext, items, view, null);
+					renderer.RecordBatch(in frameContext, items, view, null);
 
 					commandBuffer.EndRenderPass();
 					_passOpen = false;
@@ -769,12 +917,11 @@ namespace YaOpt.Helpers
 		/// Waits for everything still in flight, if anything is.
 		/// </summary>
 		/// <remarks>
-		/// Only the paths that destroy GPU objects the submission may reference need this - a released
-		/// target, whose framebuffer and depth buffer are freed on the spot, and a readback that wants the
-		/// finished bake rather than queue ordering. A recording entry point such as a camera capture or
-		/// an offscreen GUI bake does not: it resets the encoder state of <c>SubmissionFrameIndex</c>, and
-		/// our submission used the slot of the frame before, which the engine keeps separate for at least
-		/// two frames in flight.
+		/// Only the paths that destroy GPU objects the submission may reference need this - a released or
+		/// rebuilt target, whose framebuffer and depth buffer are freed on the spot by <c>DestroyTarget</c>,
+		/// and a readback that wants the finished bake rather than queue ordering. A recording entry point
+		/// such as a camera capture or an offscreen GUI bake does not: it records with <c>baker._renderer</c>,
+		/// whose encoder frame state is separate from the batcher's own renderer.
 		/// <para>
 		/// A slot that was published but not sent is settled before anything is waited for. It holds passes
 		/// recorded against exactly what the caller is about to destroy, and a wait on a slot the queue has
@@ -960,6 +1107,7 @@ namespace YaOpt.Helpers
 
 			AbandonRecording();
 
+			MeshBatchRenderer renderer;
 			lock (_flightSync)
 			{
 				for (var i = 0; i < _fences.Length; i++)
@@ -986,7 +1134,15 @@ namespace YaOpt.Helpers
 				}
 
 				_bufferOwner = null;
+				renderer = _batchRenderer;
+				_batchRenderer = null;
+				_batchRendererBaker = null;
+				_batchFrameNumber = 0;
 			}
+
+			// Every submission was waited for above, so disposing the batcher's own renderer cannot free
+			// frame state still on the queue. It may still be dropped if the baker is replaced mid-session.
+			renderer?.Dispose();
 		}
 
 		/// <summary>

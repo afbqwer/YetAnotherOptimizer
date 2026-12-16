@@ -85,6 +85,10 @@
 			<HintPath>$(RimWorldDir)Brutal.Core.Common.dll</HintPath>
 			<Private>false</Private>
 		</Reference>
+		<Reference Include="Brutal.Core.Memory">
+			<HintPath>$(RimWorldDir)Brutal.Core.Memory.dll</HintPath>
+			<Private>false</Private>
+		</Reference>
 		<Reference Include="Brutal.Core.Numerics">
 			<HintPath>$(RimWorldDir)Brutal.Core.Numerics.dll</HintPath>
 			<Private>false</Private>

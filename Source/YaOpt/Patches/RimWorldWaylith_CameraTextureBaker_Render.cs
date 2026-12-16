@@ -109,8 +109,9 @@ namespace YaOpt.Patches
 		{
 			// No wait on the previous submission here. This body runs inside the UI build, where blocking
 			// for the bake the frame before recorded puts the main thread behind the GPU on every frame
-			// that dirties portraits. A fallback render records into the encoder state of this frame's
-			// submission index, which is a different slot from the one our submission used.
+			// that dirties portraits. The fallback records with the baker's own renderer, whose encoder
+			// frame state is separate from the batcher's renderer, so its BeginFrame cannot reset the
+			// frame state a pending or in-flight batched buffer points into.
 			if (PortraitBakeBatcher.TryQueue(__instance, target, commands, view, viewportRect, clearColor))
 				return false;
 
