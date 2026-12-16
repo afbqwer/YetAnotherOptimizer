@@ -46,6 +46,9 @@ namespace YaOpt.Patches
 	{
 		private const string SkippedKey = "YaOpt.Setting.Option.DriverTickToilReuse.Skipped";
 
+		private static readonly MethodInfo DriverTickTarget =
+			AccessTools.Method(typeof(JobDriver), nameof(JobDriver.DriverTick));
+
 		private static readonly MethodInfo GetCurToil =
 			AccessTools.Method(typeof(JobDriver), "get_CurToil", Type.EmptyTypes);
 
@@ -92,7 +95,7 @@ namespace YaOpt.Patches
 				return false;
 			}
 
-			if (TargetMethod() == null || GetCurToil == null || CheckEndOrFail == null ||
+			if (DriverTickTarget == null || GetCurToil == null || CheckEndOrFail == null ||
 				PreTickActions == null || TickAction == null || DefaultCompleteMode == null)
 			{
 				YaOptMod.Warning("Driver tick toil reuse: JobDriver.DriverTick or one of its members " +
@@ -101,13 +104,17 @@ namespace YaOpt.Patches
 				return false;
 			}
 
+			var locals = DriverTickTarget.GetMethodBody()?.LocalVariables;
+			if (locals == null || locals.Count <= 1 || locals[1].LocalType != typeof(Toil))
+			{
+				YaOptMod.Warning("Driver tick toil reuse: JobDriver.DriverTick local slot [1] is not a " +
+					"Toil; the option is inactive.");
+				ReportSkipped();
+				return false;
+			}
+
 			ReportSkip(string.Empty);
 			return true;
-		}
-
-		static MethodBase TargetMethod()
-		{
-			return AccessTools.Method(typeof(JobDriver), nameof(JobDriver.DriverTick));
 		}
 
 		static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions,
