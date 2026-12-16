@@ -250,8 +250,10 @@ namespace YaOpt.Helpers
 		/// The <c>JobDriver.CurToil</c> and <c>HaveCurToil</c> bodies are replaced at load time, so a
 		/// foreign transpiler written against the vanilla instructions has nothing to match. Prefixes
 		/// and postfixes still run around the replacements, which is why only transpilers are reported.
-		/// Other mods replacing the bodies directly through Prepatcher cannot be seen from here, the
-		/// same blind spot as the other load-time replacements.
+		/// The replacements also read <c>Pawn.jobs.curJob</c> directly instead of going through
+		/// <c>Pawn.CurJob</c> (<c>jobs?.curJob</c>), so any foreign Harmony patch on that getter is a
+		/// conflict and disables the option. Other mods replacing the bodies directly through Prepatcher
+		/// cannot be seen from here, the same blind spot as the other load-time replacements.
 		/// </summary>
 		private static void CheckFastCurToil()
 		{
@@ -267,6 +269,15 @@ namespace YaOpt.Helpers
 				reasons.Add("目标方法缺失：JobDriver.HaveCurToil");
 			else
 				PatchConflictGuard.CollectForeignTranspilers(haveCurToil, reasons);
+
+			var curJob = AccessTools.PropertyGetter(typeof(Pawn), nameof(Pawn.CurJob));
+			if (curJob == null)
+				reasons.Add("目标方法缺失：Pawn.CurJob");
+			else
+			{
+				PatchConflictGuard.CollectForeignConflicts(curJob, includeAll: true, reasons);
+				PatchConflictGuard.CollectForeignFinalizers(curJob, reasons);
+			}
 
 			if (reasons.Count > 0)
 				CompatibilityDefines.PatchConflict(nameof(YaOptSettings.OptFastCurToil), reasons);

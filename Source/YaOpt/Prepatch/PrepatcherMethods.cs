@@ -1,4 +1,4 @@
-﻿﻿using RimWorld;
+﻿using RimWorld;
 using RimWorld.Planet;
 using System;
 using System.Collections.Generic;
@@ -433,7 +433,14 @@ namespace YaOpt.Prepatch
 				return VanillaJobDriverCurToil(driver);
 
 			var index = driver.curToilIndex;
-			if (index < 0 || driver.job == null || driver.pawn.CurJob != driver.job)
+			var job = driver.job;
+			if (index < 0 || job == null)
+				return null;
+
+			// Pawn.CurJob is `jobs?.curJob`; reading the field directly drops one null test.
+			// A driver with an assigned job always has its tracker, and a mod that patches
+			// Pawn.CurJob makes CheckFastCurToil disable this option.
+			if (driver.pawn.jobs.curJob != job)
 				return null;
 
 			var toils = driver.toils;
@@ -480,7 +487,7 @@ namespace YaOpt.Prepatch
 
 			var index = driver.curToilIndex;
 			if (index >= 0 && index < driver.toils.Count && driver.job != null)
-				return driver.pawn.CurJob == driver.job;
+				return driver.pawn.jobs.curJob == driver.job;
 			return false;
 		}
 
