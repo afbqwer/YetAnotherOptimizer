@@ -1583,6 +1583,29 @@ namespace YaOpt
 			}
 		};
 
+		/// <summary>
+		/// Throttles the per-tick <see cref="RestUtility"/> sleep/wake judgements in
+		/// <c>Toils_LayDown.LayDown</c>'s tickAction to the pawn's 10-tick hash phase.
+		/// </summary>
+		/// <remarks>
+		/// Vanilla calls <c>CanFallAsleep</c> and <c>ShouldWakeUp</c> on every tick of every lying
+		/// pawn. The gate evaluates both only on the pawn's own <c>IsHashIntervalTick(10)</c> phase
+		/// tick; the other nine ticks answer <c>false</c>, so a sleeping/lying pawn's sleep or wake
+		/// judgement can trail by at most 10 ticks. The phase follows the pawn's ID hash, so lying
+		/// pawns spread across the window. Forced sleep still bypasses both checks: the surrounding
+		/// <c>forceSleep</c> branches in the toil are untouched.
+		/// </remarks>
+		/// <seealso cref="Patches.RimWorld_Toils_LayDown_LayDownSleepGate"/>
+		/// <seealso cref="Helpers.LayDownSleepGate"/>
+		public OptimizationOption OptLayDownSleepGate { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.LayDownSleepGate",
+			Desc = "YaOpt.Setting.Option.LayDownSleepGate.Desc",
+			Category = OptimizationCategory.Tps,
+			SubCategory = OptimizationSubCategory.PawnJobs,
+			Default = true
+		};
+
 		public OptimizationOption OptGravshipJobFastExit { get; } = new OptimizationOption
 		{
 			Name = "YaOpt.Setting.Option.GravshipJobFastExit",

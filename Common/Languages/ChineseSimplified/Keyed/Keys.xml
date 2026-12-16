@@ -525,6 +525,9 @@
 	<YaOpt.Setting.Option.BedRestStatCache.Desc>每张床缓存休息效率约 4 秒，把睡眠 pawn 每 tick 的床铺属性查找简化为一次字段比较。</YaOpt.Setting.Option.BedRestStatCache.Desc>
 	<YaOpt.Setting.Option.SleepHediffCache>睡眠 Hediff 扫描缓存</YaOpt.Setting.Option.SleepHediffCache>
 	<YaOpt.Setting.Option.SleepHediffCache.Desc>缓存睡眠 pawn 判断是否醒来时用到的死眠与阻止睡眠 hediff 结果，hediff 集合变化时立即失效。</YaOpt.Setting.Option.SleepHediffCache.Desc>
+	<YaOpt.Setting.Option.LayDownSleepGate>卧床睡眠/醒来判定节流</YaOpt.Setting.Option.LayDownSleepGate>
+	<YaOpt.Setting.Option.LayDownSleepGate.Desc>将 LayDown toil 每 tick 执行的 CanFallAsleep 与 ShouldWakeUp 检查节流为每个 pawn 每 10 tick 一次。非相位 tick 直接返回 false，因此入睡与醒来判定最多延迟 10 tick；相位按 pawn 的 ID 哈希分散，卧床 pawn 错开分布。强制睡眠仍可立即入睡，也仍会阻止醒来。若原版方法结构与预期不符，本次会话跳过本优化并保持原版行为。</YaOpt.Setting.Option.LayDownSleepGate.Desc>
+	<YaOpt.Setting.Option.LayDownSleepGate.Skipped>Toils_LayDown.LayDown 中的 RestUtility 睡眠/醒来调用未匹配预期结构，本次会话保持原版行为。</YaOpt.Setting.Option.LayDownSleepGate.Skipped>
 	<YaOpt.Setting.Option.MissingPartsIndex>缺肢计数索引</YaOpt.Setting.Option.MissingPartsIndex>
 	<YaOpt.Setting.Option.MissingPartsIndex.Desc>为每个 pawn 建立缺肢、受伤与人造部件索引，部位查询、部位健康与存档部位索引不再扫描 hediff 列表。hediff 增删时重建，结果不变。</YaOpt.Setting.Option.MissingPartsIndex.Desc>
 	<YaOpt.Setting.Option.BleedRateTendedFirst>出血率先判包扎</YaOpt.Setting.Option.BleedRateTendedFirst>

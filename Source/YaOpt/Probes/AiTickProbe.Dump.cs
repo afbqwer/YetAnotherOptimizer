@@ -240,6 +240,7 @@ namespace YaOpt.Helpers
 					" IdlePather=" + Flag(settings?.OptIdlePatherSkip) +
 					" BedRestStat=" + Flag(settings?.OptBedRestStatCache) +
 					" SleepHediff=" + Flag(settings?.OptSleepHediffCache) +
+					" SleepGate=" + Flag(settings?.OptLayDownSleepGate) +
 					" MakeDriver=" + Flag(settings?.OptMakeDriverFactory) +
 					" WorkSpeedStat=" + Flag(settings?.OptWorkSpeedStatCache));
 				sb.AppendLine("[YaOpt-Probe] FRAME: " + Ms(_frameTicks) + " ms = " +
