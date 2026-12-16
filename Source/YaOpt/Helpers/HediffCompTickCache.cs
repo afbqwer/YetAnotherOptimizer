@@ -150,11 +150,14 @@ namespace YaOpt.Helpers
 
 		private static readonly string[] LoopTargetNames = { "HealthTick", "HealthTickInterval" };
 
-		/// <summary>Hediff-level virtuals the loop may skip on a base-empty body.</summary>
+		/// <summary>
+		/// Hediff-level virtuals the loop may skip on a base-empty body. <c>Hediff.TickInterval</c> is
+		/// deliberately absent: it has real vanilla logic and the fast path always calls it, so a
+		/// foreign patch there still runs and is not a conflict.
+		/// </summary>
 		private static readonly MethodBase[] HediffTargets =
 		{
 			AccessTools.Method(typeof(Hediff), nameof(Hediff.Tick)),
-			AccessTools.Method(typeof(Hediff), nameof(Hediff.TickInterval), new[] { typeof(int) }),
 			AccessTools.Method(typeof(Hediff), "get_ShouldRemove"),
 			AccessTools.Method(typeof(HediffWithComps), "get_ShouldRemove"),
 		};
@@ -162,7 +165,6 @@ namespace YaOpt.Helpers
 		private static readonly string[] HediffTargetNames =
 		{
 			"Hediff.Tick",
-			"Hediff.TickInterval",
 			"Hediff.ShouldRemove",
 			"HediffWithComps.ShouldRemove",
 		};
