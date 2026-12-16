@@ -11,8 +11,8 @@
 //
 //   Pawn.TickInterval calls needs.NeedsTrackerTickInterval(delta) on every interval tick, and that
 //   method is the only producer of NeedInterval in the game: it evaluates one hash gate and then
-//   loops the need list. The probe therefore has exactly three anchors, matching those three
-//   levels of the chain:
+//   loops the need list. The probe therefore has three top-level anchors, matching those three
+//   levels of the chain, plus a fourth nested layer that splits the three vanilla big needs:
 //
 //     1. NeedsTrackerTickInterval  prefix/postfix -> the interval span, the delta, the need count.
 //        This is the right denominator for "what does one 150-tick need pass cost".
@@ -21,6 +21,13 @@
 //        (RoomSize, Comfort, Outdoors, Indoors) and modded needs without a per-type table.
 //     3. TickManager.DoSingleTick  -> the 600-tick window and the frame denominator, the same
 //        window the AI, precept and tick-list probes use.
+//     4. sub-stage patches inside Food, Rest and Mood -> the body split into its callees, the
+//        STAGES section. A stage frame is only armed while the outer NeedInterval call belongs to
+//        the matching owner kind (and only vanilla Need_Food / Need_Rest / Need_Mood), so a helper
+//        called by UI, think tree or another need is not charged to a need body. Rows are inclusive
+//        and nested: indentation shows the known containment, and only top-level rows (Parent None)
+//        are summed against the def body to print "other". A row is not a flame graph for helpers
+//        that are reached from more than one place (see the notes on MaxLevel and UpdateAllMoodThoughts).
 //
 //   The two spans are reported together so the closure is visible: interval span vs the sum of the
 //   need bodies inside it. Whatever is left is the gate, the loop, the IsFrozen pre-read (see
@@ -76,6 +83,21 @@
 //     calls, which is why the dump allows a 20% band before printing MISMATCH.
 //   - The probes' intervals are 150 ticks and the window is 600, so a single window holds about
 //     four passes per pawn. That is enough to rank defs, not enough to trust a single max.
+//   - STAGES rows are inclusive and only armed while the matching vanilla need body is on the
+//     stack. Nested rows overlap their parent; only rows with Parent None partition the body.
+//     MaxLevel (Food) is evaluated before FoodFallPerTickAssumingCategory (the CurCategory
+//     argument), by the CurLevel clamp and by Starving, so its top-level row is disjoint from
+//     "fall" and covers all of those MaxNutrition stat queries together. UpdateAllMoodThoughts
+//     is reached both from TotalMoodOffset (when thoughtsDirty) and from the situational interval,
+//     so its row includes both even though it is drawn under "situational". The sub-stage patches
+//     add prefix/postfix overhead to every armed call, so a heavily split row reads slightly higher
+//     than the same body with the probe off; compare stages against each other, not against vanilla.
+//   - StatExtension.GetStatValue is a very hot global helper; in a probe build its prefix runs on
+//     every stat query and exits unless the active need kind is Rest and the stat is one of the two
+//     Rest factors. This overhead lands in the simulation frame, not in a need row.
+//   - If a need body throws, Harmony skips postfixes, so the owner kind can stay latched for the
+//     rest of that tick. EnterTick, EnterInterval, LeaveInterval and Reset all clear it, so the
+//     damage is bounded to the failed tick; the same exception already corrupts the closure row.
 
 using System;
 using System.Collections.Generic;
@@ -100,6 +122,51 @@ namespace YaOpt.Helpers
 		/// <summary>Bucket 0..15 are the possible deltas; 16 collects anything larger.</summary>
 		private const int DeltaBuckets = 17;
 
+		/// <summary>Which vanilla need owns the active outer NeedInterval body.</summary>
+		internal enum NeedKind
+		{
+			Other = 0,
+			Food = 1,
+			Rest = 2,
+			Mood = 3,
+		}
+
+		/// <summary>Fixed sub-stage rows for Food, Rest and Mood. Never reorder without updating StageInfos.</summary>
+		internal enum NeedStage
+		{
+			None = -1,
+			// Food
+			FoodFall = 0,
+			FoodMaxLevel,
+			FoodMalnutrition,
+			FoodIsFrozen,
+			// Rest
+			RestIsFrozen,
+			RestGainStat,
+			RestFallRate,
+			RestFallStat,
+			RestCanSleep,
+			RestMtb,
+			// Mood
+			MoodSeeker,
+			MoodIsFrozen,
+			MoodInstantLevel,
+			MoodTotalOffset,
+			MoodDistinctGroups,
+			MoodGroupOffset,
+			MoodRecentMemory,
+			MoodThoughts,
+			MoodSituational,
+			MoodUpdateAll,
+			MoodRemoveExpiredThoughts,
+			MoodMemories,
+			MoodMemoryTick,
+			MoodRemoveExpiredMemories,
+			MoodObserver,
+			MoodObserveScan,
+			Count
+		}
+
 		private static readonly double PerMs = Stopwatch.Frequency / 1000.0;
 		private static readonly double PerUs = Stopwatch.Frequency / 1000000.0;
 
@@ -118,10 +185,42 @@ namespace YaOpt.Helpers
 			internal bool Frozen;
 		}
 
+		/// <summary>One armed sub-stage frame. Inactive frames cost one bool check in the postfix.</summary>
+		internal struct StageState
+		{
+			internal long StartedAt;
+			internal bool Active;
+		}
+
+		/// <summary>Effective IsFrozen getter frame; depth-guarded because overrides call base.</summary>
+		internal struct FrozenState
+		{
+			internal long StartedAt;
+			internal bool Active;
+			internal bool Tracked;
+			internal NeedKind Kind;
+		}
+
+		private struct StageRow
+		{
+			internal long Ticks;
+			internal long Calls;
+			internal long Max;
+		}
+
+		private struct StageInfo
+		{
+			internal string Name;
+			internal NeedKind Owner;
+			internal NeedStage Parent;
+			internal int Indent;
+		}
+
 		private struct DefRow
 		{
 			internal NeedDef Def;
 			internal string Name;
+			internal NeedKind Kind;
 			internal long Ticks;
 			internal long Calls;
 			internal long Max;
@@ -143,6 +242,8 @@ namespace YaOpt.Helpers
 		private static DefRow[] _rows;
 		private static CategoryRow[] _categories;
 		private static int[] _deltaHistogram;
+		private static StageRow[] _stages;
+		private static StageInfo[] _stageInfos;
 
 		// Window.
 		private static int _windowTicks;
@@ -172,6 +273,9 @@ namespace YaOpt.Helpers
 
 		// Current need frame.
 		private static int _needDepth;
+		private static NeedKind _needKind;
+		private static int _frozenDepth;
+		private static bool _suppressFrozen;
 
 		// Per-tick and per-window worst cases.
 		private static long _tickIntervalTicks;
@@ -231,6 +335,164 @@ namespace YaOpt.Helpers
 			return histogram;
 		}
 
+		private static StageRow[] Stages()
+		{
+			var stages = _stages;
+			if (stages != null)
+				return stages;
+			stages = new StageRow[(int)NeedStage.Count];
+			_stages = stages;
+			return stages;
+		}
+
+		private static StageInfo[] StageInfos()
+		{
+			var infos = _stageInfos;
+			if (infos != null)
+				return infos;
+			infos = new StageInfo[(int)NeedStage.Count];
+			infos[(int)NeedStage.FoodFall] = Info("fall", NeedKind.Food, NeedStage.None, 1);
+			infos[(int)NeedStage.FoodMaxLevel] = Info("maxLevel", NeedKind.Food, NeedStage.None, 1);
+			infos[(int)NeedStage.FoodMalnutrition] = Info("malnutrition", NeedKind.Food, NeedStage.None, 1);
+			infos[(int)NeedStage.FoodIsFrozen] = Info("isFrozen", NeedKind.Food, NeedStage.None, 1);
+
+			infos[(int)NeedStage.RestIsFrozen] = Info("isFrozen", NeedKind.Rest, NeedStage.None, 1);
+			infos[(int)NeedStage.RestGainStat] = Info("gainStat", NeedKind.Rest, NeedStage.None, 1);
+			infos[(int)NeedStage.RestFallRate] = Info("fallRate", NeedKind.Rest, NeedStage.None, 1);
+			infos[(int)NeedStage.RestFallStat] = Info("fallStat", NeedKind.Rest, NeedStage.None, 1);
+			infos[(int)NeedStage.RestCanSleep] = Info("canSleep", NeedKind.Rest, NeedStage.None, 1);
+			infos[(int)NeedStage.RestMtb] = Info("mtb", NeedKind.Rest, NeedStage.None, 1);
+
+			infos[(int)NeedStage.MoodSeeker] = Info("seeker", NeedKind.Mood, NeedStage.None, 1);
+			infos[(int)NeedStage.MoodIsFrozen] = Info("isFrozen", NeedKind.Mood, NeedStage.MoodSeeker, 2);
+			infos[(int)NeedStage.MoodInstantLevel] = Info("instantLevel", NeedKind.Mood, NeedStage.MoodSeeker, 2);
+			infos[(int)NeedStage.MoodTotalOffset] = Info("totalMoodOffset", NeedKind.Mood, NeedStage.MoodInstantLevel, 3);
+			infos[(int)NeedStage.MoodDistinctGroups] = Info("distinctGroups", NeedKind.Mood, NeedStage.MoodTotalOffset, 4);
+			infos[(int)NeedStage.MoodGroupOffset] = Info("groupOffset", NeedKind.Mood, NeedStage.MoodTotalOffset, 4);
+			infos[(int)NeedStage.MoodRecentMemory] = Info("recentMemory", NeedKind.Mood, NeedStage.None, 1);
+			infos[(int)NeedStage.MoodThoughts] = Info("thoughts", NeedKind.Mood, NeedStage.None, 1);
+			infos[(int)NeedStage.MoodSituational] = Info("situational", NeedKind.Mood, NeedStage.MoodThoughts, 2);
+			infos[(int)NeedStage.MoodUpdateAll] = Info("updateAll", NeedKind.Mood, NeedStage.MoodSituational, 3);
+			infos[(int)NeedStage.MoodRemoveExpiredThoughts] = Info("removeExpired", NeedKind.Mood, NeedStage.MoodSituational, 3);
+			infos[(int)NeedStage.MoodMemories] = Info("memories", NeedKind.Mood, NeedStage.MoodThoughts, 2);
+			infos[(int)NeedStage.MoodMemoryTick] = Info("memoryTick", NeedKind.Mood, NeedStage.MoodMemories, 3);
+			infos[(int)NeedStage.MoodRemoveExpiredMemories] = Info("removeExpiredMemories", NeedKind.Mood, NeedStage.MoodMemories, 3);
+			infos[(int)NeedStage.MoodObserver] = Info("observer", NeedKind.Mood, NeedStage.None, 1);
+			infos[(int)NeedStage.MoodObserveScan] = Info("observeScan", NeedKind.Mood, NeedStage.MoodObserver, 2);
+			_stageInfos = infos;
+			return infos;
+		}
+
+		private static StageInfo Info(string name, NeedKind owner, NeedStage parent, int indent)
+		{
+			return new StageInfo { Name = name, Owner = owner, Parent = parent, Indent = indent };
+		}
+
+		/// <summary>Classifies the Need that owns an interval body; only the three vanilla kinds are staged.</summary>
+		internal static NeedKind KindOf(Need need)
+		{
+			if (need is Need_Food)
+				return NeedKind.Food;
+			if (need is Need_Rest)
+				return NeedKind.Rest;
+			if (need is Need_Mood)
+				return NeedKind.Mood;
+			return NeedKind.Other;
+		}
+
+		/// <summary>Arms a sub-stage frame only when the active outer need body belongs to expected.</summary>
+		internal static void EnterStage(NeedKind expected, out StageState state)
+		{
+			state.StartedAt = 0;
+			state.Active = false;
+			if (_needKind != expected)
+				return;
+			state.Active = true;
+			state.StartedAt = Stopwatch.GetTimestamp();
+		}
+
+		/// <summary>Records one armed sub-stage frame; unarmed frames return immediately.</summary>
+		internal static void LeaveStage(StageState state, NeedStage stage)
+		{
+			if (!state.Active)
+				return;
+			var elapsed = Stopwatch.GetTimestamp() - state.StartedAt;
+			if (elapsed < 0)
+				elapsed = 0;
+			RecordStage(stage, elapsed);
+		}
+
+		/// <summary>Arms a Rest stat frame, split by which of the two Rest factors was queried.</summary>
+		internal static void EnterStatStage(StatDef stat, out StageState state)
+		{
+			state.StartedAt = 0;
+			state.Active = false;
+			if (_needKind != NeedKind.Rest)
+				return;
+			if (stat != StatDefOf.RestRateMultiplier && stat != StatDefOf.RestFallRateFactor)
+				return;
+			state.Active = true;
+			state.StartedAt = Stopwatch.GetTimestamp();
+		}
+
+		/// <summary>Closes a Rest stat frame and charges it to gain or fall.</summary>
+		internal static void LeaveStatStage(StageState state, StatDef stat)
+		{
+			if (!state.Active)
+				return;
+			var elapsed = Stopwatch.GetTimestamp() - state.StartedAt;
+			if (elapsed < 0)
+				elapsed = 0;
+			RecordStage(stat == StatDefOf.RestRateMultiplier ? NeedStage.RestGainStat : NeedStage.RestFallStat,
+				elapsed);
+		}
+
+		/// <summary>
+		/// Arms one effective IsFrozen getter frame. Suppressed while the probe itself reads IsFrozen
+		/// before stamping a need call; nested override -> base calls are collapsed to the outer frame.
+		/// </summary>
+		internal static void BeginFrozen(out FrozenState state)
+		{
+			state.StartedAt = 0;
+			state.Active = false;
+			state.Tracked = false;
+			state.Kind = NeedKind.Other;
+			if (_suppressFrozen)
+				return;
+			state.Tracked = true;
+			_frozenDepth++;
+			if (_frozenDepth != 1 || _needKind == NeedKind.Other)
+				return;
+			state.Active = true;
+			state.Kind = _needKind;
+			state.StartedAt = Stopwatch.GetTimestamp();
+		}
+
+		/// <summary>Closes one IsFrozen getter frame and charges it to the active need's kind.</summary>
+		internal static void EndFrozen(FrozenState state)
+		{
+			if (state.Tracked && _frozenDepth > 0)
+				_frozenDepth--;
+			if (!state.Active)
+				return;
+			var elapsed = Stopwatch.GetTimestamp() - state.StartedAt;
+			if (elapsed < 0)
+				elapsed = 0;
+			var stage = state.Kind == NeedKind.Food ? NeedStage.FoodIsFrozen :
+				state.Kind == NeedKind.Rest ? NeedStage.RestIsFrozen : NeedStage.MoodIsFrozen;
+			RecordStage(stage, elapsed);
+		}
+
+		private static void RecordStage(NeedStage stage, long elapsed)
+		{
+			var stages = Stages();
+			ref var row = ref stages[(int)stage];
+			row.Ticks += elapsed;
+			row.Calls++;
+			if (elapsed > row.Max)
+				row.Max = elapsed;
+		}
+
 		/// <summary>Humanlike first: a mechanoid or animal never reports as humanlike.</summary>
 		private static int CategoryOf(Pawn pawn)
 		{
@@ -269,6 +531,9 @@ namespace YaOpt.Helpers
 			// not run the postfix then, and Thing.DoTick swallows the throw. Reset the child ledger
 			// here so a lost frame cannot leave the depth latched and mute every later row.
 			_needDepth = 0;
+			_needKind = NeedKind.Other;
+			_frozenDepth = 0;
+			_suppressFrozen = false;
 			_intervalOpen = true;
 			_intervalNeedCalls = 0;
 
@@ -298,6 +563,9 @@ namespace YaOpt.Helpers
 				return;
 
 			_intervalOpen = false;
+			_needKind = NeedKind.Other;
+			_frozenDepth = 0;
+			_suppressFrozen = false;
 
 			var elapsed = Stopwatch.GetTimestamp() - state.StartedAt;
 			if (elapsed < 0)
@@ -338,10 +606,18 @@ namespace YaOpt.Helpers
 		{
 			state.Owned = false;
 			state.StartedAt = 0;
+
+			// The probe's own IsFrozen read must not be charged to the isFrozen stage. A nested
+			// frame (Need_Mood -> base Need_Seeker.NeedInterval) would otherwise be armed because
+			// the outer Mood body is already active.
+			_suppressFrozen = true;
 			state.Frozen = need != null && need.IsFrozen;
+			_suppressFrozen = false;
 
 			_needDepth++;
 			state.Owned = _needDepth == 1;
+			if (state.Owned)
+				_needKind = KindOf(need);
 			state.StartedAt = Stopwatch.GetTimestamp();
 		}
 
@@ -352,10 +628,21 @@ namespace YaOpt.Helpers
 				_needDepth--;
 			if (!state.Owned)
 			{
-				// Need_Mood -> base Need_Seeker.NeedInterval. The outer frame already covers it.
+				// Need_Mood -> base Need_Seeker.NeedInterval. The outer frame already covers it;
+				// the nested span is reported as the Mood "seeker" stage instead.
 				_nestedNeedCalls++;
+				if (_needKind == NeedKind.Mood && need is Need_Seeker)
+				{
+					var seekerElapsed = Stopwatch.GetTimestamp() - state.StartedAt;
+					if (seekerElapsed < 0)
+						seekerElapsed = 0;
+					RecordStage(NeedStage.MoodSeeker, seekerElapsed);
+				}
 				return;
 			}
+
+			var kind = _needKind;
+			_needKind = NeedKind.Other;
 
 			var elapsed = Stopwatch.GetTimestamp() - state.StartedAt;
 			if (elapsed < 0)
@@ -404,6 +691,7 @@ namespace YaOpt.Helpers
 			{
 				row.Def = def;
 				row.Name = def.defName;
+				row.Kind = kind;
 			}
 
 			if (elapsed > _worstCall)
@@ -424,6 +712,10 @@ namespace YaOpt.Helpers
 		internal static void EnterTick()
 		{
 			_tickIntervalTicks = 0;
+			// Bounds a latched owner kind from a previous tick that threw mid-body to one tick.
+			_needKind = NeedKind.Other;
+			_frozenDepth = 0;
+			_suppressFrozen = false;
 		}
 
 		/// <summary>Folds the finished tick's scratch into the window's worst-case row.</summary>
@@ -485,6 +777,7 @@ namespace YaOpt.Helpers
 				}
 
 				AppendDefs(sb);
+				AppendStages(sb);
 				AppendDelta(sb);
 
 				if (_worstInterval > 0)
@@ -637,6 +930,101 @@ namespace YaOpt.Helpers
 				sb.AppendLine("[YaOpt-NeedProbe]   ... " + (order.Count - MaxRows) + " more def(s)");
 		}
 
+		private static void AppendStages(StringBuilder sb)
+		{
+			var stages = _stages;
+			if (stages == null)
+				return;
+			var infos = StageInfos();
+			var printedHeader = false;
+			for (var k = 0; k < 3; k++)
+			{
+				var kind = k == 0 ? NeedKind.Food : k == 1 ? NeedKind.Rest : NeedKind.Mood;
+				var body = BodyTicks(kind);
+				var hasStages = false;
+				for (var i = 0; i < infos.Length; i++)
+				{
+					if (infos[i].Owner == kind && (stages[i].Calls != 0 || stages[i].Ticks != 0))
+					{
+						hasStages = true;
+						break;
+					}
+				}
+				if (body == 0 && !hasStages)
+					continue;
+
+				if (!printedHeader)
+				{
+					sb.AppendLine("[YaOpt-NeedProbe] STAGES (inclusive; indented rows nest inside the row above; " +
+						"top-level rows partition the need body; \"other\" is body minus top-level rows):");
+					printedHeader = true;
+				}
+
+				sb.AppendLine("[YaOpt-NeedProbe] " + KindName(kind) + " body " + Ms(body) + " ms:");
+				long topTicks = 0;
+				for (var i = 0; i < infos.Length; i++)
+				{
+					var info = infos[i];
+					if (info.Owner != kind)
+						continue;
+					ref var row = ref stages[i];
+					if (row.Calls == 0 && row.Ticks == 0)
+						continue;
+					if (info.Parent == NeedStage.None)
+						topTicks += row.Ticks;
+
+					var line = new StringBuilder();
+					line.Append("[YaOpt-NeedProbe] ");
+					line.Append(' ', 2 + info.Indent * 2);
+					line.Append(info.Name.PadRight(Math.Max(4, 26 - info.Indent * 2)));
+					line.Append(' ');
+					line.Append(Ms(row.Ticks).PadLeft(8));
+					line.Append(' ');
+					line.Append((body > 0 ? (row.Ticks * 100.0 / body).ToString("F1") : "0.0").PadLeft(5));
+					line.Append("% ");
+					line.Append(row.Calls.ToString().PadLeft(7));
+					line.Append(" calls ");
+					line.Append(Us(row.Ticks, row.Calls).PadLeft(8));
+					line.Append(" us/call ");
+					line.Append((row.Max / PerUs).ToString("F1").PadLeft(8));
+					line.Append(" us max");
+					sb.AppendLine(line.ToString());
+				}
+
+				var other = body - topTicks;
+				if (other < 0)
+					other = 0;
+				sb.AppendLine("[YaOpt-NeedProbe]     " + "other".PadRight(26) + " " +
+					Ms(other).PadLeft(8) + " " +
+					(body > 0 ? (other * 100.0 / body).ToString("F1") : "0.0").PadLeft(5) + "%");
+			}
+		}
+
+		private static string KindName(NeedKind kind)
+		{
+			switch (kind)
+			{
+				case NeedKind.Food: return "Food";
+				case NeedKind.Rest: return "Rest";
+				case NeedKind.Mood: return "Mood";
+				default: return "Other";
+			}
+		}
+
+		private static long BodyTicks(NeedKind kind)
+		{
+			var rows = _rows;
+			if (rows == null)
+				return 0;
+			long total = 0;
+			for (var i = 0; i < rows.Length; i++)
+			{
+				if (rows[i].Calls != 0 && rows[i].Kind == kind)
+					total += rows[i].Ticks;
+			}
+			return total;
+		}
+
 		private static void AppendDelta(StringBuilder sb)
 		{
 			var histogram = _deltaHistogram;
@@ -692,6 +1080,9 @@ namespace YaOpt.Helpers
 			_intervalOpen = false;
 			_intervalNeedCalls = 0;
 			_needDepth = 0;
+			_needKind = NeedKind.Other;
+			_frozenDepth = 0;
+			_suppressFrozen = false;
 			_tickIntervalTicks = 0;
 			_worstTick = 0;
 			_worstTickAt = 0;
@@ -736,6 +1127,17 @@ namespace YaOpt.Helpers
 
 			if (_deltaHistogram != null)
 				Array.Clear(_deltaHistogram, 0, _deltaHistogram.Length);
+
+			var stages = _stages;
+			if (stages != null)
+			{
+				for (var i = 0; i < stages.Length; i++)
+				{
+					stages[i].Ticks = 0;
+					stages[i].Calls = 0;
+					stages[i].Max = 0;
+				}
+			}
 		}
 	}
 }
