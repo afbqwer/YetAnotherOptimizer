@@ -1956,6 +1956,32 @@ namespace YaOpt
 		};
 
 		/// <summary>
+		/// Makes Automatic Subcore Scanning's work givers iterate a maintained per-map index of
+		/// scanners instead of every player building on each work scan.
+		/// </summary>
+		/// <remarks>
+		/// <c>FindScannerUtils.FindValidAndReadyEnterables</c> walks
+		/// <c>ListerBuildings.allBuildingsColonist</c> and calls
+		/// <c>TryGetComp&lt;CompBuildingEnterableAutoload&gt;</c> for every building. Every idle colonist
+		/// with Basic work runs the enter-scanner work giver, so the cost grows with the colony's
+		/// building count even when there is no scanner at all. The index is built from the same list
+		/// in the same order and kept current through <c>ListerBuildings.Add/Remove</c>; the mod's own
+		/// readiness and acceptance predicates and the returned candidate order are preserved.
+		/// </remarks>
+		/// <seealso cref="Patches.Compatibility.AutomaticSubcoreScanning.AutomaticSubcoreScanning_FindScannerUtils_FindValidAndReadyEnterables"/>
+		/// <seealso cref="Helpers.AutoSubcoreScannerIndex"/>
+		public OptimizationOption OptAutoSubcoreScannerIndex { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.AutoSubcoreScannerIndex",
+			Desc = "YaOpt.Setting.Option.AutoSubcoreScannerIndex.Desc",
+			NoteCompatibility = "YaOpt.Setting.Option.AutoSubcoreScannerIndex.Compatibility",
+			Category = OptimizationCategory.Tps,
+			SubCategory = OptimizationSubCategory.ModIntegration,
+			FuncShow = (_) => YaOptGlobal.HasType(
+				"Lomzie.AutomaticSubcoreScanning.AI.FindScannerUtils")
+		};
+
+		/// <summary>
 		/// Indexes <see cref="DrugPolicy"/> entry lookups and reuses the scheduled-drug job givers'
 		/// priorities within one tick.
 		/// </summary>

@@ -687,4 +687,8 @@
 	<YaOpt.Setting.Option.VEFCleanPawnCache.Desc>VEF 用自己八个 stat 为每个 pawn 重建一份体型缩放缓存，每次读取都要遍历特质、hediff、戒律、基因、人生阶段和装备。慢队列每 25 tick 重建一个 pawn，脏集合每帧排空。对完全不带缩放内容的 pawn，这套重建的结果只可能是 0 和 1，于是这里直接写入这组中性值，省掉一次完整 stat 管线求值。真正带缩放内容的 pawn 仍走 VEF 原逻辑，判据只读 def 数据、不会漏掉变化，pawn 失去缩放基因时会在同一次重建里更新。</YaOpt.Setting.Option.VEFCleanPawnCache.Desc>
 	<YaOpt.Setting.Option.VEFCleanPawnCache.Compatibility>当这八个 stat 被加上 stat part、自定义 worker、容量／技能／无技能项、非中性基础值或后处理曲线，或 VEF 缓存字段变动，或已有别的模组 patch 同一方法时自动停用，并在设置页与日志里写明原因。不摘除任何 VEF 补丁，不改存档数据。</YaOpt.Setting.Option.VEFCleanPawnCache.Compatibility>
 	<YaOpt.Setting.Option.VEFCleanPawnCache.Skip>{0}</YaOpt.Setting.Option.VEFCleanPawnCache.Skip>
+	<YaOpt.Setting.Option.AutoSubcoreScannerIndex>自动亚核扫描：扫描仪索引</YaOpt.Setting.Option.AutoSubcoreScannerIndex>
+	<YaOpt.Setting.Option.AutoSubcoreScannerIndex.Desc>Automatic Subcore Scanning 每次工作扫描都会遍历所有玩家建筑并逐个检查 CompBuildingEnterableAutoload，每个空闲殖民者都会把整座殖民地重扫一遍。本项按地图维护一份带该组件的殖民者建筑列表，随 ListerBuildings.Add/Remove 更新，只检查列表里的建筑。候选顺序以及 mod 自己的就绪与接收判定都保持不变；先判就绪再判接收，因为两者都无副作用，而这样能避免给尚未就绪的扫描仪生成接收失败文本。</YaOpt.Setting.Option.AutoSubcoreScannerIndex.Desc>
+	<YaOpt.Setting.Option.AutoSubcoreScannerIndex.Compatibility>若其他 mod 替换或 transpile FindScannerUtils.FindValidAndReadyEnterables，或在建筑生成后才动态添加 CompBuildingEnterableAutoload，请关闭本项。</YaOpt.Setting.Option.AutoSubcoreScannerIndex.Compatibility>
+	<YaOpt.Setting.Option.AutoSubcoreScannerIndex.Skipped>FindScannerUtils.FindValidAndReadyEnterables 或 CompBuildingEnterableAutoload 的结构与预期不符，本次会话保持该 mod 原来的扫描。</YaOpt.Setting.Option.AutoSubcoreScannerIndex.Skipped>
 </LanguageData>
