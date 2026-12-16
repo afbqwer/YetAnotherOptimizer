@@ -261,6 +261,13 @@ namespace YaOpt.Prepatch
 				: SocialOpinionHelper.VanillaTryCreateSocialThought(handler, def, otherPawn);
 		}
 
+		public static float TotalMoodOffset(ThoughtHandler handler)
+		{
+			return PrepatcherState.MoodTotalOffsetActive
+				? MoodTotalOffsetHelper.TotalMoodOffset(handler)
+				: MoodTotalOffsetHelper.VanillaTotalMoodOffset(handler);
+		}
+
 		public static IEnumerable<Thing> PotentialWorkThingsGlobal(WorkGiver_Scanner scanner, Pawn pawn)
 		{
 			if (!PrepatcherState.RefuelCandidatesActive ||

@@ -1745,6 +1745,25 @@ namespace YaOpt
 		};
 
 		/// <summary>
+		/// Reuses the food need's <see cref="Need_Food.MaxLevel"/>, frozen state and post-deduction
+		/// category within one interval update.
+		/// </summary>
+		/// <remarks>
+		/// <see cref="Need_Food.NeedInterval"/> reads the same stat and category values several times
+		/// in one synchronous update. The transpiler caches them in locals for that update only,
+		/// keeps the post-deduction <c>CurCategory</c> shared by both starving checks, and leaves the
+		/// <see cref="Need.CurLevel"/> setter and its mod hooks intact.
+		/// </remarks>
+		/// <seealso cref="Patches.RimWorld_Need_Food_NeedInterval_LocalHoist"/>
+		public OptimizationOption OptFoodNeedLocalHoist { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.FoodNeedLocalHoist",
+			Desc = "YaOpt.Setting.Option.FoodNeedLocalHoist.Desc",
+			Category = OptimizationCategory.Tps,
+			SubCategory = OptimizationSubCategory.NeedsAndMood
+		};
+
+		/// <summary>
 		/// Caches <see cref="StatDefOf.GlobalLearningFactor"/> through the vanilla temporary stat cache
 		/// for 120 ticks.
 		/// </summary>
@@ -2128,6 +2147,28 @@ namespace YaOpt
 		{
 			Name = "YaOpt.Setting.Option.MoodThoughtDedup",
 			Desc = "YaOpt.Setting.Option.MoodThoughtDedup.Desc",
+			Category = OptimizationCategory.Tps,
+			SubCategory = OptimizationSubCategory.NeedsAndMood,
+		};
+
+		/// <summary>
+		/// Evaluates the total mood offset from one thought pass instead of rescanning the whole
+		/// thought list once per distinct group.
+		/// </summary>
+		/// <remarks>
+		/// <c>ThoughtHandler.TotalMoodOffset</c> builds the mood thought list, groups it, then rebuilds
+		/// the whole list and re-evaluates every thought's offset for each group. The replacement keeps
+		/// one list and one offset per thought, preserves the pairwise <c>GroupsWith</c> direction,
+		/// first-occurrence group order and vanilla weighted formula, and falls back to the original
+		/// implementation when the method shape or a modded thought hook makes the shortcut unsafe.
+		/// </remarks>
+		/// <seealso cref="Prepatch.PrepatcherFreePatches"/>
+		/// <seealso cref="Helpers.MoodTotalOffsetHelper"/>
+		public OptimizationOption OptMoodTotalOffsetFastPath { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.MoodTotalOffsetFastPath",
+			Desc = "YaOpt.Setting.Option.MoodTotalOffsetFastPath.Desc",
+			RequiresRestart = true,
 			Category = OptimizationCategory.Tps,
 			SubCategory = OptimizationSubCategory.NeedsAndMood,
 		};

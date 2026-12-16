@@ -28,6 +28,9 @@ namespace YaOpt.Prepatch
 		internal static bool RefuelPatched;
 		internal static bool SocialOpinionPatched;
 
+		/// <summary>Set when <c>ThoughtHandler.TotalMoodOffset</c> was replaced at load time.</summary>
+		internal static bool MoodTotalOffsetPatched;
+
 		/// <summary>Set when the four ThingWithComps tick walks were replaced at load time.</summary>
 		internal static bool ThingCompTickPatched;
 
@@ -136,6 +139,12 @@ namespace YaOpt.Prepatch
 		/// option: the first removes the duplicate group scan, the second the duplicate state query.
 		/// </summary>
 		internal static bool SocialOpinionActive;
+
+		/// <summary>
+		/// True when the mood total-offset one-pass path may run. The replacement body is permanent;
+		/// this gate only chooses between the fast path and the vanilla-equivalent fallback.
+		/// </summary>
+		internal static bool MoodTotalOffsetActive;
 
 		/// <summary>
 		/// True when the packed invisibility field is injected and the vanilla members the cache
@@ -374,6 +383,8 @@ namespace YaOpt.Prepatch
 
 		private static bool _warnedWorldObjectTickBucketInactive;
 
+		private static bool _warnedMoodTotalOffsetInactive;
+
 		internal static void MarkListerPatched()
 		{
 			ListerPatched = true;
@@ -392,6 +403,11 @@ namespace YaOpt.Prepatch
 		internal static void MarkSocialOpinionPatched()
 		{
 			SocialOpinionPatched = true;
+		}
+
+		internal static void MarkMoodTotalOffsetPatched()
+		{
+			MoodTotalOffsetPatched = true;
 		}
 
 		internal static void MarkThingCompTickPatched()
@@ -516,6 +532,7 @@ namespace YaOpt.Prepatch
 				ImmunityActive = false;
 				RefuelCandidatesActive = false;
 				SocialOpinionActive = false;
+				MoodTotalOffsetActive = false;
 				InvisibilityActive = false;
 				ShamblerActive = false;
 				ToilGuardActive = false;
@@ -571,6 +588,58 @@ namespace YaOpt.Prepatch
 				settings.OptRefuelSearchCache.Enabled;
 
 			SocialOpinionActive = SocialOpinionPatched && settings.OptSocialOpinionFastPath.Enabled;
+
+			// The mood fast path bypasses GetDistinctMoodThoughtGroups, GetMoodThoughts and
+			// MoodOffsetOfGroup, so a foreign prefix, postfix or transpiler on those grouping methods
+			// would be skipped entirely. On TotalMoodOffset itself only a transpiler is incompatible:
+			// foreign prefixes and postfixes still wrap the replacement body the way they wrapped the
+			// original.
+			var moodTotalMethod = AccessTools.Method(typeof(ThoughtHandler),
+				nameof(ThoughtHandler.TotalMoodOffset));
+			var moodConflicts = new List<string>(4);
+			PatchConflictGuard.CollectForeignTranspilers(moodTotalMethod, moodConflicts);
+			CollectBypassedMoodConflicts(moodConflicts);
+			if (moodConflicts.Count != 0)
+			{
+				CompatibilityDefines.PatchConflict(
+					nameof(YaOptSettings.OptMoodTotalOffsetFastPath), moodConflicts);
+			}
+			else
+			{
+				// No foreign patch on the entry point or a bypassed grouping method any more. A marker
+				// recorded by an earlier pass no longer describes what is installed now, so drop it.
+				CompatibilityDefines.ClearPatchConflict(
+					nameof(YaOptSettings.OptMoodTotalOffsetFastPath));
+			}
+
+			MoodTotalOffsetActive = MoodTotalOffsetPatched &&
+				settings.OptMoodTotalOffsetFastPath.Enabled &&
+				moodConflicts.Count == 0;
+
+			// Recomputed on every refresh so the row clears once the path recovers. A ban placed by the
+			// compatibility detector keeps its own reason; when the player has switched the option off
+			// there is nothing to report.
+			string moodTotalBanReason;
+			CompatibilityDefines.CachedBannedBy.TryGetValue(
+				nameof(YaOptSettings.OptMoodTotalOffsetFastPath), out moodTotalBanReason);
+			var moodTotalOption = settings.OptMoodTotalOffsetFastPath;
+			var moodTotalReason = !string.IsNullOrEmpty(moodTotalBanReason)
+				? moodTotalBanReason
+				: !moodTotalOption.Enabled || MoodTotalOffsetActive
+					? string.Empty
+					: DescribeMoodTotalOffsetInactive();
+			if (moodTotalOption.RuntimeSkipReason != moodTotalReason)
+			{
+				moodTotalOption.RuntimeSkipReason = moodTotalReason;
+				YaOptGlobal.InvalidateMarkers();
+			}
+			if (moodTotalOption.Enabled && !MoodTotalOffsetActive &&
+				!_warnedMoodTotalOffsetInactive)
+			{
+				_warnedMoodTotalOffsetInactive = true;
+				YaOptMod.Warning("Mood total offset fast path is inactive: " + moodTotalReason +
+					"; the vanilla thought grouping chain stays in place.");
+			}
 
 			// The clean hint is a maintained field: each lookup reads one bool instead of walking
 			// map -> dirtyer -> HashSet.Count and then entering the rebuild sweep. Both halves have to
@@ -1043,6 +1112,33 @@ namespace YaOpt.Prepatch
 			if (PreceptRitualTickPatched)
 				return "Precept_Ritual.Tick is patched";
 			return "per-ritual plan field or empty base trigger tick unavailable";
+		}
+
+		/// <summary>
+		/// Collects every foreign patch on the grouping methods the mood fast path does not call. Any
+		/// such patch would be bypassed rather than wrapped, so even a postfix counts here.
+		/// </summary>
+		private static void CollectBypassedMoodConflicts(List<string> results)
+		{
+			var bypassed = new[]
+			{
+				AccessTools.Method(typeof(ThoughtHandler), nameof(ThoughtHandler.GetDistinctMoodThoughtGroups),
+					new[] { typeof(List<Thought>) }),
+				AccessTools.Method(typeof(ThoughtHandler), nameof(ThoughtHandler.MoodOffsetOfGroup),
+					new[] { typeof(Thought) }),
+				AccessTools.Method(typeof(ThoughtHandler), nameof(ThoughtHandler.GetMoodThoughts),
+					new[] { typeof(Thought), typeof(List<Thought>) }),
+			};
+			for (var i = 0; i < bypassed.Length; i++)
+				PatchConflictGuard.CollectForeignConflicts(bypassed[i], includeAll: true, results);
+		}
+
+		/// <summary>Concise cause the mood fast path stayed closed, for the settings row and log line.</summary>
+		private static string DescribeMoodTotalOffsetInactive()
+		{
+			if (!MoodTotalOffsetPatched)
+				return "the TotalMoodOffset body replacement could not be installed";
+			return "another mod patches a thought grouping method the fast path bypasses";
 		}
 
 		/// <summary>

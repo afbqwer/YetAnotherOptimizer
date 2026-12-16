@@ -379,6 +379,11 @@
 	<YaOpt.Setting.Option.WorkTagNoneShortcut.Desc>工作扫描会为每个工作提供者询问一次某工作标签是否被禁用，而绝大多数工作提供者没有声明任何标签。这个答案恒为“未禁用”，但原版为了得到它仍要重建角色的完整禁用标签集合：健康状况及其阶段、意识形态角色、爵位，以及所有进行中任务的每一个部件。直接回答空集可以去掉这些重建，携带标签的调用不受影响。</YaOpt.Setting.Option.WorkTagNoneShortcut.Desc>
 	<YaOpt.Setting.Option.MoodThoughtDedup>情绪想法更新去重</YaOpt.Setting.Option.MoodThoughtDedup>
 	<YaOpt.Setting.Option.MoodThoughtDedup.Desc>同一 tick 内若第一次重建已经得到新鲜数据，则跳过第二次 situational 想法重建。只移除重复的同 tick 计算，不改变结果。</YaOpt.Setting.Option.MoodThoughtDedup.Desc>
+	<YaOpt.Setting.Option.MoodTotalOffsetFastPath>情绪总偏移单次遍历</YaOpt.Setting.Option.MoodTotalOffsetFastPath>
+	<YaOpt.Setting.Option.MoodTotalOffsetFastPath.Desc>一次扫描想法即可算出角色的情绪总偏移，不再为每个不同情绪组重新构建整张想法列表并重复计算每个想法的偏移。分组顺序、成对分组方向和加权公式均保持不变；无法证明等价的模组想法仍走原版路径。</YaOpt.Setting.Option.MoodTotalOffsetFastPath.Desc>
+	<YaOpt.Setting.Option.FoodNeedLocalHoist>食物需求局部复用</YaOpt.Setting.Option.FoodNeedLocalHoist>
+	<YaOpt.Setting.Option.FoodNeedLocalHoist.Desc>在同一次 NeedInterval 更新内复用 Food.MaxLevel、冻结状态和扣减后的食物类别，避免重复查询。保留 CurLevel setter 及其模组钩子；若无法安全匹配原版 IL 结构，则保持原版方法。</YaOpt.Setting.Option.FoodNeedLocalHoist.Desc>
+	<YaOpt.Setting.Option.FoodNeedLocalHoist.Skipped>Need_Food.NeedInterval 的方法结构与局部复用 transpiler 预期不符，本次会话保持原版行为。</YaOpt.Setting.Option.FoodNeedLocalHoist.Skipped>
 	<YaOpt.Setting.Option.MoveSpeedStatCache>移动速度属性缓存</YaOpt.Setting.Option.MoveSpeedStatCache>
 	<YaOpt.Setting.Option.MoveSpeedStatCache.Desc>把移动速度拆成两部分：与位置无关的部分（特质、疾病、信条、基因、装备、健康容量）按 pawn 缓存 120 tick，逐格变化的部分（光照、天气、亡灵可见度曲线）每次调用都实时计算。原版每走一格都会完整重算一遍，而真正随格子变的只有光照。换装、疾病增删或阶段变化会立即让缓存失效；其余项目变化极少，最多滞后 2 秒。亡灵被排除。</YaOpt.Setting.Option.MoveSpeedStatCache.Desc>
 	<YaOpt.Setting.Option.PsychicEntropyCache>精神熵属性缓存</YaOpt.Setting.Option.PsychicEntropyCache>

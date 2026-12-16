@@ -377,6 +377,88 @@ namespace YaOpt.Prepatch
 		}
 
 		/// <summary>
+		/// Replaces <c>ThoughtHandler.TotalMoodOffset</c> with the one-pass mood grouping path.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The replacement delegates to <see cref="PrepatcherMethods.TotalMoodOffset"/>, which keeps the
+		/// vanilla-equivalent fallback when the option is off or a foreign patch conflicts. The body
+		/// shape is checked before any instruction is rewritten: a changed vanilla chain leaves the
+		/// original body in place rather than installing a reimplementation over it.
+		/// </para>
+		/// <para>
+		/// A foreign prefix or postfix on <c>TotalMoodOffset</c> keeps wrapping the replacement exactly
+		/// as it wrapped the original; a foreign transpiler would lose its anchors, and patches on the
+		/// grouping methods the fast path bypasses would be skipped entirely. Those conflicts are
+		/// detected in <see cref="PrepatcherState.Refresh"/> and close the runtime gate.
+		/// </para>
+		/// </remarks>
+		[FreePatch]
+		private static void PatchMoodTotalOffset(ModuleDefinition module)
+		{
+			try
+			{
+				InstallMoodTotalOffset(module);
+			}
+			catch (Exception ex)
+			{
+				// The state flag stays clear and the gate closes through PrepatcherState; log the stage
+				// so the failure is not silent. Re-thrown so the runner reports the install failure and
+				// the original body stays in charge.
+				YaOptMod.Warning("OptMoodTotalOffsetFastPath: TotalMoodOffset fast path installation failed: " + ex);
+				throw;
+			}
+		}
+
+		private static void InstallMoodTotalOffset(ModuleDefinition module)
+		{
+			var handler = module.GetType("RimWorld", "ThoughtHandler") ??
+						  throw new MissingTypeException("RimWorld.ThoughtHandler");
+			var total = FindInstanceMethod(handler, nameof(ThoughtHandler.TotalMoodOffset));
+			ValidateMoodTotalOffsetShape(total);
+
+			Replace(module, total, Import(module, typeof(PrepatcherMethods),
+				nameof(PrepatcherMethods.TotalMoodOffset), typeof(ThoughtHandler)));
+
+			PrepatcherState.MarkMoodTotalOffsetPatched();
+		}
+
+		private static void ValidateMoodTotalOffsetShape(MethodDefinition method)
+		{
+			const string handlerType = "RimWorld.ThoughtHandler";
+			if (method.DeclaringType == null || method.DeclaringType.FullName != handlerType ||
+				method.IsStatic || method.HasGenericParameters || method.Parameters.Count != 0 ||
+				method.Body == null || method.ReturnType.FullName != "System.Single")
+			{
+				throw new MissingMethodException(method.FullName, "TotalMoodOffset shape");
+			}
+
+			// Bind the required calls to the exact declaring type and method name instead of a loose
+			// name match across any type. The full instruction sequence is not pinned: a harmless
+			// vanilla IL reshuffle must not disable the optimization on a working target.
+			var required = new HashSet<string>(StringComparer.Ordinal)
+			{
+				"GetDistinctMoodThoughtGroups",
+				"MoodOffsetOfGroup"
+			};
+			var found = new HashSet<string>(StringComparer.Ordinal);
+			foreach (var instruction in method.Body.Instructions)
+			{
+				if (instruction.Operand is MethodReference reference &&
+					reference.DeclaringType?.FullName == handlerType &&
+					required.Contains(reference.Name))
+				{
+					found.Add(reference.Name);
+				}
+			}
+			foreach (var name in required)
+			{
+				if (!found.Contains(name))
+					throw new MissingMethodException(method.FullName, "TotalMoodOffset missing " + name);
+			}
+		}
+
+		/// <summary>
 		/// Replaces the four <c>ThingWithComps</c> tick walks with bodies that delegate to the cached
 		/// per-phase comp masks. A load-time body replacement is used instead of a Harmony prefix because
 		/// the prefix wrapper alone costs more per call than the skipped empty comps save.
