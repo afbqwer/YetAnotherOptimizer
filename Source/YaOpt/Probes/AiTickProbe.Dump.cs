@@ -20,6 +20,7 @@ namespace YaOpt.Helpers
 			// Before the buckets == null early return: a pather-only run still has its own ledger.
 			ResetPather();
 			DriverConditionCadence.ResetProbe();
+			LayDownSleepGate.ResetProbe();
 			_frameTicks = 0;
 			_frameMax = 0;
 			_frameMaxAt = 0;
@@ -271,6 +272,7 @@ namespace YaOpt.Helpers
 				AppendSkipCandidates(sb, driver, frameMs);
 				AppendShadow(sb, driver, frameMs);
 				AppendComponents(sb, buckets);
+				AppendOptimizationEffect(sb, buckets);
 				AppendProbeV2(sb, buckets);
 				AppendGivers(sb);
 				AppendJoy(sb);
@@ -365,6 +367,73 @@ namespace YaOpt.Helpers
 			sb.AppendLine("[YaOpt-Probe] HEAP: " + (heap / 1048576.0).ToString("F2") + " MB, " +
 				(grew / 1024.0).ToString("F0") + " KB/window, " +
 				(frameMs / WindowTicks).ToString("F3") + " ms/tick | GC " + gcLine);
+		}
+
+		// Direct evidence that an enabled optimization is both installed and doing work, independent of
+		// comparing two windows with different colony states. The sleep gate owns its own counters, so
+		// skipped calls are exactly the vanilla RestUtility calls the gate avoided; the helper buckets
+		// supply the current us/call to turn those skipped calls into an estimated time saved. The gate
+		// check itself is timed under the probe build only and includes the stopwatch read, so the net
+		// figure is deliberately conservative.
+		private static void AppendOptimizationEffect(StringBuilder sb, Ledger[] buckets)
+		{
+			var option = YaOptGlobal.Settings?.OptLayDownSleepGate;
+			var wakeCalls = LayDownSleepGate.ProbeWakeCalls;
+			var wakePassed = LayDownSleepGate.ProbeWakePassed;
+			var fallCalls = LayDownSleepGate.ProbeFallCalls;
+			var fallPassed = LayDownSleepGate.ProbeFallPassed;
+			if (option?.Enabled != true && wakeCalls + fallCalls == 0)
+				return;
+
+			var totalCalls = wakeCalls + fallCalls;
+			var totalPassed = wakePassed + fallPassed;
+			var totalSkipped = totalCalls - totalPassed;
+			var wakeBucket = buckets[(int)AiProbeBucket.RestShouldWakeUp];
+			var fallBucket = buckets[(int)AiProbeBucket.RestCanFallAsleep];
+			sb.AppendLine("[YaOpt-Probe] OPTIMIZATION EFFECT:");
+			sb.AppendLine("[YaOpt-Probe]   LayDownSleepGate  option=" +
+				(option?.Enabled == true ? "on" : "off") + "  interval=" + LayDownSleepGate.Interval +
+				"  calls=" + totalCalls + "  passed=" + totalPassed + " (" +
+				Share(totalPassed, totalCalls) + ")  skipped=" + totalSkipped + " (" +
+				Share(totalSkipped, totalCalls) + ")");
+			if (totalCalls == 0)
+			{
+				sb.AppendLine("[YaOpt-Probe]   -- no LayDown tickAction reached the gate this window " +
+					"(option off, patch inactive, or no sleeping pawns)");
+				return;
+			}
+
+			AppendGateEffectRow(sb, "ShouldWakeUp", wakeCalls, wakePassed, wakeBucket);
+			AppendGateEffectRow(sb, "CanFallAsleep", fallCalls, fallPassed, fallBucket);
+
+			var saved = SavedTicks(wakeCalls - wakePassed, wakeBucket) +
+				SavedTicks(fallCalls - fallPassed, fallBucket);
+			var guard = LayDownSleepGate.ProbeGuardTicks;
+			sb.AppendLine("[YaOpt-Probe]     vanilla now " +
+				Ms(wakeBucket.Self + fallBucket.Self) + " ms  |  gate check " + Ms(guard) +
+				" ms (probe)  |  est saved " + Ms(saved) + " ms  |  est net " + Ms(saved - guard) + " ms" +
+				"  (expected skip ~" +
+				((LayDownSleepGate.Interval - 1) * 100.0 / LayDownSleepGate.Interval).ToString("F0") + "%)");
+		}
+
+		private static void AppendGateEffectRow(StringBuilder sb, string name, long calls, long passed,
+			Ledger vanilla)
+		{
+			if (calls == 0)
+				return;
+			var skipped = calls - passed;
+			var saved = SavedTicks(skipped, vanilla);
+			sb.AppendLine("[YaOpt-Probe]     " + name.PadRight(16) + " calls " + calls.ToString().PadLeft(7) +
+				"  passed " + passed.ToString().PadLeft(7) + "  skipped " + skipped.ToString().PadLeft(7) +
+				" (" + Share(skipped, calls) + ")  vanilla " + Us(vanilla.Self, vanilla.Calls) +
+				" us/call" + (vanilla.Calls > 0 ? "  est saved " + Ms(saved) + " ms" : string.Empty));
+		}
+
+		private static long SavedTicks(long skipped, Ledger vanilla)
+		{
+			if (skipped <= 0 || vanilla.Calls <= 0)
+				return 0;
+			return (long)(skipped * (vanilla.Self / (double)vanilla.Calls));
 		}
 
 		// Nested frames, so these numbers are taken out of their caller's self and no total moves.

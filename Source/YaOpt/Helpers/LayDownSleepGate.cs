@@ -1,5 +1,8 @@
 using RimWorld;
 using System.Runtime.CompilerServices;
+#if YAOPT_AI_PROBE
+using System.Diagnostics;
+#endif
 using Verse;
 
 namespace YaOpt.Helpers
@@ -24,22 +27,61 @@ namespace YaOpt.Helpers
 	/// </remarks>
 	internal static class LayDownSleepGate
 	{
-		private const int Interval = 10;
+		internal const int Interval = 10;
+
+#if YAOPT_AI_PROBE
+		internal static long ProbeWakeCalls;
+		internal static long ProbeWakePassed;
+		internal static long ProbeFallCalls;
+		internal static long ProbeFallPassed;
+		internal static long ProbeGuardTicks;
+
+		internal static void ResetProbe()
+		{
+			ProbeWakeCalls = 0;
+			ProbeWakePassed = 0;
+			ProbeFallCalls = 0;
+			ProbeFallPassed = 0;
+			ProbeGuardTicks = 0;
+		}
+#endif
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		internal static bool ShouldWakeUp(Pawn pawn)
 		{
+#if YAOPT_AI_PROBE
+			var start = Stopwatch.GetTimestamp();
+			var due = pawn.IsHashIntervalTick(Interval);
+			ProbeWakeCalls++;
+			ProbeGuardTicks += Stopwatch.GetTimestamp() - start;
+			if (!due)
+				return false;
+			ProbeWakePassed++;
+			return RestUtility.ShouldWakeUp(pawn);
+#else
 			if (!pawn.IsHashIntervalTick(Interval))
 				return false;
 			return RestUtility.ShouldWakeUp(pawn);
+#endif
 		}
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		internal static bool CanFallAsleep(Pawn pawn)
 		{
+#if YAOPT_AI_PROBE
+			var start = Stopwatch.GetTimestamp();
+			var due = pawn.IsHashIntervalTick(Interval);
+			ProbeFallCalls++;
+			ProbeGuardTicks += Stopwatch.GetTimestamp() - start;
+			if (!due)
+				return false;
+			ProbeFallPassed++;
+			return RestUtility.CanFallAsleep(pawn);
+#else
 			if (!pawn.IsHashIntervalTick(Interval))
 				return false;
 			return RestUtility.CanFallAsleep(pawn);
+#endif
 		}
 	}
 }
