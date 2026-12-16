@@ -70,9 +70,9 @@ namespace YaOpt.Helpers
 	/// into, and its frame-state slot and retirement counter follow its own two-slot ring rather than
 	/// the baker's <c>SubmissionFrameIndex</c> and <c>_frameNumber</c>. Read
 	/// <c>CameraTextureBaker.Render</c>, <c>RecordAndSubmit</c>, <c>DestroyTarget</c> and the encoder
-	/// frame-state in <c>VulkanMeshDrawEncoder</c> before trusting the two-slot ring again.
-	/// (target destruction is guarded at <c>DestroyTarget</c>.)
-		/// </para>
+	/// frame-state in <c>VulkanMeshDrawEncoder</c> before trusting the two-slot ring again. Target
+	/// destruction is guarded by the prefix on <c>DestroyTarget</c>.
+	/// </para>
 	/// </remarks>
 	/// <seealso cref="YaOptSettings.OptPortraitBakeBatching"/>
 	/// <seealso cref="Patches.RimWorldWaylith_CameraTextureBaker_Render"/>
@@ -218,7 +218,7 @@ namespace YaOpt.Helpers
 		// These members live in the Waylith assembly, which is publicized for this project, so they are read
 		// and written directly: a renamed member or a call on the wrong instance is a compile error, not a
 		// run-time throw. What direct access cannot catch is a shipped engine that differs from the copy we
-		// compiled against, so the install still probes the four names and the method once (see
+		// compiled against, so the install still probes the four fields and both methods once (see
 		// BindFrameIsolation) and refuses the option when one is gone.
 		//
 		// A run-time read that comes back null only skips its own step; these three keep that to one log line
@@ -319,8 +319,8 @@ namespace YaOpt.Helpers
 		/// wrong on our side is a compile error. The case this probe exists for is the other direction: the
 		/// game ships an engine whose private members differ from the copy we were built against - a member
 		/// moved or renamed between game updates - and the mismatch would otherwise surface as a type-load or
-		/// field-access failure on the first bake. Probing the four names and the method here turns that into
-		/// the ordinary runtime-skip channel: the option does not install, the warning names the member.
+		/// field-access failure on the first bake. Probing the four fields and the two methods here turns that
+		/// into the ordinary runtime-skip channel: the option does not install, the warning names the member.
 		/// </para>
 		/// <para>
 		/// Nothing is cached to be invoked later: the probe answers yes or no and keeps nothing that could go
@@ -680,11 +680,18 @@ namespace YaOpt.Helpers
 		private static void OpenFrame(CameraTextureBaker baker)
 		{
 			_frameStarted = Stopwatch.GetTimestamp();
-			GpuTextureService.FlushPendingTextureCommands();
-			baker._graphicsDevice.MeshUploads.DrainPendingUploads();
+			using (ProfilerBlock.Scope("PortraitBakeBatcher.DrainUploads"))
+			{
+				GpuTextureService.FlushPendingTextureCommands();
+				baker._graphicsDevice.MeshUploads.DrainPendingUploads();
+			}
 			_frameDrained = Stopwatch.GetTimestamp();
 
-			var commandBuffer = AcquireCommandBuffer(baker);
+			CommandBuffer commandBuffer;
+			using (ProfilerBlock.Scope("PortraitBakeBatcher.AcquireCommandBuffer"))
+			{
+				commandBuffer = AcquireCommandBuffer(baker);
+			}
 			_frameAcquired = Stopwatch.GetTimestamp();
 
 			commandBuffer.Begin(VkCommandBufferUsageFlags.OneTimeSubmitBit);
@@ -714,7 +721,10 @@ namespace YaOpt.Helpers
 			_batchFrameNumber++;
 			var slotContext = new SlotRenderContext(viewContext, _slot);
 			var viewFrame = new FrameContext(slotContext, resources, commandBuffer);
-			renderer.BeginFrame(in viewFrame, _batchFrameNumber);
+			using (ProfilerBlock.Scope("PortraitBakeBatcher.BeginFrame"))
+			{
+				renderer.BeginFrame(in viewFrame, _batchFrameNumber);
+			}
 		}
 
 		/// <summary>
@@ -734,9 +744,18 @@ namespace YaOpt.Helpers
 			_batchRenderer = null;
 			_batchRendererBaker = null;
 			_batchFrameNumber = 0;
-			previous?.Dispose();
+			if (previous != null)
+			{
+				using (ProfilerBlock.Scope("PortraitBakeBatcher.DisposeRenderer"))
+				{
+					previous.Dispose();
+				}
+			}
 
-			_batchRenderer = new MeshBatchRenderer(baker._graphicsDevice, baker._renderContext);
+			using (ProfilerBlock.Scope("PortraitBakeBatcher.CreateRenderer"))
+			{
+				_batchRenderer = new MeshBatchRenderer(baker._graphicsDevice, baker._renderContext);
+			}
 			_batchRendererBaker = baker;
 			return _batchRenderer;
 		}
@@ -868,7 +887,10 @@ namespace YaOpt.Helpers
 					commandBuffer.SetViewport(0, new ReadOnlySpan<VkViewport>(in viewport));
 					commandBuffer.SetScissor(0, new ReadOnlySpan<VkRect2D>(in area));
 
-					renderer.RecordBatch(in frameContext, items, view, null);
+					using (ProfilerBlock.Scope("PortraitBakeBatcher.RecordBatch"))
+					{
+						renderer.RecordBatch(in frameContext, items, view, null);
+					}
 
 					commandBuffer.EndRenderPass();
 					_passOpen = false;
@@ -976,7 +998,10 @@ namespace YaOpt.Helpers
 				fence = _fences[index];
 			}
 
-			baker._device.WaitForFence(fence, -1);
+			using (ProfilerBlock.Scope("PortraitBakeBatcher.WaitSlot"))
+			{
+				baker._device.WaitForFence(fence, -1);
+			}
 		}
 
 		/// <summary>
@@ -1000,11 +1025,14 @@ namespace YaOpt.Helpers
 				var started = Stopwatch.GetTimestamp();
 				try
 				{
-					device.ResetFences(new ReadOnlySpan<VkFence>(in fence));
-					var submitted = buffer;
-					baker._graphicsDevice.SubmitGraphics(default, default,
-						new Span<CommandBuffer>(ref submitted), default, fence, "YaOpt",
-						"PortraitBakeBatcher.SubmitPending");
+					using (ProfilerBlock.Scope("PortraitBakeBatcher.SubmitSlot"))
+					{
+						device.ResetFences(new ReadOnlySpan<VkFence>(in fence));
+						var submitted = buffer;
+						baker._graphicsDevice.SubmitGraphics(default, default,
+							new Span<CommandBuffer>(ref submitted), default, fence, "YaOpt",
+							"PortraitBakeBatcher.SubmitPending");
+					}
 				}
 				catch (Exception exception)
 				{
@@ -1142,7 +1170,13 @@ namespace YaOpt.Helpers
 
 			// Every submission was waited for above, so disposing the batcher's own renderer cannot free
 			// frame state still on the queue. It may still be dropped if the baker is replaced mid-session.
-			renderer?.Dispose();
+			if (renderer != null)
+			{
+				using (ProfilerBlock.Scope("PortraitBakeBatcher.DisposeRenderer"))
+				{
+					renderer.Dispose();
+				}
+			}
 		}
 
 		/// <summary>

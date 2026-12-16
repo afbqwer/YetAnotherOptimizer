@@ -391,9 +391,11 @@ namespace YaOpt
 		/// per-frame flush. Our flush is none of those, and both paths still share the baker's targets and framebuffers:
 		/// the deferred bake and the batched bakes draw into the same <c>TargetResources</c>, and a target
 		/// destroyed or rebuilt while either submission is still in flight is a use-after-free of its
-		/// framebuffer or depth image. With both on, a deferred submission can still be in flight, so
-		/// a portrait can arrive half drawn, with the previous expression, or cleared to the background for
-		/// one frame.
+		/// framebuffer or depth image. Our own batcher settles its submissions before a target is released or
+		/// rebuilt (prefixes on <c>ReleaseTarget</c> and <c>DestroyTarget</c>), but that does not cover a
+		/// deferred vanilla submission GPP has not waited for. With both on, a deferred submission can still
+		/// be in flight, so a portrait can arrive half drawn, with the previous expression, or cleared to the
+		/// background for one frame.
 		/// </para>
 		/// <para>
 		/// The pair is settled by the duplicate table, not by this option: <c>portrait.bake</c> is a row in

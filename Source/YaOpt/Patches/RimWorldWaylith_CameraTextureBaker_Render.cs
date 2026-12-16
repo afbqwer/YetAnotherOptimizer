@@ -51,7 +51,13 @@ namespace YaOpt.Patches
 
 			var option = YaOptGlobal.Settings.OptPortraitBakeBatching;
 			if (!option.Enabled)
+			{
+				// The private renderer is created only by the batch. If this pass leaves the batch
+				// uninstalled after it ran in an earlier pass, release its GPU resources now instead of
+				// keeping them until the baker is disposed at shutdown.
+				PortraitBakeBatcher.Release();
 				return false;
+			}
 
 			// The duplicate table owns the decision, but its answer only takes effect on the next launch:
 			// the other side's switch stays on until the restart, so installing here would put the two
@@ -69,6 +75,7 @@ namespace YaOpt.Patches
 				// would only be wiped again.
 				YaOptMod.Log("portrait bake batching deferred to the next launch: " + GppToggle.GppModName
 					+ "'s bake-wait deferral is still switched on for this session");
+				PortraitBakeBatcher.Release();
 				return false;
 			}
 
@@ -82,6 +89,7 @@ namespace YaOpt.Patches
 			{
 				YaOptMod.Warning("CameraTextureBaker.Render no longer matches the expected signature; " +
 					"portrait bake batching stays off.");
+				PortraitBakeBatcher.Release();
 				return false;
 			}
 
@@ -94,6 +102,7 @@ namespace YaOpt.Patches
 			{
 				PortraitBakeBatcher.RefuseInstall("portrait bake batching needs per-bake frame-state isolation, " +
 					"but these engine members did not resolve: " + PortraitBakeBatcher.FrameIsolationMissing);
+				PortraitBakeBatcher.Release();
 				return false;
 			}
 
