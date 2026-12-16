@@ -3374,6 +3374,39 @@ namespace YaOpt
 			Default = false
 		};
 
+		/// <summary>
+		/// Removes redundant work from DynamicPortrait's colonist-bar draw path.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// DynamicPortrait classifies each colonist-bar texture draw by comparing the incoming texture
+		/// to a fresh <c>PortraitsCache.Get</c> result, which costs a full cache lookup on every draw
+		/// even on a hit. The portrait is the only <see cref="UnityEngine.RenderTexture"/> drawn in
+		/// <c>DrawColonist</c>, so a type test answers the same question without touching the cache.
+		/// </para>
+		/// <para>
+		/// Its targeted-colonist lookup and work-item draw each allocate a three-element list per
+		/// colonist per repaint, and the former rescans the colonist bar for every job target. Both
+		/// use reusable buffers here, and the membership test uses a set rebuilt once per frame.
+		/// </para>
+		/// <para>
+		/// DynamicPortrait is no longer maintained. If its methods are missing or their IL differs,
+		/// the affected patch is skipped and the mod keeps its original behavior.
+		/// </para>
+		/// </remarks>
+		/// <seealso cref="Patches.Compatibility.DynamicPortrait.DynamicPortrait_RenderColonist_CheckDrawTexture"/>
+		/// <seealso cref="Patches.Compatibility.DynamicPortrait.DynamicPortrait_Utils_GetOtherColonistInJobTarget"/>
+		/// <seealso cref="Patches.Compatibility.DynamicPortrait.DynamicPortrait_RenderColonist_DrawWorkItems"/>
+		public OptimizationOption OptDynamicPortraitFastPath { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.DynamicPortraitFastPath",
+			Desc = "YaOpt.Setting.Option.DynamicPortraitFastPath.Desc",
+			NoteCompatibility = "YaOpt.Setting.Option.DynamicPortraitFastPath.Compatibility",
+			RequiredMod = "Nals.DynamicPortraits",
+			Category = OptimizationCategory.Fps,
+			SubCategory = OptimizationSubCategory.ModIntegration
+		};
+
 		/// <seealso cref="Patches.Verse_GenTicks_GetCameraUpdateRate"/>
 		public OptimizationOption OptCameraUpdateRate { get; } = new OptimizationOption
 		{
