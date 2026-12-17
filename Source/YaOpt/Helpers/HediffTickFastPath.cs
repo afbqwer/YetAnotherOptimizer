@@ -311,6 +311,11 @@ namespace YaOpt.Helpers
 			if (!(hediff is HediffWithComps compsHediff))
 				return hediff.ShouldRemove;
 
+			// A foreign patch on ShouldRemove or CompShouldRemove must still observe every call;
+			// fall back to the virtual getter and keep the rest of the fast path active.
+			if (!HediffCompTickCache.ShouldRemoveInline)
+				return hediff.ShouldRemove;
+
 			var flags = HediffCompTickCache.GetKindFlags(compsHediff);
 			if ((flags & HediffCompTickCache.KindShouldRemoveOverride) != 0)
 				return hediff.ShouldRemove;

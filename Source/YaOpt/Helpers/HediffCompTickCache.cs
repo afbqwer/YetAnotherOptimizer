@@ -153,21 +153,65 @@ namespace YaOpt.Helpers
 		/// <summary>
 		/// Hediff-level virtuals the loop may skip on a base-empty body. <c>Hediff.TickInterval</c> is
 		/// deliberately absent: it has real vanilla logic and the fast path always calls it, so a
-		/// foreign patch there still runs and is not a conflict.
+		/// foreign patch there still runs and is not a conflict. <c>ShouldRemove</c> is also handled
+		/// separately: when it is patched, the sweep falls back to the virtual call instead of
+		/// disabling the whole option.
 		/// </summary>
 		private static readonly MethodBase[] HediffTargets =
 		{
 			AccessTools.Method(typeof(Hediff), nameof(Hediff.Tick)),
-			AccessTools.Method(typeof(Hediff), "get_ShouldRemove"),
-			AccessTools.Method(typeof(HediffWithComps), "get_ShouldRemove"),
 		};
 
 		private static readonly string[] HediffTargetNames =
 		{
 			"Hediff.Tick",
-			"Hediff.ShouldRemove",
-			"HediffWithComps.ShouldRemove",
 		};
+
+		private static readonly MethodBase[] ShouldRemoveTargets =
+		{
+			AccessTools.Method(typeof(Hediff), "get_ShouldRemove"),
+			AccessTools.Method(typeof(HediffWithComps), "get_ShouldRemove"),
+			AccessTools.Method(typeof(HediffComp), "get_CompShouldRemove"),
+		};
+
+		/// <summary>
+		/// False when a foreign patch exists on a ShouldRemove path. The sweep then uses the virtual
+		/// <c>ShouldRemove</c> (which still runs comps and <c>base.ShouldRemove</c> with its patches),
+		/// while the snapshot, empty-tick skip and post-tick masks stay active.
+		/// </summary>
+		private static volatile bool _shouldRemoveInline = true;
+
+		internal static bool ShouldRemoveInline => _shouldRemoveInline;
+
+		private static void RefreshShouldRemoveInline()
+		{
+			var allowed = true;
+			for (var i = 0; i < ShouldRemoveTargets.Length; i++)
+			{
+				var info = ShouldRemoveTargets[i] == null ? null : Harmony.GetPatchInfo(ShouldRemoveTargets[i]);
+				if (info == null)
+					continue;
+				if (HasForeign(info.Prefixes) || HasForeign(info.Postfixes) ||
+					HasForeign(info.Transpilers) || HasForeign(info.Finalizers))
+				{
+					allowed = false;
+					break;
+				}
+			}
+			_shouldRemoveInline = allowed;
+		}
+
+		private static bool HasForeign(IEnumerable<Patch> patches)
+		{
+			if (patches == null)
+				return false;
+			foreach (var patch in patches)
+			{
+				if (IsForeign(patch?.owner))
+					return true;
+			}
+			return false;
+		}
 
 		private static readonly MethodBase[] PhaseTargets =
 		{
@@ -757,6 +801,7 @@ namespace YaOpt.Helpers
 		{
 			try
 			{
+				RefreshShouldRemoveInline();
 				// The health-tracker loops are branched around. Prefixes, postfixes and finalizers wrap
 				// the whole method, so they still run around the inserted fast path and are not
 				// bypassed. A transpiler is only a conflict when it rewrites the hediff loop or sweep
@@ -790,9 +835,13 @@ namespace YaOpt.Helpers
 						return reason;
 				}
 
-				// These calls are skipped per comp, so every patch kind on them would be lost.
+				// These calls are skipped per comp, so every patch kind on them would be lost. CompShouldRemove
+				// is excluded because a foreign patch on it only disables the inlined sweep (see
+				// RefreshShouldRemoveInline), not the tick phases.
 				for (var i = 0; i < PhaseTargets.Length; i++)
 				{
+					if (i == ShouldRemovePhase)
+						continue;
 					var name = i == ShouldRemovePhase ? nameof(HediffComp.CompShouldRemove)
 						: PhaseMethodNames[i];
 					var reason = DescribeForeignPatches(PhaseTargets[i], name);
