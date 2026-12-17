@@ -89,9 +89,14 @@
 //     argument), by the CurLevel clamp and by Starving, so its top-level row is disjoint from
 //     "fall" and covers all of those MaxNutrition stat queries together. UpdateAllMoodThoughts
 //     is reached both from TotalMoodOffset (when thoughtsDirty) and from the situational interval,
-//     so its row includes both even though it is drawn under "situational". The sub-stage patches
-//     add prefix/postfix overhead to every armed call, so a heavily split row reads slightly higher
-//     than the same body with the probe off; compare stages against each other, not against vanilla.
+//     so its row includes both even though it is drawn under "situational". Its children split
+//     existing cached-thought recalculation from TryCreateThought creation (and the nested
+//     CanGetThought / ThoughtWorker.CurrentState / RecalculateState calls inside creation).
+//     TotalMoodOffset's children split GetAllMoodThoughts + situational append, plus whichever
+//     grouping path ran: vanilla distinctGroups/groupOffset or the YaOpt helper's offsets,
+//     grouping and membership phases. The sub-stage patches add prefix/postfix overhead to
+//     every armed call, so a heavily split row reads slightly higher than the same body with
+//     the probe off; compare stages against each other, not against vanilla.
 //   - StatExtension.GetStatValue is a very hot global helper; in a probe build its prefix runs on
 //     every stat query and exits unless the active need kind is Rest and the stat is one of the two
 //     Rest factors. This overhead lands in the simulation frame, not in a need row.
@@ -152,12 +157,22 @@ namespace YaOpt.Helpers
 			MoodIsFrozen,
 			MoodInstantLevel,
 			MoodTotalOffset,
+			MoodCollect,
+			MoodAppendSituational,
 			MoodDistinctGroups,
 			MoodGroupOffset,
+			MoodHelperOffsets,
+			MoodHelperGrouping,
+			MoodHelperMembership,
 			MoodRecentMemory,
 			MoodThoughts,
 			MoodSituational,
 			MoodUpdateAll,
+			MoodUpdateRecalc,
+			MoodUpdateCreate,
+			MoodUpdateCreateCanGet,
+			MoodUpdateCreateState,
+			MoodUpdateCreateRecalc,
 			MoodRemoveExpiredThoughts,
 			MoodMemories,
 			MoodMemoryTick,
@@ -190,6 +205,7 @@ namespace YaOpt.Helpers
 		{
 			internal long StartedAt;
 			internal bool Active;
+			internal byte Context;
 		}
 
 		/// <summary>Effective IsFrozen getter frame; depth-guarded because overrides call base.</summary>
@@ -276,6 +292,8 @@ namespace YaOpt.Helpers
 		private static NeedKind _needKind;
 		private static int _frozenDepth;
 		private static bool _suppressFrozen;
+		private static int _updateAllDepth;
+		private static int _tryCreateDepth;
 
 		// Per-tick and per-window worst cases.
 		private static long _tickIntervalTicks;
@@ -367,12 +385,22 @@ namespace YaOpt.Helpers
 			infos[(int)NeedStage.MoodIsFrozen] = Info("isFrozen", NeedKind.Mood, NeedStage.MoodSeeker, 2);
 			infos[(int)NeedStage.MoodInstantLevel] = Info("instantLevel", NeedKind.Mood, NeedStage.MoodSeeker, 2);
 			infos[(int)NeedStage.MoodTotalOffset] = Info("totalMoodOffset", NeedKind.Mood, NeedStage.MoodInstantLevel, 3);
+			infos[(int)NeedStage.MoodCollect] = Info("collect", NeedKind.Mood, NeedStage.MoodTotalOffset, 4);
+			infos[(int)NeedStage.MoodAppendSituational] = Info("appendSituational", NeedKind.Mood, NeedStage.MoodCollect, 5);
 			infos[(int)NeedStage.MoodDistinctGroups] = Info("distinctGroups", NeedKind.Mood, NeedStage.MoodTotalOffset, 4);
 			infos[(int)NeedStage.MoodGroupOffset] = Info("groupOffset", NeedKind.Mood, NeedStage.MoodTotalOffset, 4);
+			infos[(int)NeedStage.MoodHelperOffsets] = Info("helperOffsets", NeedKind.Mood, NeedStage.MoodTotalOffset, 4);
+			infos[(int)NeedStage.MoodHelperGrouping] = Info("helperGrouping", NeedKind.Mood, NeedStage.MoodTotalOffset, 4);
+			infos[(int)NeedStage.MoodHelperMembership] = Info("helperMembership", NeedKind.Mood, NeedStage.MoodTotalOffset, 4);
 			infos[(int)NeedStage.MoodRecentMemory] = Info("recentMemory", NeedKind.Mood, NeedStage.None, 1);
 			infos[(int)NeedStage.MoodThoughts] = Info("thoughts", NeedKind.Mood, NeedStage.None, 1);
 			infos[(int)NeedStage.MoodSituational] = Info("situational", NeedKind.Mood, NeedStage.MoodThoughts, 2);
 			infos[(int)NeedStage.MoodUpdateAll] = Info("updateAll", NeedKind.Mood, NeedStage.MoodSituational, 3);
+			infos[(int)NeedStage.MoodUpdateRecalc] = Info("recalc", NeedKind.Mood, NeedStage.MoodUpdateAll, 4);
+			infos[(int)NeedStage.MoodUpdateCreate] = Info("create", NeedKind.Mood, NeedStage.MoodUpdateAll, 4);
+			infos[(int)NeedStage.MoodUpdateCreateCanGet] = Info("createCanGet", NeedKind.Mood, NeedStage.MoodUpdateCreate, 5);
+			infos[(int)NeedStage.MoodUpdateCreateState] = Info("createState", NeedKind.Mood, NeedStage.MoodUpdateCreate, 5);
+			infos[(int)NeedStage.MoodUpdateCreateRecalc] = Info("createRecalc", NeedKind.Mood, NeedStage.MoodUpdateCreate, 5);
 			infos[(int)NeedStage.MoodRemoveExpiredThoughts] = Info("removeExpired", NeedKind.Mood, NeedStage.MoodSituational, 3);
 			infos[(int)NeedStage.MoodMemories] = Info("memories", NeedKind.Mood, NeedStage.MoodThoughts, 2);
 			infos[(int)NeedStage.MoodMemoryTick] = Info("memoryTick", NeedKind.Mood, NeedStage.MoodMemories, 3);
@@ -403,8 +431,7 @@ namespace YaOpt.Helpers
 		/// <summary>Arms a sub-stage frame only when the active outer need body belongs to expected.</summary>
 		internal static void EnterStage(NeedKind expected, out StageState state)
 		{
-			state.StartedAt = 0;
-			state.Active = false;
+			state = default(StageState);
 			if (_needKind != expected)
 				return;
 			state.Active = true;
@@ -422,11 +449,100 @@ namespace YaOpt.Helpers
 			RecordStage(stage, elapsed);
 		}
 
+		/// <summary>Tracks the UpdateAllMoodThoughts frame so nested worker probes can attribute by context.</summary>
+		internal static void BeginUpdateAll(out StageState state)
+		{
+			EnterStage(NeedKind.Mood, out state);
+			if (state.Active)
+				_updateAllDepth++;
+		}
+
+		internal static void EndUpdateAll(StageState state)
+		{
+			if (_updateAllDepth > 0)
+				_updateAllDepth--;
+			LeaveStage(state, NeedStage.MoodUpdateAll);
+		}
+
+		/// <summary>Times one missing-def creation attempt, only when it belongs to UpdateAllMoodThoughts.</summary>
+		internal static void BeginTryCreate(out StageState state)
+		{
+			state = default(StageState);
+			if (_needKind != NeedKind.Mood || _updateAllDepth <= 0)
+				return;
+			state.Active = true;
+			state.StartedAt = Stopwatch.GetTimestamp();
+			_tryCreateDepth++;
+		}
+
+		internal static void EndTryCreate(StageState state)
+		{
+			if (!state.Active)
+				return;
+			if (_tryCreateDepth > 0)
+				_tryCreateDepth--;
+			var elapsed = Stopwatch.GetTimestamp() - state.StartedAt;
+			if (elapsed < 0)
+				elapsed = 0;
+			RecordStage(NeedStage.MoodUpdateCreate, elapsed);
+		}
+
+		/// <summary>Separates existing cached-thought recalculation from recalculation inside TryCreateThought.</summary>
+		internal static void BeginUpdateRecalc(out StageState state)
+		{
+			state = default(StageState);
+			if (_needKind != NeedKind.Mood || _updateAllDepth <= 0)
+				return;
+			state.Active = true;
+			state.StartedAt = Stopwatch.GetTimestamp();
+			state.Context = _tryCreateDepth > 0 ? (byte)1 : (byte)0;
+		}
+
+		internal static void EndUpdateRecalc(StageState state)
+		{
+			if (!state.Active)
+				return;
+			var elapsed = Stopwatch.GetTimestamp() - state.StartedAt;
+			if (elapsed < 0)
+				elapsed = 0;
+			RecordStage(state.Context == 1 ? NeedStage.MoodUpdateCreateRecalc : NeedStage.MoodUpdateRecalc,
+				elapsed);
+		}
+
+		/// <summary>Times CanGetThought calls that run inside a TryCreateThought attempt.</summary>
+		internal static void BeginCreateCanGet(out StageState state)
+		{
+			state = default(StageState);
+			if (_needKind != NeedKind.Mood || _tryCreateDepth <= 0)
+				return;
+			state.Active = true;
+			state.StartedAt = Stopwatch.GetTimestamp();
+		}
+
+		internal static void EndCreateCanGet(StageState state)
+		{
+			LeaveStage(state, NeedStage.MoodUpdateCreateCanGet);
+		}
+
+		/// <summary>Times ThoughtWorker.CurrentState calls that run inside a TryCreateThought attempt.</summary>
+		internal static void BeginCreateState(out StageState state)
+		{
+			state = default(StageState);
+			if (_needKind != NeedKind.Mood || _tryCreateDepth <= 0)
+				return;
+			state.Active = true;
+			state.StartedAt = Stopwatch.GetTimestamp();
+		}
+
+		internal static void EndCreateState(StageState state)
+		{
+			LeaveStage(state, NeedStage.MoodUpdateCreateState);
+		}
+
 		/// <summary>Arms a Rest stat frame, split by which of the two Rest factors was queried.</summary>
 		internal static void EnterStatStage(StatDef stat, out StageState state)
 		{
-			state.StartedAt = 0;
-			state.Active = false;
+			state = default(StageState);
 			if (_needKind != NeedKind.Rest)
 				return;
 			if (stat != StatDefOf.RestRateMultiplier && stat != StatDefOf.RestFallRateFactor)
@@ -534,6 +650,8 @@ namespace YaOpt.Helpers
 			_needKind = NeedKind.Other;
 			_frozenDepth = 0;
 			_suppressFrozen = false;
+			_updateAllDepth = 0;
+			_tryCreateDepth = 0;
 			_intervalOpen = true;
 			_intervalNeedCalls = 0;
 
@@ -566,6 +684,8 @@ namespace YaOpt.Helpers
 			_needKind = NeedKind.Other;
 			_frozenDepth = 0;
 			_suppressFrozen = false;
+			_updateAllDepth = 0;
+			_tryCreateDepth = 0;
 
 			var elapsed = Stopwatch.GetTimestamp() - state.StartedAt;
 			if (elapsed < 0)
@@ -716,6 +836,8 @@ namespace YaOpt.Helpers
 			_needKind = NeedKind.Other;
 			_frozenDepth = 0;
 			_suppressFrozen = false;
+			_updateAllDepth = 0;
+			_tryCreateDepth = 0;
 		}
 
 		/// <summary>Folds the finished tick's scratch into the window's worst-case row.</summary>
@@ -821,6 +943,8 @@ namespace YaOpt.Helpers
 				(DebugSettings.fastEcology ? "on" : "off") +
 				"; beautyFastPath=" + On(settings?.OptBeautyFastPath) +
 				"; moodThoughtDedup=" + On(settings?.OptMoodThoughtDedup) +
+				"; moodTotalOffsetFastPath=" + On(settings?.OptMoodTotalOffsetFastPath) +
+				"; foodNeedLocalHoist=" + On(settings?.OptFoodNeedLocalHoist) +
 				"; statCache=" + On(settings?.OptStatCache) +
 				"; nutritionStatCache=" + On(settings?.OptNutritionStatCache) +
 				"; sleepHediffCache=" + On(settings?.OptSleepHediffCache) +
@@ -1083,6 +1207,8 @@ namespace YaOpt.Helpers
 			_needKind = NeedKind.Other;
 			_frozenDepth = 0;
 			_suppressFrozen = false;
+			_updateAllDepth = 0;
+			_tryCreateDepth = 0;
 			_tickIntervalTicks = 0;
 			_worstTick = 0;
 			_worstTickAt = 0;

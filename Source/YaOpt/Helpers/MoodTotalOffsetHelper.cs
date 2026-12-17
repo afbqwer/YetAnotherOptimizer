@@ -117,14 +117,23 @@ namespace YaOpt.Helpers
 				// notifications run exactly once, as they do in the vanilla chain.
 				handler.GetAllMoodThoughts(TmpAll);
 
+#if YAOPT_NEED_PROBE
+				NeedTickProbe.EnterStage(NeedTickProbe.NeedKind.Mood, out var probeOffsets);
+#endif
 				TmpOffsets.Clear();
 				for (var i = 0; i < TmpAll.Count; i++)
 					TmpOffsets.Add(TmpAll[i].MoodOffset());
+#if YAOPT_NEED_PROBE
+				NeedTickProbe.LeaveStage(probeOffsets, NeedTickProbe.NeedStage.MoodHelperOffsets);
+#endif
 
 				// Vanilla scans backwards and drops a later candidate that groups with any earlier
 				// original element: out[i].GroupsWith(candidate) for i < num. Scanning forward over the
 				// same untouched earlier elements reproduces that pairwise comparison exactly, including
 				// for non-transitive or asymmetric GroupsWith overrides.
+#if YAOPT_NEED_PROBE
+				NeedTickProbe.EnterStage(NeedTickProbe.NeedKind.Mood, out var probeGrouping);
+#endif
 				TmpRepresentatives.Clear();
 				for (var i = 0; i < TmpAll.Count; i++)
 				{
@@ -141,11 +150,17 @@ namespace YaOpt.Helpers
 					if (!duplicate)
 						TmpRepresentatives.Add(candidate);
 				}
+#if YAOPT_NEED_PROBE
+				NeedTickProbe.LeaveStage(probeGrouping, NeedTickProbe.NeedStage.MoodHelperGrouping);
+#endif
 
 				var postDistinctHook = _postDistinctMoodGroupsHook;
 				if (postDistinctHook != null)
 					postDistinctHook(handler, TmpRepresentatives);
 
+#if YAOPT_NEED_PROBE
+				NeedTickProbe.EnterStage(NeedTickProbe.NeedKind.Mood, out var probeMembership);
+#endif
 				var total = 0f;
 				for (var r = 0; r < TmpRepresentatives.Count; r++)
 				{
@@ -172,6 +187,9 @@ namespace YaOpt.Helpers
 
 					total += (sum / count) * multiplierSum;
 				}
+#if YAOPT_NEED_PROBE
+				NeedTickProbe.LeaveStage(probeMembership, NeedTickProbe.NeedStage.MoodHelperMembership);
+#endif
 				return total;
 			}
 			finally

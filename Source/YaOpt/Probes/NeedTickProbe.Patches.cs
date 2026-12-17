@@ -301,6 +301,42 @@ namespace YaOpt.Helpers
 		}
 	}
 
+	/// <summary>ThoughtHandler.GetAllMoodThoughts: memory scan plus situational append.</summary>
+	[HarmonyPatch(typeof(ThoughtHandler), nameof(ThoughtHandler.GetAllMoodThoughts))]
+	internal static class Probe_MoodCollect
+	{
+		static void Prefix(out NeedTickProbe.StageState __state)
+		{
+			NeedTickProbe.EnterStage(NeedTickProbe.NeedKind.Mood, out __state);
+		}
+
+		static void Postfix(NeedTickProbe.StageState __state)
+		{
+			NeedTickProbe.LeaveStage(__state, NeedTickProbe.NeedStage.MoodCollect);
+		}
+	}
+
+	/// <summary>SituationalThoughtHandler.AppendMoodThoughts(List): situational append/dirty refresh.</summary>
+	[HarmonyPatch]
+	internal static class Probe_MoodAppendSituational
+	{
+		static MethodBase TargetMethod()
+		{
+			return AccessTools.DeclaredMethod(typeof(SituationalThoughtHandler),
+				nameof(SituationalThoughtHandler.AppendMoodThoughts), new[] { typeof(List<Thought>) });
+		}
+
+		static void Prefix(out NeedTickProbe.StageState __state)
+		{
+			NeedTickProbe.EnterStage(NeedTickProbe.NeedKind.Mood, out __state);
+		}
+
+		static void Postfix(NeedTickProbe.StageState __state)
+		{
+			NeedTickProbe.LeaveStage(__state, NeedTickProbe.NeedStage.MoodAppendSituational);
+		}
+	}
+
 	/// <summary>ThoughtHandler.GetDistinctMoodThoughtGroups: the O(n^2) grouping pass.</summary>
 	[HarmonyPatch(typeof(ThoughtHandler), nameof(ThoughtHandler.GetDistinctMoodThoughtGroups))]
 	internal static class Probe_MoodDistinctGroups
@@ -382,12 +418,72 @@ namespace YaOpt.Helpers
 	{
 		static void Prefix(out NeedTickProbe.StageState __state)
 		{
-			NeedTickProbe.EnterStage(NeedTickProbe.NeedKind.Mood, out __state);
+			NeedTickProbe.BeginUpdateAll(out __state);
 		}
 
 		static void Postfix(NeedTickProbe.StageState __state)
 		{
-			NeedTickProbe.LeaveStage(__state, NeedTickProbe.NeedStage.MoodUpdateAll);
+			NeedTickProbe.EndUpdateAll(__state);
+		}
+	}
+
+	/// <summary>Thought_Situational.RecalculateState: split cached recalc from creation recalc.</summary>
+	[HarmonyPatch(typeof(Thought_Situational), nameof(Thought_Situational.RecalculateState))]
+	internal static class Probe_MoodRecalcState
+	{
+		static void Prefix(out NeedTickProbe.StageState __state)
+		{
+			NeedTickProbe.BeginUpdateRecalc(out __state);
+		}
+
+		static void Postfix(NeedTickProbe.StageState __state)
+		{
+			NeedTickProbe.EndUpdateRecalc(__state);
+		}
+	}
+
+	/// <summary>SituationalThoughtHandler.TryCreateThought: missing-def creation inside UpdateAll.</summary>
+	[HarmonyPatch(typeof(SituationalThoughtHandler), "TryCreateThought")]
+	internal static class Probe_MoodTryCreate
+	{
+		static void Prefix(out NeedTickProbe.StageState __state)
+		{
+			NeedTickProbe.BeginTryCreate(out __state);
+		}
+
+		static void Postfix(NeedTickProbe.StageState __state)
+		{
+			NeedTickProbe.EndTryCreate(__state);
+		}
+	}
+
+	/// <summary>ThoughtUtility.CanGetThought: calls made inside TryCreateThought.</summary>
+	[HarmonyPatch(typeof(ThoughtUtility), nameof(ThoughtUtility.CanGetThought))]
+	internal static class Probe_MoodCreateCanGet
+	{
+		static void Prefix(out NeedTickProbe.StageState __state)
+		{
+			NeedTickProbe.BeginCreateCanGet(out __state);
+		}
+
+		static void Postfix(NeedTickProbe.StageState __state)
+		{
+			NeedTickProbe.EndCreateCanGet(__state);
+		}
+	}
+
+	/// <summary>ThoughtWorker.CurrentState: worker evaluations made inside TryCreateThought.</summary>
+	[HarmonyPatch(typeof(ThoughtWorker), nameof(ThoughtWorker.CurrentState))]
+	internal static class Probe_MoodCreateState
+	{
+		static void Prefix(out NeedTickProbe.StageState __state)
+		{
+			NeedTickProbe.BeginCreateState(out __state);
+		}
+
+		static void Postfix(NeedTickProbe.StageState __state)
+		{
+			NeedTickProbe.EndCreateState(__state);
 		}
 	}
 
