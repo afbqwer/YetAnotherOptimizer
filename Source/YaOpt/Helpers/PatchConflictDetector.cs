@@ -772,13 +772,15 @@ namespace YaOpt.Helpers
 			// A foreign transpiler on the host method, or a prefix that skips its body, cannot corrupt the
 			// rewrite: it replaces one call operand and unpatches itself when that call is not there, so the
 			// worst case is the vanilla scan. Logged instead of banned - a conflict here would switch the
-			// whole index off for every pawn because one mod touches one method.
+			// whole index off for every pawn because one mod touches one method. HAR's body-reference
+			// transpiler only swaps the pawn.def.race.body field chain for the life-stage body; it leaves the
+			// call operand alone, so it is filtered out just like on the other HediffSet methods.
 			var cacheMissingParts =
 				AccessTools.Method(typeof(HediffSet), "CacheMissingPartsCommonAncestors");
 			if (cacheMissingParts == null)
 				reasons.Add("目标方法缺失：" + Setting);
 			else
-				WarnDropOnlyPatches(cacheMissingParts, Setting);
+				WarnDropOnlyPatches(cacheMissingParts, Setting, IsCompatibleBodyReferenceTranspiler);
 
 			if (reasons.Count > 0)
 				CompatibilityDefines.PatchConflict(Setting, reasons);
@@ -796,10 +798,12 @@ namespace YaOpt.Helpers
 
 		/// <summary>
 		/// HAR rewrites <c>pawn.def.race.body</c> to the current life-stage body in every Assembly-CSharp
-		/// method and accessor that reads that field, including the body of
-		/// <c>HediffSet.GetNotMissingParts</c>. The index resolves the same body into its state, so a skip
-		/// that drops that rewrite still enumerates the body the game walks; any other transpiler on the
-		/// same method stays a conflict.
+		/// method and accessor that reads that field, including the bodies of
+		/// <c>HediffSet.GetNotMissingParts</c> and <c>HediffSet.CacheMissingPartsCommonAncestors</c>.
+		/// The index resolves the same body into its state, so a skip that drops that rewrite still
+		/// enumerates the body the game walks. On the host method the transpiler only swaps the field-load
+		/// chain and never touches the <c>GetFirstHediffMatchingPart</c> call operand our rewrite targets,
+		/// so the two transpilers compose. Any other transpiler on these methods stays a conflict.
 		/// </summary>
 		private static bool IsCompatibleBodyReferenceTranspiler(MethodBase target, Patch patch)
 		{
@@ -811,11 +815,14 @@ namespace YaOpt.Helpers
 		/// <summary>
 		/// Logs, once per session, the foreign patches that can take a call-site rewrite away. They are not
 		/// conflicts: the rewrite is fail-safe, so losing it costs the speedup and nothing else.
+		/// <paramref name="compatiblePatch"/> removes patches known not to disturb the rewrite.
 		/// </summary>
-		private static void WarnDropOnlyPatches(MethodBase target, string settingId)
+		private static void WarnDropOnlyPatches(MethodBase target, string settingId,
+			System.Func<MethodBase, Patch, bool> compatiblePatch = null)
 		{
 			var patches = new List<string>();
-			PatchConflictGuard.CollectForeignTranspilersAndSkippingPrefixes(target, patches);
+			PatchConflictGuard.CollectForeignTranspilersAndSkippingPrefixes(target, patches,
+				compatiblePatch);
 			for (var i = 0; i < patches.Count; i++)
 			{
 				var line = patches[i] + " - " + settingId + " stays enabled, the call-site rewrite may be dropped";
