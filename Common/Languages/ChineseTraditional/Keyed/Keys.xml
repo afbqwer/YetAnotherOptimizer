@@ -381,6 +381,8 @@
 	<YaOpt.Setting.Option.MoodThoughtDedup.Desc>同一 tick 內若第一次重建已經取得新鮮資料，則跳過第二次 situational 想法重建。只移除重複的同 tick 計算，不改變結果。</YaOpt.Setting.Option.MoodThoughtDedup.Desc>
 	<YaOpt.Setting.Option.MoodTotalOffsetFastPath>情緒總偏移單次遍歷</YaOpt.Setting.Option.MoodTotalOffsetFastPath>
 	<YaOpt.Setting.Option.MoodTotalOffsetFastPath.Desc>一次掃描想法即可算出角色的情緒總偏移，不再為每個不同情緒組重新建構整張想法清單並重複計算每個想法的偏移。分組順序、成對分組方向與加權公式均保持不變；無法證明等價的模組想法仍走原版路徑。</YaOpt.Setting.Option.MoodTotalOffsetFastPath.Desc>
+	<YaOpt.Setting.Option.LoverOpinionReuse>戀人好感復用</YaOpt.Setting.Option.LoverOpinionReuse>
+	<YaOpt.Setting.Option.LoverOpinionReuse.Desc>保留挑選戀人候選時已經算過的好感，避免戀人想法再對最終選中的伴侶重複計算一次意見。篩選條件、並列取捨、情緒公式與可見性檢查均與原版一致；不跨 tick 或跨呼叫快取。若有其他模組補丁作用於入口方法或被繞過的伴侶選擇方法，則保持原版鏈路。</YaOpt.Setting.Option.LoverOpinionReuse.Desc>
 	<YaOpt.Setting.Option.FoodNeedLocalHoist>食物需求局部復用</YaOpt.Setting.Option.FoodNeedLocalHoist>
 	<YaOpt.Setting.Option.FoodNeedLocalHoist.Desc>在同一次 NeedInterval 更新內復用 Food.MaxLevel、凍結狀態與扣減後的食物類別，避免重複查詢。保留 CurLevel setter 及其模組鉤子；若無法安全匹配原版 IL 結構，則保持原版方法。</YaOpt.Setting.Option.FoodNeedLocalHoist.Desc>
 	<YaOpt.Setting.Option.FoodNeedLocalHoist.Skipped>Need_Food.NeedInterval 的方法結構與局部復用 transpiler 預期不符，本次工作階段保持原版行為。</YaOpt.Setting.Option.FoodNeedLocalHoist.Skipped>

@@ -268,6 +268,20 @@ namespace YaOpt.Prepatch
 				: MoodTotalOffsetHelper.VanillaTotalMoodOffset(handler);
 		}
 
+		public static float LoverBaseMoodOffset(Thought_OpinionOfMyLover thought)
+		{
+			return PrepatcherState.LoverOpinionActive
+				? LoverOpinionReuseHelper.FastBaseMoodOffset(thought)
+				: LoverOpinionReuseHelper.VanillaBaseMoodOffset(thought);
+		}
+
+		public static ThoughtState LoverCurrentStateInternal(ThoughtWorker_OpinionOfMyLover worker, Pawn p)
+		{
+			return PrepatcherState.LoverOpinionActive
+				? LoverOpinionReuseHelper.FastCurrentStateInternal(worker, p)
+				: LoverOpinionReuseHelper.VanillaCurrentStateInternal(worker, p);
+		}
+
 		public static IEnumerable<Thing> PotentialWorkThingsGlobal(WorkGiver_Scanner scanner, Pawn pawn)
 		{
 			if (!PrepatcherState.RefuelCandidatesActive ||

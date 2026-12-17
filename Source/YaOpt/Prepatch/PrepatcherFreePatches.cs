@@ -459,6 +459,130 @@ namespace YaOpt.Prepatch
 		}
 
 		/// <summary>
+		/// Reuses the opinion evaluated while picking the most-liked love partner, so the lover thought
+		/// does not recompute the winner's opinion a second time.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// Both targets are replaced at load time, the same way the mood and social opinion fast paths
+		/// are: the replacement delegates to <see cref="PrepatcherMethods.LoverBaseMoodOffset"/> and
+		/// <see cref="PrepatcherMethods.LoverCurrentStateInternal"/>, which keep a vanilla-equivalent
+		/// fallback when the option is off or a conflict closes the fast path. The selection loop the
+		/// vanilla utility runs is inlined into the helper; a changed vanilla body shape leaves both
+		/// original bodies untouched.
+		/// </para>
+		/// <para>
+		/// A foreign prefix or postfix on either entry method still wraps the replacement exactly as it
+		/// wrapped the original; a foreign transpiler on the entry methods, or any foreign patch on the
+		/// selection utility the fast path bypasses, is detected in <see cref="PrepatcherState.Refresh"/>
+		/// and closes the gate.
+		/// </para>
+		/// </remarks>
+		[FreePatch]
+		private static void PatchLoverOpinion(ModuleDefinition module)
+		{
+			try
+			{
+				InstallLoverOpinion(module);
+			}
+			catch (Exception ex)
+			{
+				// The state flag stays clear and the gate closes through PrepatcherState; log the stage
+				// so the failure is not silent. Re-thrown so the runner reports the install failure and
+				// the original bodies stay in charge.
+				YaOptMod.Warning("OptLoverOpinionReuse: lover opinion reuse installation failed: " + ex);
+				throw;
+			}
+		}
+
+		private static void InstallLoverOpinion(ModuleDefinition module)
+		{
+			var thoughtType = module.GetType("RimWorld", "Thought_OpinionOfMyLover") ??
+							  throw new MissingTypeException("RimWorld.Thought_OpinionOfMyLover");
+			var workerType = module.GetType("RimWorld", "ThoughtWorker_OpinionOfMyLover") ??
+							 throw new MissingTypeException("RimWorld.ThoughtWorker_OpinionOfMyLover");
+			var utilityType = module.GetType("RimWorld", "LovePartnerRelationUtility") ??
+							  throw new MissingTypeException("RimWorld.LovePartnerRelationUtility");
+
+			var getter = FindInstanceMethod(thoughtType, "get_BaseMoodOffset");
+			ValidateLoverGetterShape(getter);
+			var workerState = FindInstanceMethod(workerType, "CurrentStateInternal", "Verse.Pawn");
+			ValidateLoverWorkerStateShape(workerState);
+			var selection = FindStaticMethod(utilityType, "ExistingMostLikedLovePartnerRel",
+				"Verse.Pawn", "System.Boolean");
+			ValidateLoverSelectionShape(selection);
+
+			Replace(module, getter, Import(module, typeof(PrepatcherMethods),
+				nameof(PrepatcherMethods.LoverBaseMoodOffset), typeof(Thought_OpinionOfMyLover)));
+			Replace(module, workerState, Import(module, typeof(PrepatcherMethods),
+				nameof(PrepatcherMethods.LoverCurrentStateInternal),
+				typeof(ThoughtWorker_OpinionOfMyLover), typeof(Pawn)));
+
+			PrepatcherState.MarkLoverOpinionPatched();
+		}
+
+		private static void ValidateLoverGetterShape(MethodDefinition method)
+		{
+			const string thoughtType = "RimWorld.Thought_OpinionOfMyLover";
+			if (method.DeclaringType == null || method.DeclaringType.FullName != thoughtType ||
+				method.IsStatic || method.HasGenericParameters || method.Parameters.Count != 0 ||
+				method.Body == null || method.ReturnType.FullName != "System.Single")
+			{
+				throw new MissingMethodException(method.FullName, "BaseMoodOffset getter shape");
+			}
+		}
+
+		private static void ValidateLoverWorkerStateShape(MethodDefinition method)
+		{
+			const string workerType = "RimWorld.ThoughtWorker_OpinionOfMyLover";
+			if (method.DeclaringType == null || method.DeclaringType.FullName != workerType ||
+				method.IsStatic || method.HasGenericParameters || method.Parameters.Count != 1 ||
+				method.Body == null || method.ReturnType.FullName != "RimWorld.ThoughtState")
+			{
+				throw new MissingMethodException(method.FullName, "CurrentStateInternal shape");
+			}
+		}
+
+		/// <summary>
+		/// Weak check that the selection utility still selects love-partner relations by opinion. The
+		/// inlined helper copies this logic; a changed body that drops either anchor means the copy
+		/// could drift from vanilla, so the install refuses rather than reimplementing blindly.
+		/// </summary>
+		private static void ValidateLoverSelectionShape(MethodDefinition method)
+		{
+			if (method.IsStatic == false || method.Parameters.Count != 2 || method.Body == null)
+				throw new MissingMethodException(method.FullName, "ExistingMostLikedLovePartnerRel shape");
+
+			var required = new HashSet<string>(StringComparer.Ordinal)
+			{
+				"IsLovePartnerRelation",
+				"OpinionOf"
+			};
+			var found = new HashSet<string>(StringComparer.Ordinal);
+			foreach (var instruction in method.Body.Instructions)
+			{
+				if (instruction.Operand is MethodReference reference &&
+					reference.DeclaringType?.FullName == "RimWorld.LovePartnerRelationUtility" &&
+					required.Contains(reference.Name))
+				{
+					found.Add(reference.Name);
+				}
+			}
+			// OpinionOf lives on Pawn_RelationsTracker, not the utility; accept it from either declaring
+			// type so a relookup through the tracker still matches the expected shape.
+			foreach (var instruction in method.Body.Instructions)
+			{
+				if (instruction.Operand is MethodReference reference && reference.Name == "OpinionOf")
+					found.Add(reference.Name);
+			}
+			foreach (var name in required)
+			{
+				if (!found.Contains(name))
+					throw new MissingMethodException(method.FullName, "selection missing " + name);
+			}
+		}
+
+		/// <summary>
 		/// Replaces the four <c>ThingWithComps</c> tick walks with bodies that delegate to the cached
 		/// per-phase comp masks. A load-time body replacement is used instead of a Harmony prefix because
 		/// the prefix wrapper alone costs more per call than the skipped empty comps save.

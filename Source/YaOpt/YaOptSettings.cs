@@ -2174,6 +2174,30 @@ namespace YaOpt
 		};
 
 		/// <summary>
+		/// Reuses the opinion evaluated while picking the pawn's most-liked love partner, instead of
+		/// recomputing the winner's opinion a second time in the lover thought.
+		/// </summary>
+		/// <remarks>
+		/// <c>Thought_OpinionOfMyLover.BaseMoodOffset</c> asks the utility to select the partner, which
+		/// scores every candidate with <c>OpinionOf</c>, then calls <c>OpinionOf</c> on the winner again;
+		/// the worker's <c>CurrentStateInternal</c> repeats the same redundant recomputation. The reuse
+		/// path keeps the winner's opinion from the selection loop and applies the same mood formula and
+		/// visibility checks. The selected partner and its opinion live in local variables for one method
+		/// body, so nothing crosses ticks, calls or threads; a foreign patch on the entry methods or the
+		/// bypassed selection utility closes the fast path back to the vanilla chain.
+		/// </remarks>
+		/// <seealso cref="Prepatch.PrepatcherFreePatches"/>
+		/// <seealso cref="Helpers.LoverOpinionReuseHelper"/>
+		public OptimizationOption OptLoverOpinionReuse { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.LoverOpinionReuse",
+			Desc = "YaOpt.Setting.Option.LoverOpinionReuse.Desc",
+			RequiresRestart = true,
+			Category = OptimizationCategory.Tps,
+			SubCategory = OptimizationSubCategory.NeedsAndMood,
+		};
+
+		/// <summary>
 		/// Caches <see cref="GenLocalDate"/> lookups for the remainder of the current tick, per map.
 		/// </summary>
 		/// <remarks>

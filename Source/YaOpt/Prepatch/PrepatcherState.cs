@@ -31,6 +31,11 @@ namespace YaOpt.Prepatch
 		/// <summary>Set when <c>ThoughtHandler.TotalMoodOffset</c> was replaced at load time.</summary>
 		internal static bool MoodTotalOffsetPatched;
 
+		/// <summary>
+		/// Set when the lover thought getter and its worker state method were replaced at load time.
+		/// </summary>
+		internal static bool LoverOpinionPatched;
+
 		/// <summary>Set when the four ThingWithComps tick walks were replaced at load time.</summary>
 		internal static bool ThingCompTickPatched;
 
@@ -145,6 +150,12 @@ namespace YaOpt.Prepatch
 		/// this gate only chooses between the fast path and the vanilla-equivalent fallback.
 		/// </summary>
 		internal static bool MoodTotalOffsetActive;
+
+		/// <summary>
+		/// True when the lover-opinion reuse path may run. The replacement body is permanent; this gate
+		/// only chooses between the reuse path and the vanilla-equivalent fallback.
+		/// </summary>
+		internal static bool LoverOpinionActive;
 
 		/// <summary>
 		/// True when the packed invisibility field is injected and the vanilla members the cache
@@ -385,6 +396,8 @@ namespace YaOpt.Prepatch
 
 		private static bool _warnedMoodTotalOffsetInactive;
 
+		private static bool _warnedLoverOpinionInactive;
+
 		private static MethodInfo _detectedMoodRimTalkPostfix;
 
 		internal static void MarkListerPatched()
@@ -410,6 +423,11 @@ namespace YaOpt.Prepatch
 		internal static void MarkMoodTotalOffsetPatched()
 		{
 			MoodTotalOffsetPatched = true;
+		}
+
+		internal static void MarkLoverOpinionPatched()
+		{
+			LoverOpinionPatched = true;
 		}
 
 		internal static void MarkThingCompTickPatched()
@@ -535,6 +553,7 @@ namespace YaOpt.Prepatch
 				RefuelCandidatesActive = false;
 				SocialOpinionActive = false;
 				MoodTotalOffsetActive = false;
+				LoverOpinionActive = false;
 				InvisibilityActive = false;
 				ShamblerActive = false;
 				ToilGuardActive = false;
@@ -654,6 +673,57 @@ namespace YaOpt.Prepatch
 				_warnedMoodTotalOffsetInactive = true;
 				YaOptMod.Warning("Mood total offset fast path is inactive: " + moodTotalReason +
 					"; the vanilla thought grouping chain stays in place.");
+			}
+
+			// The lover reuse path inlines the ExistingMostLikedLovePartnerRel selection, so a foreign
+			// prefix, postfix or transpiler on that utility is bypassed. On the two entry methods only
+			// a transpiler is incompatible: foreign prefixes and postfixes still wrap the replacement
+			// body the way they wrapped the original.
+			var loverGetterMethod = AccessTools.Method(typeof(Thought_OpinionOfMyLover), "get_BaseMoodOffset");
+			var loverWorkerMethod = AccessTools.Method(typeof(ThoughtWorker_OpinionOfMyLover),
+				"CurrentStateInternal", new[] { typeof(Pawn) });
+			var loverSelectionMethod = AccessTools.Method(typeof(LovePartnerRelationUtility),
+				nameof(LovePartnerRelationUtility.ExistingMostLikedLovePartnerRel),
+				new[] { typeof(Pawn), typeof(bool) });
+			var loverConflicts = new List<string>(4);
+			PatchConflictGuard.CollectForeignTranspilers(loverGetterMethod, loverConflicts);
+			PatchConflictGuard.CollectForeignTranspilers(loverWorkerMethod, loverConflicts);
+			PatchConflictGuard.CollectForeignConflicts(loverSelectionMethod, includeAll: true, loverConflicts);
+			if (loverConflicts.Count != 0)
+			{
+				CompatibilityDefines.PatchConflict(
+					nameof(YaOptSettings.OptLoverOpinionReuse), loverConflicts);
+			}
+			else
+			{
+				CompatibilityDefines.ClearPatchConflict(
+					nameof(YaOptSettings.OptLoverOpinionReuse));
+			}
+
+			LoverOpinionActive = LoverOpinionPatched &&
+				settings.OptLoverOpinionReuse.Enabled &&
+				loverConflicts.Count == 0;
+
+			string loverBanReason;
+			CompatibilityDefines.CachedBannedBy.TryGetValue(
+				nameof(YaOptSettings.OptLoverOpinionReuse), out loverBanReason);
+			var loverOption = settings.OptLoverOpinionReuse;
+			var loverReason = !string.IsNullOrEmpty(loverBanReason)
+				? loverBanReason
+				: !loverOption.Enabled || LoverOpinionActive
+					? string.Empty
+					: DescribeLoverOpinionInactive();
+			if (loverOption.RuntimeSkipReason != loverReason)
+			{
+				loverOption.RuntimeSkipReason = loverReason;
+				YaOptGlobal.InvalidateMarkers();
+			}
+			if (loverOption.Enabled && !LoverOpinionActive &&
+				!_warnedLoverOpinionInactive)
+			{
+				_warnedLoverOpinionInactive = true;
+				YaOptMod.Warning("Lover opinion reuse is inactive: " + loverReason +
+					"; the vanilla lover thought chain stays in place.");
 			}
 
 			// The clean hint is a maintained field: each lookup reads one bool instead of walking
@@ -1184,6 +1254,14 @@ namespace YaOpt.Prepatch
 			if (!MoodTotalOffsetPatched)
 				return "the TotalMoodOffset body replacement could not be installed";
 			return "another mod patches a thought grouping method the fast path bypasses";
+		}
+
+		/// <summary>Concise cause the lover-opinion reuse path stayed closed, for the settings row and log line.</summary>
+		private static string DescribeLoverOpinionInactive()
+		{
+			if (!LoverOpinionPatched)
+				return "the lover thought body replacement could not be installed";
+			return "another mod patches the partner-selection method the fast path bypasses";
 		}
 
 		/// <summary>
