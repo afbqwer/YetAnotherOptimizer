@@ -512,6 +512,13 @@ namespace YaOpt.Helpers
 				}
 			}
 
+			// The engine's Render now flushes pending texture commands after building the item list,
+			// because TryMake's new residency pass can queue batched texture uploads for items it
+			// touches. Mirror that placement for every bake of the frame, not only the one that
+			// opens it: OpenFrame's flush below therefore runs for an already-empty queue in the
+			// steady state and only the mesh drain can still have work there.
+			GpuTextureService.FlushPendingTextureCommands();
+
 			// Nothing resolved: hand the request back so vanilla runs its own empty pass, which still
 			// clears the target, exactly as it would have without this patch.
 			if (items.Count == 0)
@@ -645,7 +652,9 @@ namespace YaOpt.Helpers
 		/// Begins the frame's command buffer and the encoder's frame, once per frame.
 		/// </summary>
 		/// <remarks>
-		/// The drains here are the ones the vanilla body performs at the top of every bake. They run once,
+		/// The mesh drain here matches the one the vanilla body performs before resolving a bake; the
+		/// pending-texture flush is repeated as a safety net, because every bake now flushes right after
+		/// item creation. Both run once,
 		/// when the frame opens, and again on the failure path in <see cref="TryQueue" />, which is the only
 		/// case where a newly uploaded mesh changes what gets resolved.
 		/// <para>

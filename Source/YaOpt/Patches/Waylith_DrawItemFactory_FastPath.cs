@@ -172,9 +172,16 @@ namespace YaOpt.Patches
 					? command.RenderQueueOverride
 					: cachedQueue;
 
-				return _rent(command.Matrix, command.PassId, geometry, binding, false, default,
+				var cachedItem = _rent(command.Matrix, command.PassId, geometry, binding, false, default,
 					default, queueOrder, renderQueue, command.Instancing, command.Layer, hostOrder,
 					command.Storage);
+				// The engine's TryMake now marks the item's textures as used (and rehydrates them
+				// under the default on-demand residency policy) after Rent. Skipping that on a hit
+				// leaves cached draw textures looking cold to TextureResidency, so they are evicted
+				// or offloaded while still on screen and never selected by Promote.
+				if (RenderThread.IsProducerThread)
+					cachedItem.EnsureTexturesResident();
+				return cachedItem;
 			}
 
 			// A completed vanilla run carries the engine's own geometry and binding, so the fused slot
