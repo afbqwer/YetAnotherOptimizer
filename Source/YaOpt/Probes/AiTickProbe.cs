@@ -151,6 +151,19 @@ namespace YaOpt.Helpers
 		BedRelatedEffects,
 		RestShouldWakeUp,
 		RestCanFallAsleep,
+		// Inside ApplyBedRelatedEffects. The total was one 6 ms row; these are the calls that make
+		// it up, timed directly in the method body and subtracted from the parent's self.
+		LayDownComfort,
+		LayDownRestStat,
+		LayDownRestTick,
+		LayDownMetaIcon,
+		LayDownBedThoughts,
+		// Inside TryActuallyStartNextToil. Advances are rare and can cost milliseconds; splitting
+		// the previous toil's Cleanup, the preInitActions calls and the initAction call says which
+		// of the four places a spike came from, instead of leaving it all in the advance total.
+		ToilCleanup,
+		ToilPreInit,
+		ToilInit,
 		// Think tree decomposition. Only JobGiver_Work had a frame of its own; the other 17 classes
 		// that override TryIssueJobPackage and the 23 that override GetPriority were pure residual,
 		// which is how a 9.4 ms think spike could hide behind a 204 us average. Every node instance
@@ -303,6 +316,7 @@ namespace YaOpt.Helpers
 			public long Self;
 			public long Inclusive;
 			public long Max;
+			public long InclusiveMax;
 			// Inclusive time that ran inside another root. A root row keeps it so AI TOTAL can be
 			// printed both raw and de-duplicated.
 			public long Nested;
@@ -364,8 +378,24 @@ namespace YaOpt.Helpers
 			public long PreTicks;
 			public long TickCalls;
 			public long TickTicks;
+			public long PreInitCalls;
+			public long PreInitTicks;
+			public long InitCalls;
+			public long InitTicks;
 			public long Max;
 			public int JobDefIndex;
+		}
+
+		// Stack entry for a frame inserted directly into a vanilla method body by a probe transpiler.
+		// A plain struct array avoids a per-call allocation; the stack stays shallow (one frame for
+		// each nested target call), and a leaked entry from an exception is cleared at tick entry.
+		private struct InlineProbeSlot
+		{
+			public Frame Frame;
+			public int Bucket;
+			public int DelegateId;
+			public int JobDefIndex;
+			public bool Active;
 		}
 
 		// One row per JobDriver runtime type. The skip guard can only whitelist by exact type --
@@ -527,6 +557,11 @@ namespace YaOpt.Helpers
 		[ThreadStatic] private static JobLedger[] _threadJobs;
 		[ThreadStatic] private static JobLedger[] _threadEndChecks;
 		[ThreadStatic] private static JobLedger[] _threadToilAdvances;
+		// Split of TryActuallyStartNextToil: previous toil cleanup, preInitActions delegates and
+		// initAction delegates. Each table is per job def and uses the same columns as advances.
+		[ThreadStatic] private static JobLedger[] _threadToilCleanup;
+		[ThreadStatic] private static JobLedger[] _threadToilPreInit;
+		[ThreadStatic] private static JobLedger[] _threadToilInit;
 		[ThreadStatic] private static JobLedger[] _threadIntervals;
 		// Child time inside one DriverTickInterval frame, indexed by AiProbeBucket. Only allocated and
 		// filled while an interval frame is open, so the per-tick frames pay nothing. The buckets that
@@ -559,6 +594,9 @@ namespace YaOpt.Helpers
 		// Current action's delegate id, captured at Begin* so End* never touches the delegate.
 		[ThreadStatic] private static int _preTickDelegate = -1;
 		[ThreadStatic] private static int _tickActionDelegate = -1;
+		// Inline probe stack used by probe transpilers that bracket calls inside a hot vanilla body.
+		[ThreadStatic] private static InlineProbeSlot[] _inlineProbes;
+		[ThreadStatic] private static int _inlineProbeDepth;
 		// Mote.Maintain brackets. Same depth rule as preTickActions: Maintain can be re-entered
 		// through a nested DriverTick that starts a job synchronously.
 		[ThreadStatic] private static long _moteStart;
@@ -1069,7 +1107,6 @@ namespace YaOpt.Helpers
 
 		internal static void Begin(out Frame frame, AiProbeBucket bucket = AiProbeBucket.Count)
 		{
-			frame.Start = Stopwatch.GetTimestamp();
 			frame.SavedChild = _childTicks;
 			frame.SavedGiver = _giver;
 			frame.SavedRoot = _openRoot;
@@ -1092,6 +1129,9 @@ namespace YaOpt.Helpers
 			if (_depth == 0)
 				_openRoot = bucket == AiProbeBucket.Count ? -1 : (int)bucket;
 			_depth++;
+			// Read the clock last: bookkeeping above is probe overhead and must not be charged to
+			// the frame it is timing.
+			frame.Start = Stopwatch.GetTimestamp();
 		}
 
 		// Called after Begin, so SavedGiver already holds the enclosing giver and End restores it.
@@ -1129,8 +1169,10 @@ namespace YaOpt.Helpers
 		{
 			if (_preTickDepth++ == 0)
 			{
-				_preTickStart = Stopwatch.GetTimestamp();
+				// Resolve the delegate before reading the clock: the dictionary lookup is probe
+				// overhead and otherwise lands inside every measured tickAction on tiny lambdas.
 				_preTickDelegate = DelegateIndexOf(action);
+				_preTickStart = Stopwatch.GetTimestamp();
 			}
 		}
 
@@ -1152,8 +1194,8 @@ namespace YaOpt.Helpers
 		{
 			if (_tickActionDepth++ == 0)
 			{
-				_tickActionStart = Stopwatch.GetTimestamp();
 				_tickActionDelegate = DelegateIndexOf(action);
+				_tickActionStart = Stopwatch.GetTimestamp();
 			}
 		}
 
@@ -1169,6 +1211,81 @@ namespace YaOpt.Helpers
 			RecordDelegateBody(_tickActionDelegate, _driverJobDef, ticks, false);
 			_tickActionDelegate = -1;
 			_tickActionStart = 0;
+		}
+
+		// A transpiler brackets a call inside a hot vanilla method with BeginInline / EndInline.
+		// The begin call consumes its bucket argument, so the call's own arguments and return value
+		// stay untouched on the stack. The frame is ordinary nested bookkeeping: it is subtracted
+		// from the parent's self and its inclusive time is available to the report.
+		private static void PushInline(AiProbeBucket bucket, int delegateId)
+		{
+			var stack = _inlineProbes;
+			if (stack == null)
+			{
+				stack = new InlineProbeSlot[16];
+				_inlineProbes = stack;
+			}
+			var index = _inlineProbeDepth;
+			if (index < stack.Length)
+			{
+				stack[index].Bucket = (int)bucket;
+				stack[index].DelegateId = delegateId;
+				stack[index].JobDefIndex = _driverJobDef;
+				stack[index].Active = true;
+				Begin(out stack[index].Frame, bucket);
+			}
+			_inlineProbeDepth++;
+		}
+
+		internal static void BeginInline(AiProbeBucket bucket)
+		{
+			PushInline(bucket, -1);
+		}
+
+		internal static void BeginToilCleanup()
+		{
+			PushInline(AiProbeBucket.ToilCleanup, -1);
+		}
+
+		internal static void BeginToilPreInit(Action action)
+		{
+			PushInline(AiProbeBucket.ToilPreInit, DelegateIndexOf(action));
+		}
+
+		internal static void BeginToilInit(Action action)
+		{
+			PushInline(AiProbeBucket.ToilInit, DelegateIndexOf(action));
+		}
+
+		internal static void EndInline()
+		{
+			if (_inlineProbeDepth <= 0)
+				return;
+			_inlineProbeDepth--;
+			var stack = _inlineProbes;
+			if (stack == null || _inlineProbeDepth >= stack.Length)
+				return;
+			ref var slot = ref stack[_inlineProbeDepth];
+			if (!slot.Active)
+				return;
+			slot.Active = false;
+			var bucket = (AiProbeBucket)slot.Bucket;
+			var inclusive = End(bucket, slot.Frame);
+			var job = slot.JobDefIndex;
+			switch (bucket)
+			{
+				case AiProbeBucket.ToilCleanup:
+					RecordToilPhaseJob(ref _threadToilCleanup, job, inclusive);
+					break;
+				case AiProbeBucket.ToilPreInit:
+					RecordToilPhaseJob(ref _threadToilPreInit, job, inclusive);
+					RecordToilDelegate(slot.DelegateId, job, inclusive, true);
+					break;
+				case AiProbeBucket.ToilInit:
+					RecordToilPhaseJob(ref _threadToilInit, job, inclusive);
+					RecordToilDelegate(slot.DelegateId, job, inclusive, false);
+					break;
+			}
 		}
 
 		// job.mote.Maintain(). A depth counter keeps a nested DriverTick from closing the outer
@@ -1226,6 +1343,8 @@ namespace YaOpt.Helpers
 			ledger.Inclusive += ticks;
 			if (ticks > ledger.Max)
 				ledger.Max = ticks;
+			if (ticks > ledger.InclusiveMax)
+				ledger.InclusiveMax = ticks;
 		}
 
 		// A transpiler that finds no anchor must say so once and leave vanilla alone. Silence would
@@ -1305,6 +1424,8 @@ namespace YaOpt.Helpers
 			ledger.Inclusive += inclusive;
 			if (self > ledger.Max)
 				ledger.Max = self;
+			if (inclusive > ledger.InclusiveMax)
+				ledger.InclusiveMax = inclusive;
 			// A root that ran inside another root is counted twice by AI TOTAL. Record how much, so
 			// the dump can print the raw and the de-duplicated figure side by side.
 			if (frame.SavedRoot >= 0)
@@ -1344,6 +1465,7 @@ namespace YaOpt.Helpers
 			_conditionDepth = 0;
 			_reservationDepth = 0;
 			_reservationStart = 0;
+			_inlineProbeDepth = 0;
 			_preTickStart = 0;
 			_preTickDelegate = -1;
 			_tickActionStart = 0;
@@ -2326,10 +2448,8 @@ namespace YaOpt.Helpers
 			return (type != null ? type.Name : "?") + "." + method.Name;
 		}
 
-		private static void RecordDelegateBody(int delegateId, int jobDefIndex, long ticks, bool pre)
+		private static DelegateBodyLedger[] EnsureDelegateRows()
 		{
-			if (delegateId < 0)
-				return;
 			var rows = _threadDelegateBodies;
 			var needed = _delegateNames.Count;
 			if (rows == null || rows.Length < needed)
@@ -2340,6 +2460,14 @@ namespace YaOpt.Helpers
 					Array.Copy(rows, grown, rows.Length);
 				_threadDelegateBodies = rows = grown;
 			}
+			return rows;
+		}
+
+		private static void RecordDelegateBody(int delegateId, int jobDefIndex, long ticks, bool pre)
+		{
+			if (delegateId < 0)
+				return;
+			var rows = EnsureDelegateRows();
 			if (delegateId >= rows.Length)
 				return;
 			ref var row = ref rows[delegateId];
@@ -2357,6 +2485,43 @@ namespace YaOpt.Helpers
 				row.Max = ticks;
 			if (jobDefIndex >= 0)
 				row.JobDefIndex = jobDefIndex;
+		}
+
+		private static void RecordToilDelegate(int delegateId, int jobDefIndex, long ticks, bool preInit)
+		{
+			if (delegateId < 0)
+				return;
+			var rows = EnsureDelegateRows();
+			if (delegateId >= rows.Length)
+				return;
+			ref var row = ref rows[delegateId];
+			if (preInit)
+			{
+				row.PreInitCalls++;
+				row.PreInitTicks += ticks;
+			}
+			else
+			{
+				row.InitCalls++;
+				row.InitTicks += ticks;
+			}
+			if (ticks > row.Max)
+				row.Max = ticks;
+			if (jobDefIndex >= 0)
+				row.JobDefIndex = jobDefIndex;
+		}
+
+		private static void RecordToilPhaseJob(ref JobLedger[] table, int jobDefIndex, long inclusive)
+		{
+			if (jobDefIndex < 0)
+				return;
+			var rows = Table(ref table);
+			if (jobDefIndex >= rows.Length)
+				return;
+			rows[jobDefIndex].Calls++;
+			rows[jobDefIndex].Inclusive += inclusive;
+			if (inclusive > rows[jobDefIndex].Max)
+				rows[jobDefIndex].Max = inclusive;
 		}
 
 		internal static void SetDriverJob(int jobDefIndex)

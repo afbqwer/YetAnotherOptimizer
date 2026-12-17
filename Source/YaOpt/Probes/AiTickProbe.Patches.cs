@@ -638,7 +638,98 @@ namespace YaOpt.Helpers
 		}
 	}
 
-	[HarmonyPatch(typeof(RestUtility), nameof(RestUtility.ShouldWakeUp))]
+	// ApplyBedRelatedEffects was a single 6 ms row. Its vanilla body is one comfort call, one rest
+// stat read, one TickResting, an interval-gated meta icon and rare bed thoughts; bracketing the
+// call sites separates them without patching the globally hot methods themselves.
+[HarmonyPatch(typeof(Toils_LayDown), "ApplyBedRelatedEffects")]
+	internal static class Probe_BedRelatedEffectsParts
+	{
+		static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+		{
+			var list = new List<CodeInstruction>(instructions);
+			var gainComfort = AccessTools.Method(typeof(PawnUtility),
+				nameof(PawnUtility.GainComfortFromCellIfPossible),
+				new[] { typeof(Pawn), typeof(int), typeof(bool) });
+			var getStat = AccessTools.Method(typeof(StatExtension), nameof(StatExtension.GetStatValue),
+				new[] { typeof(Thing), typeof(StatDef), typeof(bool), typeof(int) });
+			var tickResting = AccessTools.Method(typeof(Need_Rest), nameof(Need_Rest.TickResting),
+				new[] { typeof(float) });
+			var metaIcon = AccessTools.Method(typeof(FleckMaker), nameof(FleckMaker.ThrowMetaIcon),
+				new[] { typeof(IntVec3), typeof(Map), typeof(FleckDef), typeof(float) });
+			var bedThoughts = AccessTools.Method(typeof(Toils_LayDown), "ApplyBedThoughts",
+				new[] { typeof(Pawn), typeof(Building_Bed) });
+			var begin = AccessTools.Method(typeof(AiTickProbe), nameof(AiTickProbe.BeginInline));
+			var end = AccessTools.Method(typeof(AiTickProbe), nameof(AiTickProbe.EndInline));
+			if (gainComfort == null || getStat == null || tickResting == null || metaIcon == null ||
+				bedThoughts == null || begin == null || end == null)
+			{
+				AiTickProbe.WarnUnmatched("Toils_LayDown.ApplyBedRelatedEffects (missing reflection member)");
+				return list;
+			}
+
+			var comfortSites = CallSites(list, gainComfort);
+			var statSites = CallSites(list, getStat);
+			var restSites = CallSites(list, tickResting);
+			var iconSites = CallSites(list, metaIcon);
+			var thoughtSites = CallSites(list, bedThoughts);
+			if (comfortSites.Count != 1 || statSites.Count != 1 || restSites.Count != 1 ||
+				iconSites.Count != 2 || thoughtSites.Count != 1)
+			{
+				AiTickProbe.WarnUnmatched("Toils_LayDown.ApplyBedRelatedEffects (comfort=" +
+					comfortSites.Count + ", stat=" + statSites.Count + ", rest=" + restSites.Count +
+					", icon=" + iconSites.Count + ", thoughts=" + thoughtSites.Count + ")");
+				return list;
+			}
+
+			var map = new Dictionary<int, AiProbeBucket>(6);
+			map[comfortSites[0]] = AiProbeBucket.LayDownComfort;
+			map[statSites[0]] = AiProbeBucket.LayDownRestStat;
+			map[restSites[0]] = AiProbeBucket.LayDownRestTick;
+			map[iconSites[0]] = AiProbeBucket.LayDownMetaIcon;
+			map[iconSites[1]] = AiProbeBucket.LayDownMetaIcon;
+			map[thoughtSites[0]] = AiProbeBucket.LayDownBedThoughts;
+
+			var result = new List<CodeInstruction>(list.Count + 18);
+			for (var i = 0; i < list.Count; i++)
+			{
+				var ins = list[i];
+				AiProbeBucket bucket;
+				if (!map.TryGetValue(i, out bucket))
+				{
+					result.Add(ins);
+					continue;
+				}
+				// Stack before the call holds the call's arguments; a void static begin that only
+				// consumes a pushed bucket int leaves them intact. End consumes nothing and leaves
+				// any return value for the next instruction.
+				var ldc = new CodeInstruction(OpCodes.Ldc_I4, (int)bucket);
+				ldc.labels.AddRange(ins.labels);
+				ldc.blocks.AddRange(ins.blocks);
+				ins.labels.Clear();
+				ins.blocks.Clear();
+				result.Add(ldc);
+				result.Add(new CodeInstruction(OpCodes.Call, begin));
+				result.Add(ins);
+				result.Add(new CodeInstruction(OpCodes.Call, end));
+			}
+			return result;
+		}
+
+		private static List<int> CallSites(List<CodeInstruction> list, MethodInfo target)
+		{
+			var sites = new List<int>();
+			for (var i = 0; i < list.Count; i++)
+			{
+				var ins = list[i];
+				if ((ins.opcode == OpCodes.Call || ins.opcode == OpCodes.Callvirt) &&
+					Equals(ins.operand, target))
+					sites.Add(i);
+			}
+			return sites;
+		}
+	}
+
+[HarmonyPatch(typeof(RestUtility), nameof(RestUtility.ShouldWakeUp))]
 	internal static class Probe_ShouldWakeUp
 	{
 		static void Prefix(out AiTickProbe.Frame __state)
@@ -892,10 +983,13 @@ namespace YaOpt.Helpers
 		// still charged to the job that was running, which is the one whose initAction ran.
 		static void Prefix(JobDriver __instance, out AiTickProbe.Frame __state)
 		{
+			// Read def and wait shape before the frame opens, same as DriverTick.
+			var defIndex = AiTickProbe.DefIndex(__instance.job);
+			var shortWait = AiTickProbe.IsShortWait(__instance.job);
 			AiTickProbe.Begin(out __state);
-			var def = __instance.job?.def;
-			__state.JobDefIndex = def != null ? def.index : -1;
-			__state.ShortWait = AiTickProbe.IsShortWait(__instance.job);
+			__state.JobDefIndex = defIndex;
+			__state.ShortWait = shortWait;
+			AiTickProbe.SetDriverJob(defIndex);
 		}
 
 		static void Postfix(AiTickProbe.Frame __state)
@@ -906,6 +1000,125 @@ namespace YaOpt.Helpers
 			AiTickProbe.RecordJobToilAdvance(__state.JobDefIndex, inclusive);
 			if (__state.ShortWait)
 				AiTickProbe.RecordShortWaitAdvance(inclusive);
+		}
+
+		// Split the advance into the three call sites that can actually be expensive: the previous
+		// toil's Cleanup, the preInitActions delegates and the initAction delegate. All three are
+		// bracketed with stack-preserving void calls inserted immediately around the existing call;
+		// branches into the call enter the matching begin call because its labels move with it.
+		static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+		{
+			var list = new List<CodeInstruction>(instructions);
+			var cleanup = AccessTools.Method(typeof(Toil), "Cleanup", new[] { typeof(int), typeof(JobDriver) });
+			var invoke = AccessTools.Method(typeof(Action), "Invoke");
+			var beginCleanup = AccessTools.Method(typeof(AiTickProbe), nameof(AiTickProbe.BeginToilCleanup));
+			var beginPreInit = AccessTools.Method(typeof(AiTickProbe), nameof(AiTickProbe.BeginToilPreInit));
+			var beginInit = AccessTools.Method(typeof(AiTickProbe), nameof(AiTickProbe.BeginToilInit));
+			var end = AccessTools.Method(typeof(AiTickProbe), nameof(AiTickProbe.EndInline));
+			if (cleanup == null || invoke == null || beginCleanup == null || beginPreInit == null ||
+				beginInit == null || end == null)
+			{
+				AiTickProbe.WarnUnmatched("JobDriver.TryActuallyStartNextToil (missing reflection member)");
+				return list;
+			}
+
+			var cleanupAt = -1;
+			var cleanupCount = 0;
+			var preInitAt = -1;
+			var initAt = -1;
+			var invokeCount = 0;
+			for (var i = 0; i < list.Count; i++)
+			{
+				var ins = list[i];
+				if (IsCall(ins, cleanup))
+				{
+					cleanupAt = i;
+					cleanupCount++;
+					continue;
+				}
+				if (!IsCall(ins, invoke))
+					continue;
+				invokeCount++;
+				var kind = ClassifyToilInvoke(list, i);
+				if (kind == 1)
+					preInitAt = i;
+				else if (kind == 2)
+					initAt = i;
+			}
+			if (cleanupCount != 1 || invokeCount != 2 || preInitAt < 0 || initAt < 0)
+			{
+				AiTickProbe.WarnUnmatched("JobDriver.TryActuallyStartNextToil (cleanup=" + cleanupCount +
+					", invokes=" + invokeCount + ", preInit=" + (preInitAt >= 0) +
+					", init=" + (initAt >= 0) + ")");
+				return list;
+			}
+
+			var result = new List<CodeInstruction>(list.Count + 12);
+			for (var i = 0; i < list.Count; i++)
+			{
+				var ins = list[i];
+				if (i == cleanupAt)
+				{
+					var begin = new CodeInstruction(OpCodes.Call, beginCleanup);
+					begin.labels.AddRange(ins.labels);
+					begin.blocks.AddRange(ins.blocks);
+					ins.labels.Clear();
+					ins.blocks.Clear();
+					result.Add(begin);
+					result.Add(ins);
+					result.Add(new CodeInstruction(OpCodes.Call, end));
+					continue;
+				}
+				if (i == preInitAt || i == initAt)
+				{
+					// Stack on entry: Action. Dup it so Begin consumes the copy and Invoke gets
+					// the original, exactly like the preTickActions bracket in DriverTick.
+					var dup = new CodeInstruction(OpCodes.Dup);
+					dup.labels.AddRange(ins.labels);
+					dup.blocks.AddRange(ins.blocks);
+					ins.labels.Clear();
+					ins.blocks.Clear();
+					result.Add(dup);
+					result.Add(new CodeInstruction(OpCodes.Call, i == preInitAt ? beginPreInit : beginInit));
+					result.Add(ins);
+					result.Add(new CodeInstruction(OpCodes.Call, end));
+					continue;
+				}
+				result.Add(ins);
+			}
+			return result;
+		}
+
+		private static bool IsCall(CodeInstruction ins, MethodInfo target)
+		{
+			return (ins.opcode == OpCodes.Call || ins.opcode == OpCodes.Callvirt) &&
+				Equals(ins.operand, target);
+		}
+
+		// 1 = preInitActions, 2 = initAction, 0 = unknown. Walking back stops at a branch because
+		// the field and the Invoke then belong to different basic blocks.
+		private static int ClassifyToilInvoke(List<CodeInstruction> list, int index)
+		{
+			var floor = index - 24;
+			if (floor < 0)
+				floor = 0;
+			for (var i = index - 1; i >= floor; i--)
+			{
+				var ins = list[i];
+				if (ins.opcode == OpCodes.Ldfld && ins.operand is FieldInfo field &&
+					field.DeclaringType == typeof(Toil))
+				{
+					if (field.Name == "preInitActions")
+						return 1;
+					if (field.Name == "initAction")
+						return 2;
+					return 0;
+				}
+				var flow = ins.opcode.FlowControl;
+				if (flow == FlowControl.Branch || flow == FlowControl.Cond_Branch)
+					return 0;
+			}
+			return 0;
 		}
 	}
 

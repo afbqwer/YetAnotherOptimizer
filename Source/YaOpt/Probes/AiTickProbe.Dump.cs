@@ -52,6 +52,7 @@ namespace YaOpt.Helpers
 			_unbalancedRuns = 0;
 			_childTicks = 0;
 			_depth = 0;
+			_inlineProbeDepth = 0;
 			var buckets = _threadBuckets;
 			if (buckets == null)
 				return;
@@ -64,6 +65,7 @@ namespace YaOpt.Helpers
 				buckets[i].Self = 0;
 				buckets[i].Inclusive = 0;
 				buckets[i].Max = 0;
+				buckets[i].InclusiveMax = 0;
 				buckets[i].Nested = 0;
 			}
 			var givers = _threadGivers;
@@ -78,6 +80,15 @@ namespace YaOpt.Helpers
 			var advances = _threadToilAdvances;
 			if (advances != null)
 				Array.Clear(advances, 0, advances.Length);
+			var toilCleanup = _threadToilCleanup;
+			if (toilCleanup != null)
+				Array.Clear(toilCleanup, 0, toilCleanup.Length);
+			var toilPreInit = _threadToilPreInit;
+			if (toilPreInit != null)
+				Array.Clear(toilPreInit, 0, toilPreInit.Length);
+			var toilInit = _threadToilInit;
+			if (toilInit != null)
+				Array.Clear(toilInit, 0, toilInit.Length);
 			var intervals = _threadIntervals;
 			if (intervals != null)
 				Array.Clear(intervals, 0, intervals.Length);
@@ -283,6 +294,15 @@ namespace YaOpt.Helpers
 				AppendConditionCadence(sb);
 				AppendCadenceEffectiveness(sb);
 				AppendJobTable(sb, "TOP TOIL ADVANCES", "share of all advance time", _threadToilAdvances, 8);
+				AppendToilAdvancePhases(sb, buckets);
+				AppendJobTable(sb, "TOIL CLEANUP by job def", "share of cleanup time",
+					_threadToilCleanup, 6);
+				AppendJobTable(sb, "TOIL PREINIT by job def", "share of preInit time",
+					_threadToilPreInit, 6);
+				AppendJobTable(sb, "TOIL INIT by job def", "share of initAction time",
+					_threadToilInit, 8);
+				AppendToilPhaseDelegates(sb, "TOIL PREINIT DELEGATE METHOD", true);
+				AppendToilPhaseDelegates(sb, "TOIL INIT DELEGATE METHOD", false);
 				AppendIntervalActions(sb);
 				AppendIntervalDeltas(sb);
 				AppendJobTable(sb, "TOP JOB CONSTRUCTION", "share of all StartJob time",
@@ -448,10 +468,24 @@ namespace YaOpt.Helpers
 			var fall = buckets[(int)AiProbeBucket.RestCanFallAsleep];
 			if (used.Calls == 0 && learn.Calls == 0 && bed.Calls == 0)
 				return;
-			sb.AppendLine("[YaOpt-Probe] VANILLA HELPERS CALLED FROM TICK ACTIONS (nested, self time):");
+			sb.AppendLine("[YaOpt-Probe] VANILLA HELPERS CALLED FROM TICK ACTIONS (nested; BedEffects is " +
+				"total incl, the rest is self time):");
 			AppendHelperRow(sb, "CompScanner.Used", used);
 			AppendHelperRow(sb, "Pawn_SkillTracker.Learn", learn);
-			AppendHelperRow(sb, "Toils_LayDown.BedEffects", bed);
+			// The total is the inclusive time; the sub-rows are the calls inside it. Their self
+			// times sum with BedEffects.self (its residual) back to the total.
+			AppendHelperRow(sb, "Toils_LayDown.BedEffects", bed, true);
+			AppendHelperRow(sb, "Toils_LayDown.BedEffects.self", bed);
+			AppendHelperRow(sb, "LayDown.GainComfort",
+				buckets[(int)AiProbeBucket.LayDownComfort]);
+			AppendHelperRow(sb, "LayDown.RestStat",
+				buckets[(int)AiProbeBucket.LayDownRestStat]);
+			AppendHelperRow(sb, "LayDown.RestTick",
+				buckets[(int)AiProbeBucket.LayDownRestTick]);
+			AppendHelperRow(sb, "LayDown.MetaIcon",
+				buckets[(int)AiProbeBucket.LayDownMetaIcon]);
+			AppendHelperRow(sb, "LayDown.BedThoughts",
+				buckets[(int)AiProbeBucket.LayDownBedThoughts]);
 			AppendHelperRow(sb, "RestUtility.ShouldWakeUp", wake);
 			AppendHelperRow(sb, "RestUtility.CanFallAsleep", fall);
 			AppendHelperRow(sb, "JobDriver_PlantWork.WorkDonePerTick",
@@ -546,14 +580,16 @@ namespace YaOpt.Helpers
 			return (part * 100.0 / whole).ToString("F1") + "%";
 		}
 
-		private static void AppendHelperRow(StringBuilder sb, string name, Ledger ledger)
+		private static void AppendHelperRow(StringBuilder sb, string name, Ledger ledger, bool inclusive = false)
 		{
 			if (ledger.Calls == 0)
 				return;
-			sb.AppendLine("[YaOpt-Probe]   " + name.PadRight(30) + " " + Ms(ledger.Self).PadLeft(8) +
+			var time = inclusive ? ledger.Inclusive : ledger.Self;
+			var max = inclusive ? ledger.InclusiveMax : ledger.Max;
+			sb.AppendLine("[YaOpt-Probe]   " + name.PadRight(30) + " " + Ms(time).PadLeft(8) +
 				" ms  " + ledger.Calls.ToString().PadLeft(7) + " calls  " +
-				Us(ledger.Self, ledger.Calls).PadLeft(7) + " us/call  max " +
-				Us(ledger.Max, 1).PadLeft(9) + " us");
+				Us(time, ledger.Calls).PadLeft(7) + " us/call  max " +
+				Us(max, 1).PadLeft(9) + " us");
 		}
 
 		private static void AppendBudget(StringBuilder sb, Ledger[] buckets, double frameMs)
@@ -1424,6 +1460,73 @@ namespace YaOpt.Helpers
 				sb.AppendLine("[YaOpt-Probe]   " + name.PadRight(34) + " " + Ms(row.Inclusive).PadLeft(8) +
 					" ms  " + share.ToString("F1").PadLeft(5) + "%  " + row.Calls + " calls  " +
 					Us(row.Inclusive, row.Calls) + " us/call, max " + Us(row.Max, 1) + " us");
+			}
+		}
+
+		// TryActuallyStartNextToil was one opaque frame: a rare 16 ms advance could be old-toil cleanup,
+// a preInitActions delegate or an initAction scanning the map, and the per-def table could only
+// name the job. These rows split the frame into its three call sites. All are nested inside the
+// advance, so their times are wall clock and must not be added to the advance total.
+		private static void AppendToilAdvancePhases(StringBuilder sb, Ledger[] buckets)
+		{
+			var cleanup = buckets[(int)AiProbeBucket.ToilCleanup];
+			var preInit = buckets[(int)AiProbeBucket.ToilPreInit];
+			var init = buckets[(int)AiProbeBucket.ToilInit];
+			if (cleanup.Calls == 0 && preInit.Calls == 0 && init.Calls == 0)
+				return;
+			sb.AppendLine("[YaOpt-Probe] TOIL ADVANCE PHASES (nested inside ToilAdvance; wall clock, do not add):");
+			AppendHelperRow(sb, "  Cleanup (old Toil.Cleanup)", cleanup, true);
+			AppendHelperRow(sb, "  PreInit (preInitActions)", preInit, true);
+			AppendHelperRow(sb, "  Init (initAction)", init, true);
+			sb.AppendLine("[YaOpt-Probe]   -- residual stays in ToilAdvance self (guards, index move, " +
+				"CheckCurrentToilEndOrFail, ReadyForNextToil cascade)");
+		}
+
+		private static void AppendToilPhaseDelegates(StringBuilder sb, string title, bool preInit)
+		{
+			var rows = _threadDelegateBodies;
+			var names = _delegateNames;
+			if (rows == null || names.Count == 0)
+				return;
+			var indices = new List<int>();
+			var total = 0L;
+			var max = rows.Length < names.Count ? rows.Length : names.Count;
+			for (var i = 0; i < max; i++)
+			{
+				var calls = preInit ? rows[i].PreInitCalls : rows[i].InitCalls;
+				if (calls == 0)
+					continue;
+				indices.Add(i);
+				total += preInit ? rows[i].PreInitTicks : rows[i].InitTicks;
+			}
+			if (indices.Count == 0)
+				return;
+			indices.Sort((a, b) =>
+			{
+				var at = preInit ? rows[a].PreInitTicks : rows[a].InitTicks;
+				var bt = preInit ? rows[b].PreInitTicks : rows[b].InitTicks;
+				return bt.CompareTo(at);
+			});
+			var defs = DefDatabase<JobDef>.AllDefsListForReading;
+			sb.AppendLine("[YaOpt-Probe] " + title + " (nested in ToilAdvance, wall clock, " +
+				Ms(total) + " ms total):");
+			sb.AppendLine("[YaOpt-Probe]   " + "delegate".PadRight(58) +
+				"     ms   calls  us/call  max us | job def");
+			for (var i = 0; i < indices.Count && i < 10; i++)
+			{
+				var idx = indices[i];
+				var row = rows[idx];
+				var name = idx < names.Count ? names[idx] : "delegate" + idx;
+				if (name.Length > 58)
+					name = name.Substring(0, 55) + "...";
+				var calls = preInit ? row.PreInitCalls : row.InitCalls;
+				var ticks = preInit ? row.PreInitTicks : row.InitTicks;
+				var job = row.JobDefIndex >= 0 && row.JobDefIndex < defs.Count
+					? defs[row.JobDefIndex].defName
+					: "?";
+				sb.AppendLine("[YaOpt-Probe]   " + name.PadRight(58) + " " +
+					Ms(ticks).PadLeft(7) + " " + calls.ToString().PadLeft(7) + " " +
+					Us(ticks, calls).PadLeft(8) + " " + Us(row.Max, 1).PadLeft(7) + " | " + job);
 			}
 		}
 
