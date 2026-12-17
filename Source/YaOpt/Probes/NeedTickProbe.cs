@@ -88,15 +88,20 @@
 //     MaxLevel (Food) is evaluated before FoodFallPerTickAssumingCategory (the CurCategory
 //     argument), by the CurLevel clamp and by Starving, so its top-level row is disjoint from
 //     "fall" and covers all of those MaxNutrition stat queries together. UpdateAllMoodThoughts
-//     is reached both from TotalMoodOffset (when thoughtsDirty) and from the situational interval,
-//     so its row includes both even though it is drawn under "situational". Its children split
-//     existing cached-thought recalculation from TryCreateThought creation (and the nested
-//     CanGetThought / ThoughtWorker.CurrentState / RecalculateState calls inside creation).
+//     is reached both from TotalMoodOffset (when thoughtsDirty) and from the situational interval:
+//     the dirty refresh is its own row under appendSituational, and the scheduled row stays under
+//     situational. Its children split existing cached-thought recalculation from TryCreateThought
+//     creation (and the nested CanGetThought / ThoughtWorker.CurrentState / RecalculateState calls
+//     inside creation); when GPP's GppMoodDefIndex17 owns the body, the GPP MOOD counter row is the
+//     authoritative split between its fast body and its periodic original-body verification call.
 //     TotalMoodOffset's children split GetAllMoodThoughts + situational append, plus whichever
 //     grouping path ran: vanilla distinctGroups/groupOffset or the YaOpt helper's offsets,
-//     grouping and membership phases. The sub-stage patches add prefix/postfix overhead to
-//     every armed call, so a heavily split row reads slightly higher than the same body with
-//     the probe off; compare stages against each other, not against vanilla.
+//     grouping, membership and optional post-hook replay. The MOOD OFFSET sections record
+//     probe-build per-call timing in the helper's MoodOffset loop, keyed by ThoughtDef and
+//     Thought subtype, and print the slowest single calls; that timestamp pair adds a small
+//     overhead to helperOffsets. The sub-stage patches add prefix/postfix overhead to every armed
+//     call, so a heavily split row reads slightly higher than the same body with the probe off;
+//     compare stages against each other, not against vanilla.
 //   - StatExtension.GetStatValue is a very hot global helper; in a probe build its prefix runs on
 //     every stat query and exits unless the active need kind is Rest and the stat is one of the two
 //     Rest factors. This overhead lands in the simulation frame, not in a need row.
@@ -107,6 +112,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Reflection;
 using System.Text;
 using RimWorld;
 using Verse;
@@ -159,11 +165,13 @@ namespace YaOpt.Helpers
 			MoodTotalOffset,
 			MoodCollect,
 			MoodAppendSituational,
+			MoodUpdateAllDirty,
 			MoodDistinctGroups,
 			MoodGroupOffset,
 			MoodHelperOffsets,
 			MoodHelperGrouping,
 			MoodHelperMembership,
+			MoodHelperPostHook,
 			MoodRecentMemory,
 			MoodThoughts,
 			MoodSituational,
@@ -224,6 +232,23 @@ namespace YaOpt.Helpers
 			internal long Max;
 		}
 
+		private struct MoodOffsetRow
+		{
+			internal ThoughtDef Def;
+			internal string Name;
+			internal string TypeName;
+			internal long Ticks;
+			internal long Calls;
+			internal long Max;
+		}
+
+		private struct SlowMoodOffset
+		{
+			internal long Ticks;
+			internal ThoughtDef Def;
+			internal string TypeName;
+		}
+
 		private struct StageInfo
 		{
 			internal string Name;
@@ -260,6 +285,26 @@ namespace YaOpt.Helpers
 		private static int[] _deltaHistogram;
 		private static StageRow[] _stages;
 		private static StageInfo[] _stageInfos;
+		private static MoodOffsetRow[] _moodOffsetRows;
+
+		private const int MaxSlowMoodOffsets = 5;
+		private static readonly SlowMoodOffset[] _slowMoodOffsets =
+			new SlowMoodOffset[MaxSlowMoodOffsets];
+		private static long _moodOffsetCalls;
+		private static long _moodOffsetTicks;
+		private static long _moodOffsetMax;
+		private static long _moodOffsetNoDefCalls;
+		private static long _moodOffsetNoDefTicks;
+
+		private static bool _gppLookupDone;
+		private static Type _gppMoodType;
+		private static long[] _gppPrev;
+		private static readonly string[] GppMoodFields =
+		{
+			"Calls", "Ours", "OrigSamples", "OrigTicks", "OurTimed", "OurTicks",
+			"DefsSum", "CachedSum", "Created", "LinearCalls", "CheckSamples",
+			"CheckMismatch", "PassedForeign"
+		};
 
 		// Window.
 		private static int _windowTicks;
@@ -294,6 +339,7 @@ namespace YaOpt.Helpers
 		private static bool _suppressFrozen;
 		private static int _updateAllDepth;
 		private static int _tryCreateDepth;
+		private static int _appendSituationalDepth;
 
 		// Per-tick and per-window worst cases.
 		private static long _tickIntervalTicks;
@@ -363,6 +409,26 @@ namespace YaOpt.Helpers
 			return stages;
 		}
 
+		private static MoodOffsetRow[] MoodOffsetRows()
+		{
+			var rows = _moodOffsetRows;
+			if (rows != null)
+				return rows;
+			rows = new MoodOffsetRow[64];
+			_moodOffsetRows = rows;
+			return rows;
+		}
+
+		private static MoodOffsetRow[] GrowMoodOffsetRows(int index)
+		{
+			var rows = _moodOffsetRows;
+			var size = rows == null ? 64 : rows.Length;
+			size = Math.Max(Math.Max(index + 1, size * 2), 64);
+			Array.Resize(ref rows, size);
+			_moodOffsetRows = rows;
+			return rows;
+		}
+
 		private static StageInfo[] StageInfos()
 		{
 			var infos = _stageInfos;
@@ -392,10 +458,12 @@ namespace YaOpt.Helpers
 			infos[(int)NeedStage.MoodHelperOffsets] = Info("helperOffsets", NeedKind.Mood, NeedStage.MoodTotalOffset, 4);
 			infos[(int)NeedStage.MoodHelperGrouping] = Info("helperGrouping", NeedKind.Mood, NeedStage.MoodTotalOffset, 4);
 			infos[(int)NeedStage.MoodHelperMembership] = Info("helperMembership", NeedKind.Mood, NeedStage.MoodTotalOffset, 4);
+			infos[(int)NeedStage.MoodHelperPostHook] = Info("helperPostHook", NeedKind.Mood, NeedStage.MoodTotalOffset, 4);
 			infos[(int)NeedStage.MoodRecentMemory] = Info("recentMemory", NeedKind.Mood, NeedStage.None, 1);
 			infos[(int)NeedStage.MoodThoughts] = Info("thoughts", NeedKind.Mood, NeedStage.None, 1);
 			infos[(int)NeedStage.MoodSituational] = Info("situational", NeedKind.Mood, NeedStage.MoodThoughts, 2);
 			infos[(int)NeedStage.MoodUpdateAll] = Info("updateAll", NeedKind.Mood, NeedStage.MoodSituational, 3);
+			infos[(int)NeedStage.MoodUpdateAllDirty] = Info("updateAllDirty", NeedKind.Mood, NeedStage.MoodAppendSituational, 6);
 			infos[(int)NeedStage.MoodUpdateRecalc] = Info("recalc", NeedKind.Mood, NeedStage.MoodUpdateAll, 4);
 			infos[(int)NeedStage.MoodUpdateCreate] = Info("create", NeedKind.Mood, NeedStage.MoodUpdateAll, 4);
 			infos[(int)NeedStage.MoodUpdateCreateCanGet] = Info("createCanGet", NeedKind.Mood, NeedStage.MoodUpdateCreate, 5);
@@ -449,19 +517,40 @@ namespace YaOpt.Helpers
 			RecordStage(stage, elapsed);
 		}
 
+		/// <summary>Times one AppendMoodThoughts frame and marks UpdateAll as a dirty-refresh child.</summary>
+		internal static void BeginAppendSituational(out StageState state)
+		{
+			EnterStage(NeedKind.Mood, out state);
+			if (state.Active)
+				_appendSituationalDepth++;
+		}
+
+		internal static void EndAppendSituational(StageState state)
+		{
+			if (_appendSituationalDepth > 0)
+				_appendSituationalDepth--;
+			LeaveStage(state, NeedStage.MoodAppendSituational);
+		}
+
 		/// <summary>Tracks the UpdateAllMoodThoughts frame so nested worker probes can attribute by context.</summary>
 		internal static void BeginUpdateAll(out StageState state)
 		{
 			EnterStage(NeedKind.Mood, out state);
-			if (state.Active)
-				_updateAllDepth++;
+			if (!state.Active)
+				return;
+			_updateAllDepth++;
+			// A dirty refresh is entered through totalMoodOffset -> GetAllMoodThoughts ->
+			// AppendMoodThoughts; keep it separate from the scheduled situational interval so the
+			// row hierarchy and the dirty cost are both explicit.
+			if (_appendSituationalDepth > 0)
+				state.Context = 1;
 		}
 
 		internal static void EndUpdateAll(StageState state)
 		{
 			if (_updateAllDepth > 0)
 				_updateAllDepth--;
-			LeaveStage(state, NeedStage.MoodUpdateAll);
+			LeaveStage(state, state.Context == 1 ? NeedStage.MoodUpdateAllDirty : NeedStage.MoodUpdateAll);
 		}
 
 		/// <summary>Times one missing-def creation attempt, only when it belongs to UpdateAllMoodThoughts.</summary>
@@ -537,6 +626,58 @@ namespace YaOpt.Helpers
 		internal static void EndCreateState(StageState state)
 		{
 			LeaveStage(state, NeedStage.MoodUpdateCreateState);
+		}
+
+		/// <summary>
+		/// Records one MoodOffset() call made by the YaOpt total-mood helper, keyed by ThoughtDef so a
+		/// single slow modded thought can be separated from the ordinary per-memory loop. The caller
+		/// passes Stopwatch ticks for the call itself; the extra timestamp pair is probe-build cost.
+		/// </summary>
+		internal static void RecordHelperMoodOffset(Thought thought, long elapsed)
+		{
+			if (elapsed < 0)
+				elapsed = 0;
+			_moodOffsetCalls++;
+			_moodOffsetTicks += elapsed;
+			if (elapsed > _moodOffsetMax)
+				_moodOffsetMax = elapsed;
+
+			var def = thought != null ? thought.def : null;
+			if (def != null && def.index >= 0)
+			{
+				var rows = MoodOffsetRows();
+				if (def.index >= rows.Length)
+					rows = GrowMoodOffsetRows(def.index);
+				ref var row = ref rows[def.index];
+				if (row.Def == null)
+				{
+					row.Def = def;
+					row.Name = def.defName;
+					row.TypeName = thought.GetType().Name;
+				}
+				row.Ticks += elapsed;
+				row.Calls++;
+				if (elapsed > row.Max)
+					row.Max = elapsed;
+			}
+			else
+			{
+				_moodOffsetNoDefCalls++;
+				_moodOffsetNoDefTicks += elapsed;
+			}
+
+			if (elapsed > _slowMoodOffsets[MaxSlowMoodOffsets - 1].Ticks)
+			{
+				var insert = MaxSlowMoodOffsets - 1;
+				while (insert > 0 && elapsed > _slowMoodOffsets[insert - 1].Ticks)
+				{
+					_slowMoodOffsets[insert] = _slowMoodOffsets[insert - 1];
+					insert--;
+				}
+				_slowMoodOffsets[insert].Ticks = elapsed;
+				_slowMoodOffsets[insert].Def = def;
+				_slowMoodOffsets[insert].TypeName = thought != null ? thought.GetType().Name : "?";
+			}
 		}
 
 		/// <summary>Arms a Rest stat frame, split by which of the two Rest factors was queried.</summary>
@@ -652,6 +793,7 @@ namespace YaOpt.Helpers
 			_suppressFrozen = false;
 			_updateAllDepth = 0;
 			_tryCreateDepth = 0;
+			_appendSituationalDepth = 0;
 			_intervalOpen = true;
 			_intervalNeedCalls = 0;
 
@@ -686,6 +828,7 @@ namespace YaOpt.Helpers
 			_suppressFrozen = false;
 			_updateAllDepth = 0;
 			_tryCreateDepth = 0;
+			_appendSituationalDepth = 0;
 
 			var elapsed = Stopwatch.GetTimestamp() - state.StartedAt;
 			if (elapsed < 0)
@@ -838,6 +981,7 @@ namespace YaOpt.Helpers
 			_suppressFrozen = false;
 			_updateAllDepth = 0;
 			_tryCreateDepth = 0;
+			_appendSituationalDepth = 0;
 		}
 
 		/// <summary>Folds the finished tick's scratch into the window's worst-case row.</summary>
@@ -900,6 +1044,8 @@ namespace YaOpt.Helpers
 
 				AppendDefs(sb);
 				AppendStages(sb);
+				AppendMoodOffsetStats(sb);
+				AppendGppMood(sb);
 				AppendDelta(sb);
 
 				if (_worstInterval > 0)
@@ -952,6 +1098,158 @@ namespace YaOpt.Helpers
 				"; cameraUpdateRate=" + On(settings?.OptCameraUpdateRate) +
 				"; fastTickInterval=" + On(settings?.OptFastTickInterval) +
 				"; fastThingPhase=" + On(settings?.OptFastThingPhase));
+		}
+
+		private static void AppendMoodOffsetStats(StringBuilder sb)
+		{
+			if (_moodOffsetCalls == 0)
+				return;
+
+			sb.AppendLine("[YaOpt-NeedProbe] MOOD OFFSET SCAN: " + _moodOffsetCalls + " calls, " +
+				Ms(_moodOffsetTicks) + " ms, " + Us(_moodOffsetTicks, _moodOffsetCalls) +
+				" us/call, " + (_moodOffsetMax / PerUs).ToString("F1") + " us max" +
+				(_moodOffsetNoDefCalls > 0
+					? "; no-def " + _moodOffsetNoDefCalls + " calls, " + Ms(_moodOffsetNoDefTicks) + " ms"
+					: ""));
+
+			var rows = _moodOffsetRows;
+			if (rows != null)
+			{
+				var order = new List<int>();
+				for (var i = 0; i < rows.Length; i++)
+				{
+					if (rows[i].Calls != 0)
+						order.Add(i);
+				}
+				if (order.Count > 0)
+				{
+					order.Sort((a, b) => rows[b].Ticks.CompareTo(rows[a].Ticks));
+					sb.AppendLine("[YaOpt-NeedProbe] MOOD OFFSET BY THOUGHT (ranked by total time):");
+					sb.AppendLine("[YaOpt-NeedProbe]   " + "def".PadRight(24) + " " +
+						"thought".PadRight(22) + "   calls      ms   us/call   max_us");
+					for (var i = 0; i < order.Count && i < 12; i++)
+					{
+						var row = rows[order[i]];
+						sb.AppendLine("[YaOpt-NeedProbe]   " +
+							Pad(row.Name, 24) + " " + Pad(row.TypeName, 22) + " " +
+							row.Calls.ToString().PadLeft(7) + " " +
+							Ms(row.Ticks).PadLeft(7) + " " +
+							Us(row.Ticks, row.Calls).PadLeft(8) + " " +
+							(row.Max / PerUs).ToString("F1").PadLeft(8));
+					}
+				}
+			}
+
+			var hasSlow = false;
+			for (var i = 0; i < _slowMoodOffsets.Length; i++)
+			{
+				if (_slowMoodOffsets[i].Ticks > 0)
+				{
+					hasSlow = true;
+					break;
+				}
+			}
+			if (hasSlow)
+			{
+				sb.AppendLine("[YaOpt-NeedProbe] MOOD OFFSET SLOWEST:");
+				for (var i = 0; i < _slowMoodOffsets.Length; i++)
+				{
+					var slow = _slowMoodOffsets[i];
+					if (slow.Ticks <= 0)
+						continue;
+					sb.AppendLine("[YaOpt-NeedProbe]   " +
+						(slow.Ticks / PerUs).ToString("F1") + " us  def=" +
+						(slow.Def != null ? slow.Def.defName : "?") + "  type=" +
+						(slow.TypeName ?? "?"));
+				}
+			}
+		}
+
+		/// <summary>
+		/// GPP's own GppMoodDefIndex17 counters, read by reflection only when that mod is loaded.
+		/// This separates GPP's fast body from its periodic original-body verification samples,
+		/// which a Harmony prefix on the vanilla callees cannot see. Deltas are per window; if GPP
+		/// resets its counters between dumps a non-negative delta still reports the current window.
+		/// </summary>
+		private static void AppendGppMood(StringBuilder sb)
+		{
+			var type = GppMoodType();
+			if (type == null)
+				return;
+
+			var values = new long[GppMoodFields.Length];
+			for (var i = 0; i < values.Length; i++)
+				values[i] = ReadStaticLong(type, GppMoodFields[i]);
+
+			if (_gppPrev == null || _gppPrev.Length != values.Length)
+				_gppPrev = new long[values.Length];
+			var delta = new long[values.Length];
+			for (var i = 0; i < values.Length; i++)
+			{
+				delta[i] = values[i] >= _gppPrev[i] ? values[i] - _gppPrev[i] : values[i];
+				_gppPrev[i] = values[i];
+			}
+
+			long calls = delta[0], ours = delta[1], samples = delta[2], origTicks = delta[3];
+			long ourTimed = delta[4], ourTicks = delta[5], defs = delta[6], cached = delta[7];
+			long created = delta[8], linear = delta[9], check = delta[10], mismatch = delta[11];
+			long foreign = delta[12];
+			if (calls == 0 && ours == 0 && samples == 0)
+				return;
+
+			var origAvg = samples > 0 ? origTicks / PerUs / samples : 0.0;
+			var ourAvg = ourTimed > 0 ? ourTicks / PerUs / ourTimed : 0.0;
+			var defsAvg = ours > 0 ? defs * 1.0 / ours : 0.0;
+			var cachedAvg = ours > 0 ? cached * 1.0 / ours : 0.0;
+			sb.AppendLine("[YaOpt-NeedProbe] GPP MOOD: calls=" + calls + " ours=" + ours +
+				" samples=" + samples + " foreign=" + foreign +
+				" orig_avg_us=" + origAvg.ToString("F1") +
+				" our_avg_us=" + ourAvg.ToString("F1") +
+				" timed=" + ourTimed +
+				" defs=" + defsAvg.ToString("F1") +
+				" cached=" + cachedAvg.ToString("F1") +
+				" created=" + created +
+				" linear=" + linear +
+				" check=" + check + "/" + mismatch);
+		}
+
+		private static Type GppMoodType()
+		{
+			if (_gppLookupDone)
+				return _gppMoodType;
+			try
+			{
+				var assemblies = AppDomain.CurrentDomain.GetAssemblies();
+				for (var i = 0; i < assemblies.Length; i++)
+				{
+					var type = assemblies[i].GetType("GUIPerformancePatch.GppMoodDefIndex17", false);
+					if (type != null)
+					{
+						_gppMoodType = type;
+						_gppLookupDone = true;
+						break;
+					}
+				}
+			}
+			catch (Exception)
+			{
+				_gppMoodType = null;
+			}
+			return _gppMoodType;
+		}
+
+		private static long ReadStaticLong(Type type, string name)
+		{
+			try
+			{
+				var field = type.GetField(name, BindingFlags.Public | BindingFlags.Static);
+				var value = field != null ? field.GetValue(null) : null;
+				return value is long ticks ? ticks : 0;
+			}
+			catch (Exception)
+			{
+				return 0;
+			}
 		}
 
 		private static string On(OptimizationOption option)
@@ -1209,6 +1507,7 @@ namespace YaOpt.Helpers
 			_suppressFrozen = false;
 			_updateAllDepth = 0;
 			_tryCreateDepth = 0;
+			_appendSituationalDepth = 0;
 			_tickIntervalTicks = 0;
 			_worstTick = 0;
 			_worstTickAt = 0;
@@ -1221,6 +1520,28 @@ namespace YaOpt.Helpers
 			_worstCallDef = null;
 			_worstFrozenCall = 0;
 			_worstFrozenCallDef = null;
+
+			_moodOffsetCalls = 0;
+			_moodOffsetTicks = 0;
+			_moodOffsetMax = 0;
+			_moodOffsetNoDefCalls = 0;
+			_moodOffsetNoDefTicks = 0;
+			for (var i = 0; i < _slowMoodOffsets.Length; i++)
+			{
+				_slowMoodOffsets[i].Ticks = 0;
+				_slowMoodOffsets[i].Def = null;
+				_slowMoodOffsets[i].TypeName = null;
+			}
+			var moodRows = _moodOffsetRows;
+			if (moodRows != null)
+			{
+				for (var i = 0; i < moodRows.Length; i++)
+				{
+					moodRows[i].Ticks = 0;
+					moodRows[i].Calls = 0;
+					moodRows[i].Max = 0;
+				}
+			}
 
 			var rows = _rows;
 			if (rows != null)

@@ -1,4 +1,7 @@
 using System;
+#if YAOPT_NEED_PROBE
+using System.Diagnostics;
+#endif
 using System.Collections.Generic;
 using System.Reflection;
 using RimWorld;
@@ -122,7 +125,17 @@ namespace YaOpt.Helpers
 #endif
 				TmpOffsets.Clear();
 				for (var i = 0; i < TmpAll.Count; i++)
+				{
+#if YAOPT_NEED_PROBE
+					var thought = TmpAll[i];
+					var startedAt = Stopwatch.GetTimestamp();
+					var offset = thought.MoodOffset();
+					NeedTickProbe.RecordHelperMoodOffset(thought, Stopwatch.GetTimestamp() - startedAt);
+					TmpOffsets.Add(offset);
+#else
 					TmpOffsets.Add(TmpAll[i].MoodOffset());
+#endif
+				}
 #if YAOPT_NEED_PROBE
 				NeedTickProbe.LeaveStage(probeOffsets, NeedTickProbe.NeedStage.MoodHelperOffsets);
 #endif
@@ -155,8 +168,14 @@ namespace YaOpt.Helpers
 #endif
 
 				var postDistinctHook = _postDistinctMoodGroupsHook;
+#if YAOPT_NEED_PROBE
+				NeedTickProbe.EnterStage(NeedTickProbe.NeedKind.Mood, out var probePostHook);
+#endif
 				if (postDistinctHook != null)
 					postDistinctHook(handler, TmpRepresentatives);
+#if YAOPT_NEED_PROBE
+				NeedTickProbe.LeaveStage(probePostHook, NeedTickProbe.NeedStage.MoodHelperPostHook);
+#endif
 
 #if YAOPT_NEED_PROBE
 				NeedTickProbe.EnterStage(NeedTickProbe.NeedKind.Mood, out var probeMembership);

@@ -328,12 +328,12 @@ namespace YaOpt.Helpers
 
 		static void Prefix(out NeedTickProbe.StageState __state)
 		{
-			NeedTickProbe.EnterStage(NeedTickProbe.NeedKind.Mood, out __state);
+			NeedTickProbe.BeginAppendSituational(out __state);
 		}
 
 		static void Postfix(NeedTickProbe.StageState __state)
 		{
-			NeedTickProbe.LeaveStage(__state, NeedTickProbe.NeedStage.MoodAppendSituational);
+			NeedTickProbe.EndAppendSituational(__state);
 		}
 	}
 
