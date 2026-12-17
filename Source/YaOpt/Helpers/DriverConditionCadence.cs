@@ -111,6 +111,19 @@ namespace YaOpt.Helpers
 		private const int IdleK = 6;
 
 		/// <summary>
+		/// Long sleep toil. 15 keeps the 60-tick alignment needed by modded forbidden checks; the
+		/// cadence simulation puts the worst delayed ending at 9 ticks (0.15 s at 60 TPS), with a
+		/// hard upper bound of 15 ticks (0.25 s).
+		/// </summary>
+		private const int LayDownK = 15;
+
+		/// <summary>
+		/// Long wander toil. Shares the 15-tick bound with <see cref="LayDownK"/>; its target
+		/// disappearance is the only ending condition that can be delayed.
+		/// </summary>
+		private const int GotoWanderK = 15;
+
+		/// <summary>
 		/// Never evaluate: the lists are empty, so the walk cannot end the job and the call is pure
 		/// overhead. Distinct from <c>K = 0</c>, which means "not classified yet".
 		/// </summary>
@@ -487,9 +500,16 @@ namespace YaOpt.Helpers
 			if (def == JobDefOf.Clean)
 				return 4;
 
-			// Long, unattended toils: the only ending conditions are "despawned" style, which a few
-			// ticks cannot miss. Research measured 0.82 us per walk over 5,841 ticks per instance.
-			if (def == JobDefOf.Research || def == JobDefOf.LayDown)
+			// LayDown and GotoWander are the two largest remaining condition walks. Their endings
+			// are passive (bed/target gone), so they use the longer 15-tick bound. Long Research
+			// toils keep the idle cadence; only "despawned" style conditions can end them.
+			if (def == JobDefOf.LayDown)
+				return LayDownK;
+
+			if (def == JobDefOf.GotoWander)
+				return GotoWanderK;
+
+			if (def == JobDefOf.Research)
 				return IdleK;
 
 			return 0;
