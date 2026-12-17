@@ -6,6 +6,12 @@ using YaOpt.Defines;
 
 namespace YaOpt
 {
+	// Some third-party mods still ship 1.6-format CompatibilityDefs. Their removed elements
+	// are ignored by the XML loader instead of logging an error for every unknown node.
+	[IgnoreSavedElement("lockPatches")]
+	[IgnoreSavedElement("threadLocalPatches")]
+	[IgnoreSavedElement("workGiverCompatibilities")]
+	[IgnoreSavedElement("ignoredJobFailurePredicting")]
 	public class CompatibilityDef : Def
 	{
 		public List<string> BannedOptimizations
