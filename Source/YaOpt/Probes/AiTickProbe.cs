@@ -134,6 +134,12 @@ namespace YaOpt.Helpers
 		CellJob,
 		// Shared by the decision and the execution side.
 		ClosestSearch,
+		// Inside GenClosest.ClosestThingReachable: the early-out check, the region BFS and the
+		// non-reachable global fallback all sit inside ClosestSearch inclusive time with no frame of
+		// their own, so a 7 ms search could not say whether it was region traversal or list scanning.
+		ClosestEarlyOut,
+		ClosestRegionBfs,
+		ClosestGlobalList,
 		StartJob,
 		// Job driver execution.
 		DriverTick,
@@ -164,6 +170,12 @@ namespace YaOpt.Helpers
 		ToilCleanup,
 		ToilPreInit,
 		ToilInit,
+		// Calls behind the expensive initAction delegates: PlaceHauledThingInCell falls back to the
+		// store-cell search, and Slaughter's 47 ms spike is DoExecutionByCut -> ExecutionInt.
+		StoreCellSearch,
+		StoreCellSearchIn,
+		StoreCellWorker,
+		ExecutionCut,
 		// Think tree decomposition. Only JobGiver_Work had a frame of its own; the other 17 classes
 		// that override TryIssueJobPackage and the 23 that override GetPriority were pure residual,
 		// which is how a 9.4 ms think spike could hide behind a 204 us average. Every node instance
@@ -380,8 +392,10 @@ namespace YaOpt.Helpers
 			public long TickTicks;
 			public long PreInitCalls;
 			public long PreInitTicks;
+			public long PreInitSelfTicks;
 			public long InitCalls;
 			public long InitTicks;
+			public long InitSelfTicks;
 			public long Max;
 			public int JobDefIndex;
 		}
@@ -1271,6 +1285,7 @@ namespace YaOpt.Helpers
 			slot.Active = false;
 			var bucket = (AiProbeBucket)slot.Bucket;
 			var inclusive = End(bucket, slot.Frame);
+			var self = LastSelf();
 			var job = slot.JobDefIndex;
 			switch (bucket)
 			{
@@ -1279,11 +1294,11 @@ namespace YaOpt.Helpers
 					break;
 				case AiProbeBucket.ToilPreInit:
 					RecordToilPhaseJob(ref _threadToilPreInit, job, inclusive);
-					RecordToilDelegate(slot.DelegateId, job, inclusive, true);
+					RecordToilDelegate(slot.DelegateId, job, inclusive, self, true);
 					break;
 				case AiProbeBucket.ToilInit:
 					RecordToilPhaseJob(ref _threadToilInit, job, inclusive);
-					RecordToilDelegate(slot.DelegateId, job, inclusive, false);
+					RecordToilDelegate(slot.DelegateId, job, inclusive, self, false);
 					break;
 			}
 		}
@@ -2487,7 +2502,8 @@ namespace YaOpt.Helpers
 				row.JobDefIndex = jobDefIndex;
 		}
 
-		private static void RecordToilDelegate(int delegateId, int jobDefIndex, long ticks, bool preInit)
+		private static void RecordToilDelegate(int delegateId, int jobDefIndex, long ticks, long self,
+			bool preInit)
 		{
 			if (delegateId < 0)
 				return;
@@ -2499,11 +2515,13 @@ namespace YaOpt.Helpers
 			{
 				row.PreInitCalls++;
 				row.PreInitTicks += ticks;
+				row.PreInitSelfTicks += self;
 			}
 			else
 			{
 				row.InitCalls++;
 				row.InitTicks += ticks;
+				row.InitSelfTicks += self;
 			}
 			if (ticks > row.Max)
 				row.Max = ticks;

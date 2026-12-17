@@ -239,6 +239,57 @@ namespace YaOpt.Helpers
 		}
 	}
 
+	// Inside ClosestThingReachable. The outer frame only says how much the search cost; these three
+	// calls split it into the early-out check, the region BFS and the non-reachable global fallback.
+	// They are ordinary nested frames, so ClosestSearch self drops by exactly what they report.
+	[HarmonyPatch(typeof(GenClosest), "EarlyOutSearch")]
+	internal static class Probe_ClosestEarlyOut
+	{
+		static void Prefix(out AiTickProbe.Frame __state)
+		{
+			AiTickProbe.Begin(out __state);
+		}
+
+		static void Postfix(AiTickProbe.Frame __state)
+		{
+			if (!AiTickProbe.IsOpen(__state))
+				return;
+			AiTickProbe.End(AiProbeBucket.ClosestEarlyOut, __state);
+		}
+	}
+
+	[HarmonyPatch(typeof(GenClosest), nameof(GenClosest.RegionwiseBFSWorker))]
+	internal static class Probe_ClosestRegionBfs
+	{
+		static void Prefix(out AiTickProbe.Frame __state)
+		{
+			AiTickProbe.Begin(out __state);
+		}
+
+		static void Postfix(AiTickProbe.Frame __state)
+		{
+			if (!AiTickProbe.IsOpen(__state))
+				return;
+			AiTickProbe.End(AiProbeBucket.ClosestRegionBfs, __state);
+		}
+	}
+
+	[HarmonyPatch(typeof(GenClosest), nameof(GenClosest.ClosestThing_Global))]
+	internal static class Probe_ClosestGlobalList
+	{
+		static void Prefix(out AiTickProbe.Frame __state)
+		{
+			AiTickProbe.Begin(out __state);
+		}
+
+		static void Postfix(AiTickProbe.Frame __state)
+		{
+			if (!AiTickProbe.IsOpen(__state))
+				return;
+			AiTickProbe.End(AiProbeBucket.ClosestGlobalList, __state);
+		}
+	}
+
 	// One joy attempt, identified by def. JobGiver_GetJoy has a think-node row (it is a ThinkNode and
 	// the dynamic patch names it by runtime type), but that row is the whole retry loop: vanilla draws
 	// a giver by weight, asks it, clears its weight and draws again, so a single 9 ms call is 1..n
@@ -1126,6 +1177,73 @@ namespace YaOpt.Helpers
 					return 0;
 			}
 			return 0;
+		}
+	}
+
+	// The two helpers behind the largest ToilInit delegate rows. PlaceHauledThingInCell's init
+	// lambda falls back to the store-cell search; Slaughter's init lambda calls DoExecutionByCut,
+	// whose 47 ms max was hidden inside a 0.70 ms/window row. Nested so they come out of ToilInit.
+	[HarmonyPatch(typeof(StoreUtility), nameof(StoreUtility.TryFindBestBetterStoreCellFor))]
+	internal static class Probe_StoreCellSearch
+	{
+		static void Prefix(out AiTickProbe.Frame __state)
+		{
+			AiTickProbe.Begin(out __state);
+		}
+
+		static void Postfix(AiTickProbe.Frame __state)
+		{
+			if (!AiTickProbe.IsOpen(__state))
+				return;
+			AiTickProbe.End(AiProbeBucket.StoreCellSearch, __state);
+		}
+	}
+
+	[HarmonyPatch(typeof(StoreUtility), nameof(StoreUtility.TryFindBestBetterStoreCellForIn))]
+	internal static class Probe_StoreCellSearchIn
+	{
+		static void Prefix(out AiTickProbe.Frame __state)
+		{
+			AiTickProbe.Begin(out __state);
+		}
+
+		static void Postfix(AiTickProbe.Frame __state)
+		{
+			if (!AiTickProbe.IsOpen(__state))
+				return;
+			AiTickProbe.End(AiProbeBucket.StoreCellSearchIn, __state);
+		}
+	}
+
+	[HarmonyPatch(typeof(StoreUtility), "TryFindBestBetterStoreCellForWorker")]
+	internal static class Probe_StoreCellWorker
+	{
+		static void Prefix(out AiTickProbe.Frame __state)
+		{
+			AiTickProbe.Begin(out __state);
+		}
+
+		static void Postfix(AiTickProbe.Frame __state)
+		{
+			if (!AiTickProbe.IsOpen(__state))
+				return;
+			AiTickProbe.End(AiProbeBucket.StoreCellWorker, __state);
+		}
+	}
+
+	[HarmonyPatch(typeof(ExecutionUtility), nameof(ExecutionUtility.DoExecutionByCut))]
+	internal static class Probe_ExecutionCut
+	{
+		static void Prefix(out AiTickProbe.Frame __state)
+		{
+			AiTickProbe.Begin(out __state);
+		}
+
+		static void Postfix(AiTickProbe.Frame __state)
+		{
+			if (!AiTickProbe.IsOpen(__state))
+				return;
+			AiTickProbe.End(AiProbeBucket.ExecutionCut, __state);
 		}
 	}
 

@@ -265,6 +265,7 @@ namespace YaOpt.Helpers
 				AppendLedger(sb, buckets);
 				AppendSearches(sb);
 				AppendGlobalSearches(sb, buckets);
+				AppendSearchPhases(sb, buckets);
 				AppendNodeTable(sb, _threadNodes, "THINK NODES (TryIssueJobPackage)", PatchedIssueNodes);
 				AppendNodeTable(sb, _threadPriorities, "THINK PRIORITY (GetPriority)", PatchedPriorityNodes);
 				AppendWorstTickNodes(sb);
@@ -303,6 +304,7 @@ namespace YaOpt.Helpers
 					_threadToilInit, 8);
 				AppendToilPhaseDelegates(sb, "TOIL PREINIT DELEGATE METHOD", true);
 				AppendToilPhaseDelegates(sb, "TOIL INIT DELEGATE METHOD", false);
+				AppendToilInitHelpers(sb, buckets);
 				AppendIntervalActions(sb);
 				AppendIntervalDeltas(sb);
 				AppendJobTable(sb, "TOP JOB CONSTRUCTION", "share of all StartJob time",
@@ -755,6 +757,24 @@ namespace YaOpt.Helpers
 					" ms  " + calls[index].ToString().PadLeft(6) + " calls  " +
 					Us(table[index], calls[index]) + " us/call");
 			}
+		}
+
+		// The outer ClosestThingReachable row was still one number: early-out check, 30-region BFS
+		// and the global list fallback all sat inside its self time. These nested rows say which
+		// half owns it; a high region BFS points at reachability, a high ClosestThing_Global points
+		// at validator/list work.
+		private static void AppendSearchPhases(StringBuilder sb, Ledger[] buckets)
+		{
+			var early = buckets[(int)AiProbeBucket.ClosestEarlyOut];
+			var bfs = buckets[(int)AiProbeBucket.ClosestRegionBfs];
+			var list = buckets[(int)AiProbeBucket.ClosestGlobalList];
+			if (early.Calls == 0 && bfs.Calls == 0 && list.Calls == 0)
+				return;
+			sb.AppendLine("[YaOpt-Probe] SEARCH PHASES (nested inside ClosestThingReachable; wall clock, " +
+				"do not add):");
+			AppendHelperRow(sb, "EarlyOutSearch", early, true);
+			AppendHelperRow(sb, "RegionwiseBFSWorker", bfs, true);
+			AppendHelperRow(sb, "ClosestThing_Global", list, true);
 		}
 
 		// The group table says what was searched for, not who searched. 94% of the searches in the
@@ -1478,6 +1498,10 @@ namespace YaOpt.Helpers
 			AppendHelperRow(sb, "  Cleanup (old Toil.Cleanup)", cleanup, true);
 			AppendHelperRow(sb, "  PreInit (preInitActions)", preInit, true);
 			AppendHelperRow(sb, "  Init (initAction)", init, true);
+			// A nested TryActuallyStartNextToil cascade runs inside Init; its inclusive time is the
+			// recursive advance, not the initAction. Self strips every nested probe frame, so the
+			// lambda's own work is readable without chasing the cascade.
+			AppendHelperRow(sb, "  Init.self", init);
 			sb.AppendLine("[YaOpt-Probe]   -- residual stays in ToilAdvance self (guards, index move, " +
 				"CheckCurrentToilEndOrFail, ReadyForNextToil cascade)");
 		}
@@ -1511,7 +1535,7 @@ namespace YaOpt.Helpers
 			sb.AppendLine("[YaOpt-Probe] " + title + " (nested in ToilAdvance, wall clock, " +
 				Ms(total) + " ms total):");
 			sb.AppendLine("[YaOpt-Probe]   " + "delegate".PadRight(58) +
-				"     ms   calls  us/call  max us | job def");
+				"     ms  self ms   calls  us/call  max us | job def");
 			for (var i = 0; i < indices.Count && i < 10; i++)
 			{
 				var idx = indices[i];
@@ -1521,13 +1545,34 @@ namespace YaOpt.Helpers
 					name = name.Substring(0, 55) + "...";
 				var calls = preInit ? row.PreInitCalls : row.InitCalls;
 				var ticks = preInit ? row.PreInitTicks : row.InitTicks;
+				var selfTicks = preInit ? row.PreInitSelfTicks : row.InitSelfTicks;
 				var job = row.JobDefIndex >= 0 && row.JobDefIndex < defs.Count
 					? defs[row.JobDefIndex].defName
 					: "?";
 				sb.AppendLine("[YaOpt-Probe]   " + name.PadRight(58) + " " +
-					Ms(ticks).PadLeft(7) + " " + calls.ToString().PadLeft(7) + " " +
+					Ms(ticks).PadLeft(7) + " " + Ms(selfTicks).PadLeft(7) + " " +
+					calls.ToString().PadLeft(7) + " " +
 					Us(ticks, calls).PadLeft(8) + " " + Us(row.Max, 1).PadLeft(7) + " | " + job);
 			}
+		}
+
+		// The helpers behind the top initAction delegates. PlaceHauledThingInCell and Slaughter
+		// dominated ToilInit; without these rows their cost had no line of code to point at.
+		private static void AppendToilInitHelpers(StringBuilder sb, Ledger[] buckets)
+		{
+			var search = buckets[(int)AiProbeBucket.StoreCellSearch];
+			var searchIn = buckets[(int)AiProbeBucket.StoreCellSearchIn];
+			var worker = buckets[(int)AiProbeBucket.StoreCellWorker];
+			var execution = buckets[(int)AiProbeBucket.ExecutionCut];
+			if (search.Calls == 0 && searchIn.Calls == 0 && worker.Calls == 0 &&
+				execution.Calls == 0)
+				return;
+			sb.AppendLine("[YaOpt-Probe] TOIL INIT HELPERS (nested; store-cell search and execution cut, " +
+				"wall clock):");
+			AppendHelperRow(sb, "StoreCell.TryFindBestBetter", search, true);
+			AppendHelperRow(sb, "StoreCell.TryFindBestBetterIn", searchIn, true);
+			AppendHelperRow(sb, "StoreCell.Worker", worker, true);
+			AppendHelperRow(sb, "Execution.DoExecutionByCut", execution, true);
 		}
 
 		// DriverTick's Action.Invoke sites attributed to the delegate method itself. The whole-body
