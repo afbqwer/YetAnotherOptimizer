@@ -644,6 +644,7 @@ namespace YaOpt.Helpers
 [HarmonyPatch(typeof(Toils_LayDown), "ApplyBedRelatedEffects")]
 	internal static class Probe_BedRelatedEffectsParts
 	{
+		[HarmonyPriority(Priority.Last)]
 		static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
 		{
 			var list = new List<CodeInstruction>(instructions);
@@ -651,6 +652,10 @@ namespace YaOpt.Helpers
 				nameof(PawnUtility.GainComfortFromCellIfPossible),
 				new[] { typeof(Pawn), typeof(int), typeof(bool) });
 			var getStat = AccessTools.Method(typeof(StatExtension), nameof(StatExtension.GetStatValue),
+				new[] { typeof(Thing), typeof(StatDef), typeof(bool), typeof(int) });
+			// OptBedRestStatCache replaces this call with its own wrapper before the probe runs.
+			// Accept both operands so the probe build measures the same call the player build runs.
+			var cachedStat = AccessTools.Method(typeof(BedRestStatCache), nameof(BedRestStatCache.GetStatValue),
 				new[] { typeof(Thing), typeof(StatDef), typeof(bool), typeof(int) });
 			var tickResting = AccessTools.Method(typeof(Need_Rest), nameof(Need_Rest.TickResting),
 				new[] { typeof(float) });
@@ -660,8 +665,8 @@ namespace YaOpt.Helpers
 				new[] { typeof(Pawn), typeof(Building_Bed) });
 			var begin = AccessTools.Method(typeof(AiTickProbe), nameof(AiTickProbe.BeginInline));
 			var end = AccessTools.Method(typeof(AiTickProbe), nameof(AiTickProbe.EndInline));
-			if (gainComfort == null || getStat == null || tickResting == null || metaIcon == null ||
-				bedThoughts == null || begin == null || end == null)
+			if (gainComfort == null || getStat == null || cachedStat == null || tickResting == null ||
+				metaIcon == null || bedThoughts == null || begin == null || end == null)
 			{
 				AiTickProbe.WarnUnmatched("Toils_LayDown.ApplyBedRelatedEffects (missing reflection member)");
 				return list;
@@ -669,6 +674,7 @@ namespace YaOpt.Helpers
 
 			var comfortSites = CallSites(list, gainComfort);
 			var statSites = CallSites(list, getStat);
+			statSites.AddRange(CallSites(list, cachedStat));
 			var restSites = CallSites(list, tickResting);
 			var iconSites = CallSites(list, metaIcon);
 			var thoughtSites = CallSites(list, bedThoughts);
@@ -1006,6 +1012,7 @@ namespace YaOpt.Helpers
 		// toil's Cleanup, the preInitActions delegates and the initAction delegate. All three are
 		// bracketed with stack-preserving void calls inserted immediately around the existing call;
 		// branches into the call enter the matching begin call because its labels move with it.
+		[HarmonyPriority(Priority.Last)]
 		static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
 		{
 			var list = new List<CodeInstruction>(instructions);
