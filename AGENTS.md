@@ -18,12 +18,21 @@ The 1.6 parallel tick/work-giver implementation, lock-injection framework, old P
   - `Debugging/`: Diagnostic patches, applied only in Debug builds where marked.
   - `Xml/`: Setting-gated XML patch operations.
 - `Prepatch/`: Active 1.7 free patches (`PrepatcherFreePatches`, `PrepatcherMethods`, `PrepatcherState`, `PrepatcherFields`) running through `RimWorldWaylith.PrepatcherCompat`.
-- `Helpers/`: Cache implementations, lifecycle callbacks, compatibility detection and small shared utilities.
+- `Helpers/`: Shared helpers for patches, grouped by responsibility. New subfolders keep the `YaOpt.Helpers` namespace (folders only sort files for navigation); `Pathfinding/`, `ThreadLocal/` and `ThreadSafe/` keep their own namespaces.
+  - `Caches/`: cache, index, table and lookup helpers (`*Cache*`, `*Index*`, `*Store`, `*Table`).
+  - `FastPaths/`: fast paths, skips, gates and throttles (`*FastPath`, `*Skip`, `*Gate`, `*Throttle`).
+  - `Compatibility/`: optional-mod integrations, patch-conflict detection and foreign duplicate resolution (`*Compatibility`, `*Compat`, HAR/GPP/RLO/VEF helpers).
+  - `Rendering/`: render preparation, portraits, flecks, materials, textures and overlays (renderer profiling probes live here).
+  - `Ticking/`: tick scheduling, tick-phase skips and update callbacks.
+  - `Pawns/`: pawn behaviour, combat, health, needs, mood and ideology helpers.
+  - `Generation/`: pawn generation/gear, quest and ThingSetMaker generation helpers.
+  - `World/`: map/world grids, regions, listers, terrain and world-pawn helpers.
+  - `Infrastructure/`: patching/reflection plumbing, pooling, startup timing, diagnostics and XML/def loading helpers.
   - `ParallelPreDrawHelper` now contains only the active fast `RecacheRequested` path.
   - `ThreadLocal/ThreadLocalHelper.cs` only creates per-thread scratch sets.
   - `ThreadSafe/GreedySpinLock.cs` and `LockException.cs` support `TransientPool<T>`; the old lock-injection framework is gone.
   - `WorldObjectTickScheduler` replaces the `WorldObjectsHolderTick` loop with a 15-phase ring; membership is derived from the ID hash, so it holds no per-object state. Objects that do per-tick work stay on the every-tick path.
-- `Probes/`: All diagnostic probe sources (`AiTickProbe`, `NeedTickProbe`, `TickListProbe`, `PreceptTickProbe`, `PatherTickProbe`, `PathfinderWaitProbe`, `RegionBfsProbe`, `WorldObjectsHolderTickProbe`, `Temp_XmlLoadTimingProbe`). Every file is `#if`-gated by its probe build symbol and compiled out of normal builds; probe call sites stay in `Patches/` and `Helpers/`. The renderer profiling probe is the exception to the directory: `Helpers/MapRenderProfiler.cs`, `Helpers/TransparentDepthTimer.cs`, `Helpers/MapRenderMicroBench.cs` and the four `Patches/Diagnostics/Waylith_*Profiling|*Bench|*Timer` files instrument engine render methods and stay next to them, under `YAOPT_RENDER_PROBE`.
+- `Probes/`: All diagnostic probe sources (`AiTickProbe`, `NeedTickProbe`, `TickListProbe`, `PreceptTickProbe`, `PatherTickProbe`, `PathfinderWaitProbe`, `RegionBfsProbe`, `WorldObjectsHolderTickProbe`, `Temp_XmlLoadTimingProbe`). Every file is `#if`-gated by its probe build symbol and compiled out of normal builds; probe call sites stay in `Patches/` and `Helpers/`. The renderer profiling probe is the exception to the directory: `Helpers/Rendering/MapRenderProfiler.cs`, `Helpers/Rendering/TransparentDepthTimer.cs`, `Helpers/Rendering/MapRenderMicroBench.cs` and the four `Patches/Diagnostics/Waylith_*Profiling|*Bench|*Timer` files instrument engine render methods and stay next to them, under `YAOPT_RENDER_PROBE`.
 - `YaOptMod.cs`: Mod entry point, settings loading, early patching and logging.
 - `YaOptGlobal.cs`: Shared state, soft-dependency lookups, main-thread marker and option snapshots.
 - `GlobalUsings.cs`: The internal namespaces every file sees without its own `using`. A namespace added here costs one edit instead of the hundreds of files that would otherwise import it, so a rename or split stays local.
