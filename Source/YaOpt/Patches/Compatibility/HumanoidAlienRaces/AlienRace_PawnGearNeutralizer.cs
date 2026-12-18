@@ -1,6 +1,5 @@
 using System;
 using HarmonyLib;
-using YaOpt.Helpers;
 
 namespace YaOpt.Patches.Compatibility.HumanoidAlienRaces
 {

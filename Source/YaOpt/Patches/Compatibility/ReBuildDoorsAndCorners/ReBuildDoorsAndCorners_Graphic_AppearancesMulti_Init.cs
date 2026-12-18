@@ -6,8 +6,6 @@ using System.Reflection;
 using System.Reflection.Emit;
 using UnityEngine;
 using Verse;
-using YaOpt.Helpers;
-using YaOpt.Patches.Early;
 
 namespace YaOpt.Patches.Compatibility.ReBuildDoorsAndCorners
 {

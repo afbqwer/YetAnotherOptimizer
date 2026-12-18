@@ -4,8 +4,6 @@ using System.Collections.Generic;
 using System.Reflection;
 using UnityEngine;
 using Verse;
-using YaOpt.Defines;
-using YaOpt.Helpers;
 
 namespace YaOpt.Patches
 {

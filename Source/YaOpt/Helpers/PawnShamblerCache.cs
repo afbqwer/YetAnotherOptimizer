@@ -2,7 +2,6 @@ using RimWorld;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using Verse;
-using YaOpt.Prepatch;
 
 namespace YaOpt.Helpers
 {

@@ -116,7 +116,6 @@ using System.Reflection;
 using System.Text;
 using RimWorld;
 using Verse;
-using YaOpt.Settings;
 
 namespace YaOpt.Helpers
 {

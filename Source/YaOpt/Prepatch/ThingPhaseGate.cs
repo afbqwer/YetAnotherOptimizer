@@ -1,4 +1,3 @@
-using YaOpt.Helpers;
 
 namespace YaOpt.Prepatch
 {

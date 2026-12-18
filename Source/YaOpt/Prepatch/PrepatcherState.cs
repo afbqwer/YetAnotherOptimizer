@@ -8,8 +8,6 @@ using RimWorld.Planet;
 using Verse;
 using Verse.AI;
 using Waylith.Injection;
-using YaOpt.Defines;
-using YaOpt.Helpers;
 
 namespace YaOpt.Prepatch
 {

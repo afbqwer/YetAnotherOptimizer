@@ -3,7 +3,6 @@ using RimWorld;
 using RimWorld.Planet;
 using Verse;
 using Verse.AI;
-using YaOpt.Helpers;
 
 namespace YaOpt.Prepatch
 {

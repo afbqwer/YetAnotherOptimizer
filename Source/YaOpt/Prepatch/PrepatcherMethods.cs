@@ -5,7 +5,6 @@ using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using Verse;
 using Verse.AI;
-using YaOpt.Helpers;
 
 namespace YaOpt.Prepatch
 {

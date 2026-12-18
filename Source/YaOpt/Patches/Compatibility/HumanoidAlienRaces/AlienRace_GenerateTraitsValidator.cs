@@ -3,7 +3,6 @@ using System.Reflection;
 using HarmonyLib;
 using RimWorld;
 using Verse;
-using YaOpt.Helpers;
 
 namespace YaOpt.Patches.Compatibility.HumanoidAlienRaces
 {

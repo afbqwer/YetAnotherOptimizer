@@ -108,8 +108,6 @@ using HarmonyLib;
 using RimWorld;
 using RimWorld.Planet;
 using Verse;
-using YaOpt.Prepatch;
-using YaOpt.Settings;
 
 namespace YaOpt.Helpers
 {

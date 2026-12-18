@@ -7,7 +7,6 @@ using System.Reflection;
 using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
 using Verse;
-using YaOpt.Patches;
 using static YaOpt.Helpers.ListerThingsIndexer;
 
 namespace YaOpt.Helpers

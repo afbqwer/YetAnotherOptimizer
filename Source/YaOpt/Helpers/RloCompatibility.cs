@@ -1,6 +1,5 @@
 using System;
 using System.Reflection;
-using YaOpt.Defines;
 
 namespace YaOpt.Helpers
 {

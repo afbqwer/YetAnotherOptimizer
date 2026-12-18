@@ -3,7 +3,6 @@ using System.Reflection;
 using HarmonyLib;
 using RimWorld;
 using Verse;
-using YaOpt.Defines;
 
 namespace YaOpt.Helpers
 {

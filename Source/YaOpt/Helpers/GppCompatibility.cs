@@ -6,7 +6,6 @@ using RimWorld;
 using RimWorld.Planet;
 using Verse;
 using Verse.AI;
-using YaOpt.Defines;
 
 namespace YaOpt.Helpers
 {

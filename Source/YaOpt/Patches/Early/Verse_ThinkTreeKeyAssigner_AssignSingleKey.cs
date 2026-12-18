@@ -1,7 +1,6 @@
 using HarmonyLib;
 using Verse;
 using Verse.AI;
-using YaOpt.Helpers;
 
 namespace YaOpt.Patches.Early
 {

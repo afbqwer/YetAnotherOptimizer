@@ -1,6 +1,4 @@
 using HarmonyLib;
-using YaOpt.Helpers;
-using YaOpt.Patches;
 
 namespace YaOpt.Patches.Early
 {

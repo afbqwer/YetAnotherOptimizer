@@ -7,7 +7,6 @@ using HarmonyLib;
 using RimWorld;
 using UnityEngine;
 using Verse;
-using YaOpt.Helpers;
 
 namespace YaOpt.Patches.Compatibility.DynamicPortrait
 {

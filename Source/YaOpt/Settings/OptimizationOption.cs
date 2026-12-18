@@ -1,6 +1,5 @@
 using System;
 using Verse;
-using YaOpt.Defines;
 
 namespace YaOpt.Settings
 {

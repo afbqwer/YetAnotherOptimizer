@@ -4,7 +4,6 @@ using System.Reflection;
 using HarmonyLib;
 using Verse;
 using Verse.Glow;
-using YaOpt.Defines;
 
 namespace YaOpt.Helpers
 {

@@ -8,7 +8,6 @@ using System.Reflection.Emit;
 using System.Threading;
 using System.Threading.Tasks;
 using Verse;
-using YaOpt.Helpers;
 
 namespace YaOpt.Patches
 {

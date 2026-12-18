@@ -8,7 +8,6 @@ using RimWorld;
 using RimWorld.Planet;
 using UnityEngine;
 using Verse;
-using YaOpt.Helpers;
 
 namespace YaOpt.Patches
 {

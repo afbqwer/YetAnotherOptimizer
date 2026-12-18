@@ -9,7 +9,6 @@ using System.Linq;
 using System.Reflection;
 using Verse;
 using Verse.AI;
-using YaOpt.Helpers;
 using Instruction = Mono.Cecil.Cil.Instruction;
 using MethodBody = Mono.Cecil.Cil.MethodBody;
 using OpCodes = Mono.Cecil.Cil.OpCodes;

@@ -5,9 +5,6 @@ using System.Collections.Generic;
 using System.Reflection;
 using UnityEngine;
 using Verse;
-using YaOpt.Defines;
-using YaOpt.Patches;
-using YaOpt.Settings;
 
 namespace YaOpt.Helpers
 {

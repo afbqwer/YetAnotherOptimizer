@@ -4,10 +4,6 @@ using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
 using Verse;
-using YaOpt.Defines;
-using YaOpt.Helpers;
-using YaOpt.Patches;
-using YaOpt.Prepatch;
 
 namespace YaOpt.Settings
 {

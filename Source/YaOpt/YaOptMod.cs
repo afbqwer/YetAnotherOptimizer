@@ -4,9 +4,6 @@ using System;
 using System.Reflection;
 using UnityEngine;
 using Verse;
-using YaOpt.Helpers;
-using YaOpt.Patches;
-using YaOpt.Prepatch;
 
 namespace YaOpt
 {

@@ -6,7 +6,6 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using UnityEngine;
 using Verse;
-using YaOpt.Helpers;
 
 namespace YaOpt.Patches
 {

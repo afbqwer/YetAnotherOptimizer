@@ -4,9 +4,6 @@ using System.Reflection;
 using HarmonyLib;
 using RimWorld;
 using Verse;
-using YaOpt.Defines;
-using YaOpt.Patches;
-using YaOpt.Settings;
 
 namespace YaOpt.Helpers
 {

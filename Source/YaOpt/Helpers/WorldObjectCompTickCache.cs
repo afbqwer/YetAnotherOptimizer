@@ -5,7 +5,6 @@ using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
 using HarmonyLib;
 using RimWorld.Planet;
-using YaOpt.Prepatch;
 
 namespace YaOpt.Helpers
 {

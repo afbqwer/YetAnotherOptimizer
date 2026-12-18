@@ -42,8 +42,6 @@ using System.Text;
 using HarmonyLib;
 using Verse;
 using Verse.AI;
-using YaOpt.Patches;
-using YaOpt.Settings;
 
 namespace YaOpt.Helpers
 {

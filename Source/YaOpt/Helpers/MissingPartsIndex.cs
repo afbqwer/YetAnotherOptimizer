@@ -4,7 +4,6 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using RimWorld;
 using Verse;
-using YaOpt.Prepatch;
 
 namespace YaOpt.Helpers
 {

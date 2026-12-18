@@ -4,7 +4,6 @@ using HarmonyLib;
 using RimWorld;
 using Verse;
 using Verse.AI;
-using YaOpt.Helpers;
 
 namespace YaOpt.Patches.Compatibility.MorePlants
 {

@@ -4,8 +4,6 @@ using System.Reflection;
 using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
 using Verse;
-using YaOpt.Patches;
-using YaOpt.Patches.Early;
 
 namespace YaOpt.Helpers
 {

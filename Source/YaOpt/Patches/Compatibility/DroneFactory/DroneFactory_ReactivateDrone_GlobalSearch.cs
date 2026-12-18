@@ -2,7 +2,6 @@ using System;
 using System.Reflection;
 using HarmonyLib;
 using Verse;
-using YaOpt.Helpers;
 
 namespace YaOpt.Patches.Compatibility.DroneFactory
 {

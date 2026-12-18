@@ -7,7 +7,6 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using HarmonyLib;
 using Verse;
-using YaOpt.Prepatch;
 
 namespace YaOpt.Helpers
 {

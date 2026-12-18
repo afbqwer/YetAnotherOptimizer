@@ -1,6 +1,5 @@
 using RimWorld;
 using Verse;
-using YaOpt.Prepatch;
 
 namespace YaOpt.Helpers
 {

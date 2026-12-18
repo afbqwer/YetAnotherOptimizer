@@ -5,7 +5,6 @@ using System.Reflection.Emit;
 using HarmonyLib;
 using RimWorld;
 using Verse;
-using YaOpt.Helpers;
 
 namespace YaOpt.Patches.Compatibility.DynamicPortrait
 {

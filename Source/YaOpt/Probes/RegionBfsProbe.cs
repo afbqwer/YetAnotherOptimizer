@@ -126,8 +126,6 @@ using System.Reflection.Emit;
 using System.Text;
 using HarmonyLib;
 using Verse;
-using YaOpt.Prepatch;
-using YaOpt.Settings;
 
 namespace YaOpt.Helpers
 {

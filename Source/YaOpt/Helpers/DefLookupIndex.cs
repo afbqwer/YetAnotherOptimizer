@@ -6,7 +6,6 @@ using System.Linq;
 using HarmonyLib;
 using RimWorld;
 using Verse;
-using YaOpt.Patches;
 using UnlockedHeader = RimWorld.ResearchPrerequisitesUtility.UnlockedHeader;
 
 namespace YaOpt.Helpers

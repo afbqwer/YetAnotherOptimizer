@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using HarmonyLib;
 using RimWorld;
 using Verse;
-using YaOpt.Helpers;
 using UnlockedHeader = RimWorld.ResearchPrerequisitesUtility.UnlockedHeader;
 
 namespace YaOpt.Patches.Early

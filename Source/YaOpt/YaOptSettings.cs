@@ -5,10 +5,6 @@ using System.Reflection;
 using Unity.Mathematics;
 using UnityEngine;
 using Verse;
-using YaOpt.Defines;
-using YaOpt.Helpers;
-using YaOpt.Patches;
-using YaOpt.Settings;
 
 namespace YaOpt
 {

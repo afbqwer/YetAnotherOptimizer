@@ -3,7 +3,6 @@ using System.Reflection;
 using HarmonyLib;
 using Verse;
 using Verse.AI;
-using YaOpt.Defines;
 
 namespace YaOpt.Helpers.Pathfinding
 {

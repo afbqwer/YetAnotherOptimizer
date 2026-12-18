@@ -3,8 +3,6 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using Verse;
-using YaOpt.Helpers;
-using YaOpt.Settings;
 
 namespace YaOpt
 {

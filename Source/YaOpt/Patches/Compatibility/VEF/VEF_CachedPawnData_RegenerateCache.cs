@@ -1,6 +1,5 @@
 using System.Reflection;
 using HarmonyLib;
-using YaOpt.Helpers;
 
 namespace YaOpt.Patches.Compatibility.VEF
 {

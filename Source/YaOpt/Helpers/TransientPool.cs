@@ -2,7 +2,6 @@ using LudeonTK;
 using System;
 using System.Runtime.CompilerServices;
 using System.Threading;
-using YaOpt.Helpers.ThreadSafe;
 
 namespace YaOpt.Helpers
 {

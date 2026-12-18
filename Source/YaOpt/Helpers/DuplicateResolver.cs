@@ -6,9 +6,6 @@ using HarmonyLib;
 using RimWorld;
 using UnityEngine;
 using Verse;
-using YaOpt.Defines;
-using YaOpt.Patches;
-using YaOpt.Settings;
 
 namespace YaOpt.Helpers
 {

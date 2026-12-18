@@ -2,7 +2,6 @@ using HarmonyLib;
 using System.Collections.Generic;
 using System.Linq;
 using Verse;
-using YaOpt.Defines;
 
 namespace YaOpt
 {

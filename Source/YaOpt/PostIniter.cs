@@ -1,7 +1,4 @@
 using Verse;
-using YaOpt.Defines;
-using YaOpt.Helpers;
-using YaOpt.Patches;
 
 namespace YaOpt
 {

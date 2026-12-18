@@ -9,9 +9,6 @@ using UnityEngine;
 using Verse;
 using Verse.AI;
 using Verse.Sound;
-using YaOpt.Defines;
-using YaOpt.Prepatch;
-using YaOpt.Settings;
 
 namespace YaOpt.Helpers
 {

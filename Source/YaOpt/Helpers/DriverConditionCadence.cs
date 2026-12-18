@@ -3,7 +3,6 @@ using System.Runtime.CompilerServices;
 using RimWorld;
 using Verse;
 using Verse.AI;
-using YaOpt.Prepatch;
 
 namespace YaOpt.Helpers
 {

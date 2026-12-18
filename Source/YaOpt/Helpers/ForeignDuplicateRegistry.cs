@@ -1,4 +1,3 @@
-using YaOpt.Settings;
 
 namespace YaOpt.Helpers
 {

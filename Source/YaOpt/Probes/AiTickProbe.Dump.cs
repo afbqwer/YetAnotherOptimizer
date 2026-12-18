@@ -1,4 +1,4 @@
-﻿﻿#if YAOPT_AI_PROBE
+﻿#if YAOPT_AI_PROBE
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -9,7 +9,6 @@ using HarmonyLib;
 using RimWorld;
 using Verse;
 using Verse.AI;
-using YaOpt.Prepatch;
 
 namespace YaOpt.Helpers
 {

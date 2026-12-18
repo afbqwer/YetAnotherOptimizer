@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using RimWorld;
 using Verse;
 using HarmonyLib;
-using YaOpt.Defines;
 
 namespace YaOpt.Helpers
 {

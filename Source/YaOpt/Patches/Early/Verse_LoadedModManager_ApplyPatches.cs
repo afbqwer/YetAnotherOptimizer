@@ -1,7 +1,6 @@
 using HarmonyLib;
 using System.Xml;
 using Verse;
-using YaOpt.Helpers;
 
 namespace YaOpt.Patches.Early
 {
