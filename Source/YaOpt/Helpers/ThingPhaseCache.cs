@@ -148,6 +148,36 @@ namespace YaOpt.Helpers
 		}
 
 		/// <summary>
+		/// The same countdown as <see cref="IsDue"/>, with vanilla's <c>tickDelta &gt;= num</c> half kept in
+		/// front of it.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// Used when another mod patches a tick-rate getter (<c>Pawn.UpdateRateTicks</c>,
+		/// <c>Thing.UpdateRateTicks</c> or <c>Thing.MaxTickIntervalRate</c>). Such a mod can shrink a thing's
+		/// rate from a large off-screen value back to a small one between two fires; vanilla's <c>||</c>
+		/// switches on the next call as soon as <c>tickDelta</c> reaches the new period, while the plain
+		/// countdown finishes the cycle it started and can arrive up to <c>num - 1</c> ticks later. Keeping
+		/// the first half costs one field read and one compare per call and restores the immediate switch.
+		/// </para>
+		/// <para>
+		/// Mirrors <see cref="Seed"/>'s post-fire state: a fire leaves <c>Remaining</c> at the period, and
+		/// <c>Thing.DoTick</c> resets <c>tickDelta</c> to zero right after the call returns true.
+		/// </para>
+		/// </remarks>
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
+		internal static bool IsDueSafe(Thing thing, int num)
+		{
+			if (thing.tickDelta >= num)
+			{
+				ref var state = ref thing.PhaseCache();
+				state.Remaining = num > 0 ? num : 1;
+				return true;
+			}
+			return IsDue(thing, num);
+		}
+
+		/// <summary>
 		/// Seeds the countdown from whichever half of the vanilla condition would have fired first, so the
 		/// first fire after a spawn or a load lands on the same tick the original expression would have
 		/// chosen.

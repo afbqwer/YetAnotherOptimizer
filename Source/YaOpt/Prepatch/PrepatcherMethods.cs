@@ -184,6 +184,23 @@ namespace YaOpt.Prepatch
 			return ThingPhaseCache.IsDue(thing, num);
 		}
 
+		/// <summary>
+		/// Replacement for the second half of the normal ticker's interval condition when a foreign patch
+		/// changes a tick-rate getter.
+		/// </summary>
+		/// <remarks>
+		/// Same shape as <see cref="ThingTickDue"/>, but goes through <see cref="ThingPhaseCache.IsDueSafe"/>,
+		/// which keeps the vanilla <c>tickDelta &gt;= num</c> half so a rate that shrinks from a large
+		/// off-screen value fires on the next call instead of finishing the old countdown.
+		/// </remarks>
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
+		public static bool ThingTickDueSafe(Thing thing, int num)
+		{
+			if (!ThingPhaseGate.Active)
+				return ThingTickDueVanilla(thing, num);
+			return ThingPhaseCache.IsDueSafe(thing, num);
+		}
+
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		private static bool ThingTickDueVanilla(Thing thing, int num)
 		{

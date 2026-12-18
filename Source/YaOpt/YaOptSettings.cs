@@ -3339,6 +3339,13 @@ namespace YaOpt
 		/// <c>num - 1</c> ticks later than vanilla's, which switches immediately.
 		/// </para>
 		/// <para>
+		/// A foreign patch on one of the tick-rate getters (<c>Pawn.UpdateRateTicks</c>,
+		/// <c>Thing.UpdateRateTicks</c>, <c>Thing.MaxTickIntervalRate</c>) can change a thing's period between
+		/// two fires. In that case the rewrite points at <see cref="PrepatcherMethods.ThingTickDueSafe"/>
+		/// (and warns naming the patch), which keeps vanilla's <c>tickDelta &gt;= num</c> half in front of the
+		/// countdown so a rate that shrinks still fires on the next call instead of finishing the old cycle.
+		/// </para>
+		/// <para>
 		/// Measured on Zen 4: the hash costs 0.8-1.2 ns and a cached read 0.4-0.5 ns, while the countdown
 		/// costs about 0.2 ns against 1.7 ns for the vanilla expression. At 15k normal things that is roughly
 		/// 10 us per tick, under 0.1% of a 60 Hz frame. Both bodies fall back to vanilla when this is off, and

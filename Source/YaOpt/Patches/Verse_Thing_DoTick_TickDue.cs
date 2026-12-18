@@ -4,6 +4,7 @@ using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
 using Verse;
+using YaOpt.Helpers;
 using YaOpt.Prepatch;
 
 namespace YaOpt.Patches
@@ -26,6 +27,15 @@ namespace YaOpt.Patches
 	/// does not consume the exact instructions this rewrite anchors on. The anchor is validated end to end -
 	/// argument order, field and method operands, the shared <c>num</c> local, and the branch target that must
 	/// be the instruction after the condition - and any mismatch returns the original list.
+	/// </para>
+	/// <para>
+	/// When a foreign patch sits on one of the tick-rate getters (<c>Pawn.UpdateRateTicks</c>,
+	/// <c>Thing.UpdateRateTicks</c>, <c>Thing.MaxTickIntervalRate</c>), that mod can change a thing's rate
+	/// between two fires. The plain countdown finishes its old cycle and would arrive up to <c>num - 1</c>
+	/// ticks later than vanilla, which switches immediately once <c>tickDelta</c> reaches the new period.
+	/// The rewrite then points at <see cref="PrepatcherMethods.ThingTickDueSafe"/> instead, which keeps the
+	/// vanilla <c>tickDelta &gt;= num</c> half in front of the countdown, and warns once naming the patch so
+	/// the log shows which install is on the safe path.
 	/// </para>
 	/// </remarks>
 	/// <seealso cref="YaOptSettings.OptFastThingPhase"/>
@@ -52,8 +62,11 @@ namespace YaOpt.Patches
 			var tickDelta = AccessTools.Field(typeof(Thing), "tickDelta");
 			var replacement = AccessTools.Method(typeof(PrepatcherMethods),
 				nameof(PrepatcherMethods.ThingTickDue));
+			var safeReplacement = AccessTools.Method(typeof(PrepatcherMethods),
+				nameof(PrepatcherMethods.ThingTickDueSafe));
 
-			if (isTickInterval == null || offsetGetter == null || tickDelta == null || replacement == null)
+			if (isTickInterval == null || offsetGetter == null || tickDelta == null || replacement == null ||
+				safeReplacement == null)
 			{
 				YaOptMod.Warning($"Could not resolve a member needed by the tick-due rewrite in {method}; " +
 					"leaving it unchanged.");
@@ -131,6 +144,17 @@ namespace YaOpt.Patches
 				}
 			}
 
+			// A foreign patch on a tick-rate getter means the rate can change between two fires; use the
+			// variant that keeps vanilla's immediate switch for a shrinking rate and say so in the log.
+			var conflict = ForeignRateConflict();
+			if (conflict != null)
+			{
+				replacement = safeReplacement;
+				YaOptMod.Warning("Fast thing phase: a foreign patch modifies a tick-rate getter (" + conflict +
+					"), so the Thing.DoTick countdown runs in safe mode and keeps vanilla's tickDelta >= num " +
+					"switch; a rate that shrinks still fires on the next call instead of finishing the old countdown.");
+			}
+
 			var head = new CodeInstruction(OpCodes.Ldarg_0);
 			head.labels.AddRange(arg.labels);
 			head.blocks.AddRange(arg.blocks);
@@ -148,6 +172,28 @@ namespace YaOpt.Patches
 			// bodies are installed at load time independently, so their success says nothing about this half.
 			PrepatcherState.ThingTickDueApplied = true;
 			return list;
+		}
+
+		/// <summary>
+		/// Describes the first foreign patch found on a tick-rate getter, or null when all three are ours
+		/// or untouched.
+		/// </summary>
+		/// <remarks>
+		/// These are the getters whose answer becomes <c>num</c> in <c>Thing.DoTick</c>. A foreign patch on
+		/// any of them can change a thing's period between two fires; including postfixes because the two
+		/// GPP hooks are postfixes.
+		/// </remarks>
+		private static string ForeignRateConflict()
+		{
+			var conflict = PatchConflictGuard.FindForeignConflict(
+				AccessTools.PropertyGetter(typeof(Pawn), nameof(Pawn.UpdateRateTicks)), includeAll: true);
+			if (conflict == null)
+				conflict = PatchConflictGuard.FindForeignConflict(
+					AccessTools.PropertyGetter(typeof(Thing), nameof(Thing.UpdateRateTicks)), includeAll: true);
+			if (conflict == null)
+				conflict = PatchConflictGuard.FindForeignConflict(
+					AccessTools.PropertyGetter(typeof(Thing), nameof(Thing.MaxTickIntervalRate)), includeAll: true);
+			return conflict;
 		}
 
 		private static bool IsCall(CodeInstruction instruction, MethodBase target)
