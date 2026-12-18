@@ -9,12 +9,12 @@ The 1.6 parallel tick/work-giver implementation, lock-injection framework, old P
 ### 1.1 `Source/YaOpt` (Core Module)
 
 - `Patches/`: Harmony patches. Every folder below keeps the `YaOpt.Patches` namespace; folders only sort files for navigation (`IDE0130` is off on purpose, see `GlobalUsings.cs`).
-  - `Verse/`, `RimWorld/`, `Waylith/`: Filed by the assembly the target type lives in, read off the `Type_Method` file name. A file that names no assembly goes by its target type's namespace.
-  - `MultiTargets/`: Patches that rewrite several targets as one unit.
-  - `Infrastructure/`: `Patcher` and `ManualPatchAttribute`.
-  - `Early/`: Patches applied before other mods load through the `YetAnotherOptimizer.Early` Harmony instance.
+  - `<SubCategory>/`: One folder per `OptimizationSubCategory` that has patches (`Combat/`, `Graphics/`, `PawnJobs/`, `StatsAndCaches/`, ...). A patch is filed by the SubCategory of the option it gates on, so the folder tree matches the settings pages. Patches that serve a helper- or pre-patcher-owned option follow that option.
+  - `Early/`: Patches applied before other mods load through the `YetAnotherOptimizer.Early` Harmony instance, plus `EarlyPatchAttribute`.
+  - `Compatibility/<Mod>/`: Compatibility patches for one optional mod, kept together even when the governing options belong to different SubCategories. `Compatibility/HumanoidAlienRaces/` also holds the HAR-only trait fast path.
   - `WorldMap/`: World-map and optional-mod compatibility optimizations.
-  - `Compatibility/HumanoidAlienRaces/`: The remaining runtime compatibility patch, gated by `OptHARNeedCondition`.
+  - `Infrastructure/`: `Patcher`, `ManualPatchAttribute`, and the cross-cutting lifecycle hooks (`Game.LoadGame`/`ClearCaches`/`UpdatePlay`, `TickManager.DoSingleTick`, main-menu startup report).
+  - `Diagnostics/`: Profiling/probe patches compiled only under probe symbols, the flamegraph export button, and the Waylith log formatter patch.
   - `Debugging/`: Diagnostic patches, applied only in Debug builds where marked.
   - `Xml/`: Setting-gated XML patch operations.
 - `Prepatch/`: Active 1.7 free patches (`PrepatcherFreePatches`, `PrepatcherMethods`, `PrepatcherState`, `PrepatcherFields`) running through `RimWorldWaylith.PrepatcherCompat`.
@@ -23,7 +23,7 @@ The 1.6 parallel tick/work-giver implementation, lock-injection framework, old P
   - `ThreadLocal/ThreadLocalHelper.cs` only creates per-thread scratch sets.
   - `ThreadSafe/GreedySpinLock.cs` and `LockException.cs` support `TransientPool<T>`; the old lock-injection framework is gone.
   - `WorldObjectTickScheduler` replaces the `WorldObjectsHolderTick` loop with a 15-phase ring; membership is derived from the ID hash, so it holds no per-object state. Objects that do per-tick work stay on the every-tick path.
-- `Probes/`: All diagnostic probe sources (`AiTickProbe`, `NeedTickProbe`, `TickListProbe`, `PreceptTickProbe`, `PatherTickProbe`, `PathfinderWaitProbe`, `RegionBfsProbe`, `WorldObjectsHolderTickProbe`, `Temp_XmlLoadTimingProbe`). Every file is `#if`-gated by its probe build symbol and compiled out of normal builds; probe call sites stay in `Patches/` and `Helpers/`. The renderer profiling probe is the exception to the directory: `Helpers/MapRenderProfiler.cs`, `Helpers/TransparentDepthTimer.cs`, `Helpers/MapRenderMicroBench.cs` and the four `Patches/Waylith/Waylith_*Profiling|*Bench|*Timer` files instrument engine render methods and stay next to them, under `YAOPT_RENDER_PROBE`.
+- `Probes/`: All diagnostic probe sources (`AiTickProbe`, `NeedTickProbe`, `TickListProbe`, `PreceptTickProbe`, `PatherTickProbe`, `PathfinderWaitProbe`, `RegionBfsProbe`, `WorldObjectsHolderTickProbe`, `Temp_XmlLoadTimingProbe`). Every file is `#if`-gated by its probe build symbol and compiled out of normal builds; probe call sites stay in `Patches/` and `Helpers/`. The renderer profiling probe is the exception to the directory: `Helpers/MapRenderProfiler.cs`, `Helpers/TransparentDepthTimer.cs`, `Helpers/MapRenderMicroBench.cs` and the four `Patches/Diagnostics/Waylith_*Profiling|*Bench|*Timer` files instrument engine render methods and stay next to them, under `YAOPT_RENDER_PROBE`.
 - `YaOptMod.cs`: Mod entry point, settings loading, early patching and logging.
 - `YaOptGlobal.cs`: Shared state, soft-dependency lookups, main-thread marker and option snapshots.
 - `GlobalUsings.cs`: The internal namespaces every file sees without its own `using`. A namespace added here costs one edit instead of the hundreds of files that would otherwise import it, so a rename or split stays local.
