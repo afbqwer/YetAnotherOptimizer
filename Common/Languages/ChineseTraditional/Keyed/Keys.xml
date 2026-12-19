@@ -124,6 +124,10 @@
 	<YaOpt.Setting.Option.FastTypeLookup>快取 Harmony 型別表</YaOpt.Setting.Option.FastTypeLookup>
 	<YaOpt.Setting.Option.FastTypeLookup.Desc>為 AccessTools.TypeByName 與 TypeSearch 背後的型別表建立快取。未啟用時，每次查詢未命中都要從所有已載入組件重新實化全部型別；可選相依檢測造成的反覆未命中會為啟動累計增加數秒耗時。快取只建構一次，並在新組件載入時重新整理。此最佳化是全域的，其它 Mod 的型別查詢同樣受益。</YaOpt.Setting.Option.FastTypeLookup.Desc>
 	<YaOpt.Setting.Option.FastTypeLookup.Compatibility>會修改 Harmony 自身的型別表方法。若有其它 Mod 也修改了 AccessTools.AllTypes，請關閉此項。</YaOpt.Setting.Option.FastTypeLookup.Compatibility>
+	<YaOpt.Setting.Option.FastGenTypesTypeIndex>加速原版型別查找</YaOpt.Setting.Option.FastGenTypesTypeIndex>
+	<YaOpt.Setting.Option.FastGenTypesTypeIndex.Desc>為原版 GenTypes.GetTypeInAnyAssembly 建立全名索引，資料來自原版自己快取的型別表。未啟用時，每個唯一型別名的首次解析都要按活躍組件逐個呼叫大小寫不敏感的 Assembly.GetType，未命中時最多重複 15 輪；大型 Mod 列表下會累計數秒啟動耗時。索引隨原版型別表重建而重建，未命中時回退原版邏輯。此最佳化是全域的，其它 Mod 的型別查詢同樣受益。</YaOpt.Setting.Option.FastGenTypesTypeIndex.Desc>
+	<YaOpt.Setting.Option.FastGenTypesTypeIndex.Compatibility>會修改原版 GenTypes.GetTypeInAnyAssemblyRaw。若有其它 Mod 也修改了該方法，請關閉此項。</YaOpt.Setting.Option.FastGenTypesTypeIndex.Compatibility>
+	<YaOpt.Setting.Option.FastGenTypesTypeIndex.Skip>GenTypes 型別名稱索引未能啟用，本次工作階段已停用該索引並保留原版型別查找。</YaOpt.Setting.Option.FastGenTypesTypeIndex.Skip>
 	<YaOpt.Setting.Option.FastPatchOperation>簡化XPath</YaOpt.Setting.Option.FastPatchOperation>
 	<YaOpt.Setting.Option.FastPatchOperation.Desc>對形如 Defs/類型[defName="..."] 的簡單 XPath 直接按定義名查快取，並加速 // 後代查詢；快取從補丁階段保留到定義解析開始，延遲執行的補丁也能用上。</YaOpt.Setting.Option.FastPatchOperation.Desc>
 	<YaOpt.Setting.Option.FastDefPredicateXPath>加速帶述詞函式的XPath</YaOpt.Setting.Option.FastDefPredicateXPath>

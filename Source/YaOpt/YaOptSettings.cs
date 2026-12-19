@@ -4257,6 +4257,27 @@ namespace YaOpt
 		};
 
 		/// <summary>
+		/// Indexes full type names for vanilla <c>GenTypes.GetTypeInAnyAssembly</c>'s raw lookup
+		/// from the type table vanilla already caches. Each unique type name it sees for the first
+		/// time otherwise probes every active assembly with a case-insensitive
+		/// <c>Assembly.GetType</c>, up to fifteen times on a miss. The index is rebuilt whenever
+		/// <c>GenTypes.ClearCache()</c> replaces that type table. Kept as its own option so the
+		/// GenTypes path and the Harmony type table cache cannot disable or report conflicts for
+		/// each other.
+		/// </summary>
+		/// <seealso cref="Patches.Early.Verse_GenTypes_GetTypeInAnyAssemblyRaw"/>
+		/// <seealso cref="Helpers.GenTypesTypeIndex"/>
+		public OptimizationOption OptFastGenTypesTypeIndex { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.FastGenTypesTypeIndex",
+			Desc = "YaOpt.Setting.Option.FastGenTypesTypeIndex.Desc",
+			NoteCompatibility = "YaOpt.Setting.Option.FastGenTypesTypeIndex.Compatibility",
+			SubCategory = OptimizationSubCategory.Startup,
+			Category = OptimizationCategory.Misc,
+			Default = false
+		};
+
+		/// <summary>
 		/// Optimizes XML patch operations by simplifying common XPath expressions.
 		/// If an XPath expression follows a simple pattern like <c>Defs/DefType[defName="DefName"]</c>,
 		/// this optimization replaces the complex XPath evaluation with a faster, direct node lookup.
