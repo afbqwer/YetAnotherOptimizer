@@ -161,3 +161,7 @@ The project compiles against a publicized `Assembly-CSharp` (`Krafs.Publicizer`)
 - The 1.6 `Parallel*` managers, `Patches/ThreadSafe`, `Helpers/ThreadSafe` lock injectors, `YaOptSubMod` framework and old compatibility XML fields no longer exist.
 - Locked setting properties are compatibility placeholders only. Do not add implementations for them on this branch.
 - `OptWorldMapLandformsParallel` uses `System.Threading.Tasks` for loading-only Geological Landforms cache warming and is gated independently.
+
+## Runtime notes
+
+RimWorld 1.7 runs on .NET 10, where `HashSet<T>._version` only advances on insertion. `Remove`, `RemoveWhere` and `Clear` leave it unchanged (`Count` does change), so cache invalidation keyed on `_version` alone misses removals; use `(Count, _version)` or explicit invalidation instead. `List<T>._version` still advances on every mutation.
