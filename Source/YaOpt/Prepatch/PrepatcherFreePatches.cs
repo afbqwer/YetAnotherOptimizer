@@ -1454,6 +1454,12 @@ namespace YaOpt.Prepatch
 		private static void ValidateResultGuard(MethodDefinition method, Type resultType,
 			int expectedParameters)
 		{
+			ValidateInsertableEntry(method, resultType, expectedParameters);
+		}
+
+		private static void ValidateInsertableEntry(MethodDefinition method, Type resultType,
+			int expectedParameters)
+		{
 			var body = method.Body;
 			if (method.IsStatic || body == null || body.Instructions.Count == 0 ||
 				method.Parameters.Count != expectedParameters ||
@@ -1528,14 +1534,9 @@ namespace YaOpt.Prepatch
 		private static void PrependVerbTickGuard(MethodDefinition method, FieldReference activeField,
 			MethodReference helper)
 		{
+			ValidateInsertableEntry(method, typeof(void), 0);
 			var body = method.Body;
 			var original = body.Instructions[0];
-			if (body.ExceptionHandlers.Any(handler => handler.TryEnd == original ||
-													 handler.HandlerEnd == original))
-			{
-				// Inserting there would pull the guard inside an exception handler.
-				throw new MissingMethodException(method.FullName, "insertable entry");
-			}
 
 			var il = body.GetILProcessor();
 			il.InsertBefore(original, il.Create(OpCodes.Ldsfld, activeField));

@@ -335,7 +335,7 @@
 	<YaOpt.Setting.Option.ImmunityCache>免疫检查缓存</YaOpt.Setting.Option.ImmunityCache>
 	<YaOpt.Setting.Option.ImmunityCache.Desc>缓存当前可自然免疫的疾病列表，直到角色的 Hediff 列表发生变化。原版每帧都会为每个角色重建该列表。</YaOpt.Setting.Option.ImmunityCache.Desc>
 	<YaOpt.Setting.Option.SocialOpinionFastPath>社交意见快速路径</YaOpt.Setting.Option.SocialOpinionFastPath>
-	<YaOpt.Setting.Option.SocialOpinionFastPath.Desc>去掉意见计算中的两处重复：社交想法列表每次调用只扫一遍，而不是每个想法分组扫一遍（每个想法的影响值也只算一次而非两次）；社交想法创建时跳过一次重复的 CanGetThought 判定。两项改写的数值与原版完全一致。社交面板每帧都会为每个可见角色查询意见，因此在面板打开时影响帧率。</YaOpt.Setting.Option.SocialOpinionFastPath.Desc>
+	<YaOpt.Setting.Option.SocialOpinionFastPath.Desc>去掉意见计算中的两处重复：社交想法列表每次调用只扫一遍，而不是每个想法分组扫一遍（每个想法的影响值也只算一次而非两次）；社交想法创建时跳过一次重复的 CanGetThought 判定。两处入口采用前置守卫，未命中时回退到原版方法体，结果与原版完全一致。社交面板每帧都会为每个可见角色查询意见，因此在面板打开时影响帧率。</YaOpt.Setting.Option.SocialOpinionFastPath.Desc>
 	<YaOpt.Setting.Option.InvisibilityCache>隐形状态缓存</YaOpt.Setting.Option.InvisibilityCache>
 	<YaOpt.Setting.Option.InvisibilityCache.Desc>用缓存的逐角色状态回答 IsPsychologicallyInvisible、IsHiddenFromPlayer 和 GetAlpha，不再扫描 Hediff 列表。原版对每个可见角色每帧要执行多次这类扫描。</YaOpt.Setting.Option.InvisibilityCache.Desc>
 	<YaOpt.Setting.Option.ShamblerIdleThrottle>蹒跚怪空闲索敌节流</YaOpt.Setting.Option.ShamblerIdleThrottle>

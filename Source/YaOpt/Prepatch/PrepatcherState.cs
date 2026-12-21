@@ -400,6 +400,8 @@ namespace YaOpt.Prepatch
 
 		private static bool _warnedSocialOpinionInactive;
 
+		private static bool _warnedSocialOpinionUnresolved;
+
 		private static MethodInfo _detectedMoodRimTalkPostfix;
 
 		internal static void MarkListerPatched()
@@ -621,7 +623,7 @@ namespace YaOpt.Prepatch
 			var socialConflicts = new List<string>(6);
 			PatchConflictGuard.CollectForeignTranspilers(opinionEntryMethod, socialConflicts);
 			PatchConflictGuard.CollectForeignTranspilers(socialEntryMethod, socialConflicts);
-			CollectBypassedSocialOpinionConflicts(socialConflicts);
+			CollectBypassedSocialOpinionConflicts(socialConflicts, out var socialUnresolvedReason);
 			if (socialConflicts.Count != 0)
 			{
 				CompatibilityDefines.PatchConflict(
@@ -637,7 +639,8 @@ namespace YaOpt.Prepatch
 
 			SocialOpinionActive = SocialOpinionPatched &&
 				settings.OptSocialOpinionFastPath.Enabled &&
-				socialConflicts.Count == 0;
+				socialConflicts.Count == 0 &&
+				string.IsNullOrEmpty(socialUnresolvedReason);
 
 			// Recomputed on every refresh so the row clears once the path recovers. A ban placed by the
 			// compatibility detector keeps its own reason; when the player has switched the option off
@@ -650,7 +653,7 @@ namespace YaOpt.Prepatch
 				? socialBanReason
 				: !socialOption.Enabled || SocialOpinionActive
 					? string.Empty
-					: DescribeSocialOpinionInactive();
+					: DescribeSocialOpinionInactive(socialUnresolvedReason);
 			if (socialOption.RuntimeSkipReason != socialReason)
 			{
 				socialOption.RuntimeSkipReason = socialReason;
@@ -866,27 +869,49 @@ namespace YaOpt.Prepatch
 			// The audit lives in the injected plan field, so both the accessor and the raw field paths behind
 			// it have to work before the option can be reported as active.
 			VerbTickSkipActive = ComputeVerbTickSkipActive(settings);
-			if (settings.OptVerbTickSkip.Enabled && !VerbTickSkipActive && !_warnedVerbTickSkipInactive)
+			var verbTickOption = settings.OptVerbTickSkip;
+			string verbTickBanReason;
+			CompatibilityDefines.CachedBannedBy.TryGetValue(
+				nameof(YaOptSettings.OptVerbTickSkip), out verbTickBanReason);
+			var verbTickReason = !string.IsNullOrEmpty(verbTickBanReason)
+				? verbTickBanReason
+				: !verbTickOption.Enabled || VerbTickSkipActive
+					? string.Empty
+					: DescribeVerbTickSkipInactive();
+			if (verbTickOption.RuntimeSkipReason != verbTickReason)
+			{
+				verbTickOption.RuntimeSkipReason = verbTickReason;
+				YaOptGlobal.InvalidateMarkers();
+			}
+			if (verbTickOption.Enabled && !VerbTickSkipActive && !_warnedVerbTickSkipInactive)
 			{
 				_warnedVerbTickSkipInactive = true;
 				YaOptMod.Warning("Verb tick skipping is enabled but stayed inactive: " +
-					(VerbTickSkipPatched
-						? "the per-tracker field was not injected."
-						: "the VerbsTick guard prepend could not be installed."));
+					verbTickReason + ".");
 			}
 
 			// Nested inside the option above: it only removes a walk that the guard owns.
 			AllMeleeVerbSkipActive = ComputeAllMeleeVerbSkipActive(settings);
-			if (settings.OptSkipAllMeleeVerbTick.Enabled && !AllMeleeVerbSkipActive &&
+			var allMeleeOption = settings.OptSkipAllMeleeVerbTick;
+			string allMeleeBanReason;
+			CompatibilityDefines.CachedBannedBy.TryGetValue(
+				nameof(YaOptSettings.OptSkipAllMeleeVerbTick), out allMeleeBanReason);
+			var allMeleeReason = !string.IsNullOrEmpty(allMeleeBanReason)
+				? allMeleeBanReason
+				: !allMeleeOption.Enabled || AllMeleeVerbSkipActive
+					? string.Empty
+					: DescribeAllMeleeVerbSkipInactive(settings);
+			if (allMeleeOption.RuntimeSkipReason != allMeleeReason)
+			{
+				allMeleeOption.RuntimeSkipReason = allMeleeReason;
+				YaOptGlobal.InvalidateMarkers();
+			}
+			if (allMeleeOption.Enabled && !AllMeleeVerbSkipActive &&
 				!_warnedAllMeleeVerbSkipInactive)
 			{
 				_warnedAllMeleeVerbSkipInactive = true;
-				YaOptMod.Warning("All-melee verb tick skipping is enabled but stayed inactive: " + (
-					!settings.OptVerbTickSkip.Enabled
-						? "it needs verb tick skipping, which is turned off."
-						: !VerbTickSkipActive
-							? "verb tick skipping itself is inactive."
-							: "the verb plan field or the List version access is unavailable."));
+				YaOptMod.Warning("All-melee verb tick skipping is enabled but stayed inactive: " +
+					allMeleeReason + ".");
 			}
 
 			ToilGuardActive = settings.OptToilRecursionGuard.Enabled &&
@@ -1276,10 +1301,21 @@ namespace YaOpt.Prepatch
 		/// <summary>
 		/// Collects every foreign patch on the social grouping/worker methods the social opinion fast
 		/// path does not call. Any such patch would be bypassed rather than wrapped, so even a postfix
-		/// counts here; the private worker methods are still Harmony-patchable.
+		/// or finalizer counts here; the private worker methods are still Harmony-patchable. A method
+		/// that cannot be resolved is reported instead of being skipped as if it had no patches.
 		/// </summary>
-		private static void CollectBypassedSocialOpinionConflicts(List<string> results)
+		private static void CollectBypassedSocialOpinionConflicts(List<string> results,
+			out string unresolvedReason)
 		{
+			var names = new[]
+			{
+				"ThoughtHandler.GetDistinctSocialThoughtGroups",
+				"ThoughtHandler.OpinionOffsetOfGroup",
+				"ThoughtHandler.GetSocialThoughts",
+				"ThoughtWorker.CurrentSocialState",
+				"ThoughtWorker.FailState",
+				"ThoughtWorker.PostProcessedState",
+			};
 			var bypassed = new[]
 			{
 				AccessTools.Method(typeof(ThoughtHandler), nameof(ThoughtHandler.GetDistinctSocialThoughtGroups),
@@ -1294,8 +1330,34 @@ namespace YaOpt.Prepatch
 				AccessTools.Method(typeof(ThoughtWorker), "PostProcessedState",
 					new[] { typeof(ThoughtState) }),
 			};
+			unresolvedReason = string.Empty;
+			List<string> unresolved = null;
 			for (var i = 0; i < bypassed.Length; i++)
-				PatchConflictGuard.CollectForeignConflicts(bypassed[i], includeAll: true, results);
+			{
+				var method = bypassed[i];
+				if (method == null)
+				{
+					if (unresolved == null)
+						unresolved = new List<string>(2);
+					unresolved.Add(names[i]);
+					continue;
+				}
+
+				PatchConflictGuard.CollectForeignConflicts(method, includeAll: true, results);
+				PatchConflictGuard.CollectForeignFinalizers(method, results);
+			}
+
+			if (unresolved == null)
+				return;
+
+			unresolvedReason = "bypassed social opinion methods could not be resolved: " +
+				string.Join(", ", unresolved);
+			if (!_warnedSocialOpinionUnresolved)
+			{
+				_warnedSocialOpinionUnresolved = true;
+				YaOptMod.Warning(nameof(YaOptSettings.OptSocialOpinionFastPath) + ": " +
+					unresolvedReason + "; the fast path stays inactive.");
+			}
 		}
 
 		/// <summary>
@@ -1344,11 +1406,41 @@ namespace YaOpt.Prepatch
 		}
 
 		/// <summary>Concise cause the social opinion fast path stayed closed, for the settings row and log line.</summary>
-		private static string DescribeSocialOpinionInactive()
+		private static string DescribeSocialOpinionInactive(string unresolvedReason)
 		{
 			if (!SocialOpinionPatched)
 				return "the social opinion entry guards could not be installed";
+			if (!string.IsNullOrEmpty(unresolvedReason))
+				return unresolvedReason;
 			return "another mod patches a thought pipeline method the fast path bypasses";
+		}
+
+		/// <summary>Concise cause verb tick skipping stayed closed, for the settings row and log line.</summary>
+		private static string DescribeVerbTickSkipInactive()
+		{
+			if (!VerbTickSkipPatched)
+				return "the VerbsTick guard prepend could not be installed";
+			if (!HasInjectedAccessorField(nameof(PrepatcherFields.VerbPlan), typeof(VerbTracker)))
+				return "the per-tracker field was not injected";
+			if (!VerbTrackSkip.Resolve())
+				return "the List version access could not be verified";
+			return "the option is off";
+		}
+
+		/// <summary>Concise cause all-melee verb tick skipping stayed closed, for the settings row and log line.</summary>
+		private static string DescribeAllMeleeVerbSkipInactive(YaOptSettings settings)
+		{
+			if (!VerbTickSkipPatched)
+				return "the VerbsTick guard prepend could not be installed";
+			if (!settings.OptVerbTickSkip.Enabled)
+				return "it needs verb tick skipping, which is turned off";
+			if (!VerbTickSkipActive)
+				return "verb tick skipping itself is inactive";
+			if (!HasInjectedAccessorField(nameof(PrepatcherFields.VerbPlan), typeof(VerbTracker)))
+				return "the per-tracker field was not injected";
+			if (!VerbTrackSkip.Resolve())
+				return "the List version access could not be verified";
+			return "the option is off";
 		}
 
 		/// <summary>

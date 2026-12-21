@@ -335,7 +335,7 @@
 	<YaOpt.Setting.Option.ImmunityCache>免疫檢查快取</YaOpt.Setting.Option.ImmunityCache>
 	<YaOpt.Setting.Option.ImmunityCache.Desc>快取目前可自然免疫的疾病清單，直到角色的 Hediff 清單發生變化。原版每幀都會為每個角色重建該清單。</YaOpt.Setting.Option.ImmunityCache.Desc>
 	<YaOpt.Setting.Option.SocialOpinionFastPath>社交意見快速路徑</YaOpt.Setting.Option.SocialOpinionFastPath>
-	<YaOpt.Setting.Option.SocialOpinionFastPath.Desc>去掉意見計算中的兩處重複：社交想法清單每次呼叫只掃一遍，而不是每個想法分組掃一遍（每個想法的影響值也只算一次而非兩次）；社交想法建立時跳過一次重複的 CanGetThought 判定。兩項改寫的數值與原版完全一致。社交面板每幀都會為每個可見角色查詢意見，因此在面板打開時影響幀率。</YaOpt.Setting.Option.SocialOpinionFastPath.Desc>
+	<YaOpt.Setting.Option.SocialOpinionFastPath.Desc>去掉意見計算中的兩處重複：社交想法清單每次呼叫只掃一遍，而不是每個想法分組掃一遍（每個想法的影響值也只算一次而非兩次）；社交想法建立時跳過一次重複的 CanGetThought 判定。兩處入口採用前置守衛，未命中時回退到原版方法體，結果與原版完全一致。社交面板每幀都會為每個可見角色查詢意見，因此在面板打開時影響幀率。</YaOpt.Setting.Option.SocialOpinionFastPath.Desc>
 	<YaOpt.Setting.Option.InvisibilityCache>隱形狀態快取</YaOpt.Setting.Option.InvisibilityCache>
 	<YaOpt.Setting.Option.InvisibilityCache.Desc>用快取的逐角色狀態回答 IsPsychologicallyInvisible、IsHiddenFromPlayer 和 GetAlpha，不再掃描 Hediff 清單。原版對每個可見角色每幀要執行多次這類掃描。</YaOpt.Setting.Option.InvisibilityCache.Desc>
 	<YaOpt.Setting.Option.ShamblerIdleThrottle>蹣跚者閒置索敵節流</YaOpt.Setting.Option.ShamblerIdleThrottle>

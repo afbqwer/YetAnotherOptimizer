@@ -8,10 +8,11 @@ using System.Runtime.CompilerServices;
 namespace YaOpt.Bench
 {
 	/// <summary>
-	/// Prices the three <c>VerbTracker.VerbsTick</c> shapes: the vanilla loop, the current load-time
-	/// body replacement (<c>ldarg.0; call PrepatcherMethods.VerbsTick; ret</c>), and the proposed
-	/// prepended guard (<c>ldsfld Active; brfalse original; ... ret</c> before the untouched vanilla
-	/// body). Run with <c>--verbtick</c>.
+	/// Prices the three <c>VerbTracker.VerbsTick</c> shapes: the vanilla loop, the former load-time
+	/// body replacement (<c>ldarg.0; call PrepatcherMethods.TryVerbsTickFastPath; ret</c>), and the
+	/// current prepended guard (<c>ldsfld Active; brfalse original; ldarg.0; call
+	/// TryVerbsTickFastPath; brfalse original; ret</c> before the untouched vanilla body). Run with
+	/// <c>--verbtick</c>.
 	/// </summary>
 	/// <remarks>
 	/// The variants are emitted with Reflection.Emit so the IL matches what Cecil writes into
@@ -119,7 +120,7 @@ namespace YaOpt.Bench
 		[UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_version")]
 		private static extern ref int UVersion<T>(List<T> list);
 
-		/// <summary>Steady-state copy of PrepatcherMethods.VerbsTick, referencing a readonly gate.</summary>
+		/// <summary>Steady-state copy of PrepatcherMethods.TryVerbsTickFastPath, referencing a readonly gate.</summary>
 		[MethodImpl(MethodImplOptions.NoInlining)]
 		private static void OldHelperOn(FakeTracker tracker)
 		{
