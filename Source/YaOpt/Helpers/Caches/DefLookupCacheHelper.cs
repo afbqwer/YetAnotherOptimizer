@@ -92,6 +92,9 @@ namespace YaOpt.Helpers
 				BiomeAnimalIndex.Build();
 
 			_buildDone = true;
+#if YAOPT_DEF_LOOKUP_PROBE
+			DefLookupProbe.OnBuildAll(source);
+#endif
 		}
 
 		internal static void InvalidateAll()
@@ -134,6 +137,9 @@ namespace YaOpt.Helpers
 				return;
 
 			_rebuildQueued = true;
+#if YAOPT_DEF_LOOKUP_PROBE
+			DefLookupProbe.OnConstructorPassEnd(source);
+#endif
 			// Its own title: this is an index rebuild, not the settings pass, and sharing the pass title
 			// made every launch look like it re-applied settings.
 			YaOptMod.Debug("Queueing an index rebuild: " + source);
@@ -175,11 +181,18 @@ namespace YaOpt.Helpers
 					DefLookupIndex.Build(source);
 			}
 
-			// The recipe getter no longer carries a prefix; fill the per-def caches here instead.
-			// PrefillAllRecipes re-checks the index state, so an unavailable index simply leaves the
-			// caches empty and the getter builds them lazily as vanilla does.
+			// Until the pass ends, ThingDef.AllRecipes is served on first access from the index by the
+			// early prefix, so a constructor that changes a def's recipes before reading it still sees
+			// the live list. Detach that prefix before filling the remaining caches, or the runtime
+			// getter would carry a Harmony call forever. PrefillAllRecipes re-checks the index state,
+			// so an unavailable index simply leaves the caches empty and the getter builds them lazily
+			// as vanilla does.
 			if (CanUse(YaOptGlobal.Settings.OptDefLookupCache))
 				DefLookupIndex.PrefillAllRecipes();
+			Verse_ThingDef_AllRecipes_Index.Uninstall();
+#if YAOPT_DEF_LOOKUP_PROBE
+			DefLookupProbe.OnAfterConstructors();
+#endif
 
 			_buildDone = true;
 		}

@@ -226,23 +226,35 @@ namespace YaOpt.Helpers
 		}
 
 		/// <summary>
-		/// Fills every def's private <c>allRecipesCached</c> once the constructor pass is over, so the
-		/// getter never has to scan the recipe database during play.
+		/// Fills every remaining def's private <c>allRecipesCached</c> from the index once the
+		/// constructor pass is over, so the getter never has to scan the recipe database during play.
 		/// </summary>
 		/// <remarks>
-		/// This replaces the prefix that used to do the same work on first access. That prefix ran on
-		/// every call even though it only ever filled the cache once, and it turned a one-field getter
-		/// into a method Harmony can no longer inline.
+		/// During the pass <see cref="Patches.Early.Verse_ThingDef_AllRecipes_Index" /> answers first
+		/// accesses from the index, so a constructor sees the live def lists it just changed and the
+		/// getter is detached right after this prefill.
+		/// <para>
+		/// This replaces the old always-installed prefix that did the same work on every call,
+		/// turning a one-field getter into a method Harmony can no longer inline.
+		/// </para>
 		/// <para>
 		/// Called from <see cref="DefLookupCacheHelper.RebuildAfterConstructors" />, i.e. after every
 		/// <c>[StaticConstructorOnStartup]</c> has run: a constructor may still append a recipe to a
-		/// def, and prefilling earlier would freeze that def's list before the append.
+		/// def, and filling earlier would freeze that def's list before the append.
 		/// </para>
 		/// </remarks>
 		internal static void PrefillAllRecipes()
 		{
+#if YAOPT_DEF_LOOKUP_PROBE
+			var probeStart = DefLookupProbe.BeginPrefill();
+#endif
 			if (ByDef == null || !RecipeIndexCurrent)
+			{
+#if YAOPT_DEF_LOOKUP_PROBE
+				DefLookupProbe.EndPrefill(probeStart);
+#endif
 				return;
+			}
 
 			var defs = DefDatabase<ThingDef>.AllDefsListForReading;
 			for (var i = 0; i < defs.Count; i++)
@@ -255,6 +267,9 @@ namespace YaOpt.Helpers
 				if (recipes != null)
 					def.allRecipesCached = recipes;
 			}
+#if YAOPT_DEF_LOOKUP_PROBE
+			DefLookupProbe.EndPrefill(probeStart);
+#endif
 		}
 
 		/// <summary>
@@ -788,6 +803,9 @@ namespace YaOpt.Helpers
 							 $" Served {_served} AllRecipes reads since the previous build.");
 
 				_served = 0;
+#if YAOPT_DEF_LOOKUP_PROBE
+				DefLookupProbe.OnIndexBuilt(stopwatch.ElapsedMilliseconds);
+#endif
 			}
 			catch (Exception exception)
 			{

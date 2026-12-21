@@ -58,6 +58,13 @@
          never be on for a shipped assembly. -->
     <YaOptTaleProbe Condition="'$(YaOptTaleProbe)' == ''">false</YaOptTaleProbe>
 
+    <!-- Def lookup index probe (Probes/DefLookupProbe.cs): ThingDef.AllRecipes calls split into
+         before-build / constructor-pass / after, vanilla cache hits vs full-database scans, scan
+         callers by name, plus index build and PrefillAllRecipes state. Off in normal builds.
+         Enable per build with -p:YaOptDefLookupProbe=true, or set it in the gitignored
+         UserSettings.props. It must never be on for a shipped assembly. -->
+    <YaOptDefLookupProbe Condition="'$(YaOptDefLookupProbe)' == ''">false</YaOptDefLookupProbe>
+
     <!-- Renderer profiling probe (MapRenderProfiler.cs and the render patches that install its
          scopes): MapRenderFeature.CaptureFrame split into flush, drain, snapshot, depth order and
          draw-item stages, plus the sub-stages inside DrawItemFactory.TryMake. Off in normal builds.

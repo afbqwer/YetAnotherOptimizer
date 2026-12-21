@@ -2232,11 +2232,13 @@ namespace YaOpt
 		/// </summary>
 		/// <remarks>
 		/// The index is built before the first <c>[StaticConstructorOnStartup]</c> constructor, so
-		/// mods that query these lists during startup also benefit. Vanilla's own per-def caches are
-		/// still filled with fresh copies, once the constructor pass is over, and the index is dropped
-		/// when play data is torn down.
+		/// mods that query these lists during startup also benefit. Vanilla's own per-def recipe caches
+		/// are filled from the index on first access during that pass (a short-lived prefix), then the
+		/// prefix is removed and the remaining caches are filled once the pass is over; the index is
+		/// dropped when play data is torn down.
 		/// </remarks>
 		/// <seealso cref="Helpers.DefLookupIndex"/>
+		/// <seealso cref="Patches.Early.Verse_ThingDef_AllRecipes_Index"/>
 		/// <seealso cref="Patches.Early.Verse_RecipeDef_AllRecipeUsers_Index"/>
 		/// <seealso cref="Patches.Early.Verse_ResearchPrerequisitesUtility_ComputeResearchPrerequisites"/>
 		public OptimizationOption OptDefLookupCache { get; } = new OptimizationOption
