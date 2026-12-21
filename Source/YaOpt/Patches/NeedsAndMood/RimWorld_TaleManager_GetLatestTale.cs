@@ -10,14 +10,14 @@ namespace YaOpt.Patches
 	/// <remarks>
 	/// <para>
 	/// Priority: this Prefix uses the default Harmony Normal priority (no <see cref="HarmonyPriority"/>
-	/// attribute). It must run AFTER GPP's <c>GppOpinionSplit.PreIn</c> Prefix on this method, which
+	/// attribute). It must run AFTER GPP's <c>WppOpinionSplit.PreIn</c> Prefix on this method, which
 	/// installs at priority 800 and returns <c>void</c>
-	/// (<c>D:\game\New-Folder\perf\gpp-decomp\GUIPerformancePatch\GppOpinionSplit.cs</c> 273-296). Harmony
+	/// (<c>D:\game\New-Folder\perf\gpp-decomp\WPP\WppOpinionSplit.cs</c> 273-296). Harmony
 	/// executes higher-priority Prefixes first, so Normal (0) always runs later than 800.
 	/// </para>
 	/// <para>
 	/// Why: GPP pairs <c>PreIn</c> with a finalizer <c>FinIn</c> at Normal priority
-	/// (GppOpinionSplit.cs 811-856). <c>PreIn</c> writes the start timestamp into <c>__state</c> only
+	/// (WppOpinionSplit.cs 811-856). <c>PreIn</c> writes the start timestamp into <c>__state</c> only
 	/// while its nesting <c>depth</c> is above zero and never touches <c>depth</c>; <c>FinIn</c> adds the
 	/// elapsed time only for a non-zero <c>__state</c>. The <c>PreOp</c>/<c>FinOp</c> pair that does
 	/// <c>depth++</c> / <c>depth--</c> belongs to a different target, <c>Pawn_RelationsTracker.OpinionOf</c>

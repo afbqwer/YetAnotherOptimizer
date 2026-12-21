@@ -92,7 +92,7 @@
 //     the dirty refresh is its own row under appendSituational, and the scheduled row stays under
 //     situational. Its children split existing cached-thought recalculation from TryCreateThought
 //     creation (and the nested CanGetThought / ThoughtWorker.CurrentState / RecalculateState calls
-//     inside creation); when GPP's GppMoodDefIndex17 owns the body, the GPP MOOD counter row is the
+//     inside creation); when GPP's WppMoodDefIndex17 owns the body, the GPP MOOD counter row is the
 //     authoritative split between its fast body and its periodic original-body verification call.
 //     TotalMoodOffset's children split GetAllMoodThoughts + situational append, plus whichever
 //     grouping path ran: vanilla distinctGroups/groupOffset or the YaOpt helper's offsets,
@@ -1165,7 +1165,7 @@ namespace YaOpt.Helpers
 		}
 
 		/// <summary>
-		/// GPP's own GppMoodDefIndex17 counters, read by reflection only when that mod is loaded.
+		/// GPP's own WppMoodDefIndex17 counters, read by reflection only when that mod is loaded.
 		/// This separates GPP's fast body from its periodic original-body verification samples,
 		/// which a Harmony prefix on the vanilla callees cannot see. Deltas are per window; if GPP
 		/// resets its counters between dumps a non-negative delta still reports the current window.
@@ -1221,7 +1221,7 @@ namespace YaOpt.Helpers
 				var assemblies = AppDomain.CurrentDomain.GetAssemblies();
 				for (var i = 0; i < assemblies.Length; i++)
 				{
-					var type = assemblies[i].GetType("GUIPerformancePatch.GppMoodDefIndex17", false);
+					var type = assemblies[i].GetType("WPP.WppMoodDefIndex17", false);
 					if (type != null)
 					{
 						_gppMoodType = type;

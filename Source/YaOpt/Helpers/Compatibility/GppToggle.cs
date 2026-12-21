@@ -8,13 +8,13 @@ namespace YaOpt.Helpers
 {
 	/// <summary>
 	/// Writes WOWGAG's Performance Patch settings through the same objects its own settings window
-	/// edits: <c>GUIPerformancePatch.GppMod.Settings</c> (backed by the static field
-	/// <c>GppMod17.Settings</c>) with plain <c>bool</c> fields scribed by <c>GppSettings.ExposeData</c>.
+	/// edits: <c>WPP.WppMod.Settings</c> (backed by the static field
+	/// <c>WppMod17.Settings</c>) with plain <c>bool</c> fields scribed by <c>WppSettings.ExposeData</c>.
 	/// </summary>
 	/// <remarks>
 	/// <para>
 	/// This is deliberately not a Harmony-level intervention. GPP binds each feature to its field and
-	/// detaches the patch itself when the field turns false (its per-frame <c>GppPatchToggle</c> sync:
+	/// detaches the patch itself when the field turns false (its per-frame <c>WppPatchToggle</c> sync:
 	/// <c>DetachOwned</c> then clears the station's <c>Attached</c> flag), which is also what its own
 	/// settings window does. Writing the field before GPP installs is the cleanest form: the install
 	/// gate reads the field once and the station never attaches, so it never takes over a YaOpt patch.
@@ -87,9 +87,9 @@ namespace YaOpt.Helpers
 			}
 		}
 
-		private const string SettingsHostType = "GUIPerformancePatch.GppMod17";
+		private const string SettingsHostType = "WPP.WppMod17";
 
-		private const string SettingsFacadeType = "GUIPerformancePatch.GppMod";
+		private const string SettingsFacadeType = "WPP.WppMod";
 
 		private readonly Dictionary<string, FieldInfo> _fields = new Dictionary<string, FieldInfo>(8, StringComparer.Ordinal);
 

@@ -76,7 +76,7 @@ namespace YaOpt.Helpers
 		private static readonly Type[] IntervalParameters = { typeof(int) };
 
 		/// <summary>GPP's hash-gate dedup transpiler, accepted on <c>Gene.TickInterval</c>.</summary>
-		private const string GppHashLoopType = "GUIPerformancePatch.GppHashLoop";
+		private const string GppHashLoopType = "WPP.WppHashLoop";
 
 		private static bool _probed;
 

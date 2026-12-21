@@ -27,7 +27,7 @@ namespace YaOpt.Helpers
 	/// </remarks>
 	internal static class GppCompatibility
 	{
-		private const string GppHarmonyPrefix = "wowgag.guiperformancepatch";
+		private const string GppHarmonyPrefix = "wowgag.wpp";
 
 		// The mod's own About name, resolved at runtime so a rename on their side cannot leave these
 		// tooltip reasons naming a title that no longer exists; see GppToggle.GppModName. Built as
@@ -43,11 +43,11 @@ namespace YaOpt.Helpers
 
 		private static string ConnectivityReason => GppToggle.GppModName + " (connectivity dedup)";
 
-		private const string ParallelPawnTickType = "GUIPerformancePatch.GppParPawnTick";
-		private const string ConnDedupType = "GUIPerformancePatch.GppConnDedup";
-		private const string ForbidCacheType = "GUIPerformancePatch.GppForbidCache";
-		private const string EmptyWorldObjectType = "GUIPerformancePatch.GppWorldObjTick";
-		private const string TickProfilerType = "GUIPerformancePatch.GppTicks";
+		private const string ParallelPawnTickType = "WPP.WppParPawnTick";
+		private const string ConnDedupType = "WPP.WppConnDedup";
+		private const string ForbidCacheType = "WPP.WppForbidCache";
+		private const string EmptyWorldObjectType = "WPP.WppWorldObjTick";
+		private const string TickProfilerType = "WPP.WppTicks";
 
 		private static string ParallelReason => GppToggle.GppModName + " (parallel pawn ticking)";
 
@@ -138,7 +138,7 @@ namespace YaOpt.Helpers
 		{
 			try
 			{
-				var mod = AccessTools.TypeByName("GUIPerformancePatch.GppMod");
+				var mod = AccessTools.TypeByName("WPP.WppMod");
 				var getter = mod == null ? null : AccessTools.PropertyGetter(mod, "Settings");
 				var settings = getter == null ? null : getter.Invoke(null, null);
 				if (settings == null)
@@ -159,7 +159,7 @@ namespace YaOpt.Helpers
 		{
 			foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
 			{
-				if (assembly.GetName().Name == "GUIPerformancePatch")
+				if (assembly.GetName().Name == "WPP")
 					return true;
 			}
 			return false;
@@ -168,13 +168,13 @@ namespace YaOpt.Helpers
 		internal static bool Refresh()
 		{
 			var materialConflict = HasGppMaterialPatch(GetMaterial) || HasGppMaterialPatch(PreDraw);
-			var corpseConflict = HasGppPatchType(ParallelPreDraw, "GUIPerformancePatch.GppRenderOpt");
-			var fightTargetConflict = HasGppPatchType(BestAttackTarget, "GUIPerformancePatch.GppFightTarget");
+			var corpseConflict = HasGppPatchType(ParallelPreDraw, "WPP.WppRenderOpt");
+			var fightTargetConflict = HasGppPatchType(BestAttackTarget, "WPP.WppFightTarget");
 			// GPP's prefix writes __result and can skip the original. YaOpt's cache would write the
 			// same result from a second can-skip prefix; ban this option whenever GPP's counterpart
 			// is attached so only one cache answers the query.
 			var invisibilityConflict = HasGppPatchType(IsPsychologicallyInvisible,
-				"GUIPerformancePatch.GppInvisible");
+				"WPP.WppInvisible");
 			// GPP's dedup transpiler rewrites the same ldsfld/Clear anchors YaOpt's connectivity
 			// patch consumes. GPP attaches first at startup, so YaOpt would only log a no-op shape
 			// warning. Lock the option while the counterpart is attached.
@@ -204,9 +204,9 @@ namespace YaOpt.Helpers
 					return true;
 			}
 
-			return HasGppPatchType(info, "GUIPerformancePatch.GppMatFacts") ||
-				HasGppPatchType(info, "GUIPerformancePatch.GppMatColorId") ||
-				HasGppPatchType(info, "GUIPerformancePatch.GppPreDrawSkip");
+			return HasGppPatchType(info, "WPP.WppMatFacts") ||
+				HasGppPatchType(info, "WPP.WppMatColorId") ||
+				HasGppPatchType(info, "WPP.WppPreDrawSkip");
 		}
 
 		private static bool HasGppPatchType(MethodBase target, string typeName)

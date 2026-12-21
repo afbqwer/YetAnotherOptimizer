@@ -31,9 +31,9 @@ namespace YaOpt.Helpers
 		private const string AchtungHarmonyId = "net.pardeike.rimworld.mods.achtung";
 
 		// GPP's bake-wait deferral: the class whose prefix sits on the bake entry point, and the owner
-		// prefix its harmony instances use ("wowgag.guiperformancepatch" and its ".xxx" variants).
-		private const string GppHarmonyIdPrefix = "wowgag.guiperformancepatch";
-		private const string GppBakeWaitDeferTypeName = "GUIPerformancePatch.GppBakeWaitDefer17";
+		// prefix its harmony instances use ("wowgag.wpp" and its ".xxx" variants).
+		private const string GppHarmonyIdPrefix = "wowgag.wpp";
+		private const string GppBakeWaitDeferTypeName = "WPP.WppBakeWaitDefer17";
 
 		private static readonly HashSet<string> WarnedDropOnlyPatches = new HashSet<string>();
 
@@ -1228,8 +1228,8 @@ namespace YaOpt.Helpers
 
 			if (!active.Value)
 			{
-				YaOptMod.Debug("OptPortraitBakeBatching: guiperformancepatch's bake-wait deferral is installed"
-					+ " but not in effect (GppBakeWaitDefer17.Attached == false, so it removed no wait);"
+				YaOptMod.Debug("OptPortraitBakeBatching: WPP's bake-wait deferral is installed"
+					+ " but not in effect (WppBakeWaitDefer17.Attached == false, so it removed no wait);"
 					+ " keeping the batch, the two no longer share a wait.");
 				CompatibilityDefines.ClearPatchConflict(settingId);
 				return;
@@ -1403,9 +1403,9 @@ namespace YaOpt.Helpers
 		private static bool IsCompatibleGppTextureProbePatch(MethodBase target, Patch patch)
 		{
 			var method = patch?.PatchMethod;
-			if (method == null || patch.owner != "wowgag.guiperformancepatch.texgetprobe")
+			if (method == null || patch.owner != "wowgag.wpp.texgetprobe")
 				return false;
-			if (method.DeclaringType?.FullName != "GUIPerformancePatch.GppTexGetProbe17")
+			if (method.DeclaringType?.FullName != "WPP.WppTexGetProbe17")
 				return false;
 			if (target == null)
 				return false;

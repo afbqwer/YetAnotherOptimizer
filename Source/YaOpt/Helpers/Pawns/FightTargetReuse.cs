@@ -13,7 +13,7 @@ namespace YaOpt.Helpers
 	/// </summary>
 	/// <remarks>
 	/// Ported from WOWGAG's Performance Patch (<c>expFightTargetReuse</c> /
-	/// <c>GUIPerformancePatch.GppFightTarget</c>) with two deliberate changes.
+	/// <c>WPP.WppFightTarget</c>) with two deliberate changes.
 	/// <para>
 	/// The validator is compared with <see cref="object.Equals(object, object)"/> instead of
 	/// <c>Delegate.Method</c>. <c>Delegate.Method</c> resolves a <see cref="System.Reflection.MethodInfo"/>

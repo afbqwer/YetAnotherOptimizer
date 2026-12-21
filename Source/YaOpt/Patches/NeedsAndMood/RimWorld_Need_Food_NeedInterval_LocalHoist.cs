@@ -495,16 +495,16 @@ namespace YaOpt.Patches
 			{
 				return IsPatchMethod(patch, "OskarPotocki.VEF",
 						"VEF.Genes.VanillaExpandedFramework_Patch_FoodCapacity", "Postfix") ||
-					IsPatchMethod(patch, "wowgag.guiperformancepatch",
-						"GUIPerformancePatch.GppStatCallers", "PreFood") ||
-					IsPatchMethod(patch, "wowgag.guiperformancepatch",
-						"GUIPerformancePatch.GppStatCallers", "PostFood");
+					IsPatchMethod(patch, "wowgag.wpp",
+						"WPP.WppStatCallers", "PreFood") ||
+					IsPatchMethod(patch, "wowgag.wpp",
+						"WPP.WppStatCallers", "PostFood");
 			}
 
 			if (ReferenceEquals(target, FrozenGetter))
 			{
-				return IsPatchMethod(patch, "wowgag.guiperformancepatch",
-					"GUIPerformancePatch.GppWorldSuspend17", "FrozenTranspiler");
+				return IsPatchMethod(patch, "wowgag.wpp",
+					"WPP.WppWorldSuspend17", "FrozenTranspiler");
 			}
 
 			return false;
