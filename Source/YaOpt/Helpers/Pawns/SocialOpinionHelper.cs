@@ -7,14 +7,15 @@ using Verse;
 namespace YaOpt.Helpers
 {
 	/// <summary>
-	/// Replacement bodies for the social opinion pipeline: <see cref="ThoughtHandler.TotalOpinionOffset"/>
+	/// Fast paths for the social opinion pipeline: <see cref="ThoughtHandler.TotalOpinionOffset"/>
 	/// and <see cref="SituationalThoughtHandler"/>'s private <c>TryCreateSocialThought</c>.
 	/// </summary>
 	/// <remarks>
-	/// Both vanilla methods pay the same work twice and neither is claimed by another mod, so they are
-	/// installed as load-time replacements by <see cref="YaOpt.Prepatch.PrepatcherFreePatches"/>.
-	/// Every entry point keeps a body-for-body vanilla fallback, so the option only removes duplicate
-	/// work and never changes the result.
+	/// Load-time guards prepended by <see cref="YaOpt.Prepatch.PrepatcherFreePatches"/> call these helpers
+	/// only when <see cref="YaOpt.Prepatch.PrepatcherState.SocialOpinionActive"/> is set; otherwise the
+	/// untouched vanilla method body runs. The opinion fast path keeps the vanilla grouping-chain copy
+	/// as its own reentrancy fallback, so the option only removes duplicate work and never changes the
+	/// result.
 	/// </remarks>
 	internal static class SocialOpinionHelper
 	{
@@ -189,41 +190,6 @@ namespace YaOpt.Helpers
 
 				// Kept as a full recalculate so the thought's stage, reason and active/inactive
 				// transition notifications come from vanilla itself.
-				thought.RecalculateState();
-			}
-			catch (Exception ex)
-			{
-				Log.Error("Exception while recalculating " + def?.ToString() + " thought state for pawn " +
-					pawn?.ToString() + ": " + ex);
-			}
-			return thought;
-		}
-
-		public static Thought_SituationalSocial VanillaTryCreateSocialThought(SituationalThoughtHandler handler,
-			ThoughtDef def, Pawn otherPawn)
-		{
-			var pawn = handler.pawn;
-			Thought_SituationalSocial thought = null;
-			try
-			{
-				if (!ThoughtUtility.CanGetThought(pawn, def))
-					return null;
-
-				if (!def.Worker.CurrentSocialState(pawn, otherPawn).ActiveFor(def))
-					return null;
-
-				if (!def.socialTargetDevelopmentalStageFilter.HasAny(otherPawn.DevelopmentalStage))
-					return null;
-
-				if (def.ignoreSubhumans && otherPawn.IsSubhuman)
-					return null;
-
-				thought = (Thought_SituationalSocial)ThoughtMaker.MakeThought(def);
-				thought.pawn = pawn;
-				thought.otherPawn = otherPawn;
-				if (def.Worker is ThoughtWorker_Precept_Social)
-					thought.sourcePrecept = pawn.Ideo.GetFirstPreceptAllowingSituationalThought(def);
-
 				thought.RecalculateState();
 			}
 			catch (Exception ex)

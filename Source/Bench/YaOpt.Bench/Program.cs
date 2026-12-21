@@ -47,6 +47,13 @@ namespace YaOpt.Bench
 				return;
 			}
 
+			// Vanilla VerbTracker.VerbsTick versus load-time replacement and the prepended guard.
+			if (args.Length > 0 && args[0] == "--verbtick")
+			{
+				VerbTickBench.Run();
+				return;
+			}
+
 			// Cost of one OptimizationOption.Enabled read, which stat prefixes pay two or three times per call.
 			if (args.Length > 0 && args[0] == "--optgate")
 			{

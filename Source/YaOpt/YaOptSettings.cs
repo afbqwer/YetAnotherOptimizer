@@ -3652,10 +3652,13 @@ namespace YaOpt
 		/// <c>ThoughtUtility.CanGetThought</c> and then calls the worker, which evaluates it again
 		/// through <c>ThoughtWorker.FailState</c>. The inner duplicate is skipped.</item>
 		/// </list>
-		/// Neither target carries a Harmony patch, so the replacement runs alongside the existing
-		/// GPP / HAR / VPE patches on the surrounding methods instead of competing with them.
+		/// Entry guards are prepended to both targets without touching their original bodies: foreign
+		/// prefixes and postfixes still wrap the guard and the original body, while a foreign transpiler,
+		/// or a patch on a grouping/worker method the fast path bypasses, closes the option through the
+		/// conflict detector.
 		/// </remarks>
 		/// <seealso cref="Prepatch.PrepatcherFreePatches"/>
+		/// <seealso cref="Prepatch.PrepatcherMethods.TryTotalOpinionOffset"/>
 		/// <seealso cref="Helpers.SocialOpinionHelper"/>
 		public OptimizationOption OptSocialOpinionFastPath { get; } = new OptimizationOption
 		{
@@ -4071,11 +4074,11 @@ namespace YaOpt
 		/// A verb only acts while it is bursting or maintaining an effecter, but <c>VerbTracker.VerbsTick</c>
 		/// dispatches on all of them every tick. A pawn that is not fighting therefore pays a virtual call per
 		/// tool verb per tick to run two comparisons. The tracker is audited once for whether any verb
-		/// declares its own <c>VerbTick</c>; when none does, the dispatch is replaced by a read of those two
+		/// declares its own <c>VerbTick</c>; when none does, the dispatch is skipped in favor of a read of those two
 		/// fields. Active verbs still go through the real call, which is what keeps a melee verb that failed
 		/// mid-swing (<c>FullBodyBusy</c>) able to finish on a later tick.
 		/// </remarks>
-		/// <seealso cref="Prepatch.PrepatcherMethods.VerbsTick"/>
+		/// <seealso cref="Prepatch.PrepatcherMethods.TryVerbsTickFastPath"/>
 		/// <seealso cref="Helpers.VerbTrackSkip"/>
 		public OptimizationOption OptVerbTickSkip { get; } = new OptimizationOption
 		{
@@ -4102,7 +4105,7 @@ namespace YaOpt
 		/// <see cref="OptVerbTickSkip"/>, and ships off because a melee verb left <c>Bursting</c> by an
 		/// exception inside <c>TryCastShot</c> would no longer be retried every tick.
 		/// </remarks>
-		/// <seealso cref="Prepatch.PrepatcherMethods.VerbsTick"/>
+		/// <seealso cref="Prepatch.PrepatcherMethods.TryVerbsTickFastPath"/>
 		/// <seealso cref="Helpers.VerbTrackSkip"/>
 		public OptimizationOption OptSkipAllMeleeVerbTick { get; } = new OptimizationOption
 		{

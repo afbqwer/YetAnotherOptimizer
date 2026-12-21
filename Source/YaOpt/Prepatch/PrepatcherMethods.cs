@@ -262,19 +262,35 @@ namespace YaOpt.Prepatch
 			return ImmunityCache.NeededImmunitiesNow(handler);
 		}
 
-		public static int TotalOpinionOffset(ThoughtHandler handler, Pawn otherPawn)
+		/// <summary>
+		/// Guard fast path for <c>ThoughtHandler.TotalOpinionOffset</c>. Returns true when the one-pass
+		/// opinion scan handled the call; false leaves the untouched original body to run.
+		/// </summary>
+		public static bool TryTotalOpinionOffset(ThoughtHandler handler, Pawn otherPawn, out int result)
 		{
-			return PrepatcherState.SocialOpinionActive
-				? SocialOpinionHelper.TotalOpinionOffset(handler, otherPawn)
-				: SocialOpinionHelper.VanillaTotalOpinionOffset(handler, otherPawn);
+			if (!PrepatcherState.SocialOpinionActive)
+			{
+				result = 0;
+				return false;
+			}
+			result = SocialOpinionHelper.TotalOpinionOffset(handler, otherPawn);
+			return true;
 		}
 
-		public static Thought_SituationalSocial TryCreateSocialThought(SituationalThoughtHandler handler,
-			ThoughtDef def, Pawn otherPawn)
+		/// <summary>
+		/// Guard fast path for <c>SituationalThoughtHandler.TryCreateSocialThought</c>. Returns true when
+		/// the duplicated state query was skipped; false leaves the untouched original body to run.
+		/// </summary>
+		public static bool TryCreateSocialThought(SituationalThoughtHandler handler, ThoughtDef def,
+			Pawn otherPawn, out Thought_SituationalSocial result)
 		{
-			return PrepatcherState.SocialOpinionActive
-				? SocialOpinionHelper.TryCreateSocialThought(handler, def, otherPawn)
-				: SocialOpinionHelper.VanillaTryCreateSocialThought(handler, def, otherPawn);
+			if (!PrepatcherState.SocialOpinionActive)
+			{
+				result = null;
+				return false;
+			}
+			result = SocialOpinionHelper.TryCreateSocialThought(handler, def, otherPawn);
+			return true;
 		}
 
 		public static float TotalMoodOffset(ThoughtHandler handler)
@@ -316,31 +332,33 @@ namespace YaOpt.Prepatch
 		// The two vanilla lists are read through the publicized reference directly
 		// (tracker.verbs / verb.maintainedEffecters); only List<T>._version needs an accessor,
 		// because Krafs.Publicizer covers Assembly-CSharp, not System.Private.CoreLib. The hot path
-		// is written out in VerbsTick below so no helper wrapper is between the replaced body and
-		// these reads.
+		// is written out in TryVerbsTickFastPath below so no helper wrapper is between the guard body
+		// and these reads.
 		[UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_version")]
 		private static extern ref int UVersion<T>(List<T> list);
 
-		/// <summary>Replacement body for <c>VerbTracker.VerbsTick</c>.</summary>
+		/// <summary>
+		/// Guard fast path for <c>VerbTracker.VerbsTick</c>. Returns true when the fast path handled the
+		/// tracker and the vanilla loop must be skipped; returns false so the untouched original body runs.
+		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// The vanilla loop is the fallback, not a copy of it: it walks the same private list with the same
-		/// call, so anything the shortcut declines still behaves exactly as before.
+		/// The original body is preserved as the fallback: it walks the same private list with the same call,
+		/// so anything the shortcut declines still behaves exactly as before.
 		/// </para>
 		/// <para>
-		/// The whole hot path is written out in this one method on purpose. The replaced body is
-		/// emitted as a single call, and every helper the path needs (list read, plan check, version,
-		/// effecter count) is inlined by hand: with one or two idle verbs per tracker a single extra
-		/// wrapper call is the size of the work the shortcut saves. The only call left besides busy
-		/// verbs' <c>VerbTick</c> is <see cref="VerbTrackSkip.Audit"/>, which runs only when the plan
-		/// is invalid.
+		/// The whole hot path is written out in this one method on purpose. The guard is emitted as a single
+		/// call, and every helper the path needs (list read, plan check, version, effecter count) is inlined
+		/// by hand: with one or two idle verbs per tracker a single extra wrapper call is the size of the work
+		/// the shortcut saves. The only call left besides busy verbs' <c>VerbTick</c> is <see cref="VerbTrackSkip.Audit"/>,
+		/// which runs only when the plan is invalid.
 		/// </para>
 		/// </remarks>
-		public static void VerbsTick(VerbTracker tracker)
+		public static bool TryVerbsTickFastPath(VerbTracker tracker)
 		{
 			var verbs = tracker.verbs;
 			if (verbs == null)
-				return;
+				return true;
 
 			// Half of all VerbsTick calls in practice are on trackers whose list was never built
 			// (native verbs, idle ability/equipment trackers). The null check above is the entire
@@ -366,7 +384,7 @@ namespace YaOpt.Prepatch
 					// Every verb is vanilla melee, so none of them can be bursting or holding an
 					// effecter at a tick boundary: the cast runs to completion inside the call that
 					// started it. Nothing is read and nothing is called.
-					return;
+					return true;
 				}
 
 				if (plan.Mode == VerbTrackSkip.ModeScan)
@@ -382,12 +400,11 @@ namespace YaOpt.Prepatch
 						if (verb.state == VerbState.Bursting || verb.maintainedEffecters.Count > 0)
 							verb.VerbTick();
 					}
-					return;
+					return true;
 				}
 			}
 
-			for (var i = 0; i < verbs.Count; i++)
-				verbs[i].VerbTick();
+			return false;
 		}
 
 		/// <summary>

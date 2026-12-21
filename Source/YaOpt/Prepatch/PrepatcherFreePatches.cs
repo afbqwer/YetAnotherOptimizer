@@ -345,14 +345,22 @@ namespace YaOpt.Prepatch
 		}
 
 		/// <summary>
-		/// Collapses the social opinion pipeline into one scan and drops a duplicate thought-state
-		/// query. Both targets carry no Harmony patches in a 1000+ mod list, which is why a load-time
-		/// body replacement is safe here: no prefix, postfix or transpiler is competing for the IL.
+		/// Prepends a one-pass opinion guard to <c>ThoughtHandler.TotalOpinionOffset</c> and a
+		/// duplicated-state-query guard to <c>SituationalThoughtHandler.TryCreateSocialThought</c>
+		/// without touching their original bodies.
 		/// </summary>
 		/// <remarks>
-		/// Done in a single free patch so the flag is only set when both replacements landed; a
-		/// half-applied pair would still be correct (each body has its own fallback) but would report
-		/// the option as active while half of it is vanilla.
+		/// <para>
+		/// Each guard calls a public <see cref="PrepatcherMethods"/> fast-path helper; when it declines,
+		/// the branch falls through to the untouched vanilla method body. A foreign prefix or postfix on
+		/// either target still wraps the guard and the original body; a foreign transpiler, or any
+		/// foreign patch on a grouping/worker method the fast path bypasses, closes the option in
+		/// <see cref="PrepatcherState.Refresh"/>.
+		/// </para>
+		/// <para>
+		/// The two guards install as one pair: both methods are resolved and validated before any
+		/// instruction is inserted, so a half-applied pair never reports itself as patched.
+		/// </para>
 		/// </remarks>
 		[FreePatch]
 		private static void PatchSocialOpinion(ModuleDefinition module)
@@ -360,17 +368,26 @@ namespace YaOpt.Prepatch
 			var handler = module.GetType("RimWorld", "ThoughtHandler") ??
 						  throw new MissingTypeException("RimWorld.ThoughtHandler");
 			var total = FindInstanceMethod(handler, nameof(ThoughtHandler.TotalOpinionOffset), "Verse.Pawn");
-			Replace(module, total, Import(module, typeof(PrepatcherMethods),
-				nameof(PrepatcherMethods.TotalOpinionOffset),
-				typeof(ThoughtHandler), typeof(Pawn)));
 
 			var situational = module.GetType("RimWorld", "SituationalThoughtHandler") ??
 							  throw new MissingTypeException("RimWorld.SituationalThoughtHandler");
 			var tryCreate = FindInstanceMethod(situational, "TryCreateSocialThought",
 				"RimWorld.ThoughtDef", "Verse.Pawn");
-			Replace(module, tryCreate, Import(module, typeof(PrepatcherMethods),
-				nameof(PrepatcherMethods.TryCreateSocialThought),
-				typeof(SituationalThoughtHandler), typeof(ThoughtDef), typeof(Pawn)));
+
+			// The helpers take an out result parameter, whose reflection parameter type is a by-ref
+			// type; resolve by name instead of the parameter-type binder used by Import.
+			var opinionHelper = ImportByName(module, typeof(PrepatcherMethods),
+				nameof(PrepatcherMethods.TryTotalOpinionOffset));
+			var socialHelper = ImportByName(module, typeof(PrepatcherMethods),
+				nameof(PrepatcherMethods.TryCreateSocialThought));
+
+			// Validate the pair before either body is rewritten: a half-applied pair must never
+			// report itself as patched.
+			ValidateResultGuard(total, typeof(int), expectedParameters: 1);
+			ValidateResultGuard(tryCreate, typeof(Thought_SituationalSocial), expectedParameters: 2);
+			InsertResultGuard(module, total, opinionHelper, typeof(int), maxStack: 3);
+			InsertResultGuard(module, tryCreate, socialHelper, typeof(Thought_SituationalSocial),
+				maxStack: 4);
 
 			PrepatcherState.MarkSocialOpinionPatched();
 		}
@@ -1138,20 +1155,25 @@ namespace YaOpt.Prepatch
 		}
 
 		/// <summary>
-		/// Replaces <c>VerbTracker.VerbsTick</c> with the audit-plus-scan version.
+		/// Prepends the audit-plus-scan guard to <c>VerbTracker.VerbsTick</c>. When the fast path handles the
+		/// tracker the method returns before the vanilla loop; otherwise the untouched original body runs.
 		/// </summary>
 		/// <remarks>
-		/// The replacement keeps the vanilla loop as its fallback, so a tracker holding a verb that needs an
-		/// unconditional call, or the option being off, costs the same as before.
+		/// The original body is deliberately preserved: it is the fallback for subclassed verbs, for the
+		/// option being off, and for a plan that must be rebuilt. Only the audit helper runs on the fast
+		/// path, and it lives in this assembly.
 		/// </remarks>
 		[FreePatch]
 		private static void PatchVerbTracker(ModuleDefinition module)
 		{
 			var type = module.GetType("Verse", "VerbTracker") ??
 					   throw new MissingTypeException("Verse.VerbTracker");
-			Replace(module, FindInstanceMethod(type, "VerbsTick"),
-				Import(module, typeof(PrepatcherMethods), nameof(PrepatcherMethods.VerbsTick),
-					typeof(VerbTracker)));
+			var tick = FindInstanceMethod(type, "VerbsTick");
+
+			var active = ImportField(module, typeof(VerbTickGate), nameof(VerbTickGate.Active));
+			var helper = Import(module, typeof(PrepatcherMethods),
+				nameof(PrepatcherMethods.TryVerbsTickFastPath), typeof(VerbTracker));
+			PrependVerbTickGuard(tick, active, helper);
 
 			PrepatcherState.MarkVerbTickSkipPatched();
 		}
@@ -1424,6 +1446,108 @@ namespace YaOpt.Prepatch
 			method.Body.MaxStackSize = Math.Max(method.Body.MaxStackSize, passDelta ? 2 : 1);
 		}
 
+		/// <summary>
+		/// Checks that the entry is an instance method with a non-empty body, the expected parameter
+		/// count and return type, and that no exception handler or existing branch edge owns the first
+		/// instruction. Throws <see cref="MissingMethodException"/> otherwise; nothing is rewritten.
+		/// </summary>
+		private static void ValidateResultGuard(MethodDefinition method, Type resultType,
+			int expectedParameters)
+		{
+			var body = method.Body;
+			if (method.IsStatic || body == null || body.Instructions.Count == 0 ||
+				method.Parameters.Count != expectedParameters ||
+				method.ReturnType.FullName != resultType.FullName)
+			{
+				throw new MissingMethodException(method.FullName, "insertable entry");
+			}
+
+			var original = body.Instructions[0];
+			if (body.ExceptionHandlers.Any(handler => handler.TryEnd == original ||
+													 handler.HandlerEnd == original) ||
+				InExceptionHandler(body, original) || HasBranchTarget(body, original))
+			{
+				throw new MissingMethodException(method.FullName, "insertable entry");
+			}
+		}
+
+		/// <summary>
+		/// Inserts "if (Helper(this, args, out result)) return result;" before the original body. The
+		/// branch target is the original first instruction, so its labels and exception blocks stay
+		/// attached to the vanilla entry point.
+		/// </summary>
+		/// <remarks>
+		/// The result local is appended to the body's locals and <see cref="MethodBody.InitLocals"/> is
+		/// set so the helper's out value is always stored before the guard returns. The original body is
+		/// preserved byte for byte when the helper declines.
+		/// </remarks>
+		private static void InsertResultGuard(ModuleDefinition module, MethodDefinition method,
+			MethodReference helper, Type resultType, int maxStack)
+		{
+			var body = method.Body;
+			var original = body.Instructions[0];
+
+			var resultLocal = new VariableDefinition(module.ImportReference(resultType));
+			body.Variables.Add(resultLocal);
+			body.InitLocals = true;
+
+			var il = body.GetILProcessor();
+			il.InsertBefore(original, il.Create(OpCodes.Ldarg_0));
+			for (var i = 0; i < method.Parameters.Count; i++)
+				il.InsertBefore(original, il.Create(OpCodes.Ldarg, method.Parameters[i]));
+			il.InsertBefore(original, il.Create(OpCodes.Ldloca_S, resultLocal));
+			il.InsertBefore(original, il.Create(OpCodes.Call, helper));
+			il.InsertBefore(original, il.Create(OpCodes.Brfalse, original));
+			il.InsertBefore(original, il.Create(OpCodes.Ldloc, resultLocal));
+			il.InsertBefore(original, il.Create(OpCodes.Ret));
+
+			body.MaxStackSize = Math.Max(body.MaxStackSize, maxStack);
+		}
+
+		/// <summary>
+		/// True when an existing branch or switch edge targets <paramref name="target"/>. Such an edge
+		/// would skip the prepended guard, so the install refuses rather than retarget it.
+		/// </summary>
+		private static bool HasBranchTarget(MethodBody body, Instruction target)
+		{
+			foreach (var instruction in body.Instructions)
+			{
+				if (ReferenceEquals(instruction.Operand, target))
+					return true;
+				if (instruction.Operand is Instruction[] targets && targets.Contains(target))
+					return true;
+			}
+			return false;
+		}
+
+		/// <summary>
+		/// Inserts "if (Active &amp;&amp; TryVerbsTickFastPath(this)) return;" before the original body. The
+		/// branch target is the original first instruction, so its labels and exception blocks stay attached
+		/// to the vanilla entry point.
+		/// </summary>
+		private static void PrependVerbTickGuard(MethodDefinition method, FieldReference activeField,
+			MethodReference helper)
+		{
+			var body = method.Body;
+			var original = body.Instructions[0];
+			if (body.ExceptionHandlers.Any(handler => handler.TryEnd == original ||
+													 handler.HandlerEnd == original))
+			{
+				// Inserting there would pull the guard inside an exception handler.
+				throw new MissingMethodException(method.FullName, "insertable entry");
+			}
+
+			var il = body.GetILProcessor();
+			il.InsertBefore(original, il.Create(OpCodes.Ldsfld, activeField));
+			il.InsertBefore(original, il.Create(OpCodes.Brfalse, original));
+			il.InsertBefore(original, il.Create(OpCodes.Ldarg_0));
+			il.InsertBefore(original, il.Create(OpCodes.Call, helper));
+			il.InsertBefore(original, il.Create(OpCodes.Brfalse, original));
+			il.InsertBefore(original, il.Create(OpCodes.Ret));
+			// The guard peaks at one value (the tracker) before the helper call.
+			body.MaxStackSize = Math.Max(body.MaxStackSize, 1);
+		}
+
 		private static bool HasReturn(MethodDefinition method)
 		{
 			return method.Body.Instructions.Any(instruction => instruction.OpCode == OpCodes.Ret);
@@ -1635,6 +1759,19 @@ namespace YaOpt.Prepatch
 			var method = type.GetMethod(name,
 				BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic,
 				null, parameterTypes, null);
+			if (method == null)
+				throw new MissingMethodException(type.FullName, name);
+			return module.ImportReference(method);
+		}
+
+		/// <summary>
+		/// Resolves a static helper by name only. Used where the helper's out result parameter makes
+		/// the parameter-type binder unable to match <see cref="Import"/>.
+		/// </summary>
+		private static MethodReference ImportByName(ModuleDefinition module, Type type, string name)
+		{
+			var method = type.GetMethod(name,
+				BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
 			if (method == null)
 				throw new MissingMethodException(type.FullName, name);
 			return module.ImportReference(method);

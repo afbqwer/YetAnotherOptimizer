@@ -24,6 +24,8 @@ namespace YaOpt.Prepatch
 		internal static bool ListerPatched;
 		internal static bool ImmunityPatched;
 		internal static bool RefuelPatched;
+
+		/// <summary>Set when the social opinion entry guards were prepended at load time.</summary>
 		internal static bool SocialOpinionPatched;
 
 		/// <summary>Set when <c>ThoughtHandler.TotalMoodOffset</c> was replaced at load time.</summary>
@@ -137,9 +139,9 @@ namespace YaOpt.Prepatch
 		internal static bool RefuelCandidatesActive;
 
 		/// <summary>
-		/// True when both social opinion bodies (<c>TotalOpinionOffset</c> and
-		/// <c>TryCreateSocialThought</c>) were replaced. They share one flag because they are one
-		/// option: the first removes the duplicate group scan, the second the duplicate state query.
+		/// True when both social opinion guards (<c>TotalOpinionOffset</c> and
+		/// <c>TryCreateSocialThought</c>) may take the fast path. They share one flag because they are
+		/// one option: the first removes the duplicate group scan, the second the duplicate state query.
 		/// </summary>
 		internal static bool SocialOpinionActive;
 
@@ -177,7 +179,7 @@ namespace YaOpt.Prepatch
 		/// </summary>
 		internal static bool DefWorkerValidationPatched;
 
-		/// <summary>Set when <c>VerbTracker.VerbsTick</c> was replaced at load time.</summary>
+		/// <summary>Set when the audit-plus-scan guard was prepended to <c>VerbTracker.VerbsTick</c> at load time.</summary>
 		internal static bool VerbTickSkipPatched;
 
 		/// <summary>Set when the <c>Thing.Spawned</c> getter body was replaced at load time.</summary>
@@ -241,13 +243,13 @@ namespace YaOpt.Prepatch
 		/// </summary>
 		internal static bool GeneTickActive;
 
-		/// <summary>True when <c>VerbTracker.VerbsTick</c> takes the audit-plus-scan path.</summary>
+		/// <summary>True when the prepended <c>VerbTracker.VerbsTick</c> guard can take the audit-plus-scan path.</summary>
 		internal static bool VerbTickSkipActive;
 
 		/// <summary>
 		/// True when a tracker whose verbs are all vanilla melee drops the walk instead of scanning it.
-		/// Requires <see cref="VerbTickSkipActive"/>, since the walk it skips only exists once the body
-		/// replacement is installed. <see cref="AllMeleeVerbGate"/> reads this once.
+		/// Requires <see cref="VerbTickSkipActive"/>, since the walk it skips only exists once the guard
+		/// is prepended. <see cref="AllMeleeVerbGate"/> reads this once.
 		/// </summary>
 		internal static bool AllMeleeVerbSkipActive;
 
@@ -395,6 +397,8 @@ namespace YaOpt.Prepatch
 		private static bool _warnedMoodTotalOffsetInactive;
 
 		private static bool _warnedLoverOpinionInactive;
+
+		private static bool _warnedSocialOpinionInactive;
 
 		private static MethodInfo _detectedMoodRimTalkPostfix;
 
@@ -606,7 +610,59 @@ namespace YaOpt.Prepatch
 				HasInjectedField(typeof(Map), typeof(RefuelWorkCandidates.State)) &&
 				settings.OptRefuelSearchCache.Enabled;
 
-			SocialOpinionActive = SocialOpinionPatched && settings.OptSocialOpinionFastPath.Enabled;
+			// The social opinion fast path bypasses the social grouping/worker methods listed below, so a
+			// foreign prefix, postfix or transpiler on one of them would be skipped entirely. On the two
+			// entry methods only a transpiler is incompatible: foreign prefixes and postfixes still wrap
+			// the prepended guard and the original body.
+			var opinionEntryMethod = AccessTools.Method(typeof(ThoughtHandler),
+				nameof(ThoughtHandler.TotalOpinionOffset), new[] { typeof(Pawn) });
+			var socialEntryMethod = AccessTools.Method(typeof(SituationalThoughtHandler),
+				"TryCreateSocialThought", new[] { typeof(ThoughtDef), typeof(Pawn) });
+			var socialConflicts = new List<string>(6);
+			PatchConflictGuard.CollectForeignTranspilers(opinionEntryMethod, socialConflicts);
+			PatchConflictGuard.CollectForeignTranspilers(socialEntryMethod, socialConflicts);
+			CollectBypassedSocialOpinionConflicts(socialConflicts);
+			if (socialConflicts.Count != 0)
+			{
+				CompatibilityDefines.PatchConflict(
+					nameof(YaOptSettings.OptSocialOpinionFastPath), socialConflicts);
+			}
+			else
+			{
+				// No foreign patch on the entry point or a bypassed grouping/worker method any more. A
+				// marker recorded by an earlier pass no longer describes what is installed now, so drop it.
+				CompatibilityDefines.ClearPatchConflict(
+					nameof(YaOptSettings.OptSocialOpinionFastPath));
+			}
+
+			SocialOpinionActive = SocialOpinionPatched &&
+				settings.OptSocialOpinionFastPath.Enabled &&
+				socialConflicts.Count == 0;
+
+			// Recomputed on every refresh so the row clears once the path recovers. A ban placed by the
+			// compatibility detector keeps its own reason; when the player has switched the option off
+			// there is nothing to report.
+			string socialBanReason;
+			CompatibilityDefines.CachedBannedBy.TryGetValue(
+				nameof(YaOptSettings.OptSocialOpinionFastPath), out socialBanReason);
+			var socialOption = settings.OptSocialOpinionFastPath;
+			var socialReason = !string.IsNullOrEmpty(socialBanReason)
+				? socialBanReason
+				: !socialOption.Enabled || SocialOpinionActive
+					? string.Empty
+					: DescribeSocialOpinionInactive();
+			if (socialOption.RuntimeSkipReason != socialReason)
+			{
+				socialOption.RuntimeSkipReason = socialReason;
+				YaOptGlobal.InvalidateMarkers();
+			}
+			if (socialOption.Enabled && !SocialOpinionActive &&
+				!_warnedSocialOpinionInactive)
+			{
+				_warnedSocialOpinionInactive = true;
+				YaOptMod.Warning("Social opinion fast path is inactive: " + socialReason +
+					"; the vanilla thought pipeline stays in place.");
+			}
 
 			// The mood fast path bypasses GetDistinctMoodThoughtGroups, GetMoodThoughts and
 			// MoodOffsetOfGroup, so a foreign prefix, postfix or transpiler on those grouping methods
@@ -816,10 +872,10 @@ namespace YaOpt.Prepatch
 				YaOptMod.Warning("Verb tick skipping is enabled but stayed inactive: " +
 					(VerbTickSkipPatched
 						? "the per-tracker field was not injected."
-						: "the VerbsTick body replacement could not be installed."));
+						: "the VerbsTick guard prepend could not be installed."));
 			}
 
-			// Nested inside the option above: it only removes a walk that the replacement body owns.
+			// Nested inside the option above: it only removes a walk that the guard owns.
 			AllMeleeVerbSkipActive = ComputeAllMeleeVerbSkipActive(settings);
 			if (settings.OptSkipAllMeleeVerbTick.Enabled && !AllMeleeVerbSkipActive &&
 				!_warnedAllMeleeVerbSkipInactive)
@@ -1218,6 +1274,31 @@ namespace YaOpt.Prepatch
 		}
 
 		/// <summary>
+		/// Collects every foreign patch on the social grouping/worker methods the social opinion fast
+		/// path does not call. Any such patch would be bypassed rather than wrapped, so even a postfix
+		/// counts here; the private worker methods are still Harmony-patchable.
+		/// </summary>
+		private static void CollectBypassedSocialOpinionConflicts(List<string> results)
+		{
+			var bypassed = new[]
+			{
+				AccessTools.Method(typeof(ThoughtHandler), nameof(ThoughtHandler.GetDistinctSocialThoughtGroups),
+					new[] { typeof(Pawn), typeof(List<ISocialThought>) }),
+				AccessTools.Method(typeof(ThoughtHandler), nameof(ThoughtHandler.OpinionOffsetOfGroup),
+					new[] { typeof(ISocialThought), typeof(Pawn) }),
+				AccessTools.Method(typeof(ThoughtHandler), nameof(ThoughtHandler.GetSocialThoughts),
+					new[] { typeof(Pawn), typeof(ISocialThought), typeof(List<ISocialThought>) }),
+				AccessTools.Method(typeof(ThoughtWorker), nameof(ThoughtWorker.CurrentSocialState),
+					new[] { typeof(Pawn), typeof(Pawn) }),
+				AccessTools.Method(typeof(ThoughtWorker), "FailState", new[] { typeof(Pawn) }),
+				AccessTools.Method(typeof(ThoughtWorker), "PostProcessedState",
+					new[] { typeof(ThoughtState) }),
+			};
+			for (var i = 0; i < bypassed.Length; i++)
+				PatchConflictGuard.CollectForeignConflicts(bypassed[i], includeAll: true, results);
+		}
+
+		/// <summary>
 		/// RimTalk's postfix on GetDistinctMoodThoughtGroups only observes the distinct list to mark
 		/// newly appeared situational thoughts as processed. The fast path builds an identical list, so
 		/// this one patch can be replayed from the helper instead of disabling the whole option.
@@ -1262,6 +1343,14 @@ namespace YaOpt.Prepatch
 			return "another mod patches the partner-selection method the fast path bypasses";
 		}
 
+		/// <summary>Concise cause the social opinion fast path stayed closed, for the settings row and log line.</summary>
+		private static string DescribeSocialOpinionInactive()
+		{
+			if (!SocialOpinionPatched)
+				return "the social opinion entry guards could not be installed";
+			return "another mod patches a thought pipeline method the fast path bypasses";
+		}
+
 		/// <summary>
 		/// One-time answer for the verb tick gate. Shared by <see cref="Refresh"/> (diagnostics) and
 		/// <see cref="VerbTickGate"/>, so the reported state and the latch cannot disagree.
@@ -1280,7 +1369,7 @@ namespace YaOpt.Prepatch
 		/// <remarks>
 		/// Unlike <see cref="ComputeVerbTickSkipActive"/> this treats a missing settings object as off,
 		/// because the option ships off and an unknown configuration must not switch it on. The parent
-		/// option is required as well: without its body replacement there is no walk to skip.
+		/// option is required as well: without its guard prepend there is no walk to skip.
 		/// </remarks>
 		internal static bool ComputeAllMeleeVerbSkipActive(YaOptSettings settings)
 		{

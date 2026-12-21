@@ -10,9 +10,10 @@ namespace YaOpt.Prepatch
 	/// discovered after startup therefore takes effect on the next restart, which is the same rule
 	/// the setting already follows.
 	/// </remarks>
-	internal static class VerbTickGate
+	public static class VerbTickGate
 	{
-		internal static readonly bool Active =
+		// Public because the patched Assembly-CSharp reads the field directly; see GeneTickGate.
+		public static readonly bool Active =
 			PrepatcherState.ComputeVerbTickSkipActive(YaOptMod.Instance?.Settings);
 
 		/// <summary>Forces the one-time initialization once every gate has settled.</summary>

@@ -48,7 +48,7 @@ namespace YaOpt.Helpers
 	/// <c>Verb.VerbTick</c> — those would be skipped along with the call.
 	/// </para>
 	/// </remarks>
-	/// <seealso cref="Prepatch.PrepatcherMethods.VerbsTick"/>
+	/// <seealso cref="Prepatch.PrepatcherMethods.TryVerbsTickFastPath"/>
 	public static class VerbTrackSkip
 	{
 		/// <summary>Every verb inherits <c>VerbTick</c>, so the field scan is equivalent to the loop.</summary>
@@ -253,8 +253,8 @@ namespace YaOpt.Helpers
 				if (reason != null)
 					return reason;
 
-				// The body is replaced at load time, so a transpiler written against the three-instruction
-				// vanilla loop may no longer find its anchors.
+				// The prepended guard fast path can bypass a transpiler-modified body: a foreign
+				// transpiler on VerbsTick would be rewritten past by the quick return, so it is a conflict.
 				var transpilerReason = DescribeForeignTranspilers(VerbsTickMethod, "VerbTracker.VerbsTick");
 				if (transpilerReason != null)
 					return transpilerReason;
@@ -299,7 +299,7 @@ namespace YaOpt.Helpers
 			if (names.Count == 0)
 				return null;
 
-			return "a foreign transpiler on " + name + " may lose its anchors: " +
+			return "a foreign transpiler on " + name + " would be bypassed by the verb-tick guard: " +
 				string.Join(", ", names);
 		}
 

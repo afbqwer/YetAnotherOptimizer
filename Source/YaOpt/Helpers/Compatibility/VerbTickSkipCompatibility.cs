@@ -5,10 +5,10 @@ namespace YaOpt.Helpers
 	/// Owns the detection that disables verb tick skipping.
 	/// </summary>
 	/// <remarks>
-	/// The <c>VerbsTick</c> body is replaced at load time and cannot be removed, so a conflict can only
-	/// close the runtime gate; the thrown-away replacement body then runs the vanilla loop. A foreign
-	/// patch on <c>Verb.VerbTick</c> is the dangerous case, because skipping the call skips the patch with
-	/// it, which is why it is reported as a patch conflict rather than a hard ban.
+	/// The <c>VerbsTick</c> guard is prepended at load time; the original body stays in place as the
+	/// fallback, so a conflict can only close the runtime gate and let the untouched vanilla loop run. A
+	/// foreign patch on <c>Verb.VerbTick</c> is the dangerous case, because skipping the call skips the
+	/// patch with it, which is why it is reported as a patch conflict rather than a hard ban.
 	/// </remarks>
 	/// <seealso cref="VerbTrackSkip"/>
 	internal static class VerbTickSkipCompatibility

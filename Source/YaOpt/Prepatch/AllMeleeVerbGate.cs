@@ -8,7 +8,7 @@ namespace YaOpt.Prepatch
 	/// runs. A <c>static readonly</c> field lets CoreCLR fold the read and drop the branch, which
 	/// matters because the value is read inside <see cref="YaOpt.Helpers.VerbTrackSkip.Audit"/>: with
 	/// the option off the audit costs exactly what it did before. The gate also requires the parent
-	/// <c>OptVerbTickSkip</c>, because without its load-time body replacement there is no walk to skip.
+	/// <c>OptVerbTickSkip</c>, because without its load-time guard prepend there is no walk to skip.
 	/// </remarks>
 	internal static class AllMeleeVerbGate
 	{
