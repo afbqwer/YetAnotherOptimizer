@@ -429,6 +429,7 @@
 	<YaOpt.Setting.Option.PawnTraitsHarFastPath>HAR 特質候選項快取</YaOpt.Setting.Option.PawnTraitsHarFastPath>
 	<YaOpt.Setting.Option.PawnTraitsHarFastPath.Desc>在單次特質生成內，對每個特質 def 只做一次 HAR 種族限制校驗，而不是在加權取樣的每一遍和每次抽取時重複。HAR 的校驗每次都會構建 Pawn 的背景限制清單並抽取機率；物化候選清單可消除大部分開銷。特質數量、衝突、工作標籤與黑白名單仍由原版邏輯保證。</YaOpt.Setting.Option.PawnTraitsHarFastPath.Desc>
 	<YaOpt.Setting.Option.PawnTraitsHarFastPath.Compatibility>僅在安裝 HAR 時生效。HAR 的機率抽取由「每次取樣巡覽一次」變為「每個候選一次」，因此不保證隨機序列一致。</YaOpt.Setting.Option.PawnTraitsHarFastPath.Compatibility>
+	<YaOpt.Setting.Option.PawnTraitsHarFastPath.Skip>{0}</YaOpt.Setting.Option.PawnTraitsHarFastPath.Skip>
 	<YaOpt.Setting.Option.ThingSetMakerCanGenerateFastPath>物品生成可生成判定加速</YaOpt.Setting.Option.ThingSetMakerCanGenerateFastPath>
 	<YaOpt.Setting.Option.ThingSetMakerCanGenerateFastPath.Desc>用第一次取樣迭代的結果回答物品集合選項的「能否生成」，不再為判定而跑完整取樣。選項表在挑選前會詢問每個選項能否生成，以前這會讓完整取樣跑好幾遍而最終只生成其中一個。第一次迭代已經決定結果是否非空；材料池和數值仍按原版方式構建，隨機數序列不變。</YaOpt.Setting.Option.ThingSetMakerCanGenerateFastPath.Desc>
 	<YaOpt.Setting.Option.QuestLodgerFastPath>任務訪客快速路徑</YaOpt.Setting.Option.QuestLodgerFastPath>

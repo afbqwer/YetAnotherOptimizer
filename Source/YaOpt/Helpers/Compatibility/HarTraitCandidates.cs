@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using System.Threading;
 using HarmonyLib;
 using RimWorld;
 using Verse;
@@ -50,6 +51,10 @@ namespace YaOpt.Helpers
 		[ThreadStatic]
 		private static List<TraitDef> _source;
 
+		// Set once the first CanGetTrait failure is observed and never cleared until the next Configure.
+		// It stops later pawns from re-entering the failing call and keeps the warning to one line.
+		private static int _failedSession;
+
 		internal static bool Configure()
 		{
 			MethodInfo validator = null;
@@ -83,6 +88,7 @@ namespace YaOpt.Helpers
 			_built = false;
 			_failed = false;
 			_source = null;
+			Volatile.Write(ref _failedSession, 0);
 			_canGetTrait = canGetTrait;
 			_validator = canGetTrait != null ? validator : null;
 
@@ -95,7 +101,7 @@ namespace YaOpt.Helpers
 		/// <returns>True when this call opened the session and must close it again.</returns>
 		internal static bool Begin(Pawn pawn)
 		{
-			if (!Ready || _active || pawn == null)
+			if (!Ready || _active || pawn == null || Volatile.Read(ref _failedSession) != 0)
 				return false;
 
 			_active = true;
@@ -124,12 +130,14 @@ namespace YaOpt.Helpers
 		/// Any failure inside HAR's <c>CanGetTrait</c> aborts pawn generation and, on the world generation
 		/// thread, the whole faction step. Returning null instead lets the prefix leave HAR's own
 		/// <c>Where</c> in place, which is the only safe answer once the fast path cannot complete. The
-		/// thread-local failure latch keeps the remaining draws of the same call from retrying and
-		/// repeating the log line.
+		/// first failure latches the whole session off: later pawns go straight to HAR's validator, one
+		/// warning is logged, and the settings row shows the reason under its runtime-skip note. The
+		/// thread-local latch still short-circuits the remaining draws of the failing call.
 		/// </remarks>
 		internal static List<TraitDef> Get(Pawn pawn, List<TraitDef> source)
 		{
-			if (!_active || !Ready || _failed || pawn == null || pawn != _pawn || source == null)
+			if (!_active || !Ready || _failed || Volatile.Read(ref _failedSession) != 0 ||
+				pawn == null || pawn != _pawn || source == null)
 				return null;
 
 			if (!_built || source != _source)
@@ -161,7 +169,7 @@ namespace YaOpt.Helpers
 					_built = false;
 					_source = null;
 					_failed = true;
-					YaOptMod.Warning("HAR trait candidate fast path fell back to HAR's validator: " + ex);
+					Fail(ex);
 					return null;
 				}
 
@@ -170,6 +178,35 @@ namespace YaOpt.Helpers
 			}
 
 			return _candidates;
+		}
+
+		/// <summary>
+		/// Turns the fast path off for the rest of the session, logs the failure once, and exposes the
+		/// same reason on the settings row.
+		/// </summary>
+		/// <remarks>
+		/// The exception is rethrown by HAR's own validator when the fallback enumerates it, so keeping
+		/// the fast path installed would only repeat the same failure for every later pawn without any
+		/// chance to recover. Interlocked.Exchange makes two threads that fail at once log a single line.
+		/// </remarks>
+		private static void Fail(Exception ex)
+		{
+			if (Interlocked.Exchange(ref _failedSession, 1) != 0)
+				return;
+
+			YaOptMod.Warning("HAR trait candidate fast path inactive for this session: " + ex);
+
+			var option = YaOptGlobal.Settings?.OptPawnTraitsHarFastPath;
+			if (option == null)
+				return;
+
+			var reason = "YaOpt.Setting.Option.PawnTraitsHarFastPath.Skip".Translate(
+				"HAR's CanGetTrait threw " + ex.GetType().Name + ": " + ex.Message).ToString();
+			if (option.RuntimeSkipReason == reason)
+				return;
+
+			option.RuntimeSkipReason = reason;
+			YaOptGlobal.InvalidateMarkers();
 		}
 	}
 }
