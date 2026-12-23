@@ -710,4 +710,6 @@
 	<YaOpt.Setting.Option.AutoSubcoreScannerIndex.Desc>Automatic Subcore Scanning 每次工作掃描都會列舉所有玩家建築並逐個檢查 CompBuildingEnterableAutoload，每個閒置殖民者都會把整座殖民地重掃一遍。本項按地圖維護一份帶該元件的殖民者建築清單，隨 ListerBuildings.Add/Remove 更新，只檢查清單裡的建築。候選順序以及 mod 自己的就緒與接收判定都保持不變；先判就緒再判接收，因為兩者都無副作用，而這樣能避免給尚未就緒的掃描儀產生接收失敗文字。</YaOpt.Setting.Option.AutoSubcoreScannerIndex.Desc>
 	<YaOpt.Setting.Option.AutoSubcoreScannerIndex.Compatibility>若其它 mod 替換或 transpile FindScannerUtils.FindValidAndReadyEnterables，或在建築生成後才動態加入 CompBuildingEnterableAutoload，請關閉本項。</YaOpt.Setting.Option.AutoSubcoreScannerIndex.Compatibility>
 	<YaOpt.Setting.Option.AutoSubcoreScannerIndex.Skipped>FindScannerUtils.FindValidAndReadyEnterables 或 CompBuildingEnterableAutoload 的結構與預期不符，本次工作階段保持該 mod 原本的掃描。</YaOpt.Setting.Option.AutoSubcoreScannerIndex.Skipped>
+	<YaOpt.Setting.Option.GcAfterLoadGame>讀檔後執行一次垃圾回收</YaOpt.Setting.Option.GcAfterLoadGame>
+	<YaOpt.Setting.Option.GcAfterLoadGame.Desc>在存檔內容載入完畢、原版的資源卸載回呼排隊之後，於載入畫面結束前進行一次阻塞式全代垃圾回收，減少剛進入殖民地時自動 GC 造成的卡頓。這是用一段載入期停頓換取進入遊戲後更少停頓，預設關閉。</YaOpt.Setting.Option.GcAfterLoadGame.Desc>
 </LanguageData>

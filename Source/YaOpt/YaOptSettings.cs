@@ -4338,6 +4338,26 @@ namespace YaOpt
 		};
 
 		/// <summary>
+		/// Runs one blocking full garbage collection after a save finishes loading, on the main thread
+		/// once vanilla's post-load callbacks have run.
+		/// </summary>
+		/// <remarks>
+		/// Vanilla collects once after loading play data, then loads the save with no explicit
+		/// collection. The save's allocations therefore stay until an automatic collection interrupts
+		/// gameplay. This trades one pause at the end of the loading screen for fewer pauses right after
+		/// entering the colony; off by default because it is a latency trade, not a speedup.
+		/// </remarks>
+		/// <seealso cref="Patches.Verse_Game_LoadGame"/>
+		public OptimizationOption OptGcAfterLoadGame { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.GcAfterLoadGame",
+			Desc = "YaOpt.Setting.Option.GcAfterLoadGame.Desc",
+			SubCategory = OptimizationSubCategory.Startup,
+			Category = OptimizationCategory.Misc,
+			Default = false
+		};
+
+		/// <summary>
 		/// Legacy setting retained for save compatibility; its 1.6 implementation has been removed.
 		/// </summary>
 		public OptimizationOption OptRuntimeInfoCache { get; } = new OptimizationOption
