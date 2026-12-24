@@ -516,6 +516,11 @@ namespace YaOpt.Helpers
 
 		internal static void Invalidate()
 		{
+			// Vanilla's own caches are only ours to clear while an index is actually published. A mod
+			// may append generated recipes straight to ThingDef.AllRecipes during a startup
+			// constructor, so clearing them when this index was never built would drop those recipes
+			// even though vanilla itself would not have cleared them.
+			var clearVanillaCaches = _built;
 			_built = false;
 			_shape = 0;
 			_hasShape = false;
@@ -530,8 +535,11 @@ namespace YaOpt.Helpers
 			UnlockedGroupsByProject = null;
 			PrerequisitesPatched = false;
 			GroupsPatched = false;
-			Verse_RecipeDef_AllRecipeUsers.ClearCache();
 
+			if (!clearVanillaCaches)
+				return;
+
+			Verse_RecipeDef_AllRecipeUsers.ClearCache();
 			foreach (var def in DefDatabase<ThingDef>.AllDefsListForReading)
 				def.allRecipesCached = null;
 			foreach (var recipe in DefDatabase<RecipeDef>.AllDefsListForReading)

@@ -22,6 +22,18 @@ namespace YaOpt.Helpers
 		private const string DuplicateProviderReason = "重复的 Def 查找缓存 Mod";
 
 		/// <summary>
+		/// Gene Fabrication generates one RecipeDef per GeneDef in a static constructor and appends
+		/// them directly to ThingDef.AllRecipes (vanilla's private cache), without setting
+		/// RecipeDef.recipeUsers or ThingDef.recipes. Rebuilding the def lookup index clears that
+		/// cache, so every generated recipe disappears from the bench. Checked before the first
+		/// index build, like <see cref="DuplicateProviderModId"/>, because compatibility defs load
+		/// too late to prevent it.
+		/// </summary>
+		private const string GeneFabricationModId = "AmCh.Eragon.HCGeneFabrication";
+
+		private const string GeneFabricationReason = "Gene Fabrication";
+
+		/// <summary>
 		/// Set once the conflict pass ran, cleared by <see cref="InvalidateAll" />.
 		/// </summary>
 		/// <remarks>
@@ -81,9 +93,9 @@ namespace YaOpt.Helpers
 			if (_buildDone)
 				return;
 
-			// Only the duplicate-provider bans are needed before the first build; the full foreign
+			// Only the early mod-id bans are needed before the first build; the full foreign
 			// patch scan runs once, after the static-constructor pass.
-			ApplyDuplicateProviderBans();
+			ApplyEarlyBans();
 
 			if (CanUse(YaOptGlobal.Settings.OptDefLookupCache))
 				DefLookupIndex.Build(source);
@@ -207,7 +219,7 @@ namespace YaOpt.Helpers
 			if (_conflictsChecked)
 				return false;
 
-			if (ApplyDuplicateProviderBans())
+			if (ApplyEarlyBans())
 			{
 				_conflictsChecked = true;
 				return true;
@@ -261,25 +273,36 @@ namespace YaOpt.Helpers
 		}
 
 		/// <summary>
-		/// Applies the duplicate-provider bans without any patch reflection, so the first index build
-		/// can honor them cheaply. Returns true when bans were added.
+		/// Applies the mod-id bans without any patch reflection, so the first index build can honor
+		/// them before any static constructor runs. Returns true when bans were added.
 		/// </summary>
-		private static bool ApplyDuplicateProviderBans()
+		private static bool ApplyEarlyBans()
 		{
 			if (_providerChecked)
 				return false;
 
-			if (!YaOptGlobal.HasMod(DuplicateProviderModId))
+			var changed = false;
+			if (YaOptGlobal.HasMod(DuplicateProviderModId))
+			{
+				HardBan(nameof(YaOptSettings.OptDefLookupCache), DuplicateProviderReason);
+				HardBan(nameof(YaOptSettings.OptBiomeAnimalIndex), DuplicateProviderReason);
+				HardBan(nameof(YaOptSettings.OptRecipeUsersCache), DuplicateProviderReason);
+				HardBan(nameof(YaOptSettings.OptGiddyUpOffsetCache), DuplicateProviderReason);
+				HardBan(nameof(YaOptSettings.OptExosuitXmlFast), DuplicateProviderReason);
+				changed = true;
+			}
+
+			if (YaOptGlobal.HasMod(GeneFabricationModId))
+			{
+				HardBan(nameof(YaOptSettings.OptDefLookupCache), GeneFabricationReason);
+				changed = true;
+			}
+
+			if (!changed)
 			{
 				_providerChecked = true;
 				return false;
 			}
-
-			HardBan(nameof(YaOptSettings.OptDefLookupCache), DuplicateProviderReason);
-			HardBan(nameof(YaOptSettings.OptBiomeAnimalIndex), DuplicateProviderReason);
-			HardBan(nameof(YaOptSettings.OptRecipeUsersCache), DuplicateProviderReason);
-			HardBan(nameof(YaOptSettings.OptGiddyUpOffsetCache), DuplicateProviderReason);
-			HardBan(nameof(YaOptSettings.OptExosuitXmlFast), DuplicateProviderReason);
 
 			// InvalidateAll clears this guard, so set it afterwards.
 			InvalidateAll();
