@@ -2,7 +2,7 @@
 <ModMetaData>
 	<name>Yet another Optimizer</name>
 	<author>szszss,assssssqwww</author>
-	<modVersion IgnoreIfNoMatchingField="True">2.2.5</modVersion>
+	<modVersion IgnoreIfNoMatchingField="True">2.2.6</modVersion>
 	<supportedVersions>
 		<li>1.7</li>
 	</supportedVersions>
