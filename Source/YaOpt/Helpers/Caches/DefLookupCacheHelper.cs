@@ -24,10 +24,10 @@ namespace YaOpt.Helpers
 		/// <summary>
 		/// Gene Fabrication generates one RecipeDef per GeneDef in a static constructor and appends
 		/// them directly to ThingDef.AllRecipes (vanilla's private cache), without setting
-		/// RecipeDef.recipeUsers or ThingDef.recipes. Rebuilding the def lookup index clears that
-		/// cache, so every generated recipe disappears from the bench. Checked before the first
-		/// index build, like <see cref="DuplicateProviderModId"/>, because compatibility defs load
-		/// too late to prevent it.
+		/// RecipeDef.recipeUsers or ThingDef.recipes. The index tracks external appends now, but
+		/// those recipes stay invisible to its other answers (AllRecipeUsers, research unlocks), so
+		/// the option remains off for that mod list. Checked before the first index build, like
+		/// <see cref="DuplicateProviderModId"/>, because compatibility defs load too late to prevent it.
 		/// </summary>
 		private const string GeneFabricationModId = "AmCh.Eragon.HCGeneFabrication";
 
@@ -185,12 +185,23 @@ namespace YaOpt.Helpers
 				BiomeAnimalIndex.Build();
 			}
 
-			if (!DefLookupIndex.IsBuilt || !DefLookupIndex.ShapeMatches() ||
+			var useDefLookup = CanUse(YaOptGlobal.Settings.OptDefLookupCache);
+			if (!useDefLookup || !DefLookupIndex.IsBuilt || !DefLookupIndex.ShapeMatches() ||
 				!DefLookupIndex.CompatStateMatches())
 			{
-				DefLookupIndex.Invalidate();
-				if (CanUse(YaOptGlobal.Settings.OptDefLookupCache))
+				if (useDefLookup)
+				{
+					// A rebuild follows at once; Invalidate keeps the published lists for PrefillAllRecipes
+					// to refresh in place. Build releases them itself if it cannot complete.
+					DefLookupIndex.Invalidate();
 					DefLookupIndex.Build(source);
+				}
+				else
+				{
+					// The index is not going to be used: hand its published AllRecipes lists back to
+					// vanilla instead of leaving the startup snapshot in place.
+					DefLookupIndex.Release();
+				}
 			}
 
 			// Until the pass ends, ThingDef.AllRecipes is served on first access from the index by the
@@ -199,8 +210,13 @@ namespace YaOpt.Helpers
 			// getter would carry a Harmony call forever. PrefillAllRecipes re-checks the index state,
 			// so an unavailable index simply leaves the caches empty and the getter builds them lazily
 			// as vanilla does.
-			if (CanUse(YaOptGlobal.Settings.OptDefLookupCache))
+			if (useDefLookup)
+			{
 				DefLookupIndex.PrefillAllRecipes();
+				if (!DefLookupIndex.IsBuilt)
+					DefLookupIndex.Release();
+			}
+
 			Verse_ThingDef_AllRecipes_Index.Uninstall();
 #if YAOPT_DEF_LOOKUP_PROBE
 			DefLookupProbe.OnAfterConstructors();
@@ -258,9 +274,10 @@ namespace YaOpt.Helpers
 				changed |= DefaultOff(nameof(YaOptSettings.OptExosuitXmlFast), exosuitReasons);
 
 			// A ban added from XML (CompatibilityDef) or a disabled option must also drop data that
-			// was built earlier in the load.
+			// was built earlier in the load. Release, not Invalidate: nothing is going to rebuild here,
+			// so the published AllRecipes lists must go back to vanilla.
 			if (!YaOptGlobal.Settings.OptDefLookupCache.Enabled)
-				DefLookupIndex.Invalidate();
+				DefLookupIndex.Release();
 
 			if (!YaOptGlobal.Settings.OptBiomeAnimalIndex.Enabled)
 				BiomeAnimalIndex.Invalidate();
@@ -350,7 +367,7 @@ namespace YaOpt.Helpers
 		private static void InvalidateData(string settingId)
 		{
 			if (settingId == nameof(YaOptSettings.OptDefLookupCache))
-				DefLookupIndex.Invalidate();
+				DefLookupIndex.Release();
 			else if (settingId == nameof(YaOptSettings.OptBiomeAnimalIndex))
 				BiomeAnimalIndex.Invalidate();
 			else if (settingId == nameof(YaOptSettings.OptRecipeUsersCache))

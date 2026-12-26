@@ -111,6 +111,25 @@ namespace YaOpt.Helpers
 		private static bool _researchStale;
 
 		/// <summary>
+		/// Tracks the <c>allRecipesCached</c> list last published for each def together with the
+		/// managed recipes it should hold, so the startup prefill can update it in place and keep
+		/// recipes other mods appended straight to the list, and <see cref="Release" /> can hand it
+		/// back to vanilla.
+		/// </summary>
+		private static Dictionary<ThingDef, RecipeCacheStamp> _recipeCacheStamps;
+
+		private static AccessTools.FieldRef<List<RecipeDef>, int> _recipeListVersion;
+		private static bool _recipeListVersionResolved;
+
+		private struct RecipeCacheStamp
+		{
+			public List<RecipeDef> List;
+			public List<RecipeDef> Managed;
+			public List<RecipeDef> Extras;
+			public int Version;
+		}
+
+		/// <summary>
 		///     Whether <see cref="ByDef" /> and <see cref="UsersByRecipe" /> still describe the database.
 		/// </summary>
 		/// <remarks>
@@ -197,8 +216,6 @@ namespace YaOpt.Helpers
 		/// <returns>Null when the index does not cover this def, so vanilla has to answer.</returns>
 		internal static List<RecipeDef> BuildRecipes(ThingDef def)
 		{
-			_served++;
-
 			// A foreign patch owns the answer, so the index holds its complete output and nothing can
 			// be composed around it.
 			if (_recipesComposed)
@@ -226,8 +243,9 @@ namespace YaOpt.Helpers
 		}
 
 		/// <summary>
-		/// Fills every remaining def's private <c>allRecipesCached</c> from the index once the
-		/// constructor pass is over, so the getter never has to scan the recipe database during play.
+		/// Fills every def's private <c>allRecipesCached</c> from the index once the constructor pass is
+		/// over (or refreshes one published earlier during the pass) without replacing list instances,
+		/// so the getter never has to scan the recipe database during play.
 		/// </summary>
 		/// <remarks>
 		/// During the pass <see cref="Patches.Early.Verse_ThingDef_AllRecipes_Index" /> answers first
@@ -258,18 +276,227 @@ namespace YaOpt.Helpers
 
 			var defs = DefDatabase<ThingDef>.AllDefsListForReading;
 			for (var i = 0; i < defs.Count; i++)
-			{
-				var def = defs[i];
-				if (def.allRecipesCached != null)
-					continue;
-
-				var recipes = BuildRecipes(def);
-				if (recipes != null)
-					def.allRecipesCached = recipes;
-			}
+				ReconcileRecipes(defs[i]);
 #if YAOPT_DEF_LOOKUP_PROBE
 			DefLookupProbe.EndPrefill(probeStart);
 #endif
+		}
+
+		/// <summary>
+		/// Publishes the first <see cref="ThingDef.AllRecipes" /> answer for a def during the
+		/// constructor pass and records what the index considers managed on that list.
+		/// </summary>
+		internal static void AssignInitialRecipes(ThingDef def, List<RecipeDef> recipes)
+		{
+			var published = new List<RecipeDef>(recipes);
+			def.allRecipesCached = published;
+			RememberRecipes(def, published, recipes, null);
+		}
+
+		/// <summary>
+		/// Brings a def's <see cref="ThingDef.allRecipesCached" /> in line with the index without
+		/// replacing the list instance, so recipes other mods appended straight to that list survive.
+		/// </summary>
+		/// <remarks>
+		/// The managed recipes are the index's answer. Anything present in the published list that the
+		/// managed set does not account for is kept, in its original order. When the list is unchanged
+		/// since the last reconcile it is left untouched. Startup only: the constructor pass is over
+		/// before the lists are read during play.
+		/// </remarks>
+		private static void ReconcileRecipes(ThingDef def)
+		{
+			var managed = BuildRecipes(def);
+			if (managed == null)
+				return;
+
+			var published = def.allRecipesCached;
+			if (published == null)
+			{
+				var filled = new List<RecipeDef>(managed);
+				def.allRecipesCached = filled;
+				RememberRecipes(def, filled, managed, null);
+				return;
+			}
+
+			var extras = FindPreservedRecipes(def, published, managed);
+			if (extras != null && managed.Count > 0)
+				extras = SubtractRecipes(extras, managed);
+			if (MatchesRecipes(published, managed, extras))
+			{
+				RememberRecipes(def, published, managed, extras);
+				return;
+			}
+
+			published.Clear();
+			published.AddRange(managed);
+			if (extras != null && extras.Count > 0)
+			{
+				published.AddRange(extras);
+				YaOptMod.Debug($"Def lookup index: kept {extras.Count} externally added recipe(s) on {def.defName}.");
+			}
+
+			RememberRecipes(def, published, managed, extras != null && extras.Count > 0 ? extras : null);
+		}
+
+		/// <summary>
+		/// Finds what the published list holds beyond what the index manages. With a matching stamp
+		/// the difference is taken against the previous managed set, so a managed recipe removed from
+		/// the def is not mistaken for an external addition.
+		/// </summary>
+		private static List<RecipeDef> FindPreservedRecipes(ThingDef def, List<RecipeDef> published, List<RecipeDef> managed)
+		{
+			if (_recipeCacheStamps != null && _recipeCacheStamps.TryGetValue(def, out var stamp) &&
+				ReferenceEquals(stamp.List, published) && stamp.Managed != null)
+				return ExtrasOf(stamp);
+
+			// Without a managed set to compare against there is no way to tell an external append from
+			// the old answer, so preserve nothing rather than duplicating the whole list.
+			return managed != null ? SubtractRecipes(published, managed) : null;
+		}
+
+		private static List<RecipeDef> SubtractRecipes(List<RecipeDef> source, List<RecipeDef> subtract)
+		{
+			if (source == null || source.Count == 0)
+				return null;
+
+			if (subtract == null || subtract.Count == 0)
+				return new List<RecipeDef>(source);
+
+			var counts = new Dictionary<RecipeDef, int>(subtract.Count);
+			var nullCount = 0;
+			for (var i = 0; i < subtract.Count; i++)
+			{
+				var recipe = subtract[i];
+				if (recipe == null)
+				{
+					nullCount++;
+					continue;
+				}
+
+				counts.TryGetValue(recipe, out var count);
+				counts[recipe] = count + 1;
+			}
+
+			List<RecipeDef> extras = null;
+			for (var i = 0; i < source.Count; i++)
+			{
+				var recipe = source[i];
+				if (recipe == null)
+				{
+					if (nullCount > 0)
+					{
+						nullCount--;
+						continue;
+					}
+				}
+				else if (counts.TryGetValue(recipe, out var count) && count > 0)
+				{
+					counts[recipe] = count - 1;
+					continue;
+				}
+
+				if (extras == null)
+					extras = new List<RecipeDef>();
+				extras.Add(recipe);
+			}
+
+			return extras;
+		}
+
+		private static bool MatchesRecipes(List<RecipeDef> published, List<RecipeDef> managed, List<RecipeDef> extras)
+		{
+			var extrasCount = extras?.Count ?? 0;
+			if (published.Count != managed.Count + extrasCount)
+				return false;
+
+			for (var i = 0; i < managed.Count; i++)
+			{
+				if (!ReferenceEquals(published[i], managed[i]))
+					return false;
+			}
+
+			for (var i = 0; i < extrasCount; i++)
+			{
+				if (!ReferenceEquals(published[managed.Count + i], extras[i]))
+					return false;
+			}
+
+			return true;
+		}
+
+		/// <summary>
+		/// Records a list the index has taken over. Every published list is tracked, including one
+		/// whose managed answer is empty, so <see cref="Release" /> can hand it back to vanilla.
+		/// </summary>
+		private static void RememberRecipes(ThingDef def, List<RecipeDef> published, List<RecipeDef> managed, List<RecipeDef> extras)
+		{
+			if (_recipeCacheStamps == null)
+				_recipeCacheStamps = new Dictionary<ThingDef, RecipeCacheStamp>();
+
+			_recipeCacheStamps[def] = new RecipeCacheStamp
+			{
+				List = published,
+				Managed = managed,
+				Extras = extras,
+				Version = RecipeListVersionOf(published),
+			};
+		}
+
+		/// <summary>
+		/// The entries a stamp's published list holds beyond what the index had put there.
+		/// </summary>
+		private static List<RecipeDef> ExtrasOf(RecipeCacheStamp stamp)
+		{
+			var version = RecipeListVersionOf(stamp.List);
+			if (version >= 0 && version == stamp.Version)
+				return stamp.Extras;
+
+			return SubtractRecipes(stamp.List, stamp.Managed);
+		}
+
+		/// <summary>
+		/// Records a baseline for defs whose <c>allRecipesCached</c> was filled before the index
+		/// tracked it (vanilla's own cache created during def loading). Without it a recipe removed
+		/// from the def later would look like an external addition on the next reconcile.
+		/// </summary>
+		private static void RememberBaselineRecipes()
+		{
+			var defs = DefDatabase<ThingDef>.AllDefsListForReading;
+			for (var i = 0; i < defs.Count; i++)
+			{
+				var def = defs[i];
+				var published = def.allRecipesCached;
+				if (published == null)
+					continue;
+
+				if (_recipeCacheStamps != null && _recipeCacheStamps.ContainsKey(def))
+					continue;
+
+				var managed = BuildRecipes(def);
+				if (managed == null)
+					continue;
+
+				RememberRecipes(def, published, managed, SubtractRecipes(published, managed));
+			}
+		}
+
+		private static int RecipeListVersionOf(List<RecipeDef> list)
+		{
+			if (!_recipeListVersionResolved)
+			{
+				_recipeListVersionResolved = true;
+				try
+				{
+					_recipeListVersion = AccessTools.FieldRefAccess<int>(typeof(List<RecipeDef>), "_version");
+				}
+				catch (Exception exception)
+				{
+					YaOptMod.Debug("List<RecipeDef>._version is unavailable; recipe cache reconciliation compares contents:\n" + exception);
+					_recipeListVersion = null;
+				}
+			}
+
+			return _recipeListVersion != null ? _recipeListVersion(list) : -1;
 		}
 
 		/// <summary>
@@ -430,11 +657,9 @@ namespace YaOpt.Helpers
 								ByDef[def] = list = new List<RecipeDef>();
 							list.Add(recipe);
 
-							// A list already published for this def has to grow as well, or vanilla
-							// keeps returning it without the new recipe.
-							var published = def.allRecipesCached;
-							if (published != null && !published.Contains(recipe))
-								published.Add(recipe);
+							// The def's published allRecipesCached list is deliberately left alone.
+							// Vanilla's cache stays stale when the database grows after it was filled,
+							// and mutating a list a caller may be enumerating would throw.
 						}
 					}
 
@@ -465,7 +690,9 @@ namespace YaOpt.Helpers
 			}
 			catch (Exception exception)
 			{
-				Invalidate();
+				// The index may be half-applied; hand it back to vanilla instead of leaving a
+				// partial state behind.
+				Release();
 				YaOptMod.Error($"Failed to append new defs to the lookup index:\n{exception}");
 				return false;
 			}
@@ -492,15 +719,23 @@ namespace YaOpt.Helpers
 			{
 				YaOptMod.Warning("The def database keeps changing after startup, so the def lookup cache " +
 								 "is off for the rest of this session.");
+				// Matches the warning: stop using the index and let vanilla rebuild the recipe lists
+				// from the current defs on next access.
+				Release();
 				return;
 			}
 
 			_liveRebuilds++;
 
-			// Drops the published lists and clears _built, which is also what keeps Build from
-			// returning early on the stale snapshot.
+			// Drops the index state and clears _built, which is also what keeps Build from
+			// returning early on the stale snapshot. The published AllRecipes lists are left
+			// untouched: vanilla's cache is stale after the database changes too, and a list a
+			// caller may be enumerating must not be modified in place. A failed Build releases them.
 			Invalidate();
 			Build("def database changed after startup");
+
+			if (!_built)
+				Release();
 		}
 
 		/// <summary>
@@ -512,9 +747,91 @@ namespace YaOpt.Helpers
 			_liveRebuilds = 0;
 			_stale = false;
 			_researchStale = false;
+			// Counts are compared against the next load's databases; an old snapshot would make the
+			// next first build look like a rebuild.
+			_thingCount = 0;
+			_recipeCount = 0;
+			_projectCount = 0;
+			_terrainCount = 0;
+			_ritualCount = 0;
+			// Play data is being torn down, so the defs those stamps point at are going away too.
+			_recipeCacheStamps = null;
 		}
 
+		/// <summary>
+		/// Drops the index state but keeps the published <c>allRecipesCached</c> lists and their
+		/// stamps, so the startup sequence of <see cref="Build" /> + <see cref="PrefillAllRecipes" />
+		/// can refresh them in place and keep recipes other mods appended to them.
+		/// </summary>
+		/// <remarks>
+		/// Only valid when a startup rebuild follows. A caller that stops using the index instead must
+		/// call <see cref="Release" />, or vanilla's getter would keep returning the old snapshot. A
+		/// live rebuild during play leaves the published lists as they are, matching vanilla's cache
+		/// once the database changes.
+		/// </remarks>
 		internal static void Invalidate()
+		{
+			InvalidateCore();
+		}
+
+		/// <summary>
+		/// Drops the index and hands every published <c>allRecipesCached</c> list back to vanilla.
+		/// Lists without external additions are nulled so vanilla recomputes them from the current
+		/// defs; lists other mods appended to are rebuilt and their additions re-appended.
+		/// </summary>
+		internal static void Release()
+		{
+			var stamps = _recipeCacheStamps;
+			InvalidateCore();
+			if (stamps == null)
+			{
+				_recipeCacheStamps = null;
+				return;
+			}
+
+			try
+			{
+				foreach (var pair in stamps)
+				{
+					var def = pair.Key;
+					var stamp = pair.Value;
+					try
+					{
+						if (!ReferenceEquals(def.allRecipesCached, stamp.List))
+							continue;
+
+						var extras = ExtrasOf(stamp);
+						// ByDef is already null, so the startup prefix lets the vanilla body run and
+						// build the answer from the current def.recipes / recipeUsers.
+						def.allRecipesCached = null;
+						if (extras == null || extras.Count == 0)
+							continue;
+
+						var fresh = def.AllRecipes;
+						if (fresh == null)
+							continue;
+
+						for (var i = 0; i < extras.Count; i++)
+						{
+							var recipe = extras[i];
+							if (!fresh.Contains(recipe))
+								fresh.Add(recipe);
+						}
+					}
+					catch (Exception exception)
+					{
+						// One def failing to hand back must not leave the rest on the old snapshot.
+						YaOptMod.Error($"Failed to release the recipe cache of {def?.defName}:\n{exception}");
+					}
+				}
+			}
+			finally
+			{
+				_recipeCacheStamps = null;
+			}
+		}
+
+		private static void InvalidateCore()
 		{
 			// Vanilla's own caches are only ours to clear while an index is actually published. A mod
 			// may append generated recipes straight to ThingDef.AllRecipes during a startup
@@ -540,12 +857,19 @@ namespace YaOpt.Helpers
 				return;
 
 			Verse_RecipeDef_AllRecipeUsers.ClearCache();
-			foreach (var def in DefDatabase<ThingDef>.AllDefsListForReading)
-				def.allRecipesCached = null;
+			// allRecipesCached is deliberately left alone: some mods append generated recipes
+			// straight to the list they got from ThingDef.AllRecipes. A rebuild refreshes the lists
+			// in place; Release hands them back to vanilla.
 			foreach (var recipe in DefDatabase<RecipeDef>.AllDefsListForReading)
 				recipe.isSurgeryCached = null;
 			foreach (var project in DefDatabase<ResearchProjectDef>.AllDefsListForReading)
 				project.cachedUnlockedDefs = null;
+		}
+
+		/// <summary>Counts one <c>AllRecipes</c> read answered from the index, for the log line.</summary>
+		internal static void NoteServed()
+		{
+			_served++;
 		}
 
 		/// <summary>
@@ -722,14 +1046,15 @@ namespace YaOpt.Helpers
 			if (thingDefs.Count == 0 || recipes.Count == 0)
 			{
 				// Never publish indexes built from a partial database, because they would overwrite
-				// the vanilla caches with wrong lists.
-				Invalidate();
+				// the vanilla caches with wrong lists. Release also hands earlier published lists back.
+				Release();
 				return;
 			}
 
 			// A previous snapshot means this is a rebuild; the delta names the mods that created
 			// defs after the first index was published, which the getters answered from until now.
-			var addedSinceLastBuild = _recipeCount == 0
+			var firstBuild = _recipeCount == 0;
+			var addedSinceLastBuild = firstBuild
 				? 0
 				: recipes.Count - _recipeCount + thingDefs.Count - _thingCount;
 
@@ -794,6 +1119,14 @@ namespace YaOpt.Helpers
 				var shapeMs = stopwatch.ElapsedMilliseconds - shapeStart;
 				_hasShape = true;
 
+				// Take over lists vanilla already filled before the index tracked them, so a recipe
+				// removed from the def later is not mistaken for an external addition. Only the first
+				// build can do this: a rebuild runs after constructors, where an untracked list may
+				// already reflect a change the new index does not, and would misclassify removals as
+				// additions. Composed mode keeps the foreign patch's output and its existing behaviour.
+				if (firstBuild && !_recipesComposed)
+					RememberBaselineRecipes();
+
 				YaOptMod.Log($"Def lookup index: {ByDef.Count} recipe users, {recipeIndex.UsersByRecipe.Count} recipes " +
 							 $"and {DefsByProject.Count} research projects in {stopwatch.ElapsedMilliseconds} ms " +
 							 $"(triggered by {source})." +
@@ -817,7 +1150,7 @@ namespace YaOpt.Helpers
 			}
 			catch (Exception exception)
 			{
-				Invalidate();
+				Release();
 				YaOptMod.Error($"Failed to build the def lookup index, falling back to vanilla:\n{exception}");
 			}
 		}
@@ -908,9 +1241,15 @@ namespace YaOpt.Helpers
 		private static Dictionary<ThingDef, List<RecipeDef>> ComposeRecipeResults(
 			List<ThingDef> thingDefs, Dictionary<ThingDef, List<RecipeDef>> raw)
 		{
-			var result = new Dictionary<ThingDef, List<RecipeDef>>(raw.Count);
-			foreach (var def in thingDefs)
+			var result = new Dictionary<ThingDef, List<RecipeDef>>(thingDefs.Count);
+			var managedLists = new List<RecipeDef>[thingDefs.Count];
+
+			// Pass 1: seed the vanilla field with the raw answer and run the fully patched getter
+			// once per def, then restore the field. No published list is touched here, so a throw
+			// leaves every def exactly as it was for Release to hand back to vanilla.
+			for (var i = 0; i < thingDefs.Count; i++)
 			{
+				var def = thingDefs[i];
 				var own = def.recipes;
 				var match = raw.TryGetValue(def, out var cached) ? cached : null;
 				var seeded = new List<RecipeDef>((own?.Count ?? 0) + (match?.Count ?? 0));
@@ -919,14 +1258,53 @@ namespace YaOpt.Helpers
 				if (match != null)
 					seeded.AddRange(match);
 
-				// Seed the vanilla field with the raw answer, then run the fully patched getter once
-				// so the stored list is what vanilla would have returned.
+				var published = def.allRecipesCached;
 				def.allRecipesCached = seeded;
-				var patched = def.AllRecipes;
-				var copy = patched == null ? new List<RecipeDef>() : new List<RecipeDef>(patched);
-				def.allRecipesCached = copy;
-				if (copy.Count > 0)
-					result[def] = copy;
+				List<RecipeDef> patched;
+				try
+				{
+					patched = def.AllRecipes;
+				}
+				finally
+				{
+					def.allRecipesCached = published;
+				}
+
+				managedLists[i] = patched == null ? new List<RecipeDef>() : new List<RecipeDef>(patched);
+			}
+
+			// Pass 2: apply without calling into any patched getter, so it cannot fail midway.
+			for (var i = 0; i < thingDefs.Count; i++)
+			{
+				var def = thingDefs[i];
+				var managed = managedLists[i];
+				var published = def.allRecipesCached;
+
+				// Keep the list a def already published: another mod may have appended recipes to it.
+				var extras = FindPreservedRecipes(def, published, null);
+				if (extras != null && managed.Count > 0)
+					extras = SubtractRecipes(extras, managed);
+				List<RecipeDef> target;
+				if (published != null)
+				{
+					target = published;
+					if (!MatchesRecipes(target, managed, extras))
+					{
+						target.Clear();
+						target.AddRange(managed);
+						if (extras != null && extras.Count > 0)
+							target.AddRange(extras);
+					}
+				}
+				else
+				{
+					target = new List<RecipeDef>(managed);
+				}
+
+				def.allRecipesCached = target;
+				RememberRecipes(def, target, managed, extras != null && extras.Count > 0 ? extras : null);
+				if (managed.Count > 0)
+					result[def] = managed;
 			}
 
 			return result;

@@ -42,7 +42,8 @@ namespace YaOpt.Patches.Early
 			if (recipes == null)
 				return true;
 
-			__instance.allRecipesCached = recipes;
+			DefLookupIndex.AssignInitialRecipes(__instance, recipes);
+			DefLookupIndex.NoteServed();
 #if YAOPT_DEF_LOOKUP_PROBE
 			DefLookupProbe.NoteIndexServed();
 #endif
