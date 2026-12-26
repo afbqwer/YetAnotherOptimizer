@@ -4283,6 +4283,29 @@ namespace YaOpt
 		};
 
 		/// <summary>
+		/// Skips mods without loaded asset bundles inside
+		/// <c>ContentFinder&lt;T&gt;.TryFindAssetInModBundlesUncached</c>. Vanilla builds two
+		/// candidate path prefixes per running mod before iterating its bundle list, so on a large
+		/// mod list most of that work happens for mods that ship no asset bundles. Lookup order,
+		/// candidates and results are unchanged.
+		/// </summary>
+		/// <remarks>
+		/// Enabled by default on purpose: the rewrite preserves lookup order, candidates and results.
+		/// A foreign transpiler on the shared <c>ContentFinder&lt;T&gt;</c> body is detected by
+		/// <c>PatchConflictDetector</c> (all three closed instantiations) and holds this option off,
+		/// while the player can still enable it.
+		/// </remarks>
+		/// <seealso cref="Patches.Verse_ContentFinder_TryFindAssetInModBundlesUncached"/>
+		public OptimizationOption OptSkipBundlelessMods { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.SkipBundlelessMods",
+			Desc = "YaOpt.Setting.Option.SkipBundlelessMods.Desc",
+			NoteCompatibility = "YaOpt.Setting.Option.SkipBundlelessMods.Compatibility",
+			SubCategory = OptimizationSubCategory.Startup,
+			Category = OptimizationCategory.Misc
+		};
+
+		/// <summary>
 		/// Optimizes XML patch operations by simplifying common XPath expressions.
 		/// If an XPath expression follows a simple pattern like <c>Defs/DefType[defName="DefName"]</c>,
 		/// this optimization replaces the complex XPath evaluation with a faster, direct node lookup.

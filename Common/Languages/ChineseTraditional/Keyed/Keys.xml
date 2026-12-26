@@ -128,6 +128,10 @@
 	<YaOpt.Setting.Option.FastGenTypesTypeIndex.Desc>為原版 GenTypes.GetTypeInAnyAssembly 建立全名索引，資料來自原版自己快取的型別表。未啟用時，每個唯一型別名的首次解析都要按活躍組件逐個呼叫大小寫不敏感的 Assembly.GetType，未命中時最多重複 15 輪；大型 Mod 列表下會累計數秒啟動耗時。索引隨原版型別表重建而重建，未命中時回退原版邏輯。此最佳化是全域的，其它 Mod 的型別查詢同樣受益。</YaOpt.Setting.Option.FastGenTypesTypeIndex.Desc>
 	<YaOpt.Setting.Option.FastGenTypesTypeIndex.Compatibility>會修改原版 GenTypes.GetTypeInAnyAssemblyRaw。若有其它 Mod 也修改了該方法，請關閉此項。</YaOpt.Setting.Option.FastGenTypesTypeIndex.Compatibility>
 	<YaOpt.Setting.Option.FastGenTypesTypeIndex.Skip>GenTypes 型別名稱索引未能啟用，本次工作階段已停用該索引並保留原版型別查找。</YaOpt.Setting.Option.FastGenTypesTypeIndex.Skip>
+	<YaOpt.Setting.Option.SkipBundlelessMods>跳過無 AssetBundle 的 Mod</YaOpt.Setting.Option.SkipBundlelessMods>
+	<YaOpt.Setting.Option.SkipBundlelessMods.Desc>ContentFinder 透過 Mod 的 AssetBundle 尋找貼圖、音訊或著色器時，直接跳過沒有已載入 AssetBundle 的 Mod，不再為它們建構兩組候選路徑前綴。大型 Mod 清單中絕大多數 Mod 不帶 AssetBundle，因此可省去每個 Mod 的字串配置；尋找順序與結果均與原版一致。</YaOpt.Setting.Option.SkipBundlelessMods.Desc>
+	<YaOpt.Setting.Option.SkipBundlelessMods.Compatibility>會改寫原版 ContentFinder&lt;T&gt;.TryFindAssetInModBundlesUncached 的 Mod 迴圈。若有其它 Mod 也用 transpiler 修改該方法，會自動偵測並預設關閉此項；仍可手動啟用。</YaOpt.Setting.Option.SkipBundlelessMods.Compatibility>
+	<YaOpt.Setting.Option.SkipBundlelessMods.Skipped>ContentFinder.TryFindAssetInModBundlesUncached 的預期結構未匹配，本次工作階段維持原版行為。</YaOpt.Setting.Option.SkipBundlelessMods.Skipped>
 	<YaOpt.Setting.Option.FastPatchOperation>簡化XPath</YaOpt.Setting.Option.FastPatchOperation>
 	<YaOpt.Setting.Option.FastPatchOperation.Desc>對形如 Defs/類型[defName="..."] 的簡單 XPath 直接按定義名查快取，並加速 // 後代查詢；快取從補丁階段保留到定義解析開始，延遲執行的補丁也能用上。</YaOpt.Setting.Option.FastPatchOperation.Desc>
 	<YaOpt.Setting.Option.FastDefPredicateXPath>加速帶述詞函式的XPath</YaOpt.Setting.Option.FastDefPredicateXPath>

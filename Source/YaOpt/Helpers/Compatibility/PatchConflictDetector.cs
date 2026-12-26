@@ -103,6 +103,7 @@ namespace YaOpt.Helpers
 			CheckPawnRenderPreparation();
 			CheckEarlyRenderPrepare();
 			CheckGraphicTextureCache();
+			CheckSkipBundlelessMods();
 			CheckPortraitBakeBatching();
 			CheckFastThinkKeyAssign();
 			CheckDriverConditionCadence();
@@ -1158,6 +1159,52 @@ namespace YaOpt.Helpers
 				else
 					PatchConflictGuard.CollectForeignTranspilers(target, reasons,
 						IsCompatibleGppTextureProbePatch);
+			}
+		}
+
+		/// <summary>
+		/// The bundle-less mod skip inserts a guard into the mod loop of
+		/// <c>ContentFinder&lt;T&gt;.TryFindAssetInModBundlesUncached</c>. The lookup order, candidates
+		/// and results stay vanilla, and the guard runs inside the original body, so foreign prefixes and
+		/// postfixes coexist; a foreign transpiler on the same method can change what the loop does for a
+		/// mod without loaded bundles, so it is reported.
+		/// </summary>
+		/// <remarks>
+		/// The method is declared on the generic <c>ContentFinder&lt;T&gt;</c> type. The texture, audio
+		/// clip and shader instantiations are reference types and share one native method body, so a
+		/// foreign transpiler attached to any of them edits the body this patch guards. All three patch
+		/// tables are queried: the patch targets the texture instantiation, and checking only that one
+		/// would miss a transpiler attached to the audio clip or shader instantiation.
+		/// </remarks>
+		private static void CheckSkipBundlelessMods()
+		{
+			var reasons = new List<string>();
+			CheckBundlelessTarget(typeof(ContentFinder<Texture2D>), "ContentFinder<Texture2D>", reasons);
+			CheckBundlelessTarget(typeof(ContentFinder<AudioClip>), "ContentFinder<AudioClip>", reasons);
+			CheckBundlelessTarget(typeof(ContentFinder<Shader>), "ContentFinder<Shader>", reasons);
+
+			if (reasons.Count > 0)
+				CompatibilityDefines.PatchConflict(nameof(YaOptSettings.OptSkipBundlelessMods), reasons);
+
+			void CheckBundlelessTarget(Type finderType, string displayName, List<string> results)
+			{
+				var target = AccessTools.Method(finderType, "TryFindAssetInModBundlesUncached",
+					new[] { typeof(string) });
+				if (target == null)
+				{
+					results.Add("目标方法缺失：" + displayName + ".TryFindAssetInModBundlesUncached");
+					return;
+				}
+
+				// A shared patch table would report the same patch for each closed instantiation; keep
+				// each entry once so the tooltip does not repeat a foreign mod.
+				var found = new List<string>();
+				PatchConflictGuard.CollectForeignTranspilers(target, found);
+				for (var i = 0; i < found.Count; i++)
+				{
+					if (!results.Contains(found[i]))
+						results.Add(found[i]);
+				}
 			}
 		}
 
