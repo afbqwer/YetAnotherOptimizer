@@ -4302,7 +4302,8 @@ namespace YaOpt
 			Desc = "YaOpt.Setting.Option.SkipBundlelessMods.Desc",
 			NoteCompatibility = "YaOpt.Setting.Option.SkipBundlelessMods.Compatibility",
 			SubCategory = OptimizationSubCategory.Startup,
-			Category = OptimizationCategory.Misc
+			Category = OptimizationCategory.Misc,
+			Default = false
 		};
 
 		/// <summary>
