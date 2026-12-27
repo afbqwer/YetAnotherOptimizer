@@ -14,9 +14,6 @@ namespace YaOpt.Patches
 	{
 		private const int TOO_FEW_COMPS = 3;
 
-		private static readonly AccessTools.FieldRef<List<CompProperties>, int> _listVersionFieldRef =
-			AccessTools.FieldRefAccess<int>(typeof(List<CompProperties>), "_version");
-
 		private static readonly Dictionary<ThingDef, Cache> _caches = new Dictionary<ThingDef, Cache>();
 
 		private class Cache
@@ -39,7 +36,8 @@ namespace YaOpt.Patches
 
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings.OptFastListerRemove.Enabled;
+			return YaOptGlobal.Settings.OptFastListerRemove.Enabled
+				&& CollectionVersion.ResolveList();
 		}
 
 		static bool Prefix(ThingDef __instance, Type compType, ref bool __result)
@@ -54,7 +52,7 @@ namespace YaOpt.Patches
 				return true;
 			if (!_caches.TryGetValue(__instance, out var cache))
 				return true;
-			var version = _listVersionFieldRef(comps);
+			var version = CollectionVersion.ListVersion(comps);
 			return !cache.GetResult(compType, version, out __result);
 		}
 
@@ -63,7 +61,7 @@ namespace YaOpt.Patches
 			var comps = __instance.comps;
 			if (!__runOriginal || !YaOptGlobal.IsInMainThread || comps.Count < TOO_FEW_COMPS)
 				return;
-			var version = _listVersionFieldRef(comps);
+			var version = CollectionVersion.ListVersion(comps);
 			if (!_caches.TryGetValue(__instance, out var cache))
 			{
 				cache = new Cache();

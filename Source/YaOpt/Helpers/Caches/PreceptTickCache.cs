@@ -112,11 +112,6 @@ namespace YaOpt.Helpers
 
 		private static bool _ritualBroken;
 
-		// The precept list is read through the publicized reference; only the BCL's private _version
-		// needs an accessor, because Krafs.Publicizer does not cover System.Private.CoreLib.
-		[UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_version")]
-		private static extern ref int UVersion<T>(List<T> list);
-
 		/// <summary>
 		/// Proves the injected stamp, the publicized precept list and <c>List._version</c> work, and that
 		/// the base <c>Precept.Tick</c> body is still empty. A failed check closes the fast path.
@@ -135,15 +130,14 @@ namespace YaOpt.Helpers
 				if (!ReferenceEquals(ideo.precepts, list))
 					return false;
 
-				var before = UVersion(list);
-				list.Add(null);
-				if (UVersion(list) == before)
+				if (!CollectionVersion.ResolveList())
 					return false;
 
+				var version = CollectionVersion.ListVersion(list);
 				ref var stamp = ref PrepatcherFields.PreceptTick(ideo);
 				stamp.Source = list;
-				stamp.Version = before;
-				_probePassed = ReferenceEquals(stamp.Source, list) && stamp.Version == before &&
+				stamp.Version = version;
+				_probePassed = ReferenceEquals(stamp.Source, list) && stamp.Version == version &&
 					IsBaseTickEmpty();
 			}
 			catch (Exception)
@@ -192,7 +186,7 @@ namespace YaOpt.Helpers
 				return false;
 
 			ref var stamp = ref PrepatcherFields.PreceptTick(ideo);
-			var version = UVersion(precepts);
+			var version = CollectionVersion.ListVersion(precepts);
 			if (!ReferenceEquals(stamp.Source, precepts) || stamp.Version != version ||
 				stamp.Tickable == null)
 			{
@@ -274,7 +268,7 @@ namespace YaOpt.Helpers
 			if (triggers == null)
 				return true;
 
-			var version = UVersion(triggers);
+			var version = CollectionVersion.ListVersion(triggers);
 			var flags = TriggerFlags();
 			if (plan.Source == null || !ReferenceEquals(plan.Source, triggers) ||
 				plan.Version != version || plan.Flags != flags)
@@ -515,7 +509,7 @@ namespace YaOpt.Helpers
 				var triggers = new List<RitualObligationTrigger>();
 				ritual.obligationTriggers = triggers;
 
-				var version = UVersion(triggers);
+				var version = CollectionVersion.ListVersion(triggers);
 				ref var plan = ref PrepatcherFields.PreceptRitualPlan(ritual);
 				plan.Source = triggers;
 				plan.Version = version;

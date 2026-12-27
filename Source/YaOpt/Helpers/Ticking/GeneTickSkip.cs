@@ -82,9 +82,6 @@ namespace YaOpt.Helpers
 
 		private static bool _probePassed;
 
-		[UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_version")]
-		private static extern ref int UVersion<T>(List<T> list);
-
 		/// <summary>
 		/// Proves the injected stamp and <c>List._version</c> access work. The phase availability itself is
 		/// recomputed by <see cref="Evaluate"/>, because a Harmony patch can only be observed after every
@@ -98,13 +95,11 @@ namespace YaOpt.Helpers
 
 			try
 			{
-				var tracker = (Pawn_GeneTracker)RuntimeHelpers.GetUninitializedObject(typeof(Pawn_GeneTracker));
-				var list = new List<Gene>();
-				var before = UVersion(list);
-				list.Add(null);
-				if (UVersion(list) == before)
+				if (!CollectionVersion.ResolveList())
 					return false;
 
+				var tracker = (Pawn_GeneTracker)RuntimeHelpers.GetUninitializedObject(typeof(Pawn_GeneTracker));
+				var list = new List<Gene>();
 				ref var stamp = ref PrepatcherFields.GeneTick(tracker);
 				stamp.Xenogenes = list;
 				_probePassed = ReferenceEquals(stamp.Xenogenes, list);
@@ -350,7 +345,7 @@ namespace YaOpt.Helpers
 
 		private static int VersionOf(List<Gene> list)
 		{
-			return list == null ? 0 : UVersion(list);
+			return list == null ? 0 : CollectionVersion.ListVersion(list);
 		}
 
 		private static bool HasForeignTranspiler(MethodBase method)

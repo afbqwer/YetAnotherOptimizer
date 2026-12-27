@@ -83,12 +83,9 @@ namespace YaOpt.Helpers
 
 		private static readonly Dictionary<Type, bool> OwnVerbTick = new Dictionary<Type, bool>(64);
 
-		// Only the BCL's private _version needs an accessor: Krafs.Publicizer covers Assembly-CSharp,
-		// not System.Private.CoreLib. The vanilla fields (tracker.verbs, verb.maintainedEffecters)
-		// and List.Count are read directly through the publicized reference.
-		[UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_version")]
-		private static extern ref int UVersion<T>(List<T> list);
-
+		// The vanilla fields (tracker.verbs, verb.maintainedEffecters) and List.Count are read directly
+		// through the publicized reference; only the BCL's private _version needs an accessor, which
+		// CollectionVersion owns.
 		private static bool _probed;
 
 		private static bool _probePassed;
@@ -128,9 +125,7 @@ namespace YaOpt.Helpers
 				if (!ReferenceEquals(Verbs(tracker), list))
 					return false;
 
-				var before = UVersion(list);
-				list.Add(null);
-				if (UVersion(list) == before)
+				if (!CollectionVersion.ResolveList())
 					return false;
 
 				ref var plan = ref PrepatcherFields.VerbPlan(tracker);

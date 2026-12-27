@@ -36,9 +36,6 @@ namespace YaOpt.Patches
 		/// </summary>
 		private const int RescanIntervalTicks = 2000;
 
-		private static readonly AccessTools.FieldRef<List<ThingDef>, int> ListVersion =
-			AccessTools.FieldRefAccess<int>(typeof(List<ThingDef>), "_version");
-
 		private sealed class Entry
 		{
 			public List<ThingDef> Users;
@@ -58,7 +55,8 @@ namespace YaOpt.Patches
 			ClearCache();
 			_hasForeignPatch = PatchConflictGuard.HasForeignPatch(
 				AccessTools.PropertyGetter(typeof(RecipeDef), nameof(RecipeDef.AllRecipeUsers)));
-			return DefLookupCacheHelper.CanUse(YaOptGlobal.Settings.OptRecipeUsersCache);
+			return DefLookupCacheHelper.CanUse(YaOptGlobal.Settings.OptRecipeUsersCache)
+				&& CollectionVersion.ResolveList();
 		}
 
 		internal static void ClearCache()
@@ -83,10 +81,10 @@ namespace YaOpt.Patches
 		{
 			if (_hasForeignPatch || !TryGetEntry(__instance, out var entry))
 				return true;
-			if (entry.ThingDefListVersion != ListVersion(DefDatabase<ThingDef>.AllDefsListForReading))
+			if (entry.ThingDefListVersion != CollectionVersion.ListVersion(DefDatabase<ThingDef>.AllDefsListForReading))
 				return true;
 			var recipeUsers = __instance.recipeUsers;
-			if (entry.RecipeUsersVersion != (recipeUsers == null ? 0 : ListVersion(recipeUsers)))
+			if (entry.RecipeUsersVersion != (recipeUsers == null ? 0 : CollectionVersion.ListVersion(recipeUsers)))
 				return true;
 			if (GenTicks.TicksGame - entry.StampTick >= RescanIntervalTicks)
 				return true;
@@ -122,8 +120,8 @@ namespace YaOpt.Patches
 			entries[index] = new Entry
 			{
 				Users = users,
-				ThingDefListVersion = ListVersion(thingDefList),
-				RecipeUsersVersion = recipeUsers == null ? 0 : ListVersion(recipeUsers),
+				ThingDefListVersion = CollectionVersion.ListVersion(thingDefList),
+				RecipeUsersVersion = recipeUsers == null ? 0 : CollectionVersion.ListVersion(recipeUsers),
 				StampTick = GenTicks.TicksGame
 			};
 			__result = users;

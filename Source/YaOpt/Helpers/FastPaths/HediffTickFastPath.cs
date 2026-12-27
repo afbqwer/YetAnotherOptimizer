@@ -55,9 +55,6 @@ namespace YaOpt.Helpers
 		/// <summary>The fast path hit a dead pawn; the tracker returns without sweeping or immunity.</summary>
 		public const int DoneReturn = 2;
 
-		[UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_version")]
-		private static extern ref int UVersion<T>(List<T> list);
-
 		/// <summary>
 		/// Fast path for <c>HealthTick</c>. Returns true when the whole vanilla body is handled; false
 		/// only when a pre-walk acquisition failed, so the caller may take the vanilla fallback.
@@ -353,7 +350,7 @@ namespace YaOpt.Helpers
 			{
 				ref var snapRef = ref PrepatcherFields.HediffTickSnapshot(tracker);
 				var n = live.Count;
-				var version = UVersion(live);
+				var version = CollectionVersion.ListVersion(live);
 				var fresh = ReferenceEquals(snapRef.Source, live) && snapRef.Version == version &&
 					snapRef.Items != null && snapRef.Items.Length >= n;
 

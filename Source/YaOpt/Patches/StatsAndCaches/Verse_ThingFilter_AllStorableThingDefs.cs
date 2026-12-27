@@ -32,9 +32,6 @@ namespace YaOpt.Patches
 	{
 		private const int RescanIntervalTicks = 2000;
 
-		private static readonly AccessTools.FieldRef<List<ThingDef>, int> ListVersion =
-			AccessTools.FieldRefAccess<int>(typeof(List<ThingDef>), "_version");
-
 		private sealed class Entry
 		{
 			// Verse.WeakReference<T> is the non-generic BCL type with a typed Target and no TryGetTarget.
@@ -53,8 +50,8 @@ namespace YaOpt.Patches
 		{
 			// Patches are reapplied when the option toggles, so this doubles as the invalidation point.
 			_entry = null;
-			return ListVersion != null
-				&& YaOptGlobal.Settings.OptStorableDefsCache.Enabled == true;
+			return YaOptGlobal.Settings.OptStorableDefsCache.Enabled == true
+				&& CollectionVersion.ResolveList();
 		}
 
 		static bool Prefix(ref IEnumerable<ThingDef> __result)
@@ -67,7 +64,7 @@ namespace YaOpt.Patches
 			var list = DefDatabase<ThingDef>.AllDefsListForReading;
 			if (list == null || !entry.DefList.TryGetTarget(out var cached) || !ReferenceEquals(cached, list))
 				return true;
-			if (entry.DefListVersion != ListVersion(list))
+			if (entry.DefListVersion != CollectionVersion.ListVersion(list))
 				return true;
 			if (GenTicks.TicksGame - entry.StampTick >= RescanIntervalTicks)
 				return true;
@@ -91,7 +88,7 @@ namespace YaOpt.Patches
 			_entry = new Entry
 			{
 				DefList = new System.WeakReference<List<ThingDef>>(list),
-				DefListVersion = ListVersion(list),
+				DefListVersion = CollectionVersion.ListVersion(list),
 				StampTick = GenTicks.TicksGame,
 				Defs = defs
 			};

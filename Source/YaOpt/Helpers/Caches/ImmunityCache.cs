@@ -1,4 +1,3 @@
-using HarmonyLib;
 using System.Collections.Generic;
 using Verse;
 
@@ -24,9 +23,6 @@ namespace YaOpt.Helpers
 				new List<ImmunityHandler.ImmunityInfo>(4);
 		}
 
-		private static readonly AccessTools.FieldRef<List<Hediff>, int> VersionField =
-			AccessTools.FieldRefAccess<int>(typeof(List<Hediff>), "_version");
-
 		public static List<ImmunityHandler.ImmunityInfo> NeededImmunitiesNow(ImmunityHandler handler)
 		{
 			var hediffs = handler.pawn.health.hediffSet.hediffs;
@@ -37,7 +33,7 @@ namespace YaOpt.Helpers
 			if (state == null)
 				state = new State();
 
-			var version = VersionField(hediffs);
+			var version = CollectionVersion.ListVersion(hediffs);
 			if (!ReferenceEquals(state.Hediffs, hediffs) || state.Version != version)
 			{
 				state.Hediffs = hediffs;

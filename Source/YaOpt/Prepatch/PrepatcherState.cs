@@ -606,7 +606,8 @@ namespace YaOpt.Prepatch
 			ImmunityActive = ImmunityPatched &&
 				HasInjectedAccessorField(nameof(PrepatcherFields.Immunity), typeof(ImmunityHandler)) &&
 				HasInjectedField(typeof(ImmunityHandler), typeof(ImmunityCache.State)) &&
-				settings.OptImmunityCache.Enabled;
+				settings.OptImmunityCache.Enabled &&
+				CollectionVersion.ResolveList();
 			RefuelCandidatesActive = RefuelPatched &&
 				HasInjectedAccessorField(nameof(PrepatcherFields.RefuelCandidates), typeof(Map)) &&
 				HasInjectedField(typeof(Map), typeof(RefuelWorkCandidates.State)) &&

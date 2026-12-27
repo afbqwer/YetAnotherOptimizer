@@ -230,7 +230,7 @@ namespace YaOpt.Helpers
 		{
 			var tick = GenTicks.TicksGame;
 			if (!_built || !ReferenceEquals(_source, worldObjects) ||
-				_version != WorldObjectCompTickCache.UVersion(worldObjects) ||
+				_version != CollectionVersion.ListVersion(worldObjects) ||
 				tick - _builtAtTick >= RefreshTicks)
 			{
 				// The conflict check rides on the rebuild instead of a one-time flag. Refresh cannot see a
@@ -485,7 +485,7 @@ namespace YaOpt.Helpers
 			}
 
 			_source = worldObjects;
-			_version = WorldObjectCompTickCache.UVersion(worldObjects);
+			_version = CollectionVersion.ListVersion(worldObjects);
 			_builtAtTick = tick;
 			_built = true;
 			_ringCount = ring;

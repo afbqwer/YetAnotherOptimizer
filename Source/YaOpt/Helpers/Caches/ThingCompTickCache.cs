@@ -126,11 +126,6 @@ namespace YaOpt.Helpers
 			AccessTools.Method(typeof(ThingComp), nameof(ThingComp.CompTickLong)),
 		};
 
-		// The vanilla comp list is read through the publicized reference; only the BCL's private
-		// _version needs an accessor, because Krafs.Publicizer does not cover System.Private.CoreLib.
-		[UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_version")]
-		private static extern ref int UVersion<T>(List<T> list);
-
 		/// <summary>
 		/// Proves the three runtime paths the walk depends on really work: the injected stamp, the
 		/// publicized vanilla list field, and <c>List._version</c>. A failed access check throws on
@@ -150,9 +145,7 @@ namespace YaOpt.Helpers
 				if (!ReferenceEquals(thing.comps, list))
 					return false;
 
-				var before = UVersion(list);
-				list.Add(null);
-				if (UVersion(list) == before)
+				if (!CollectionVersion.ResolveList())
 					return false;
 
 				ref var stamp = ref PrepatcherFields.CompTickCache(thing);
@@ -221,7 +214,7 @@ namespace YaOpt.Helpers
 		{
 			ref var stamp = ref PrepatcherFields.CompTickCache(thing);
 			var plan = stamp.Plan;
-			if (plan != null && ReferenceEquals(stamp.Source, comps) && stamp.Version == UVersion(comps))
+			if (plan != null && ReferenceEquals(stamp.Source, comps) && stamp.Version == CollectionVersion.ListVersion(comps))
 				return plan;
 
 			plan = Build(thing, comps, count);
@@ -230,7 +223,7 @@ namespace YaOpt.Helpers
 
 			stamp.Plan = plan;
 			stamp.Source = comps;
-			stamp.Version = UVersion(comps);
+			stamp.Version = CollectionVersion.ListVersion(comps);
 			return plan;
 		}
 

@@ -37,12 +37,6 @@ namespace YaOpt.Patches
 	/// <seealso cref="YaOptSettings.OptWorldPawnsListCache"/>
 	internal static class WorldPawnsListCache
 	{
-		private static readonly AccessTools.FieldRef<List<Pawn>, int> ListVersion =
-			AccessTools.FieldRefAccess<int>(typeof(List<Pawn>), "_version");
-
-		private static readonly AccessTools.FieldRef<HashSet<Pawn>, int> SetVersion =
-			CreateSetVersionRef();
-
 		// Verse also declares a WeakReference<T>, but it is the non-generic System.WeakReference with a
 		// typed Target property and has no TryGetTarget, so the BCL one is used explicitly.
 		private static System.WeakReference<WorldPawns> _owner;
@@ -68,23 +62,11 @@ namespace YaOpt.Patches
 			public int PawnsDeadVersion = -1;
 		}
 
-		private static AccessTools.FieldRef<HashSet<Pawn>, int> CreateSetVersionRef()
-		{
-			try
-			{
-				return AccessTools.FieldRefAccess<int>(typeof(HashSet<Pawn>), "_version");
-			}
-			catch (Exception)
-			{
-				return null;
-			}
-		}
-
 		/// <summary>
 		/// Returns false when the runtime layout does not expose the version counter we key on, in
 		/// which case the patch stays disabled instead of silently returning stale lists.
 		/// </summary>
-		internal static bool IsSupported => ListVersion != null && SetVersion != null;
+		internal static bool IsSupported => CollectionVersion.ResolveList() && CollectionVersion.ResolveSet();
 
 		private static bool TryGetState(WorldPawns instance, out State state)
 		{
@@ -109,7 +91,7 @@ namespace YaOpt.Patches
 
 		private static bool SetMoved(HashSet<Pawn> set, int count, int version)
 		{
-			return set.Count != count || SetVersion(set) != version;
+			return set.Count != count || CollectionVersion.SetVersion(set) != version;
 		}
 
 		internal static bool TryGetAlive(WorldPawns instance, out List<Pawn> result)
@@ -117,7 +99,7 @@ namespace YaOpt.Patches
 			result = null;
 			if (!TryGetState(instance, out var state))
 				return false;
-			if (state.AliveListVersion != ListVersion(instance.allPawnsAliveResult))
+			if (state.AliveListVersion != CollectionVersion.ListVersion(instance.allPawnsAliveResult))
 				return false;
 			if (SetMoved(instance.pawnsAlive, state.PawnsAliveCount, state.PawnsAliveVersion))
 				return false;
@@ -131,11 +113,11 @@ namespace YaOpt.Patches
 		{
 			EnsureOwner(instance);
 			var state = _state;
-			state.AliveListVersion = ListVersion(result);
+			state.AliveListVersion = CollectionVersion.ListVersion(result);
 			state.PawnsAliveCount = instance.pawnsAlive.Count;
-			state.PawnsAliveVersion = SetVersion(instance.pawnsAlive);
+			state.PawnsAliveVersion = CollectionVersion.SetVersion(instance.pawnsAlive);
 			state.PawnsMothballedCount = instance.pawnsMothballed.Count;
-			state.PawnsMothballedVersion = SetVersion(instance.pawnsMothballed);
+			state.PawnsMothballedVersion = CollectionVersion.SetVersion(instance.pawnsMothballed);
 			// The combined list copied this one, so its next read has to rebuild.
 			state.OrDeadListVersion = -1;
 		}
@@ -145,9 +127,9 @@ namespace YaOpt.Patches
 			result = null;
 			if (!TryGetState(instance, out var state))
 				return false;
-			if (state.OrDeadListVersion != ListVersion(instance.allPawnsAliveOrDeadResult))
+			if (state.OrDeadListVersion != CollectionVersion.ListVersion(instance.allPawnsAliveOrDeadResult))
 				return false;
-			if (state.AliveListVersion != ListVersion(instance.allPawnsAliveResult))
+			if (state.AliveListVersion != CollectionVersion.ListVersion(instance.allPawnsAliveResult))
 				return false;
 			if (SetMoved(instance.pawnsAlive, state.PawnsAliveCount, state.PawnsAliveVersion))
 				return false;
@@ -163,14 +145,14 @@ namespace YaOpt.Patches
 		{
 			EnsureOwner(instance);
 			var state = _state;
-			state.OrDeadListVersion = ListVersion(result);
-			state.AliveListVersion = ListVersion(instance.allPawnsAliveResult);
+			state.OrDeadListVersion = CollectionVersion.ListVersion(result);
+			state.AliveListVersion = CollectionVersion.ListVersion(instance.allPawnsAliveResult);
 			state.PawnsAliveCount = instance.pawnsAlive.Count;
-			state.PawnsAliveVersion = SetVersion(instance.pawnsAlive);
+			state.PawnsAliveVersion = CollectionVersion.SetVersion(instance.pawnsAlive);
 			state.PawnsMothballedCount = instance.pawnsMothballed.Count;
-			state.PawnsMothballedVersion = SetVersion(instance.pawnsMothballed);
+			state.PawnsMothballedVersion = CollectionVersion.SetVersion(instance.pawnsMothballed);
 			state.PawnsDeadCount = instance.pawnsDead.Count;
-			state.PawnsDeadVersion = SetVersion(instance.pawnsDead);
+			state.PawnsDeadVersion = CollectionVersion.SetVersion(instance.pawnsDead);
 		}
 	}
 

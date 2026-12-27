@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
@@ -118,8 +118,8 @@ namespace YaOpt.Helpers
 		/// </summary>
 		private static Dictionary<ThingDef, RecipeCacheStamp> _recipeCacheStamps;
 
-		private static AccessTools.FieldRef<List<RecipeDef>, int> _recipeListVersion;
 		private static bool _recipeListVersionResolved;
+		private static bool _recipeListVersionSupported;
 
 		private struct RecipeCacheStamp
 		{
@@ -485,18 +485,12 @@ namespace YaOpt.Helpers
 			if (!_recipeListVersionResolved)
 			{
 				_recipeListVersionResolved = true;
-				try
-				{
-					_recipeListVersion = AccessTools.FieldRefAccess<int>(typeof(List<RecipeDef>), "_version");
-				}
-				catch (Exception exception)
-				{
-					YaOptMod.Debug("List<RecipeDef>._version is unavailable; recipe cache reconciliation compares contents:\n" + exception);
-					_recipeListVersion = null;
-				}
+				_recipeListVersionSupported = CollectionVersion.ResolveList();
+				if (!_recipeListVersionSupported)
+					YaOptMod.Debug("List<RecipeDef>._version is unavailable; recipe cache reconciliation compares contents.");
 			}
 
-			return _recipeListVersion != null ? _recipeListVersion(list) : -1;
+			return _recipeListVersionSupported ? CollectionVersion.ListVersion(list) : -1;
 		}
 
 		/// <summary>

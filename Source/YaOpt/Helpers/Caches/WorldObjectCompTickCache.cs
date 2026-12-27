@@ -108,11 +108,6 @@ namespace YaOpt.Helpers
 
 		private static bool _probePassed;
 
-		// The vanilla comp list is read through the publicized reference; only List<T>._version needs an
-		// accessor, because Krafs.Publicizer does not cover System.Private.CoreLib.
-		[UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_version")]
-		internal static extern ref int UVersion<T>(List<T> list);
-
 		/// <summary>
 		/// Proves the runtime paths the walk depends on: the injected stamp, the publicized
 		/// <c>comps</c> field, <c>List._version</c> and the empty base phase bodies.
@@ -131,16 +126,15 @@ namespace YaOpt.Helpers
 				if (!ReferenceEquals(worldObject.comps, comps))
 					return false;
 
-				var before = UVersion(comps);
-				comps.Add(null);
-				if (UVersion(comps) == before)
+				if (!CollectionVersion.ResolveList())
 					return false;
 
+				var version = CollectionVersion.ListVersion(comps);
 				ref var stamp = ref PrepatcherFields.WorldObjectCompTick(worldObject);
 				stamp.Source = comps;
-				stamp.Version = before;
+				stamp.Version = version;
 				stamp.TickComps = Array.Empty<WorldObjectComp>();
-				if (!ReferenceEquals(stamp.Source, comps) || stamp.Version != before ||
+				if (!ReferenceEquals(stamp.Source, comps) || stamp.Version != version ||
 					stamp.TickComps == null)
 					return false;
 
@@ -168,7 +162,7 @@ namespace YaOpt.Helpers
 				return false;
 
 			ref var stamp = ref PrepatcherFields.WorldObjectCompTick(worldObject);
-			if (!ReferenceEquals(stamp.Source, comps) || stamp.Version != UVersion(comps))
+			if (!ReferenceEquals(stamp.Source, comps) || stamp.Version != CollectionVersion.ListVersion(comps))
 				Rebuild(ref stamp, comps);
 
 			var calls = stamp.TickComps;
@@ -197,7 +191,7 @@ namespace YaOpt.Helpers
 				return false;
 
 			ref var stamp = ref PrepatcherFields.WorldObjectCompTick(worldObject);
-			if (!ReferenceEquals(stamp.Source, comps) || stamp.Version != UVersion(comps))
+			if (!ReferenceEquals(stamp.Source, comps) || stamp.Version != CollectionVersion.ListVersion(comps))
 				Rebuild(ref stamp, comps);
 
 			return stamp.TickComps.Length > 0;
@@ -214,7 +208,7 @@ namespace YaOpt.Helpers
 				return false;
 
 			ref var stamp = ref PrepatcherFields.WorldObjectCompTick(worldObject);
-			if (!ReferenceEquals(stamp.Source, comps) || stamp.Version != UVersion(comps))
+			if (!ReferenceEquals(stamp.Source, comps) || stamp.Version != CollectionVersion.ListVersion(comps))
 				Rebuild(ref stamp, comps);
 
 			var calls = stamp.IntervalComps;
@@ -262,7 +256,7 @@ namespace YaOpt.Helpers
 			stamp.TickComps = tickComps;
 			stamp.IntervalComps = intervalComps;
 			stamp.Source = comps;
-			stamp.Version = UVersion(comps);
+			stamp.Version = CollectionVersion.ListVersion(comps);
 		}
 
 		private static WorldObjectComp[] Acquire(WorldObjectComp[] current, int count)

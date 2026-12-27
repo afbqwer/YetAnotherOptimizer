@@ -1,4 +1,4 @@
-﻿using RimWorld;
+using RimWorld;
 using RimWorld.Planet;
 using System;
 using System.Collections.Generic;
@@ -330,12 +330,9 @@ namespace YaOpt.Prepatch
 		/// can skip at least one comp; otherwise the vanilla loop runs unchanged.
 		/// </summary>
 		// The two vanilla lists are read through the publicized reference directly
-		// (tracker.verbs / verb.maintainedEffecters); only List<T>._version needs an accessor,
-		// because Krafs.Publicizer covers Assembly-CSharp, not System.Private.CoreLib. The hot path
-		// is written out in TryVerbsTickFastPath below so no helper wrapper is between the guard body
-		// and these reads.
-		[UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_version")]
-		private static extern ref int UVersion<T>(List<T> list);
+		// (tracker.verbs / verb.maintainedEffecters); List<T>._version goes through the shared
+		// CollectionVersion UnsafeAccessor. The hot path is written out in TryVerbsTickFastPath below
+		// so no helper wrapper is between the guard body and these reads.
 
 		/// <summary>
 		/// Guard fast path for <c>VerbTracker.VerbsTick</c>. Returns true when the fast path handled the
@@ -372,10 +369,10 @@ namespace YaOpt.Prepatch
 				// alone triggers the first audit. Reference plus _version is then the complete
 				// signature of the list state: Add/Remove/Insert/Clear and indexer writes all bump
 				// _version, so a count change cannot hide behind an unchanged version.
-				if (!ReferenceEquals(plan.Source, verbs) || plan.Version != UVersion(verbs))
+				if (!ReferenceEquals(plan.Source, verbs) || plan.Version != CollectionVersion.ListVersion(verbs))
 				{
 					plan.Source = verbs;
-					plan.Version = UVersion(verbs);
+					plan.Version = CollectionVersion.ListVersion(verbs);
 					plan.Mode = VerbTrackSkip.Audit(verbs, verbs.Count);
 				}
 

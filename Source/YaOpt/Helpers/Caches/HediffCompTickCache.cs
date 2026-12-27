@@ -220,14 +220,11 @@ namespace YaOpt.Helpers
 			AccessTools.Method(typeof(HediffComp), "get_CompShouldRemove"),
 		};
 
-		[UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_version")]
-		private static extern ref int UVersion<T>(List<T> list);
-
 		/// <summary>
 		/// Proves the two field paths the walk depends on really work: the injected stamp and
 		/// <c>List._version</c>. The comp list itself is a public vanilla field. An unusable
-		/// <see cref="UnsafeAccessor"/> or a missing injected field fails per call rather than at patch
-		/// time, so it has to be settled first.
+		/// <see cref="CollectionVersion"/> accessor or a missing injected field fails per call rather than at
+		/// patch time, so it has to be settled first.
 		/// </summary>
 		internal static bool Resolve()
 		{
@@ -244,9 +241,7 @@ namespace YaOpt.Helpers
 				if (!ReferenceEquals(hediff.comps, list))
 					return false;
 
-				var before = UVersion(list);
-				list.Add(null);
-				if (UVersion(list) == before)
+				if (!CollectionVersion.ResolveList())
 					return false;
 
 				ref var stamp = ref PrepatcherFields.HediffCompTick(hediff);
@@ -427,7 +422,7 @@ namespace YaOpt.Helpers
 		{
 			ref var stamp = ref PrepatcherFields.HediffCompTick(hediff);
 			var plan = stamp.Plan;
-			if (plan != null && ReferenceEquals(stamp.Source, comps) && stamp.Version == UVersion(comps))
+			if (plan != null && ReferenceEquals(stamp.Source, comps) && stamp.Version == CollectionVersion.ListVersion(comps))
 				return plan;
 
 			plan = Build(hediff, comps, count);
@@ -439,7 +434,7 @@ namespace YaOpt.Helpers
 
 			stamp.Plan = plan;
 			stamp.Source = comps;
-			stamp.Version = UVersion(comps);
+			stamp.Version = CollectionVersion.ListVersion(comps);
 			return plan;
 		}
 

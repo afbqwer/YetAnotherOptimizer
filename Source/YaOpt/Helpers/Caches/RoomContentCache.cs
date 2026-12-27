@@ -1,4 +1,3 @@
-using HarmonyLib;
 using System;
 using System.Collections.Generic;
 using Verse;
@@ -34,8 +33,6 @@ namespace YaOpt.Helpers
 
 		private const int PruneInterval = 4096;
 
-		private static readonly AccessTools.FieldRef<List<Thing>, int> ListVersion = CreateVersionRef();
-
 		private static readonly Dictionary<int, Entry> Entries = new Dictionary<int, Entry>();
 
 		private static int _lastPruneTick;
@@ -64,19 +61,7 @@ namespace YaOpt.Helpers
 		/// Returns false when the runtime does not expose the list version counter, in which case the
 		/// patch must stay disabled rather than serve stale room contents.
 		/// </summary>
-		internal static bool IsSupported => ListVersion != null;
-
-		private static AccessTools.FieldRef<List<Thing>, int> CreateVersionRef()
-		{
-			try
-			{
-				return AccessTools.FieldRefAccess<int>(typeof(List<Thing>), "_version");
-			}
-			catch (Exception)
-			{
-				return null;
-			}
-		}
+		internal static bool IsSupported => CollectionVersion.ResolveList();
 
 		private static Entry GetOrCreateEntry(Room room)
 		{
@@ -120,7 +105,7 @@ namespace YaOpt.Helpers
 				var allThings = region.ListerThings.AllThings;
 				if (allThings == null
 					|| !ReferenceEquals(allThings, entry.RegionLists[i])
-					|| ListVersion(allThings) != entry.RegionVersions[i])
+					|| CollectionVersion.ListVersion(allThings) != entry.RegionVersions[i])
 					return false;
 			}
 
@@ -152,7 +137,7 @@ namespace YaOpt.Helpers
 
 				var allThings = region?.ListerThings.AllThings;
 				entry.RegionLists[i] = allThings;
-				entry.RegionVersions[i] = allThings != null ? ListVersion(allThings) : -1;
+				entry.RegionVersions[i] = allThings != null ? CollectionVersion.ListVersion(allThings) : -1;
 			}
 
 			// Keeps the dictionary from retaining rooms of discarded maps when only the content cache
