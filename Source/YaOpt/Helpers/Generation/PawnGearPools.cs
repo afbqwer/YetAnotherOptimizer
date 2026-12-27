@@ -142,7 +142,18 @@ namespace YaOpt.Helpers
 		private static List<ThingStuffPair> BuildFiltered(List<ThingStuffPair> source, ThingDef race,
 			Func<ThingDef, ThingDef, bool> allows)
 		{
-			var result = new List<ThingStuffPair>(source.Count);
+			var count = 0;
+			for (var i = 0; i < source.Count; i++)
+			{
+				if (allows(source[i].thing, race))
+					count++;
+			}
+
+			// An unrestricted race would copy the whole pool unchanged, so use the source list itself.
+			if (count == source.Count)
+				return source;
+
+			var result = new List<ThingStuffPair>(count);
 			for (var i = 0; i < source.Count; i++)
 			{
 				var pair = source[i];
@@ -159,11 +170,8 @@ namespace YaOpt.Helpers
 			if (count == _defCount)
 				return;
 
+			Invalidate();
 			_defCount = count;
-			ApparelPools.Clear();
-			WeaponPools.Clear();
-			_apparelSource = null;
-			_weaponSource = null;
 		}
 	}
 }

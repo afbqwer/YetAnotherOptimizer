@@ -79,6 +79,9 @@ namespace YaOpt.Helpers
 
 		internal static void RebuildApparel(Pawn pawn, PawnGenerationRequest request)
 		{
+			if (!pawn.RaceProps.ToolUser || !pawn.RaceProps.IsFlesh || pawn.RaceProps.IsAnomalyEntity)
+				return;
+
 			var previousPool = PawnGearPools.EnterApparelPool(pawn);
 			try
 			{
@@ -92,6 +95,16 @@ namespace YaOpt.Helpers
 
 		internal static void RebuildWeapon(Pawn pawn, PawnGenerationRequest request)
 		{
+			var working = PawnWeaponGenerator.workingWeapons;
+			working.Clear();
+			var kind = pawn.kindDef;
+			if (kind.weaponTags == null || kind.weaponTags.Count == 0 || !pawn.RaceProps.ToolUser
+				|| !pawn.health.capacities.CapableOf(PawnCapacityDefOf.Manipulation)
+				|| pawn.WorkTagIsDisabled(WorkTags.Violent))
+			{
+				return;
+			}
+
 			var previousPool = PawnGearPools.EnterWeaponPool(pawn);
 			try
 			{
@@ -105,9 +118,6 @@ namespace YaOpt.Helpers
 
 		private static void RebuildApparelCore(Pawn pawn, PawnGenerationRequest request)
 		{
-			if (!pawn.RaceProps.ToolUser || !pawn.RaceProps.IsFlesh || pawn.RaceProps.IsAnomalyEntity)
-				return;
-
 			pawn.apparel.DestroyAll();
 			pawn.outfits?.forcedHandler?.Reset();
 
@@ -1275,16 +1285,7 @@ namespace YaOpt.Helpers
 		private static void RebuildWeaponCore(Pawn pawn, PawnGenerationRequest request)
 		{
 			var working = PawnWeaponGenerator.workingWeapons;
-			working.Clear();
-
 			var kind = pawn.kindDef;
-			if (kind.weaponTags == null || kind.weaponTags.Count == 0 || !pawn.RaceProps.ToolUser
-				|| !pawn.health.capacities.CapableOf(PawnCapacityDefOf.Manipulation)
-				|| pawn.WorkTagIsDisabled(WorkTags.Violent))
-			{
-				return;
-			}
-
 			var money = kind.weaponMoney.RandomInRange;
 			var shootingDisabled = pawn.WorkTagIsDisabled(WorkTags.Shooting);
 			var pool = PawnWeaponGenerator.allWeaponPairs;
