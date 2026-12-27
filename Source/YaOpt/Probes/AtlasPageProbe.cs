@@ -19,8 +19,11 @@
 //     bytes, tile count, packing utilisation and the unused remainder.
 //   - Every colour tile's page footprint (uvRect size + TexturePadding) is charged a share of its
 //     page's allocated bytes, with the mask page included when the atlas has one. Shares are summed
-//     per content source (a loaded mod, or generated/unmatched) and the largest tiles are ranked,
-//     so both a mod that swells the pages with many small tiles and one oversized texture show up.
+//     per content source (a loaded mod, the base game's RimWorld_Data, or generated/unmatched) and
+//     the largest tiles are ranked, so both a mod that swells the pages with many small tiles and
+//     one oversized texture show up.
+//   - Per-source detail: each source's share broken down by atlas group and page, plus its textures
+//     (aggregated by path, with the pages each texture appears on).
 //   - A cross-check against GpuMemoryTracker's Atlas category lists every tracked Atlas allocation
 //     and flags any that is not a page in the static atlas list (an orphaned page keeps its
 //     allocation after RecreatePages, so this is where a leak would surface).
@@ -54,6 +57,8 @@ namespace YaOpt.Helpers
 		private const int MaxTrackedRowsInLog = 48;
 		private const int TopSourcesPerPage = 4;
 		private const int TopTilesPerPage = 4;
+		private const int MaxSourceDetailInLog = 12;
+		private const int MaxTexturesPerSourceInLog = 6;
 		private const int MaxRelPathLength = 110;
 
 		private static readonly double _perMs = Stopwatch.Frequency / 1000.0;
@@ -73,6 +78,8 @@ namespace YaOpt.Helpers
 		private sealed class TileRow
 		{
 			public string PageLabel;
+			public string Group;
+			public string SourceKey;
 			public string SourceDisplay;
 			public string RelativePath;
 			public int Width;
@@ -80,6 +87,17 @@ namespace YaOpt.Helpers
 			public long AreaPx;
 			public long FootprintPx;
 			public long Bytes;
+		}
+
+		private sealed class TextureBucket
+		{
+			public string RelativePath;
+			public int Width;
+			public int Height;
+			public long Bytes;
+			public long AreaPx;
+			public long Tiles;
+			public HashSet<string> Pages = new HashSet<string>(StringComparer.Ordinal);
 		}
 
 		private struct PageDesc
@@ -145,6 +163,7 @@ namespace YaOpt.Helpers
 			var atlases = GlobalTextureAtlasManager.staticTextureAtlases;
 			var modRoots = BuildModRoots();
 			var bySource = new Dictionary<string, SourceBucket>(StringComparer.Ordinal);
+			var tilesBySource = new Dictionary<string, List<TileRow>>(StringComparer.Ordinal);
 			var tileRows = new List<TileRow>();
 			var pageRows = new List<List<TileRow>>();
 			var pageNames = new HashSet<string>(StringComparer.Ordinal);
@@ -253,6 +272,8 @@ namespace YaOpt.Helpers
 							var row = new TileRow
 							{
 								PageLabel = pageLabel,
+								Group = groupName,
+								SourceKey = sourceKey,
 								SourceDisplay = sourceDisplay,
 								RelativePath = relativePath,
 								Width = width,
@@ -263,6 +284,12 @@ namespace YaOpt.Helpers
 							};
 							rows.Add(row);
 							tileRows.Add(row);
+							if (!tilesBySource.TryGetValue(sourceKey, out var sourceRows))
+							{
+								sourceRows = new List<TileRow>();
+								tilesBySource[sourceKey] = sourceRows;
+							}
+							sourceRows.Add(row);
 						}
 					}
 
@@ -301,6 +328,8 @@ namespace YaOpt.Helpers
 				return c != 0 ? c : string.CompareOrdinal(a.Display, b.Display);
 			});
 			AppendSources(log, "===== VRAM by source (tile footprint share of each page's allocated bytes) =====", sortedSources, totalBilled, MaxSourceRowsInLog);
+			AppendPerSourceDetail(log, "===== per-source detail (top " + MaxSourceDetailInLog + " sources, top " + MaxTexturesPerSourceInLog + " textures each) =====",
+				sortedSources, tilesBySource, totalBilled, MaxSourceDetailInLog, MaxTexturesPerSourceInLog);
 
 			var sortedTiles = new List<TileRow>(tileRows);
 			sortedTiles.Sort(CompareTiles);
@@ -336,6 +365,9 @@ namespace YaOpt.Helpers
 
 			full.AppendLine();
 			AppendSources(full, "===== full source table (all sources) =====", sortedSources, totalBilled, int.MaxValue);
+			full.AppendLine();
+			AppendPerSourceDetail(full, "===== per-source detail (all sources, all textures) =====",
+				sortedSources, tilesBySource, totalBilled, int.MaxValue, int.MaxValue);
 			full.AppendLine();
 			AppendTracker(full, atlasAllocs, pageNames, totalAlloc, colorPages + maskPages, int.MaxValue);
 			full.AppendLine();
@@ -584,6 +616,145 @@ namespace YaOpt.Helpers
 			}
 		}
 
+		private static void AppendPerSourceDetail(StringBuilder sb, string title, List<SourceBucket> sortedSources,
+			Dictionary<string, List<TileRow>> tilesBySource, long totalBilled, int maxSources, int maxTextures)
+		{
+			sb.AppendLine(Prefix + title);
+			if (sortedSources.Count == 0)
+			{
+				sb.AppendLine(Prefix + "  (no tiles)");
+				return;
+			}
+
+			var shown = Math.Min(sortedSources.Count, maxSources);
+			for (var i = 0; i < shown; i++)
+			{
+				var bucket = sortedSources[i];
+				if (!tilesBySource.TryGetValue(bucket.Key, out var rows) || rows.Count == 0)
+					continue;
+
+				sb.AppendLine(Prefix + "--- " + (i + 1) + ". " + bucket.Display + ": " + FormatBytes(bucket.Bytes) +
+					" (" + Percent(bucket.Bytes, totalBilled) + "), tiles=" + bucket.Tiles +
+					", area=" + Mpx(bucket.AreaPx) + ", pages=" + bucket.PageCount + " ---");
+
+				var byGroup = new Dictionary<string, SourceBucket>(StringComparer.Ordinal);
+				var groupPages = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+				var byPage = new Dictionary<string, SourceBucket>(StringComparer.Ordinal);
+				var byTexture = new Dictionary<string, TextureBucket>(StringComparer.Ordinal);
+				for (var ri = 0; ri < rows.Count; ri++)
+				{
+					var row = rows[ri];
+					AddToBucket(byGroup, row.Group, row.Group, row.Bytes, row.AreaPx, row.FootprintPx);
+					if (!groupPages.TryGetValue(row.Group, out var pagesForGroup))
+					{
+						pagesForGroup = new HashSet<string>(StringComparer.Ordinal);
+						groupPages[row.Group] = pagesForGroup;
+					}
+					pagesForGroup.Add(row.PageLabel);
+
+					AddToBucket(byPage, row.PageLabel, row.PageLabel, row.Bytes, row.AreaPx, row.FootprintPx);
+
+					if (!byTexture.TryGetValue(row.RelativePath, out var tex))
+					{
+						tex = new TextureBucket
+						{
+							RelativePath = row.RelativePath,
+							Width = row.Width,
+							Height = row.Height
+						};
+						byTexture[row.RelativePath] = tex;
+					}
+					tex.Bytes += row.Bytes;
+					tex.AreaPx += row.AreaPx;
+					tex.Tiles++;
+					tex.Pages.Add(row.PageLabel);
+				}
+
+				var groups = new List<SourceBucket>(byGroup.Values);
+				groups.Sort((a, b) =>
+				{
+					var c = b.Bytes.CompareTo(a.Bytes);
+					return c != 0 ? c : string.CompareOrdinal(a.Display, b.Display);
+				});
+				var line = new StringBuilder();
+				line.Append(Prefix).Append("  groups: ");
+				for (var gi = 0; gi < groups.Count; gi++)
+				{
+					if (gi > 0)
+						line.Append("; ");
+					var g = groups[gi];
+					var pageCount = groupPages[g.Key].Count;
+					line.Append(g.Display).Append(' ').Append(FormatBytes(g.Bytes))
+						.Append(" (").Append(Percent(g.Bytes, bucket.Bytes)).Append(", ")
+						.Append(g.Tiles).Append(" tiles, ").Append(pageCount).Append(pageCount == 1 ? " page)" : " pages)");
+				}
+				sb.AppendLine(line.ToString());
+
+				var pages = new List<SourceBucket>(byPage.Values);
+				pages.Sort((a, b) =>
+				{
+					var c = b.Bytes.CompareTo(a.Bytes);
+					return c != 0 ? c : string.CompareOrdinal(a.Display, b.Display);
+				});
+				line.Clear();
+				line.Append(Prefix).Append("  pages: ");
+				for (var pi = 0; pi < pages.Count; pi++)
+				{
+					if (pi > 0)
+						line.Append("; ");
+					line.Append(pages[pi].Display).Append(' ').Append(FormatBytes(pages[pi].Bytes))
+						.Append(" / ").Append(pages[pi].Tiles).Append(" tiles");
+				}
+				sb.AppendLine(line.ToString());
+
+				var textures = new List<TextureBucket>(byTexture.Values);
+				textures.Sort((a, b) =>
+				{
+					var c = b.Bytes.CompareTo(a.Bytes);
+					return c != 0 ? c : string.CompareOrdinal(a.RelativePath, b.RelativePath);
+				});
+				sb.AppendLine(Prefix + "  textures (" + textures.Count + " unique, " + rows.Count + " tile(s)):");
+				var texShown = Math.Min(textures.Count, maxTextures);
+				for (var ti = 0; ti < texShown; ti++)
+				{
+					var tex = textures[ti];
+					var suffix = tex.Tiles > 1
+						? " x" + tex.Tiles + " on " + DescribePages(tex.Pages)
+						: " on " + DescribePages(tex.Pages);
+					sb.AppendLine(Prefix + "    " + tex.Width + "x" + tex.Height + " " + FormatBytes(tex.Bytes) + " \"" +
+						Truncate(tex.RelativePath, MaxRelPathLength) + "\"" + suffix);
+				}
+				if (textures.Count > texShown)
+				{
+					long restBytes = 0;
+					for (var ti = texShown; ti < textures.Count; ti++)
+						restBytes += textures[ti].Bytes;
+					sb.AppendLine(Prefix + "    ... and " + (textures.Count - texShown) + " more texture(s): " + FormatBytes(restBytes));
+				}
+			}
+
+			if (sortedSources.Count > shown)
+			{
+				long restBytes = 0, restTiles = 0;
+				for (var i = shown; i < sortedSources.Count; i++)
+				{
+					restBytes += sortedSources[i].Bytes;
+					restTiles += sortedSources[i].Tiles;
+				}
+				sb.AppendLine(Prefix + "  ... and " + (sortedSources.Count - shown) + " more source(s): " +
+					FormatBytes(restBytes) + ", tiles=" + restTiles);
+			}
+		}
+
+		private static string DescribePages(HashSet<string> pages)
+		{
+			var list = new List<string>(pages);
+			list.Sort(StringComparer.Ordinal);
+			if (list.Count <= 4)
+				return string.Join(", ", list.ToArray());
+			return string.Join(", ", list.GetRange(0, 3).ToArray()) + ", +" + (list.Count - 3) + " more";
+		}
+
 		private static void AppendTopTiles(StringBuilder sb, List<TileRow> sortedTiles, long totalBilled, int maxRows)
 		{
 			sb.AppendLine(Prefix + "===== largest tiles in static atlas pages =====");
@@ -679,6 +850,26 @@ namespace YaOpt.Helpers
 			{
 				YaOptMod.Warning(Prefix + "could not enumerate running mods: " + ex.Message);
 			}
+
+			// Unity's data folder (RimWorld_Data) holds the built-in Resources/Textures the base game
+			// loads directly; those paths are not under any running mod's RootDir.
+			try
+			{
+				var dataPath = NormalizePath(UnityData.dataPath);
+				if (dataPath.Length > 0)
+				{
+					list.Add(new ModRoot
+					{
+						Prefix = dataPath + "/",
+						Key = "ludeon.rimworld.base",
+						Display = "RimWorld (base game)"
+					});
+				}
+			}
+			catch (Exception)
+			{
+			}
+
 			list.Sort((a, b) => b.Prefix.Length.CompareTo(a.Prefix.Length));
 			return list;
 		}
