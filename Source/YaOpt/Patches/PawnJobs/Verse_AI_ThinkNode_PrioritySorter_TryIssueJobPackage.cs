@@ -80,9 +80,6 @@ namespace YaOpt.Patches
 		private static readonly ConcurrentDictionary<Type, CacheKind> CacheKinds =
 			new ConcurrentDictionary<Type, CacheKind>();
 
-		private static readonly AccessTools.FieldRef<ThinkNode, float> PriorityField =
-			AccessTools.FieldRefAccess<ThinkNode, float>(nameof(ThinkNode.priority));
-
 		[ThreadStatic] private static List<Candidate>[] _candidateBuffers;
 
 		[ThreadStatic] private static int _depth;
@@ -227,7 +224,7 @@ namespace YaOpt.Patches
 			if (kind != CacheKind.Tagger)
 				return false;
 
-			if (PriorityField(node) >= 0f)
+			if (node.priority >= 0f)
 				return true;
 
 			var subNodes = node.subNodes;
