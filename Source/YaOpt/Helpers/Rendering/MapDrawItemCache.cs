@@ -50,6 +50,8 @@ namespace YaOpt.Helpers
 		/// </summary>
 		private const int FusedLimit = 16384;
 
+		private const int InitialFusedCapacity = 1024;
+
 		private struct GeometryEntry
 		{
 			public long Epoch;
@@ -131,7 +133,7 @@ namespace YaOpt.Helpers
 			public bool UsesGlobals;
 		}
 
-		private static FusedEntry[] _fusedEntries = new FusedEntry[1024];
+		private static FusedEntry[] _fusedEntries = new FusedEntry[InitialFusedCapacity];
 
 		private static readonly Mesh[] _churnSeen = new Mesh[5];
 
@@ -181,6 +183,13 @@ namespace YaOpt.Helpers
 		/// </summary>
 		private static long _epoch = 1L;
 
+		/// <summary>
+		/// Set by <see cref="Invalidate"/> when the table slots still hold references that must be
+		/// dropped. The clear itself is deferred to the next table entry point so it runs on the
+		/// thread that owns the tables and repeated release notifications coalesce into one clear.
+		/// </summary>
+		private static int _clearPending;
+
 		private static bool _hooked;
 
 		/// <summary>
@@ -219,9 +228,36 @@ namespace YaOpt.Helpers
 		/// Drops every entry. Called when a mesh or material is released: the cached geometry would
 		/// reference freed GPU buffers, and the cached binding would reference released textures.
 		/// </summary>
+		/// <remarks>
+		/// The epoch bump already makes every entry a miss; the slot references are cleared lazily by
+		/// <see cref="EnsureCleared"/> on the next table access. Clearing here would race with the
+		/// producer thread reading and writing the same entries (a release can arrive on another
+		/// thread), and one clear per release notification would redo the work for every material
+		/// disposed in a row.
+		/// </remarks>
 		public static void Invalidate()
 		{
 			Interlocked.Increment(ref _epoch);
+			Volatile.Write(ref _clearPending, 1);
+		}
+
+		/// <summary>
+		/// Drops the stale slot references left behind by an earlier <see cref="Invalidate"/>. Runs on
+		/// the thread that owns the tables, so the clear can never tear an entry a lookup is reading.
+		/// </summary>
+		private static void EnsureCleared()
+		{
+			if (Volatile.Read(ref _clearPending) == 0)
+				return;
+			if (Interlocked.Exchange(ref _clearPending, 0) == 0)
+				return;
+
+			Array.Clear(_geometryEntries);
+			Array.Clear(_bindingEntries);
+			if (_fusedEntries.Length > InitialFusedCapacity)
+				_fusedEntries = new FusedEntry[InitialFusedCapacity];
+			else
+				Array.Clear(_fusedEntries);
 		}
 
 		private static void OnMeshReleased(Mesh mesh)
@@ -231,6 +267,7 @@ namespace YaOpt.Helpers
 
 		public static bool TryGetGeometry(Mesh mesh, int submeshIndex, out MeshDrawGeometry geometry)
 		{
+			EnsureCleared();
 			var hit = TryGetGeometryCore(mesh, submeshIndex, out geometry);
 			if (Counting)
 			{
@@ -264,6 +301,7 @@ namespace YaOpt.Helpers
 
 		public static void StoreGeometry(Mesh mesh, int submeshIndex, MeshDrawGeometry geometry)
 		{
+			EnsureCleared();
 			if (mesh == null || geometry == null)
 				return;
 
@@ -279,6 +317,7 @@ namespace YaOpt.Helpers
 		public static bool TryGetBinding(Material material, string globalKeywordKey,
 			out MaterialBinding binding)
 		{
+			EnsureCleared();
 			var hit = TryGetBindingCore(material, globalKeywordKey, out binding);
 			if (Counting)
 			{
@@ -324,6 +363,7 @@ namespace YaOpt.Helpers
 
 		public static void StoreBinding(Material material, string globalKeywordKey, MaterialBinding binding)
 		{
+			EnsureCleared();
 			if (material == null || binding == null)
 				return;
 
@@ -345,6 +385,7 @@ namespace YaOpt.Helpers
 		public static bool TryGetFused(in MeshDrawCommand command, string globalKeywordKey, int index,
 			out MeshDrawGeometry geometry, out MaterialBinding binding, out int renderQueue)
 		{
+			EnsureCleared();
 			geometry = null;
 			binding = null;
 			renderQueue = 0;
@@ -517,6 +558,7 @@ namespace YaOpt.Helpers
 		public static void StoreFused(in MeshDrawCommand command, string globalKeywordKey, int index,
 			MeshDrawGeometry geometry, MaterialBinding binding)
 		{
+			EnsureCleared();
 			var mesh = command.Mesh;
 			var material = command.Material;
 			if (mesh == null || material == null || geometry == null || binding == null ||
