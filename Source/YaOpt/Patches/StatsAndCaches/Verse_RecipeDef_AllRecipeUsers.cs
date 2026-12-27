@@ -55,8 +55,9 @@ namespace YaOpt.Patches
 			ClearCache();
 			_hasForeignPatch = PatchConflictGuard.HasForeignPatch(
 				AccessTools.PropertyGetter(typeof(RecipeDef), nameof(RecipeDef.AllRecipeUsers)));
-			return DefLookupCacheHelper.CanUse(YaOptGlobal.Settings.OptRecipeUsersCache)
-				&& CollectionVersion.ResolveList();
+			var option = YaOptGlobal.Settings.OptRecipeUsersCache;
+			return CollectionVersion.PrepareOption(option, DefLookupCacheHelper.CanUse(option),
+				"Recipe user list cache");
 		}
 
 		internal static void ClearCache()

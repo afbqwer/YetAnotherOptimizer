@@ -466,6 +466,7 @@
 	<YaOpt.Setting.Option.LocalDateCache.Desc>在同一个 tick 内复用每张地图的当日 tick、小时、日进度和季节。原版每次查询都要从行星网格重算地块中心来取得经度，而天空、天气和天象代码每 tick 会为同一张地图请求十几次。结果与原版完全一致，只是跳过重复计算。</YaOpt.Setting.Option.LocalDateCache.Desc>
 	<YaOpt.Setting.Option.RecipeUsersCache>配方使用者列表缓存</YaOpt.Setting.Option.RecipeUsersCache>
 	<YaOpt.Setting.Option.RecipeUsersCache.Desc>缓存能够执行某个配方的建筑列表，不再每次都遍历全部物品 Def。原版每次调用都会全量扫描整个 Def 数据库。Def 列表或该配方自身的使用者列表变化时缓存会失效，并且定期失效，以覆盖模组直接改写物品配方列表的情况。</YaOpt.Setting.Option.RecipeUsersCache.Desc>
+	<YaOpt.Setting.Option.RecipeUsersCache.Skipped>当前运行库无法验证该缓存依赖的集合版本计数（List&lt;T&gt;._version），本次会话保持原版行为。</YaOpt.Setting.Option.RecipeUsersCache.Skipped>
 	<YaOpt.Setting.Option.DefLookupCache>Def 查找索引</YaOpt.Setting.Option.DefLookupCache>
 	<YaOpt.Setting.Option.DefLookupCache.Desc>在所有 Def 加载完成后，为跨 Def 的配方与研究查询建立一次索引。物品的配方列表、配方的使用者列表、研究项目的解锁列表以及研究前置映射都从索引直接返回，不再每次扫描整个 Def 数据库；其他模组的启动构造器也能受益。索引会在每次加载时重建，并在 Def 数据销毁时丢弃。</YaOpt.Setting.Option.DefLookupCache.Desc>
 	<YaOpt.Setting.Option.DefLookupCache.Compatibility>已确认的配方与研究结果补丁会纳入索引。</YaOpt.Setting.Option.DefLookupCache.Compatibility>
@@ -493,10 +494,13 @@
 	<YaOpt.Setting.DeteriorationFastPath.Blocked>本次游戏未生效，DeteriorationRate 属性的结构不是本优化能重现的形式：</YaOpt.Setting.DeteriorationFastPath.Blocked>
 	<YaOpt.Setting.Option.WorldPawnsListCache>世界 pawn 列表缓存</YaOpt.Setting.Option.WorldPawnsListCache>
 	<YaOpt.Setting.Option.WorldPawnsListCache.Desc>复用世界 pawn 列表，不再每次访问都重建。原版每次都会清空并从存活、封存、死亡三个集合重新填充，即使内容没有变化。只要有 pawn 增删列表就会正常重建，调用方拿到的内容与原版一致。</YaOpt.Setting.Option.WorldPawnsListCache.Desc>
+	<YaOpt.Setting.Option.WorldPawnsListCache.Skipped>当前运行库无法验证该缓存依赖的集合版本计数（List&lt;T&gt;._version 与 HashSet&lt;T&gt;._version），本次会话保持原版行为。</YaOpt.Setting.Option.WorldPawnsListCache.Skipped>
 	<YaOpt.Setting.Option.StorableDefsCache>可存储物品列表缓存</YaOpt.Setting.Option.StorableDefsCache>
 	<YaOpt.Setting.Option.StorableDefsCache.Desc>记住哪些物品 Def 可以入库，不再每次重置存储过滤器时全量扫描。该扫描要在数千个 Def 上检查多个属性，存储设置窗口反复重置过滤器时开销明显。会定期失效，以覆盖读档后被模组改写的 Def。</YaOpt.Setting.Option.StorableDefsCache.Desc>
+	<YaOpt.Setting.Option.StorableDefsCache.Skipped>当前运行库无法验证该缓存依赖的集合版本计数（List&lt;T&gt;._version），本次会话保持原版行为。</YaOpt.Setting.Option.StorableDefsCache.Skipped>
 	<YaOpt.Setting.Option.RoomThingsCache>房间内容缓存</YaOpt.Setting.Option.RoomThingsCache>
 	<YaOpt.Setting.Option.RoomThingsCache.Desc>记住房间内的物品清单，不再每次读取都重建一遍并用哈希集合去重。每次计算房间属性时这份清单会被读取十几次。房间内只要有物品增删或换位就会正常重建。</YaOpt.Setting.Option.RoomThingsCache.Desc>
+	<YaOpt.Setting.Option.RoomThingsCache.Skipped>当前运行库无法验证该缓存依赖的集合版本计数（List&lt;T&gt;._version），本次会话保持原版行为。</YaOpt.Setting.Option.RoomThingsCache.Skipped>
 	<YaOpt.Setting.Option.RoomStatsThrottle>房间属性刷新间隔</YaOpt.Setting.Option.RoomStatsThrottle>
 	<YaOpt.Setting.Option.RoomStatsThrottle.Desc>每个房间最多每 128 tick 重算一次属性与用途。原版只要房间内有物品生成或消失，之后任何一次读取都会触发重算，而每次重算要跑完所有房间属性与房间用途评分，繁忙的仓库每秒可能触发多次。间隔内的读取返回上一次的结果。</YaOpt.Setting.Option.RoomStatsThrottle.Desc>
 	<YaOpt.Setting.Option.RoomStatsThrottle.Compatibility>房间属性、房间用途名称以及基于房间属性的心情最多会滞后约两秒。</YaOpt.Setting.Option.RoomStatsThrottle.Compatibility>

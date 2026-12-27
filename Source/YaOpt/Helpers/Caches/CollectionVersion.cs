@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
+using Verse;
 
 namespace YaOpt.Helpers
 {
@@ -24,6 +25,15 @@ namespace YaOpt.Helpers
 	/// </remarks>
 	internal static class CollectionVersion
 	{
+		/// <summary>Suffix appended to an option's name key for the skip reason this class writes.</summary>
+		private const string SkippedKeySuffix = ".Skipped";
+
+		/// <summary>
+		/// Plain text used when the probe runs before the language database is loaded (mod construction).
+		/// </summary>
+		private const string FallbackReason =
+			"The collection version counter could not be verified in this runtime; vanilla behavior is kept this session.";
+
 		private static bool _listProbed;
 
 		private static bool _listSupported;
@@ -82,6 +92,72 @@ namespace YaOpt.Helpers
 				_setSupported = false;
 			}
 			return _setSupported;
+		}
+
+		/// <summary>
+		/// Shared <c>Prepare()</c> gate for a patch whose install depends on the collection version
+		/// counters: returns the option state when the counters are readable, otherwise logs the failed
+		/// stage and mirrors the reason into the option's settings row so an enabled option is not
+		/// reported as active while vanilla behavior stays in place. Pass <c>null</c> for
+		/// <paramref name="option"/> when the patch is one sub-path of a shared option and only the log
+		/// line should name the failure.
+		/// </summary>
+		internal static bool PrepareOption(OptimizationOption option, bool optionEnabled, string feature,
+			bool requireSet = false)
+		{
+			if (!optionEnabled)
+			{
+				if (option != null)
+					ClearSkipReason(option, ReasonFor(option));
+				return false;
+			}
+
+			if (ResolveList() && (!requireSet || ResolveSet()))
+			{
+				if (option != null)
+					ClearSkipReason(option, ReasonFor(option));
+				return true;
+			}
+
+			YaOptMod.Warning(feature + ": the collection version counter (List<T>._version" +
+				(requireSet ? " / HashSet<T>._version" : string.Empty) +
+				") could not be verified; vanilla behavior is kept this session.");
+			if (option == null)
+				return false;
+
+			var reason = ReasonFor(option);
+			if (option.RuntimeSkipReason != reason)
+			{
+				option.RuntimeSkipReason = reason;
+				YaOptGlobal.InvalidateMarkers();
+			}
+			return false;
+		}
+
+		/// <summary>
+		/// Resolves the option's <c>.Skipped</c> reason text. Falls back to plain text when the language
+		/// database is not loaded yet, which is the case for the startup patch pass.
+		/// </summary>
+		private static string ReasonFor(OptimizationOption option)
+		{
+			if (option == null || LanguageDatabase.activeLanguage == null || string.IsNullOrEmpty(option.Name))
+				return FallbackReason;
+
+			return (option.Name + SkippedKeySuffix).Translate().ToString();
+		}
+
+		/// <summary>
+		/// Clears a skip reason this class wrote once the option is off or the probe passes, without
+		/// touching a note another detector owns.
+		/// </summary>
+		private static void ClearSkipReason(OptimizationOption option, string reason)
+		{
+			if (option.RuntimeSkipReason.Length == 0 ||
+				(option.RuntimeSkipReason != reason && option.RuntimeSkipReason != FallbackReason))
+				return;
+
+			option.RuntimeSkipReason = string.Empty;
+			YaOptGlobal.InvalidateMarkers();
 		}
 	}
 }

@@ -466,6 +466,7 @@
 	<YaOpt.Setting.Option.LocalDateCache.Desc>在同一個 tick 內重用每張地圖的當日 tick、小時、日進度和季節。原版每次查詢都要從行星網格重算地塊中心來取得經度，而天空、天氣和天象程式碼每 tick 會為同一張地圖請求十幾次。結果與原版完全一致，只是跳過重複計算。</YaOpt.Setting.Option.LocalDateCache.Desc>
 	<YaOpt.Setting.Option.RecipeUsersCache>配方使用者清單快取</YaOpt.Setting.Option.RecipeUsersCache>
 	<YaOpt.Setting.Option.RecipeUsersCache.Desc>快取能夠執行某個配方的建築清單，不再每次都走訪全部物品 Def。原版每次呼叫都會全量掃描整個 Def 資料庫。Def 清單或該配方自身的使用者清單變化時快取會失效，並且定期失效，以涵蓋模組直接改寫物品配方清單的情況。</YaOpt.Setting.Option.RecipeUsersCache.Desc>
+	<YaOpt.Setting.Option.RecipeUsersCache.Skipped>當前運行庫無法驗證該快取依賴的集合版本計數（List&lt;T&gt;._version），本次工作階段維持原版行為。</YaOpt.Setting.Option.RecipeUsersCache.Skipped>
 	<YaOpt.Setting.Option.DefLookupCache>Def 查找索引</YaOpt.Setting.Option.DefLookupCache>
 	<YaOpt.Setting.Option.DefLookupCache.Desc>在所有 Def 載入完成後，為跨 Def 的配方與研究查詢建立一次索引。物品的配方清單、配方的使用者清單、研究專案的解鎖清單以及研究前置對應都從索引直接回傳，不再每次掃描整個 Def 資料庫；其他模組的啟動建構子也能受益。索引會在每次載入時重建，並在 Def 資料銷毀時丟棄。</YaOpt.Setting.Option.DefLookupCache.Desc>
 	<YaOpt.Setting.Option.DefLookupCache.Compatibility>已確認的配方與研究結果補丁會納入索引。</YaOpt.Setting.Option.DefLookupCache.Compatibility>
@@ -493,10 +494,13 @@
 	<YaOpt.Setting.DeteriorationFastPath.Blocked>本次遊戲未生效，DeteriorationRate 屬性的結構不是本最佳化能重現的形式：</YaOpt.Setting.DeteriorationFastPath.Blocked>
 	<YaOpt.Setting.Option.WorldPawnsListCache>世界 pawn 清單快取</YaOpt.Setting.Option.WorldPawnsListCache>
 	<YaOpt.Setting.Option.WorldPawnsListCache.Desc>重用世界 pawn 清單，不再每次存取都重建。原版每次都會清空並從存活、封存、死亡三個集合重新填充，即使內容沒有變化。只要有 pawn 增刪清單就會正常重建，呼叫方拿到的內容與原版一致。</YaOpt.Setting.Option.WorldPawnsListCache.Desc>
+	<YaOpt.Setting.Option.WorldPawnsListCache.Skipped>當前運行庫無法驗證該快取依賴的集合版本計數（List&lt;T&gt;._version 與 HashSet&lt;T&gt;._version），本次工作階段維持原版行為。</YaOpt.Setting.Option.WorldPawnsListCache.Skipped>
 	<YaOpt.Setting.Option.StorableDefsCache>可儲存物品清單快取</YaOpt.Setting.Option.StorableDefsCache>
 	<YaOpt.Setting.Option.StorableDefsCache.Desc>記住哪些物品 Def 可以入庫，不再每次重設儲存過濾器時全量掃描。該掃描要在數千個 Def 上檢查多個屬性，儲存設定視窗反覆重設過濾器時開銷明顯。會定期失效，以涵蓋讀檔後被模組改寫的 Def。</YaOpt.Setting.Option.StorableDefsCache.Desc>
+	<YaOpt.Setting.Option.StorableDefsCache.Skipped>當前運行庫無法驗證該快取依賴的集合版本計數（List&lt;T&gt;._version），本次工作階段維持原版行為。</YaOpt.Setting.Option.StorableDefsCache.Skipped>
 	<YaOpt.Setting.Option.RoomThingsCache>房間內容快取</YaOpt.Setting.Option.RoomThingsCache>
 	<YaOpt.Setting.Option.RoomThingsCache.Desc>記住房間內的物品清單，不再每次讀取都重建一遍並用雜湊集合去重。每次計算房間屬性時這份清單會被讀取十幾次。房間內只要有物品增刪或換位就會正常重建。</YaOpt.Setting.Option.RoomThingsCache.Desc>
+	<YaOpt.Setting.Option.RoomThingsCache.Skipped>當前運行庫無法驗證該快取依賴的集合版本計數（List&lt;T&gt;._version），本次工作階段維持原版行為。</YaOpt.Setting.Option.RoomThingsCache.Skipped>
 	<YaOpt.Setting.Option.RoomStatsThrottle>房間屬性更新間隔</YaOpt.Setting.Option.RoomStatsThrottle>
 	<YaOpt.Setting.Option.RoomStatsThrottle.Desc>每個房間最多每 128 tick 重算一次屬性與用途。原版只要房間內有物品生成或消失，之後任何一次讀取都會觸發重算，而每次重算要跑完所有房間屬性與房間用途評分，繁忙的倉庫每秒可能觸發多次。間隔內的讀取回傳上一次的結果。</YaOpt.Setting.Option.RoomStatsThrottle.Desc>
 	<YaOpt.Setting.Option.RoomStatsThrottle.Compatibility>房間屬性、房間用途名稱以及基於房間屬性的心情最多會延遲約兩秒。</YaOpt.Setting.Option.RoomStatsThrottle.Compatibility>

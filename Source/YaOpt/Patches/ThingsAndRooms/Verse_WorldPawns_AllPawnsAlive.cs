@@ -62,12 +62,6 @@ namespace YaOpt.Patches
 			public int PawnsDeadVersion = -1;
 		}
 
-		/// <summary>
-		/// Returns false when the runtime layout does not expose the version counter we key on, in
-		/// which case the patch stays disabled instead of silently returning stale lists.
-		/// </summary>
-		internal static bool IsSupported => CollectionVersion.ResolveList() && CollectionVersion.ResolveSet();
-
 		private static bool TryGetState(WorldPawns instance, out State state)
 		{
 			state = null;
@@ -161,8 +155,9 @@ namespace YaOpt.Patches
 	{
 		static bool Prepare()
 		{
-			return WorldPawnsListCache.IsSupported
-				&& YaOptGlobal.Settings.OptWorldPawnsListCache.Enabled == true;
+			var option = YaOptGlobal.Settings.OptWorldPawnsListCache;
+			return CollectionVersion.PrepareOption(option, option.Enabled == true, "World pawn list cache",
+				requireSet: true);
 		}
 
 		static bool Prefix(WorldPawns __instance, ref List<Pawn> __result)
@@ -183,8 +178,9 @@ namespace YaOpt.Patches
 	{
 		static bool Prepare()
 		{
-			return WorldPawnsListCache.IsSupported
-				&& YaOptGlobal.Settings.OptWorldPawnsListCache.Enabled == true;
+			var option = YaOptGlobal.Settings.OptWorldPawnsListCache;
+			return CollectionVersion.PrepareOption(option, option.Enabled == true, "World pawn list cache",
+				requireSet: true);
 		}
 
 		static bool Prefix(WorldPawns __instance, ref List<Pawn> __result)

@@ -505,6 +505,9 @@ namespace YaOpt.Helpers
 
 			try
 			{
+				if (!CollectionVersion.ResolveList())
+					return false;
+
 				var ritual = (Precept_Ritual)RuntimeHelpers.GetUninitializedObject(typeof(Precept_Ritual));
 				var triggers = new List<RitualObligationTrigger>();
 				ritual.obligationTriggers = triggers;

@@ -31,8 +31,8 @@ namespace YaOpt.Patches
 	{
 		static bool Prepare()
 		{
-			return RoomContentCache.IsSupported
-				&& YaOptGlobal.Settings.OptRoomThingsCache.Enabled == true;
+			var option = YaOptGlobal.Settings.OptRoomThingsCache;
+			return CollectionVersion.PrepareOption(option, option.Enabled == true, "Room contents cache");
 		}
 
 		static bool Prefix(Room __instance, ref List<Thing> __result)

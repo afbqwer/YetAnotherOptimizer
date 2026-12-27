@@ -50,8 +50,8 @@ namespace YaOpt.Patches
 		{
 			// Patches are reapplied when the option toggles, so this doubles as the invalidation point.
 			_entry = null;
-			return YaOptGlobal.Settings.OptStorableDefsCache.Enabled == true
-				&& CollectionVersion.ResolveList();
+			var option = YaOptGlobal.Settings.OptStorableDefsCache;
+			return CollectionVersion.PrepareOption(option, option.Enabled == true, "Storable def list cache");
 		}
 
 		static bool Prefix(ref IEnumerable<ThingDef> __result)

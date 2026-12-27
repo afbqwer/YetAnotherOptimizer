@@ -36,8 +36,11 @@ namespace YaOpt.Patches
 
 		static bool Prepare()
 		{
-			return YaOptGlobal.Settings.OptFastListerRemove.Enabled
-				&& CollectionVersion.ResolveList();
+			// One sub-path of the shared fast-removal option: a skipped cache leaves the rest of the
+			// option active, so the failure is logged only and the row is not marked skipped.
+			return CollectionVersion.PrepareOption(null,
+				YaOptGlobal.Settings.OptFastListerRemove.Enabled,
+				"Fast thing removal (HasAssignableCompFrom cache)");
 		}
 
 		static bool Prefix(ThingDef __instance, Type compType, ref bool __result)

@@ -57,12 +57,6 @@ namespace YaOpt.Helpers
 			UpdateCallbackHelper.RegisterClearCacheCallback(Clear);
 		}
 
-		/// <summary>
-		/// Returns false when the runtime does not expose the list version counter, in which case the
-		/// patch must stay disabled rather than serve stale room contents.
-		/// </summary>
-		internal static bool IsSupported => CollectionVersion.ResolveList();
-
 		private static Entry GetOrCreateEntry(Room room)
 		{
 			var id = room.ID;

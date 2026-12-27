@@ -1276,6 +1276,8 @@ namespace YaOpt.Prepatch
 				return "Precept.Tick is patched or no longer empty";
 			if (PreceptRitualTickPatched)
 				return "Precept_Ritual.Tick is patched";
+			if (!CollectionVersion.ResolveList())
+				return "the List version access could not be verified";
 			return "per-ritual plan field or empty base trigger tick unavailable";
 		}
 
