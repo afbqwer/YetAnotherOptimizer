@@ -71,5 +71,12 @@
          Enable per build with -p:YaOptRenderProbe=true, or set it in the gitignored
          UserSettings.props. It must never be on for a shipped assembly. -->
     <YaOptRenderProbe Condition="'$(YaOptRenderProbe)' == ''">false</YaOptRenderProbe>
+
+    <!-- Atlas page probe (Probes/AtlasPageProbe.cs): attributes static atlas page VRAM to the mods
+         and textures packed into each page, cross-checks GpuMemoryTracker's Atlas category, and
+         summarises pawn atlas pages. Off in normal builds. Enable per build with
+         -p:YaOptAtlasProbe=true, or set it in the gitignored UserSettings.props. It must never be
+         on for a shipped assembly. -->
+    <YaOptAtlasProbe Condition="'$(YaOptAtlasProbe)' == ''">false</YaOptAtlasProbe>
   </PropertyGroup>
 </Project>

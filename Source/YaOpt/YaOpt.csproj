@@ -32,6 +32,8 @@
 		<DefineConstants Condition="'$(YaOptDefLookupProbe)' == 'true'">$(DefineConstants);YAOPT_DEF_LOOKUP_PROBE</DefineConstants>
 		<!-- Renderer profiling probe (Helpers/MapRenderProfiler.cs and its render patches). Diagnostic only. -->
 		<DefineConstants Condition="'$(YaOptRenderProbe)' == 'true'">$(DefineConstants);YAOPT_RENDER_PROBE</DefineConstants>
+		<!-- Atlas page VRAM probe (Probes/AtlasPageProbe.cs). Diagnostic only. -->
+		<DefineConstants Condition="'$(YaOptAtlasProbe)' == 'true'">$(DefineConstants);YAOPT_ATLAS_PROBE</DefineConstants>
 		<!-- Assembly-CSharp is publicized so non-public vanilla members are reachable at compile
 		     time. Publicizing only rewrites the copy the compiler sees; at runtime the original
 		     assembly is loaded, so access checks still apply. IgnoresAccessChecksTo is the
