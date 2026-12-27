@@ -720,4 +720,12 @@
 	<YaOpt.Setting.Option.AutoSubcoreScannerIndex.Skipped>FindScannerUtils.FindValidAndReadyEnterables 或 CompBuildingEnterableAutoload 的结构与预期不符，本次会话保持该 mod 原来的扫描。</YaOpt.Setting.Option.AutoSubcoreScannerIndex.Skipped>
 	<YaOpt.Setting.Option.GcAfterLoadGame>读档后执行一次垃圾回收</YaOpt.Setting.Option.GcAfterLoadGame>
 	<YaOpt.Setting.Option.GcAfterLoadGame.Desc>在存档内容载入完毕、原版的资源卸载回调排队之后，于加载界面结束前进行一次阻塞式全代垃圾回收，减少刚进入殖民地时自动 GC 造成的卡顿。这是用一段加载期停顿换取进入游戏后更少停顿，默认关闭。</YaOpt.Setting.Option.GcAfterLoadGame.Desc>
+	<YaOpt.Setting.Option.SkipMinifiedBuildingAtlas>跳过建筑最小化形态的图集烘焙</YaOpt.Setting.Option.SkipMinifiedBuildingAtlas>
+	<YaOpt.Setting.Option.SkipMinifiedBuildingAtlas.Desc>不再把建筑的最小化（物品形态）图形烘焙进 Item 图集页。地图上的建筑大多是不同类型，且最小化形态绘制时本来就使用 Building 图集，这份重复的 Item 图块只会增加烘焙耗时和显存占用，几乎换不到合批收益；建筑本身的 Building 图块保持不变。默认关闭，需重启游戏生效（图集在加载游戏数据时只烘焙一次）。</YaOpt.Setting.Option.SkipMinifiedBuildingAtlas.Desc>
+	<YaOpt.Setting.Option.SkipBlueprintAtlas>跳过建筑蓝图图集烘焙</YaOpt.Setting.Option.SkipBlueprintAtlas>
+	<YaOpt.Setting.Option.SkipBlueprintAtlas.Desc>不再把生成的建筑蓝图与安装蓝图 Def 烘焙进 Misc 图集页。它们复制建筑自身的图形，因此多数情况下只是为 Building 图集里已有的纹理多占一份图块；绘制时仍会通过跨组回退找到 Building 图块。地形蓝图不受影响。默认关闭，需重启游戏生效（图集在加载游戏数据时只烘焙一次）。</YaOpt.Setting.Option.SkipBlueprintAtlas.Desc>
+	<YaOpt.Setting.Option.SkipNonStackableWeaponAtlas>跳过不可堆叠武器图集烘焙</YaOpt.Setting.Option.SkipNonStackableWeaponAtlas>
+	<YaOpt.Setting.Option.SkipNonStackableWeaponAtlas.Desc>不再把不可堆叠（堆叠上限为 1）的武器烘焙进 Item 图集页。这类武器在地图上很少以多个相同实例出现，图块难以合批，主要只是占用图集空间和烘焙时间；它们改为直接使用各自的纹理绘制。默认关闭，需重启游戏生效（图集在加载游戏数据时只烘焙一次）。</YaOpt.Setting.Option.SkipNonStackableWeaponAtlas.Desc>
+	<YaOpt.Setting.Option.SkipNonStackableApparelAtlas>跳过不可堆叠服装图集烘焙</YaOpt.Setting.Option.SkipNonStackableApparelAtlas>
+	<YaOpt.Setting.Option.SkipNonStackableApparelAtlas.Desc>不再把不可堆叠（堆叠上限为 1）的服装烘焙进 Item 图集页。这类服装在地图上很少以多个相同实例出现，图块难以合批，主要只是占用图集空间和烘焙时间；它们改为直接使用各自的纹理绘制。默认关闭，需重启游戏生效（图集在加载游戏数据时只烘焙一次）。</YaOpt.Setting.Option.SkipNonStackableApparelAtlas.Desc>
 </LanguageData>
