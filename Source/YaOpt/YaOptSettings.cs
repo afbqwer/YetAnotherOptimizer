@@ -847,8 +847,8 @@ namespace YaOpt
 		{
 			Name = "YaOpt.Setting.Option.SkipMinifiedBuildingAtlas",
 			Desc = "YaOpt.Setting.Option.SkipMinifiedBuildingAtlas.Desc",
-			Category = OptimizationCategory.Fps,
-			SubCategory = OptimizationSubCategory.Graphics,
+			SubCategory = OptimizationSubCategory.Startup,
+			Category = OptimizationCategory.Misc,
 			RequiresRestart = true,
 			Default = false
 		};
@@ -879,8 +879,8 @@ namespace YaOpt
 		{
 			Name = "YaOpt.Setting.Option.SkipBlueprintAtlas",
 			Desc = "YaOpt.Setting.Option.SkipBlueprintAtlas.Desc",
-			Category = OptimizationCategory.Fps,
-			SubCategory = OptimizationSubCategory.Graphics,
+			SubCategory = OptimizationSubCategory.Startup,
+			Category = OptimizationCategory.Misc,
 			RequiresRestart = true,
 			Default = false
 		};
@@ -900,8 +900,8 @@ namespace YaOpt
 		{
 			Name = "YaOpt.Setting.Option.SkipNonStackableWeaponAtlas",
 			Desc = "YaOpt.Setting.Option.SkipNonStackableWeaponAtlas.Desc",
-			Category = OptimizationCategory.Fps,
-			SubCategory = OptimizationSubCategory.Graphics,
+			SubCategory = OptimizationSubCategory.Startup,
+			Category = OptimizationCategory.Misc,
 			RequiresRestart = true,
 			Default = false
 		};
@@ -922,8 +922,8 @@ namespace YaOpt
 		{
 			Name = "YaOpt.Setting.Option.SkipNonStackableApparelAtlas",
 			Desc = "YaOpt.Setting.Option.SkipNonStackableApparelAtlas.Desc",
-			Category = OptimizationCategory.Fps,
-			SubCategory = OptimizationSubCategory.Graphics,
+			SubCategory = OptimizationSubCategory.Startup,
+			Category = OptimizationCategory.Misc,
 			RequiresRestart = true,
 			Default = false
 		};
