@@ -32,7 +32,12 @@ namespace YaOpt.Patches
 		static void Patch(Harmony harmony)
 		{
 			if (!YaOptGlobal.Settings.OptMapDrawItemCache.Enabled)
+			{
+				// The option can be turned off and unpatched while slots still hold the last epoch's
+				// references; no table access follows then, so drop them here while on the main thread.
+				MapDrawItemCache.Clear();
 				return;
+			}
 
 			var factoryType = AccessTools.TypeByName("Waylith.Rendering.DrawItemFactory");
 			var bindingCacheType = AccessTools.TypeByName("Waylith.Rendering.MaterialBindingCache");
@@ -44,13 +49,15 @@ namespace YaOpt.Patches
 			var factoryDispose = factoryType == null ? null : AccessTools.Method(factoryType, "Dispose");
 			var materialDispose = materialType == null ? null : AccessTools.Method(materialType, "Dispose");
 
-			if (resolveMesh == null || tryGetOrCreate == null)
+			// The dispose hooks are part of the invalidation contract: without them a released material
+			// or a rebuilt factory leaves the memo pointing at stale bindings.
+			if (resolveMesh == null || tryGetOrCreate == null || factoryDispose == null || materialDispose == null)
 			{
 				YaOptMod.Warning("Map draw item cache could not resolve its engine targets; skipped.");
 				return;
 			}
 
-			var patched = new List<MethodBase>(3);
+			var patched = new List<MethodBase>(4);
 			try
 			{
 				harmony.Patch(resolveMesh,
@@ -63,23 +70,17 @@ namespace YaOpt.Patches
 					postfix: new HarmonyMethod(typeof(Waylith_DrawItemFactory_Cache), nameof(TryGetOrCreatePostfix)));
 				patched.Add(tryGetOrCreate);
 
-				if (materialDispose != null)
-				{
-					harmony.Patch(materialDispose,
-						postfix: new HarmonyMethod(typeof(Waylith_DrawItemFactory_Cache),
-							nameof(MaterialDisposePostfix)));
-					patched.Add(materialDispose);
-				}
+				harmony.Patch(materialDispose,
+					postfix: new HarmonyMethod(typeof(Waylith_DrawItemFactory_Cache),
+						nameof(MaterialDisposePostfix)));
+				patched.Add(materialDispose);
 
 				// A new factory (device change, renderer shutdown) discards both engine caches, so
 				// every memo entry would point at a binding or geometry the engine no longer owns.
-				if (factoryDispose != null)
-				{
-					harmony.Patch(factoryDispose,
-						postfix: new HarmonyMethod(typeof(Waylith_DrawItemFactory_Cache),
-							nameof(FactoryDisposePostfix)));
-					patched.Add(factoryDispose);
-				}
+				harmony.Patch(factoryDispose,
+					postfix: new HarmonyMethod(typeof(Waylith_DrawItemFactory_Cache),
+						nameof(FactoryDisposePostfix)));
+				patched.Add(factoryDispose);
 
 				MapDrawItemCache.Install();
 				YaOptMod.Log("Map draw item cache installed.");

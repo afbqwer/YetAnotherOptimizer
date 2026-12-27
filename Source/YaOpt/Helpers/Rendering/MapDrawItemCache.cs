@@ -192,6 +192,11 @@ namespace YaOpt.Helpers
 
 		private static bool _hooked;
 
+		static MapDrawItemCache()
+		{
+			UpdateCallbackHelper.RegisterClearCacheCallback(Clear);
+		}
+
 		/// <summary>
 		/// Cache outcome counters. They decide whether a single fused table (one lookup instead of
 		/// two) is worth building: if the steady-state miss rate is high, a fused fast path would
@@ -242,6 +247,19 @@ namespace YaOpt.Helpers
 		}
 
 		/// <summary>
+		/// Clears every slot now. Used when no table access may follow to run the lazy clear, such as
+		/// <see cref="UpdateCallbackHelper.ClearCache"/> or the option being turned off and unpatched.
+		/// Must be called on the thread that owns the tables (the main thread); other threads signal
+		/// through <see cref="Invalidate"/> only.
+		/// </summary>
+		public static void Clear()
+		{
+			Interlocked.Increment(ref _epoch);
+			Volatile.Write(ref _clearPending, 1);
+			EnsureCleared();
+		}
+
+		/// <summary>
 		/// Drops the stale slot references left behind by an earlier <see cref="Invalidate"/>. Runs on
 		/// the thread that owns the tables, so the clear can never tear an entry a lookup is reading.
 		/// </summary>
@@ -254,10 +272,7 @@ namespace YaOpt.Helpers
 
 			Array.Clear(_geometryEntries);
 			Array.Clear(_bindingEntries);
-			if (_fusedEntries.Length > InitialFusedCapacity)
-				_fusedEntries = new FusedEntry[InitialFusedCapacity];
-			else
-				Array.Clear(_fusedEntries);
+			Array.Clear(_fusedEntries);
 		}
 
 		private static void OnMeshReleased(Mesh mesh)

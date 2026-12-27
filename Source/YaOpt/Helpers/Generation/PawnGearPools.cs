@@ -150,6 +150,8 @@ namespace YaOpt.Helpers
 			}
 
 			// An unrestricted race would copy the whole pool unchanged, so use the source list itself.
+			// The shared pools are read-only: every consumer of allApparelPairs/allWeaponPairs on the
+			// rebuild path only reads, and a replaced source list is detected by reference in Enter*.
 			if (count == source.Count)
 				return source;
 
