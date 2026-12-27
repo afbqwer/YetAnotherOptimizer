@@ -941,6 +941,11 @@ namespace YaOpt.Prepatch
 		/// job. A load-time body replacement keeps the cost at one field read: the prefix and finalizer
 		/// this replaces made every access to the getter non-inlineable, and a finalizer additionally
 		/// wrapped the whole method in an exception handler.
+		/// <para>
+		/// Construction goes through <see cref="DefWorkerFactory"/> rather than
+		/// <c>Activator.CreateInstance</c>: running the activator from this assembly lets mods that
+		/// trust only vanilla callers reject the construction (see the factory's remarks).
+		/// </para>
 		/// </remarks>
 		public static WorkGiver WorkGiverWorker(WorkGiverDef def)
 		{
@@ -950,7 +955,7 @@ namespace YaOpt.Prepatch
 
 			if (!PrepatcherState.DefWorkerValidationActive)
 			{
-				worker = (WorkGiver)Activator.CreateInstance(def.giverClass);
+				worker = (WorkGiver)DefWorkerFactory.Create(def.giverClass);
 				worker.def = def;
 				def.workerInt = worker;
 				return worker;
@@ -961,7 +966,7 @@ namespace YaOpt.Prepatch
 
 			try
 			{
-				worker = (WorkGiver)Activator.CreateInstance(def.giverClass);
+				worker = (WorkGiver)DefWorkerFactory.Create(def.giverClass);
 			}
 			catch (Exception exception)
 			{
@@ -986,7 +991,7 @@ namespace YaOpt.Prepatch
 
 			if (!PrepatcherState.DefWorkerValidationActive)
 			{
-				worker = (IncidentWorker)Activator.CreateInstance(def.workerClass);
+				worker = (IncidentWorker)DefWorkerFactory.Create(def.workerClass);
 				worker.def = def;
 				def.workerInt = worker;
 				return worker;
@@ -997,7 +1002,7 @@ namespace YaOpt.Prepatch
 
 			try
 			{
-				worker = (IncidentWorker)Activator.CreateInstance(def.workerClass);
+				worker = (IncidentWorker)DefWorkerFactory.Create(def.workerClass);
 			}
 			catch (Exception exception)
 			{
@@ -1022,6 +1027,8 @@ namespace YaOpt.Prepatch
 		/// </remarks>
 		private static WorkGiver DisableWorkGiver(WorkGiverDef def, Exception exception)
 		{
+			// Read the declared class before the swap below overwrites it, so the log names the mod's type.
+			var declaredClass = def.giverClass;
 			var fallback = new WorkGiver_AlwaysSkip { def = def };
 			def.giverClass = typeof(WorkGiver_AlwaysSkip);
 			def.workerInt = fallback;
@@ -1031,7 +1038,7 @@ namespace YaOpt.Prepatch
 			var modName = def.modContentPack?.Name ?? "null";
 			var reason = exception == null
 				? "the def declares no giverClass"
-				: $"creating {def.giverClass?.FullName ?? "null"} threw {exception.GetType().Name}: {exception.Message}";
+				: $"creating {declaredClass?.FullName ?? "null"} threw {exception.GetType().Name}: {exception.Message}";
 			Log.ErrorOnce(
 				$"[YaOpt] Work type permanently disabled — WorkGiverDef '{defName}' from mod '{modName}': {reason}."
 				+ Environment.NewLine
@@ -1048,6 +1055,8 @@ namespace YaOpt.Prepatch
 
 		private static IncidentWorker DisableIncidentWorker(IncidentDef def, Exception exception)
 		{
+			// Read the declared class before the swap below overwrites it, so the log names the mod's type.
+			var declaredClass = def.workerClass;
 			var fallback = new IncidentWorker_AlwaysSkip { def = def };
 			def.workerClass = typeof(IncidentWorker_AlwaysSkip);
 			def.workerInt = fallback;
@@ -1057,7 +1066,7 @@ namespace YaOpt.Prepatch
 			var modName = def.modContentPack?.Name ?? "null";
 			var reason = exception == null
 				? "the def declares no workerClass"
-				: $"creating {def.workerClass?.FullName ?? "null"} threw {exception.GetType().Name}: {exception.Message}";
+				: $"creating {declaredClass?.FullName ?? "null"} threw {exception.GetType().Name}: {exception.Message}";
 			Log.ErrorOnce(
 				$"[YaOpt] Incident permanently disabled — IncidentDef '{defName}' from mod '{modName}': {reason}."
 				+ Environment.NewLine
