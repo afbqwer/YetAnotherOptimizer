@@ -28,7 +28,8 @@
 //     whenever their page count changes in GlobalTextureAtlasManagerUpdate.
 //
 // The concise report goes to the log; the same report plus the complete per-tile listing (every
-// tile on every page) is written to AtlasPageReport_<timestamp>.txt in the save data folder.
+// tile on every page) is written to AtlasPageReport_<timestamp>.txt next to Player.log (the
+// game's Logs folder).
 // The probe only reads engine and mod state and changes nothing.
 
 using System;
@@ -41,6 +42,7 @@ using UnityEngine;
 using Verse;
 using Waylith.Graphics;
 using Waylith.Graphics.Textures;
+using YaOpt.Patches.Early;
 
 namespace YaOpt.Helpers
 {
@@ -769,7 +771,10 @@ namespace YaOpt.Helpers
 		{
 			try
 			{
-				var dir = GenFilePaths.SaveDataFolderPath;
+				var logPath = Application.consoleLogPath;
+				var dir = string.IsNullOrEmpty(logPath) ? null : Path.GetDirectoryName(logPath);
+				if (string.IsNullOrEmpty(dir))
+					dir = Path.Combine(GenFilePaths.SaveDataFolderPath, "Logs");
 				if (string.IsNullOrEmpty(dir))
 					return null;
 				Directory.CreateDirectory(dir);
@@ -828,13 +833,25 @@ namespace YaOpt.Helpers
 		}
 	}
 
-	/// <summary>Dumps the static atlas breakdown once the pages are built.</summary>
+	/// <summary>
+	/// Dumps the static atlas breakdown once the pages are built. Marked [EarlyPatch] because
+	/// PlayDataLoader.DoPlayLoad bakes static atlases from its ExecuteWhenFinished callback, which
+	/// runs right after StaticConstructorOnStartupUtility.CallAll and therefore before the regular
+	/// PatchOnStartup pass (queued by YaOpt's own [StaticConstructorOnStartup]) installs any patches.
+	/// </summary>
 	[HarmonyPatch(typeof(GlobalTextureAtlasManager), nameof(GlobalTextureAtlasManager.BakeStaticAtlases))]
+	[EarlyPatch]
 	internal static class Probe_GlobalTextureAtlasManager_BakeStaticAtlases
 	{
+		private static bool _installedLogged;
+
 		private static bool Prepare()
 		{
-			YaOptMod.Log("[YaOpt-AtlasProbe] installed: static atlas pages will be attributed after BakeStaticAtlases");
+			if (!_installedLogged)
+			{
+				_installedLogged = true;
+				YaOptMod.Log("[YaOpt-AtlasProbe] installed early (before play data load); the report is dumped after BakeStaticAtlases during startup");
+			}
 			return true;
 		}
 
@@ -852,6 +869,7 @@ namespace YaOpt.Helpers
 
 	/// <summary>Reports pawn atlas pages whenever their page count changes.</summary>
 	[HarmonyPatch(typeof(GlobalTextureAtlasManager), nameof(GlobalTextureAtlasManager.GlobalTextureAtlasManagerUpdate))]
+	[EarlyPatch]
 	internal static class Probe_GlobalTextureAtlasManager_Update
 	{
 		private static void Postfix()
