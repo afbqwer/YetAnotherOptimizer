@@ -58,7 +58,7 @@ namespace YaOpt.Patches.Compatibility.HairAnim
 			}
 
 			var hairMesh = TypeLookup.Get("HairAnim.HairMesh");
-			var plane = hairMesh?.GetNestedType("Plane");
+			var plane = hairMesh?.GetNestedType("Plane", BindingFlags.Public | BindingFlags.NonPublic);
 			if (hairMesh == null || plane == null)
 			{
 				YaOptMod.Warning("HairAnim upload fast-path: HairAnim.HairMesh/Plane not found; the option is inactive.");
