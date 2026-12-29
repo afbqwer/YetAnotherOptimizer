@@ -78,6 +78,32 @@ namespace YaOpt.Helpers
 			return ShouldRebuildSlow(pawn);
 		}
 
+		/// <summary>
+		/// Reads the throttle decision for <paramref name="pawn"/> without writing its timestamp, so a
+		/// pre-draw pass can mirror the read-side gate without consuming a rebuild window.
+		/// </summary>
+		[MethodImpl(MethodImplOptions.NoInlining)]
+		internal static bool WouldRebuild(Pawn pawn)
+		{
+			var settings = YaOptGlobal.Settings;
+			if (settings == null || settings.PortraitRebuildWindowMs <= 0 || pawn == null)
+				return true;
+
+			if (Find.WindowStack != null && Find.WindowStack.IsOpen(typeof(Dialog_StylingStation)))
+				return true;
+
+			var id = pawn.thingIDNumber;
+			if (id < 0)
+				return true;
+
+			if (!_entries.TryGetValue(id, out var entry))
+				return true;
+
+			var now = Time.realtimeSinceStartup;
+			var window = settings.PortraitRebuildWindowMs * 0.001f;
+			return now - entry.LastRebuildTime >= window;
+		}
+
 		[MethodImpl(MethodImplOptions.NoInlining)]
 		private static bool ShouldRebuildSlow(Pawn pawn)
 		{

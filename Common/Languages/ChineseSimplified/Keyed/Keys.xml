@@ -702,6 +702,9 @@
 	<YaOpt.Setting.Option.PortraitBakeBatching.Desc>同一帧里要重画的肖像合并成一次提交：每张仍按它被请求那一刻的颜色、朝向和贴图绘制，本帧不等 GPU，下一次开始时才确认上一次。省掉的是每张肖像一次 GPU 往返，画面不变。</YaOpt.Setting.Option.PortraitBakeBatching.Desc>
 	<YaOpt.Setting.Option.PortraitBakeBatching.Suggestion>两项解同一个问题：开启本项后把【肖像重建限速】关掉（重建窗口设为 0）。合批之后单次烘焙已经很便宜，限速只会让表情和受击闪光晚几帧更新。</YaOpt.Setting.Option.PortraitBakeBatching.Suggestion>
 	<YaOpt.Setting.Option.PortraitBakeBatching.Compatibility>与 {0} 里推迟烘焙等待的那一项抢同一个渲染目标：两项同开时肖像可能半张脸、旧表情或一帧背景色。首次进主菜单让你选边，选本项会关掉对方项，重启生效。本项也接管动态表情 mod 自渲染脸部的相机目标；面部异常先关本项。</YaOpt.Setting.Option.PortraitBakeBatching.Compatibility>
+	<YaOpt.Setting.Option.PortraitPreDrawBatching>殖民者栏头像并行预绘制</YaOpt.Setting.Option.PortraitPreDrawBatching>
+	<YaOpt.Setting.Option.PortraitPreDrawBatching.Desc>殖民者栏的脏头像通常在 UI 构建阶段于主线程完成渲染树的 CPU 侧准备。本项在地图捕获开始时收集这些头像，把 ParallelPreDraw 放到 worker 线程批量执行，在 UI 读取前完成；主线程仅在参数仍然匹配时跳过重复准备。参数不匹配、worker 失败或原版结构无法识别时，回退到原版主线程流程。GPU 烘焙仍在头像自身调用处进行，本项只挪动 CPU 准备工作。</YaOpt.Setting.Option.PortraitPreDrawBatching.Desc>
+	<YaOpt.Setting.Option.PortraitPreDrawBatching.Skipped>无法解析头像预绘制批量器的内部成员或 RenderCache 调用点；本会话保留原版头像预绘制流程。</YaOpt.Setting.Option.PortraitPreDrawBatching.Skipped>
 	<YaOpt.Duplicate.Row.PortraitBake.Foreign>烘焙头像时推迟等待GPU</YaOpt.Duplicate.Row.PortraitBake.Foreign>
 	<YaOpt.Duplicate.Row.PortraitBake.Tip>「{0}」只是把每次烘焙末尾的 GPU 等待挪到下一次烘焙之前或该帧末尾，提交仍在主线程；我们的把整帧烘焙收进一条命令缓冲、在渲染线程提交。两者同开会在同一张 RT 上争用尚未完成的资源，因此只能留一边。</YaOpt.Duplicate.Row.PortraitBake.Tip>
 	<YaOpt.Setting.Note.Conflict.PortraitBake>本项本会话让路：「{0}」（{1}）与本项争用同一个渲染目标。可在主菜单的重复能力选择里改选本项，重启后生效。</YaOpt.Setting.Note.Conflict.PortraitBake>

@@ -420,6 +420,43 @@ namespace YaOpt
 		};
 
 		/// <summary>
+		/// Prepares the render trees of dirty colonist-bar portraits on worker threads during the map capture window.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The colonist bar reads every portrait during the UI build, and a dirty portrait's first
+		/// <c>PortraitsCache.Get</c> runs the pawn's CPU-side <c>PawnRenderTree.ParallelPreDraw</c> on the
+		/// main thread, inside the UI build that follows the map capture. This option takes that preparation
+		/// earlier: at the start of the map capture, it enumerates the visible colonists, collects the ones
+		/// whose cached portrait is dirty or has no render texture, and runs their <c>ParallelPreDraw</c> in
+		/// one worker batch. The batch finishes before the UI build reads the portraits, so the main thread
+		/// skips the repeat pass when the parameters still match.
+		/// </para>
+		/// <para>
+		/// Every reuse is fingerprinted against the parameters the vanilla body would see: pawn, matrix,
+		/// facing, posture, flags, tint, bed, skip flags, head flip, foam, carried thing, death, crawling,
+		/// swimming and statue color. A mismatch, a failed worker, or an unrecognized vanilla shape falls
+		/// back to the vanilla main-thread pass. The CPU preparation itself draws nothing; the GPU bake
+		/// still happens at the portrait's own call site, exactly as in vanilla.
+		/// </para>
+		/// <para>
+		/// Off by default. It moves CPU work off the UI build, but the colonist bar portrait trees are small
+		/// and the savings are only visible on a colony whose portraits redirty often in a frame.
+		/// </para>
+		/// </remarks>
+		/// <seealso cref="Patches.Verse_PawnRenderer_RenderCache"/>
+		/// <seealso cref="Patches.Waylith_MapRenderFeature_PortraitPreDraw"/>
+		/// <seealso cref="Helpers.PortraitPreDrawBatcher"/>
+		public OptimizationOption OptPortraitPreDrawBatching { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.PortraitPreDrawBatching",
+			Desc = "YaOpt.Setting.Option.PortraitPreDrawBatching.Desc",
+			Category = OptimizationCategory.Fps,
+			SubCategory = OptimizationSubCategory.Interface,
+			Default = false
+		};
+
+		/// <summary>
 		/// Skips the portrait invalidation that <c>HediffSet.DirtyCache</c> raises for a pawn whose hediffs
 		/// cannot change how it looks.
 		/// </summary>

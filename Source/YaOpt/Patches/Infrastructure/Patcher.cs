@@ -171,6 +171,7 @@ namespace YaOpt.Patches
 					// the note for an install that just refused itself has to be written after the clearing.
 					PortraitBakeBatcher.ApplyInstallNote();
 					ParallelPreDrawHelper.ApplyInstallNote();
+					PortraitPreDrawBatcher.ApplyInstallNote();
 
 					// A saved answer applied again during this pass sets their switch, and the file write
 					// behind it waits for a safe moment. This is that moment when the pass ran in game; at
