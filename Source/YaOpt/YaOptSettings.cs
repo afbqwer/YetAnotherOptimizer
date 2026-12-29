@@ -3677,6 +3677,28 @@ namespace YaOpt
 			SubCategory = OptimizationSubCategory.ModIntegration
 		};
 
+		/// <summary>
+		/// Writes HairAnim's dynamic hair mesh vertices and lock-mask UVs straight into the engine storage.
+		/// </summary>
+		/// <remarks>
+		/// The compatibility wrapper's <c>SetVertices</c>/<c>SetUVs</c> clone the managed array and mark
+		/// the mesh dirty, so the next flush rebuilds the whole native buffer, submeshes and bounds. The
+		/// direct writer reuses the existing vertex streams, and falls back to the original wrapper call
+		/// whenever the mesh layout, attribute or vertex count does not match.
+		/// </remarks>
+		/// <seealso cref="Patches.Compatibility.HairAnim.HairAnim_HairMesh_Upload"/>
+		/// <seealso cref="Patches.Compatibility.HairAnim.HairAnim_HairMesh_DrawUnder"/>
+		/// <seealso cref="Helpers.HairAnimMeshWriter"/>
+		public OptimizationOption OptHairAnimUploadFastPath { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.HairAnimUploadFastPath",
+			Desc = "YaOpt.Setting.Option.HairAnimUploadFastPath.Desc",
+			NoteCompatibility = "YaOpt.Setting.Option.HairAnimUploadFastPath.Compatibility",
+			RequiredMod = "meer.hairanim",
+			Category = OptimizationCategory.Fps,
+			SubCategory = OptimizationSubCategory.ModIntegration
+		};
+
 		/// <seealso cref="Patches.Verse_GenTicks_GetCameraUpdateRate"/>
 		public OptimizationOption OptCameraUpdateRate { get; } = new OptimizationOption
 		{

@@ -331,6 +331,10 @@
 	<YaOpt.Setting.Option.DynamicPortraitFastPath>動態肖像繪製最佳化</YaOpt.Setting.Option.DynamicPortraitFastPath>
 	<YaOpt.Setting.Option.DynamicPortraitFastPath.Desc>最佳化動態肖像的殖民者欄繪製。原補丁透過每次呼叫 PortraitsCache.Get 並比較紋理參考來識別肖像繪製，即使快取命中也要完整查表一次；肖像恰是 DrawColonist 中唯一的 RenderTexture，改用型別判斷即可得出同樣結論。目標的殖民者查詢與工作圖示繪製每次重繪都會配置一個三元素清單，前者還會為每個目標線性重掃殖民者欄；這裡改用可重複使用緩衝區與每幀重建一次的查詢集。</YaOpt.Setting.Option.DynamicPortraitFastPath.Desc>
 	<YaOpt.Setting.Option.DynamicPortraitFastPath.Compatibility>僅在安裝 Nals Dynamic Portraits 時生效。該 mod 已停止更新；若其方法缺失或 IL 結構變化，對應的補丁會被跳過並保留原行為。</YaOpt.Setting.Option.DynamicPortraitFastPath.Compatibility>
+	<YaOpt.Setting.Option.HairAnimUploadFastPath>HairAnim 網格上傳最佳化</YaOpt.Setting.Option.HairAnimUploadFastPath>
+	<YaOpt.Setting.Option.HairAnimUploadFastPath.Desc>將 HairAnim 動態頭髮網格的頂點與鎖模 UV 直接寫入引擎網格儲存，避免每次上傳都複製陣列並整體重建原生緩衝區；普通子髮的頂點切片直接寫入，不再配置暫存陣列。若網格佈局、頂點屬性或頂點數與預期不符，則該次呼叫回退到原版包裝層上傳。</YaOpt.Setting.Option.HairAnimUploadFastPath.Desc>
+	<YaOpt.Setting.Option.HairAnimUploadFastPath.Compatibility>僅在安裝 Literally Physical Hair（meer.hairanim）時生效。若其方法缺失或 IL 結構變化，對應補丁會被跳過並保留原行為。</YaOpt.Setting.Option.HairAnimUploadFastPath.Compatibility>
+	<YaOpt.Setting.Option.HairAnimUploadFastPath.Skipped>HairAnim 的 Upload 或 DrawUnder 方法與預期結構不符；本工作階段保留原版網格上傳路徑。</YaOpt.Setting.Option.HairAnimUploadFastPath.Skipped>
 	<YaOpt.Setting.Option.CameraUpdateRate>更新速率計算最佳化</YaOpt.Setting.Option.CameraUpdateRate>
 	<YaOpt.Setting.Option.CameraUpdateRate.Desc>遊戲會在每一幀計算物體在螢幕上的可見性，並調低螢幕外物體的更新速率，然而這個計算過於精細了，以至於它本身就有一定的開銷。此最佳化微調了可見性判斷，稍微放寬了判定標準，減少了更新速率計算的開銷，代價是在一些特定條件下可能有少量接近螢幕邊緣但不可見的物體也被誤判為可見，讓系統增加它們的更新速率導致執行開銷。但在大部分情況下，這個最佳化是值得的。</YaOpt.Setting.Option.CameraUpdateRate.Desc>
 	<YaOpt.Setting.Option.ProjectileFullUpdate>投射物全速率更新</YaOpt.Setting.Option.ProjectileFullUpdate>
