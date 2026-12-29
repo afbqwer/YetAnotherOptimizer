@@ -102,6 +102,9 @@ namespace YaOpt.Helpers
 			CheckPawnComputeMatrix();
 			CheckPawnRenderPreparation();
 			CheckEarlyRenderPrepare();
+			CheckRenderTransformCache();
+			CheckPawnRenderNodeWorkerGetter();
+			CheckParallelMaterialUpdate();
 			CheckGraphicTextureCache();
 			CheckSkipBundlelessMods();
 			CheckPortraitBakeBatching();
@@ -1104,6 +1107,123 @@ namespace YaOpt.Helpers
 				AccessTools.Method(typeof(PawnRenderTree), "ComputeMatrix"));
 			Check(nameof(YaOptSettings.OptComputeMatrixBurst), includeAll: false,
 				AccessTools.Method(typeof(PawnRenderTree), nameof(PawnRenderTree.TryGetMatrix)));
+		}
+
+		/// <summary>
+		/// The transform cache bypasses <c>PawnRenderNode.GetTransform</c>, the worker virtual methods it
+		/// calls and, on hits, the vanilla work behind them. Any foreign patch on those methods could be
+		/// skipped on the second request of a pass, so a conflict disables the option and blocks its
+		/// patches at install time. <c>TryGetMatrix</c> and <c>ParallelPreDraw</c> only report transpilers
+		/// and skip-capable prefixes, matching the other call-site rewrites.
+		/// </summary>
+		private static void CheckRenderTransformCache()
+		{
+			const string settingId = nameof(YaOptSettings.OptRenderNodeTransformCache);
+			var reasons = new List<string>();
+			var getTransform = AccessTools.Method(typeof(PawnRenderNode), nameof(PawnRenderNode.GetTransform));
+			if (getTransform == null)
+				reasons.Add("目标方法缺失：" + settingId);
+			else
+				PatchConflictGuard.CollectForeignConflicts(getTransform, includeAll: true, reasons);
+
+			var tryGetMatrix = AccessTools.Method(typeof(PawnRenderTree), nameof(PawnRenderTree.TryGetMatrix));
+			if (tryGetMatrix == null)
+				reasons.Add("目标方法缺失：" + settingId);
+			else
+				PatchConflictGuard.CollectForeignConflicts(tryGetMatrix, includeAll: false, reasons);
+
+			var parallelPreDraw = AccessTools.Method(typeof(PawnRenderTree), nameof(PawnRenderTree.ParallelPreDraw));
+			if (parallelPreDraw != null)
+				PatchConflictGuard.CollectForeignConflicts(parallelPreDraw, includeAll: false, reasons);
+
+			CollectTransformWorkerConflicts(typeof(PawnRenderNodeWorker), reasons,
+				nameof(PawnRenderNodeWorker.OffsetFor), nameof(PawnRenderNodeWorker.RotationFor),
+				nameof(PawnRenderNodeWorker.ScaleFor), "PivotFor");
+			CollectTransformWorkerConflicts(typeof(PawnRenderSubWorker), reasons,
+				nameof(PawnRenderSubWorker.TransformOffset), nameof(PawnRenderSubWorker.TransformRotation),
+				nameof(PawnRenderSubWorker.TransformScale));
+
+			var blocked = reasons.Count > 0;
+			PawnTransformCache.SetBlockedByForeignPatches(blocked);
+			if (blocked)
+				CompatibilityDefines.PatchConflict(settingId, reasons);
+			else
+				CompatibilityDefines.ClearPatchConflict(settingId);
+		}
+
+		private static void CollectTransformWorkerConflicts(Type type, List<string> reasons, params string[] names)
+		{
+			foreach (var name in names)
+			{
+				var method = AccessTools.Method(type, name);
+				if (method != null)
+					PatchConflictGuard.CollectForeignConflicts(method, includeAll: true, reasons);
+			}
+		}
+
+		/// <summary>
+		/// The <c>PawnRenderNodeProperties.Worker</c> getter body is replaced at load time, before Harmony
+		/// runs. Prefixes and postfixes still wrap the replacement, but a foreign transpiler written
+		/// against the vanilla <c>GenWorker.Get</c> call has nothing left to match.
+		/// </summary>
+		private static void CheckPawnRenderNodeWorkerGetter()
+		{
+			const string settingId = nameof(YaOptSettings.OptPRNRWorker);
+			var reasons = new List<string>();
+			var target = AccessTools.PropertyGetter(typeof(PawnRenderNodeProperties),
+				nameof(PawnRenderNodeProperties.Worker));
+			if (target == null)
+				reasons.Add("目标方法缺失：" + settingId);
+			else
+				PatchConflictGuard.CollectForeignTranspilers(target, reasons);
+
+			if (reasons.Count > 0)
+				CompatibilityDefines.PatchConflict(settingId, reasons);
+			else
+				CompatibilityDefines.ClearPatchConflict(settingId);
+		}
+
+		/// <summary>
+		/// The parallel material update prepends an early return to both worker material methods, so any
+		/// foreign transpiler or skip-capable prefix on them can be bypassed when a prepared block hits.
+		/// </summary>
+		private static void CheckParallelMaterialUpdate()
+		{
+			const string settingId = nameof(YaOptSettings.OptParallelMaterialUpdate);
+			var reasons = new List<string>();
+			var getBlock = AccessTools.Method(typeof(PawnRenderNodeWorker),
+				nameof(PawnRenderNodeWorker.GetMaterialPropertyBlock));
+			if (getBlock == null)
+				reasons.Add("目标方法缺失：" + settingId);
+			else
+				PatchConflictGuard.CollectForeignConflicts(getBlock, includeAll: false, reasons);
+
+			var preDraw = AccessTools.Method(typeof(PawnRenderNodeWorker), nameof(PawnRenderNodeWorker.PreDraw));
+			if (preDraw == null)
+				reasons.Add("目标方法缺失：" + settingId);
+			else
+				PatchConflictGuard.CollectForeignConflicts(preDraw, includeAll: false, reasons);
+
+			var drawDynamicThings = AccessTools.Method(typeof(DynamicDrawManager),
+				nameof(DynamicDrawManager.DrawDynamicThings));
+			if (drawDynamicThings == null)
+				reasons.Add("目标方法缺失：" + settingId);
+			else
+				PatchConflictGuard.CollectForeignConflicts(drawDynamicThings, includeAll: false, reasons);
+
+			var parallelPreDraw = AccessTools.Method(typeof(PawnRenderTree),
+				nameof(PawnRenderTree.ParallelPreDraw));
+			if (parallelPreDraw == null)
+				reasons.Add("目标方法缺失：" + settingId);
+			else
+				PatchConflictGuard.CollectForeignConflicts(parallelPreDraw, includeAll: false, reasons);
+
+			var blocked = reasons.Count > 0;
+			ParallelPreDrawHelper.SetBlockedByForeignPatches(blocked);
+			if (blocked)
+				CompatibilityDefines.PatchConflict(settingId, reasons);
+			else
+				CompatibilityDefines.ClearPatchConflict(settingId);
 		}
 
 		private static void CheckPawnRenderPreparation()

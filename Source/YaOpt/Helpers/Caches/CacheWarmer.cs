@@ -22,9 +22,10 @@ namespace YaOpt.Helpers
 
 		private static void WarmPawnRenderNodeWorker()
 		{
-			// The warm only fills the vanilla GenWorker cache that OptPRNRWorker's transpiler relies
-			// on. With the option off, vanilla's lazy GenWorker.Get is used instead.
-			if (!YaOptGlobal.Settings.OptPRNRWorker.Applied)
+			// Gated on the same active flag the replaced getter reads, so the warm only runs when the
+			// cached getter actually reads workerInt. With the option off, vanilla's lazy GenWorker.Get
+			// is used instead.
+			if (!PrepatcherState.PawnRenderNodeWorkerActive)
 				return;
 
 			var count = 0;

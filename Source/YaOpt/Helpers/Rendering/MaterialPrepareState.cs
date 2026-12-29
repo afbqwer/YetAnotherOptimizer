@@ -41,6 +41,9 @@ namespace YaOpt.Helpers
 		{
 			_frame = 0;
 			_material = null;
+			_tint = default;
+			_statueColor = default;
+			_statue = false;
 			_faction = null;
 		}
 	}

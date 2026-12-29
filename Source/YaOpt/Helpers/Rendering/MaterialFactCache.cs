@@ -16,6 +16,13 @@ namespace YaOpt.Helpers
 		public readonly bool Overlay;
 		public readonly bool HasMask;
 
+		/// <summary>
+		/// Main-thread frame on which <see cref="MaterialFactCache.Observe"/> last refreshed this fact.
+		/// Workers never read it: it only lets a second vanilla-path draw of the same material within one
+		/// frame skip re-reading the material accessors.
+		/// </summary>
+		internal int LastObservedFrame = -1;
+
 		public MaterialFact(Color color, bool overlay, bool hasMask)
 		{
 			Color = color;
@@ -80,19 +87,32 @@ namespace YaOpt.Helpers
 		/// <summary>
 		/// Fills or refreshes a fact after the main thread had to use the vanilla material path.
 		/// </summary>
+		/// <remarks>
+		/// A material observed earlier in the same frame is not read again. Material accessors only run
+		/// on the main thread, so the worst case of a mid-frame material change is that the cache keeps
+		/// the previous value until the next frame's first observation or <see cref="ValidateSome"/>.
+		/// </remarks>
 		public static void Observe(Material material)
 		{
 			if (material == null || Unstable.Contains(material))
 				return;
 
-			var fact = Read(material);
+			var frame = Time.frameCount;
 			if (Facts.TryGetValue(material, out var existing))
 			{
-				if (!existing.SameAs(fact))
-					Facts[material] = fact;
+				if (existing.LastObservedFrame == frame)
+					return;
+				var refreshed = Read(material);
+				refreshed.LastObservedFrame = frame;
+				if (!existing.SameAs(refreshed))
+					Facts[material] = refreshed;
+				else
+					existing.LastObservedFrame = frame;
 				return;
 			}
 
+			var fact = Read(material);
+			fact.LastObservedFrame = frame;
 			if (ValidationOrder.Count >= MaxFacts)
 				Clear();
 			if (Facts.TryAdd(material, fact))

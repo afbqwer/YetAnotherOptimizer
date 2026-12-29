@@ -16,25 +16,63 @@ namespace YaOpt.Patches
 		static bool Prepare()
 		{
 			return YaOptGlobal.Settings.OptParallelMaterialUpdate.Enabled &&
-				PrepatcherState.PreparedMaterialActive;
+				PrepatcherState.PreparedMaterialActive &&
+				!ParallelPreDrawHelper.BlockedByForeignPatches;
 		}
 
 		static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
 		{
+			var codes = new List<CodeInstruction>(instructions);
+			ParallelPreDrawHelper.SetGetMaterialPropertyBlockSkipped(false);
+			if (!MatchesTargetSignature())
+			{
+				ParallelPreDrawHelper.SetGetMaterialPropertyBlockSkipped(true);
+				YaOptMod.Warning("PawnRenderNodeWorker.GetMaterialPropertyBlock does not match the expected signature; leaving it unchanged.");
+				return codes;
+			}
+			var matPropBlock = AccessTools.PropertyGetter(typeof(PawnRenderNode), nameof(PawnRenderNode.MatPropBlock));
+			if (codes.Count == 0 || matPropBlock == null)
+			{
+				ParallelPreDrawHelper.SetGetMaterialPropertyBlockSkipped(true);
+				YaOptMod.Warning("PawnRenderNodeWorker.GetMaterialPropertyBlock has no instructions or MatPropBlock getter; leaving it unchanged.");
+				return codes;
+			}
+
 			var label = generator.DefineLabel();
-			yield return CodeInstruction.LoadArgument(1);
-			yield return CodeInstruction.LoadArgument(2);
-			yield return CodeInstruction.LoadArgument(3);
-			yield return CodeInstruction.Call(typeof(ParallelPreDrawHelper),
-				nameof(ParallelPreDrawHelper.TryUsePreparedBlock));
-			yield return new CodeInstruction(OpCodes.Brfalse_S, label);
-			yield return CodeInstruction.LoadArgument(1);
-			yield return new CodeInstruction(OpCodes.Callvirt,
-				AccessTools.PropertyGetter(typeof(PawnRenderNode), nameof(PawnRenderNode.MatPropBlock)));
-			yield return new CodeInstruction(OpCodes.Ret);
-			yield return new CodeInstruction(OpCodes.Nop).WithLabels(label);
-			foreach (var instruction in instructions)
-				yield return instruction;
+			var first = CodeInstruction.LoadArgument(1);
+			first.labels.AddRange(codes[0].labels);
+			first.blocks.AddRange(codes[0].blocks);
+			codes[0].labels.Clear();
+			codes[0].blocks.Clear();
+
+			var result = new List<CodeInstruction>(codes.Count + 9)
+			{
+				first,
+				CodeInstruction.LoadArgument(2),
+				CodeInstruction.LoadArgument(3),
+				CodeInstruction.Call(typeof(ParallelPreDrawHelper),
+					nameof(ParallelPreDrawHelper.TryUsePreparedBlock)),
+				new CodeInstruction(OpCodes.Brfalse_S, label),
+				CodeInstruction.LoadArgument(1),
+				new CodeInstruction(OpCodes.Callvirt, matPropBlock),
+				new CodeInstruction(OpCodes.Ret),
+				new CodeInstruction(OpCodes.Nop).WithLabels(label)
+			};
+			result.AddRange(codes);
+			return result;
+		}
+
+		private static bool MatchesTargetSignature()
+		{
+			var target = AccessTools.Method(typeof(PawnRenderNodeWorker),
+				nameof(PawnRenderNodeWorker.GetMaterialPropertyBlock));
+			if (target == null || target.ReturnType != typeof(UnityEngine.MaterialPropertyBlock))
+				return false;
+			var parameters = target.GetParameters();
+			return parameters.Length == 3 &&
+				parameters[0].ParameterType == typeof(PawnRenderNode) &&
+				parameters[1].ParameterType == typeof(UnityEngine.Material) &&
+				parameters[2].ParameterType == typeof(PawnDrawParms);
 		}
 	}
 }

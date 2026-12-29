@@ -179,6 +179,19 @@ namespace YaOpt.Prepatch
 		/// </summary>
 		internal static bool DefWorkerValidationPatched;
 
+		/// <summary>
+		/// True when the <c>PawnRenderNodeProperties.Worker</c> getter body was replaced at load time AND
+		/// the option is enabled. The replacement body falls back to the vanilla <c>GenWorker.Get</c> call
+		/// when this is false, which also covers the case where the load-time replacement did not run.
+		/// </summary>
+		internal static bool PawnRenderNodeWorkerActive;
+
+		/// <summary>
+		/// Set when the <c>PawnRenderNodeProperties.Worker</c> getter body was replaced at load time with
+		/// the cached <c>workerInt</c> field lookup.
+		/// </summary>
+		internal static bool PawnRenderNodeWorkerPatched;
+
 		/// <summary>Set when the audit-plus-scan guard was prepended to <c>VerbTracker.VerbsTick</c> at load time.</summary>
 		internal static bool VerbTickSkipPatched;
 
@@ -354,6 +367,12 @@ namespace YaOpt.Prepatch
 
 		private static bool _warnedCorpseRenderInactive;
 
+		private static bool _warnedPawnRenderNodeWorkerInactive;
+
+		private static string _preparedMaterialSkipNote;
+
+		private static string _pawnRenderNodeWorkerSkipNote;
+
 		private static bool _warnedShamblerInactive;
 
 		private static bool _warnedThingCompTickInactive;
@@ -484,6 +503,11 @@ namespace YaOpt.Prepatch
 			DefWorkerValidationPatched = true;
 		}
 
+		internal static void MarkPawnRenderNodeWorkerPatched()
+		{
+			PawnRenderNodeWorkerPatched = true;
+		}
+
 		internal static void MarkVerbTickSkipPatched()
 		{
 			VerbTickSkipPatched = true;
@@ -552,6 +576,7 @@ namespace YaOpt.Prepatch
 			var settings = YaOptMod.Instance?.Settings;
 			if (settings == null)
 			{
+				PawnRenderNodeWorkerActive = false;
 				ListerBuildingsActive = false;
 				ImmunityActive = false;
 				RefuelCandidatesActive = false;
@@ -598,6 +623,16 @@ namespace YaOpt.Prepatch
 			// period has to be settled here as well as on every rebuild: the slow-tick option changes the phase
 			// whether or not the ring is the thing running it.
 			WorldObjectTickScheduler.RefreshInterval();
+
+			PawnRenderNodeWorkerActive = PawnRenderNodeWorkerPatched && settings.OptPRNRWorker.Enabled;
+			if (settings.OptPRNRWorker.Enabled && !PawnRenderNodeWorkerPatched && !_warnedPawnRenderNodeWorkerInactive)
+			{
+				_warnedPawnRenderNodeWorkerInactive = true;
+				YaOptMod.Warning("The PawnRenderNodeProperties.Worker cache is enabled but its load-time body replacement was not installed; vanilla behavior stays in place.");
+			}
+			RuntimeSkipNote.Apply(settings.OptPRNRWorker, PawnRenderNodeWorkerActive,
+				ref _pawnRenderNodeWorkerSkipNote,
+				"The PawnRenderNodeProperties.Worker getter body replacement could not be installed; vanilla behavior kept this session.");
 
 			ListerBuildingsActive = ListerPatched &&
 				HasInjectedAccessorField(nameof(PrepatcherFields.Lister), typeof(ListerBuildings)) &&
@@ -991,6 +1026,9 @@ namespace YaOpt.Prepatch
 				_warnedPreparedMaterialInactive = true;
 				YaOptMod.Warning("Parallel material updates are enabled but the per-node prepared-material field was not injected; the optimization stays inactive.");
 			}
+			RuntimeSkipNote.Apply(settings.OptParallelMaterialUpdate, PreparedMaterialActive,
+				ref _preparedMaterialSkipNote,
+				"The per-node prepared-material field was not injected; parallel material updates stay inactive this session.");
 
 			CorpseRenderActive = settings.OptReuseCorpseRender.Enabled &&
 				HasInjectedAccessorField(nameof(PrepatcherFields.CorpseRender), typeof(PawnRenderTree)) &&

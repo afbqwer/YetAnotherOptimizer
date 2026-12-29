@@ -235,6 +235,12 @@ namespace YaOpt
 				error = "YaOpt.Message.PerformanceFish.EarlyRenderPrepare".Translate();
 				return false;
 			}
+			if (name == "PerformanceFish.Rendering.DynamicDrawManagerPatches+DrawDynamicThingsPatch" &&
+				YaOptGlobal.Settings.OptParallelMaterialUpdate.Enabled)
+			{
+				error = "YaOpt.Message.PerformanceFish.ParallelMaterialUpdate".Translate();
+				return false;
+			}
 			if ((name == "PerformanceFish.Listers.ThingsPrepatches+GetThingsOfTypeIntoListPatch" ||
 				 name == "PerformanceFish.Listers.ThingsPrepatches+AddPatch" ||
 				 name == "PerformanceFish.Listers.ThingsPrepatches+ContainsPatch" ||

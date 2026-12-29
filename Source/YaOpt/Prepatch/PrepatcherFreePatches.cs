@@ -1155,6 +1155,29 @@ namespace YaOpt.Prepatch
 		}
 
 		/// <summary>
+		/// Replaces <c>PawnRenderNodeProperties.Worker</c> with a body that reads the cached
+		/// <c>workerInt</c> field and only falls back to the dictionary lookup when it is null.
+		/// </summary>
+		/// <remarks>
+		/// Vanilla's getter calls <c>GenWorker&lt;PawnRenderNodeWorker&gt;.Get(workerClass)</c> on every
+		/// access, hashing the worker type in a dictionary even though <c>EnsureInitialized()</c> already
+		/// cached the instance in <c>workerInt</c>, and that getter is on the render preparation path for
+		/// every node and every draw request. A load-time body replacement keeps the hit path one field
+		/// read; a Harmony prefix or postfix would instead keep the getter out of the inline set.
+		/// </remarks>
+		[FreePatch]
+		private static void PatchPawnRenderNodeWorker(ModuleDefinition module)
+		{
+			var properties = module.GetType("Verse", "PawnRenderNodeProperties") ??
+							 throw new MissingTypeException("Verse.PawnRenderNodeProperties");
+			Replace(module, FindInstanceMethod(properties, "get_Worker"),
+				Import(module, typeof(PrepatcherMethods), nameof(PrepatcherMethods.PawnRenderNodeWorker),
+					typeof(PawnRenderNodeProperties)));
+
+			PrepatcherState.MarkPawnRenderNodeWorkerPatched();
+		}
+
+		/// <summary>
 		/// Prepends the audit-plus-scan guard to <c>VerbTracker.VerbsTick</c>. When the fast path handles the
 		/// tracker the method returns before the vanilla loop; otherwise the untouched original body runs.
 		/// </summary>

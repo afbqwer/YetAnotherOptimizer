@@ -1015,6 +1015,37 @@ namespace YaOpt.Prepatch
 		}
 
 		/// <summary>
+		/// Replacement body for <c>PawnRenderNodeProperties.Worker</c>. Vanilla's getter calls
+		/// <c>GenWorker&lt;PawnRenderNodeWorker&gt;.Get(workerClass)</c> on every access even though
+		/// <c>EnsureInitialized()</c> already stores the instance in <c>workerInt</c>; the hit path here is that
+		/// one field read.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The fallback does not write <c>workerInt</c>: a render worker can read the getter on a worker
+		/// thread, and publishing into <c>GenWorker</c>'s plain dictionary from there is not thread-safe.
+		/// The result is still the instance vanilla would have returned, and once the main thread has run
+		/// <c>EnsureInitialized</c> the fallback never runs again.
+		/// </para>
+		/// <para>
+		/// The body replacement is installed at load time, before settings exist, so the enabled check is
+		/// made here through <see cref="PrepatcherState.PawnRenderNodeWorkerActive"/>. When the option is off
+		/// or the replacement did not install, this runs the vanilla <c>GenWorker.Get</c> expression.
+		/// </para>
+		/// </remarks>
+		public static PawnRenderNodeWorker PawnRenderNodeWorker(PawnRenderNodeProperties props)
+		{
+			if (!PrepatcherState.PawnRenderNodeWorkerActive)
+				return GenWorker<PawnRenderNodeWorker>.Get(props.workerClass);
+
+			var worker = props.workerInt;
+			if (worker != null)
+				return worker;
+
+			return GenWorker<PawnRenderNodeWorker>.Get(props.workerClass);
+		}
+
+		/// <summary>
 		/// Replaces a broken worker with a no-op and reports it as a permanent, player-visible change
 		/// rather than as a swallowed exception.
 		/// </summary>

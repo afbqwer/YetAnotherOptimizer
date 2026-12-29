@@ -788,12 +788,13 @@ namespace YaOpt
 		/// Fixes a bug where <see cref="PawnRenderNodeProperties.Worker"/>
 		/// cache was not being used, causing slow initialization.
 		/// </summary>
-		/// <seealso cref="Patches.Verse_PawnRenderNodeProperties_Worker"/>
+		/// <seealso cref="Prepatch.PrepatcherMethods.PawnRenderNodeWorker"/>
 		public OptimizationOption OptPRNRWorker { get; } = new OptimizationOption
 		{
 			Name = "YaOpt.Setting.Option.PRNRWorker",
 			Desc = "YaOpt.Setting.Option.PRNRWorker.Desc",
 			NoteCompatibility = "YaOpt.Setting.Option.PRNRWorker.Compatibility",
+			RequiresRestart = true,
 			Category = OptimizationCategory.Fps,
 			SubCategory = OptimizationSubCategory.Graphics
 		};
@@ -1091,6 +1092,28 @@ namespace YaOpt
 		{
 			Name = "YaOpt.Setting.Option.ComputeMatrixBurst",
 			Desc = "YaOpt.Setting.Option.ComputeMatrixBurst.Desc",
+			Category = OptimizationCategory.Fps,
+			SubCategory = OptimizationSubCategory.Graphics
+		};
+
+		/// <summary>
+		/// Caches each render node's <see cref="Verse.PawnRenderNode.GetTransform"/> result for the duration of
+		/// one <see cref="Verse.PawnRenderTree.ParallelPreDraw"/> pass.
+		/// </summary>
+		/// <remarks>
+		/// Every draw request in a pass runs with the same <see cref="Verse.PawnDrawParms"/>, so an ancestor
+		/// node's transform is identical for every request that walks through it; vanilla recomputes it once
+		/// per request per ancestor. The cache is stored on the node with the pass stamp and only used for
+		/// vanilla workers and sub-workers; modded workers always run vanilla.
+		/// </remarks>
+		/// <seealso cref="Patches.Verse_PawnRenderTree_TryGetMatrix_RenderTransformCache"/>
+		/// <seealso cref="Patches.Verse_PawnRenderTree_ParallelPreDraw_RenderTransformCache"/>
+		/// <seealso cref="Helpers.PawnTransformCache"/>
+		public OptimizationOption OptRenderNodeTransformCache { get; } = new OptimizationOption
+		{
+			Name = "YaOpt.Setting.Option.RenderNodeTransformCache",
+			Desc = "YaOpt.Setting.Option.RenderNodeTransformCache.Desc",
+			RequiresRestart = true,
 			Category = OptimizationCategory.Fps,
 			SubCategory = OptimizationSubCategory.Graphics
 		};

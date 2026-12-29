@@ -1053,10 +1053,22 @@ namespace YaOpt.Helpers
 						continue;
 
 					var option = settings.FindOption(settingId);
-					if (option != null && option.RuntimeSkipReason.Length != 0)
+					if (option != null && option.RuntimeSkipReason.Length != 0 && IsOwnRuntimeSkipReason(option.RuntimeSkipReason))
 						option.RuntimeSkipReason = string.Empty;
 				}
 			}
+		}
+
+		/// <summary>
+		/// True only for the two notes this resolver writes. Capability rows can carry a note from another
+		/// detector as well (<c>OptParallelMaterialUpdate</c> also reports a worker transpiler mismatch), and
+		/// clearing that note would hide an install failure from the settings page.
+		/// </summary>
+		private static bool IsOwnRuntimeSkipReason(string reason)
+		{
+			if (reason == "YaOpt.Setting.Note.InstallWaitsForForeign".Translate().ToString())
+				return true;
+			return reason == "YaOpt.Setting.Note.PatchGone".Translate(GppToggle.GppModName).ToString();
 		}
 
 		/// <summary>
@@ -1118,7 +1130,8 @@ namespace YaOpt.Helpers
 						// attached, and the note is the restart the dialog already promised. This branch has to
 						// live here rather than in the patch's own gate, because the install pass clears every
 						// runtime skip reason right after the installs it just ran.
-						if (option.Enabled && ForeignSwitchHoldsInstall(cap))
+						if (option.Enabled && ForeignSwitchHoldsInstall(cap) &&
+							(option.RuntimeSkipReason.Length == 0 || IsOwnRuntimeSkipReason(option.RuntimeSkipReason)))
 						{
 							var heldBy = "YaOpt.Setting.Note.InstallWaitsForForeign".Translate().ToString();
 							if (option.RuntimeSkipReason != heldBy)
@@ -1141,11 +1154,16 @@ namespace YaOpt.Helpers
 						}
 					}
 
-					var reason = lost
-						? "YaOpt.Setting.Note.PatchGone".Translate(GppToggle.GppModName).ToString()
-						: string.Empty;
-					if (option.RuntimeSkipReason != reason)
-						option.RuntimeSkipReason = reason;
+					if (lost)
+					{
+						var gone = "YaOpt.Setting.Note.PatchGone".Translate(GppToggle.GppModName).ToString();
+						if (option.RuntimeSkipReason != gone)
+							option.RuntimeSkipReason = gone;
+					}
+					else if (IsOwnRuntimeSkipReason(option.RuntimeSkipReason))
+					{
+						option.RuntimeSkipReason = string.Empty;
+					}
 				}
 			}
 		}

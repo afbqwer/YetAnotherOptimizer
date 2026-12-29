@@ -20,7 +20,8 @@ namespace YaOpt.Patches
 		{
 			return YaOptGlobal.Settings.OptFastRecacheRequested.Enabled ||
 					(YaOptGlobal.Settings.OptParallelMaterialUpdate.Enabled &&
-					 PrepatcherState.PreparedMaterialActive);
+					 PrepatcherState.PreparedMaterialActive &&
+					 !ParallelPreDrawHelper.BlockedByForeignPatches);
 		}
 
 		static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)

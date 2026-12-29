@@ -14,7 +14,8 @@ namespace YaOpt.Patches
 		static bool Prepare()
 		{
 			return YaOptGlobal.Settings.OptParallelMaterialUpdate.Enabled &&
-				PrepatcherState.PreparedMaterialActive;
+				PrepatcherState.PreparedMaterialActive &&
+				!ParallelPreDrawHelper.BlockedByForeignPatches;
 		}
 
 		static void Prefix()

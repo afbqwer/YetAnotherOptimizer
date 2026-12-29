@@ -38,6 +38,48 @@ namespace YaOpt.Helpers
 
 		private static volatile int _renderFrame;
 
+		private static string _transpilerSkipNote;
+
+		private static bool _getMaterialPropertyBlockSkipped;
+
+		private static bool _preDrawSkipped;
+
+		/// <summary>
+		/// Set when a foreign patch targets the worker methods the early returns skip. The patches then do
+		/// not install, so a forced enable cannot bypass that foreign patch on a prepared-block hit.
+		/// </summary>
+		internal static bool BlockedByForeignPatches { get; private set; }
+
+		internal static void SetBlockedByForeignPatches(bool blocked)
+		{
+			BlockedByForeignPatches = blocked;
+		}
+
+		private const string TranspilerSkipFallback =
+			"Parallel material update could not patch PawnRenderNodeWorker; vanilla behavior kept this session.";
+
+		internal static void SetGetMaterialPropertyBlockSkipped(bool skipped)
+		{
+			_getMaterialPropertyBlockSkipped = skipped;
+		}
+
+		internal static void SetPreDrawSkipped(bool skipped)
+		{
+			_preDrawSkipped = skipped;
+		}
+
+		/// <summary>
+		/// Writes the row note for a worker transpiler that left its method unchanged. Called after the
+		/// patch pass cleared the capability rows, so the note is not wiped by that clearing, and a
+		/// success from the other worker method cannot erase the failure of this one.
+		/// </summary>
+		internal static void ApplyInstallNote()
+		{
+			var option = YaOptMod.Instance?.Settings?.OptParallelMaterialUpdate;
+			var skipped = _getMaterialPropertyBlockSkipped || _preDrawSkipped;
+			RuntimeSkipNote.Apply(option, !skipped, ref _transpilerSkipNote, TranspilerSkipFallback);
+		}
+
 		static ParallelPreDrawHelper()
 		{
 			TypeSearcher.RegisterSearchingType(typeof(PawnRenderNode), PawnRenderNode_RecacheRequested_Checker);
@@ -437,7 +479,12 @@ namespace YaOpt.Helpers
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		public static bool CanUsePreparedBlock(PawnRenderNode node, Material material, PawnDrawParms parms)
 		{
-			return IsEligible(node, material, parms) && PrepatcherState.PreparedMaterialActive &&
+			// Vanilla GetMaterialPropertyBlock returns null when GetGraphic is null; the prepared early
+			// return runs before that check. Every eligible worker keeps the vanilla GetGraphic
+			// implementation, whose base case can only be null when PrimaryGraphic is null, so checking the
+			// field here preserves the null result while staying on the main thread.
+			return !BlockedByForeignPatches && IsEligible(node, material, parms) && node.PrimaryGraphic != null &&
+				PrepatcherState.PreparedMaterialActive &&
 				node.PreparedMaterial().Matches(Time.frameCount, material, parms);
 		}
 
@@ -477,10 +524,21 @@ namespace YaOpt.Helpers
 		/// </remarks>
 		public static void PrepareMaterialPropertyBlocks(List<PawnGraphicDrawRequest> requests, PawnDrawParms parms)
 		{
-			if (!PrepatcherState.PreparedMaterialActive)
+			if (!PrepatcherState.PreparedMaterialActive || BlockedByForeignPatches)
 				return;
 
+			// `_renderFrame` is normally published by PrepareMaterialState from Map.Update or the early
+			// predraw start. Portrait baking (PawnRenderer.RenderCache) calls ParallelPreDraw directly on
+			// the main thread and never passes through either, so the stamp used to hold a frame from an
+			// earlier map update while CanUsePreparedBlock compares against Time.frameCount: every
+			// prepared block was rejected and the material fact cache was re-read on every draw. Take the
+			// frame on the main thread and publish it so the worker path sees the same snapshot.
 			var frame = _renderFrame;
+			if (UnityData.IsInMainThread)
+			{
+				frame = Time.frameCount;
+				_renderFrame = frame;
+			}
 			for (var i = 0; i < requests.Count; i++)
 			{
 				var request = requests[i];
