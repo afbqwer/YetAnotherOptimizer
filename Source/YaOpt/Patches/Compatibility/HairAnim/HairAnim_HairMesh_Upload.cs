@@ -136,10 +136,12 @@ namespace YaOpt.Patches.Compatibility.HairAnim
 			bool firstIsFree = firstIndex < 0 ||
 				(original[firstIndex].labels.Count == 0 && original[firstIndex].blocks.Count == 0);
 
-			// The writer consumes the channel constant left on the stack; the compiler loads the fixed
-			// lock-mask channel as ldc.i4.1 immediately before the SetUVs call.
-			bool uvChannelConstantIsExpected = setUv1Indices.Count != 1 ||
-				(setUv1Indices[0] > 0 && original[setUv1Indices[0] - 1].opcode == OpCodes.Ldc_I4_1);
+			// The writer consumes the channel constant left on the stack. The compiler evaluates the call
+			// arguments left to right, so the fixed lock-mask channel (ldc.i4.1) is three instructions
+			// before SetUVs: ldc.i4.1, ldloc.0, ldfld HairSkin::lockIds.
+			bool uvChannelConstantIsExpected = setUv1Indices.Count == 1 &&
+				setUv1Indices[0] >= 3 &&
+				original[setUv1Indices[0] - 3].opcode == OpCodes.Ldc_I4_1;
 
 			bool shapeOk = firstIndex >= 0 && plainSetVertices >= 0 && mainSetVertices >= 0 &&
 				setUv1Indices.Count == 1 && setVerticesIndices.Count == 2 &&
